@@ -15,7 +15,8 @@
 
 namespace ncp::store::Discover {
 
-/// The grid items that match all chips (timeline items, not archived). `json` is a JSON array of `SearchFilter`s.
+/// The grid items that match all chips (timeline items, not archived). `json` is a JSON array of `SearchFilter`s, or a
+/// smart album rule (organize: `domain::SmartRule` JSON).
 std::vector<GridItem> searchItems(Database &db, const QList<domain::SearchFilter> &filters);
 std::vector<GridItem> searchItems(Database &db, const QString &json);
 /// The tables a chip search depends on.
@@ -36,6 +37,8 @@ struct SmartAlbum
     QString name;
     QList<domain::SearchFilter> filters;
     double createdAt = 0;
+    /// organize: the builder's rule (`domain::SmartRule` JSON), when the album has one; it wins over `filters`.
+    QString rules;
 };
 std::vector<SmartAlbum> smartAlbums(Database &db);
 std::optional<SmartAlbum> smartAlbum(Database &db, const QString &id);

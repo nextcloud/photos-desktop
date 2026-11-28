@@ -4,6 +4,7 @@
 #include "AccountStore.h"
 
 #include "SearchStore.h"
+#include "OrganizeStore.h" // organize
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -330,6 +331,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // Discover: smart albums kept on this device (SPEC §7.7, Apple SR-5).
         if (version < 5)
             Discover::createSmartAlbumTable(m_db);
+        // organize: smart album rules, folder rules and their log, the library import journal (SPEC §15.7, §16.4).
+        if (version < 7)
+            Organize::createTables(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }

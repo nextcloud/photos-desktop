@@ -38,3 +38,4 @@ ncp_add_test(test_discover_store ncp_store)
 ncp_add_test(test_notifications ncp_net)
 # organize: GPX, rename patterns, smart album rules, folder rules (SPEC §16.4).
 ncp_add_test(test_organize ncp_domain)
+ncp_add_test(test_organize_store ncp_store) # organize

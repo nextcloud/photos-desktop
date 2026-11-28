@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SearchStore.h"
+#include "OrganizeStore.h" // organize
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -83,11 +84,15 @@ void addTextConditions(const QString &text, QStringList &conditions, QList<SqlVa
 
 QSet<QString> searchTables()
 {
-    return {u"media"_s, u"albumItem"_s, u"placeItem"_s, u"personItem"_s, u"tagItem"_s};
+    QSet<QString> tables{u"media"_s, u"albumItem"_s, u"placeItem"_s, u"personItem"_s, u"tagItem"_s};
+    return tables + Organize::ruleTables(); // organize: rule albums use the query source too
 }
 
 std::vector<GridItem> searchItems(Database &db, const QString &json)
 {
+    // organize: a smart album made with the rule builder.
+    if (domain::SmartRule::isRuleJson(json))
+        return Organize::ruleItems(db, domain::SmartRule::fromJsonString(json));
     return searchItems(db, SearchFilter::listFromJson(QJsonDocument::fromJson(json.toUtf8()).array()));
 }
 
@@ -238,13 +243,13 @@ void createSmartAlbumTable(Database &db)
 static SmartAlbum readSmartAlbum(const Statement &s)
 {
     return SmartAlbum{s.text(0), s.text(1), SearchFilter::listFromJson(QJsonDocument::fromJson(s.text(2).toUtf8()).array()),
-                      s.real(3)};
+                      s.real(3), s.text(4)};
 }
 
 std::vector<SmartAlbum> smartAlbums(Database &db)
 {
     std::vector<SmartAlbum> result;
-    auto s = db.prepare(u"SELECT id, name, filters, createdAt FROM smartAlbum ORDER BY name COLLATE NOCASE"_s);
+    auto s = db.prepare(u"SELECT id, name, filters, createdAt, rules FROM smartAlbum ORDER BY name COLLATE NOCASE"_s);
     while (s.step())
         result.push_back(readSmartAlbum(s));
     return result;
@@ -252,7 +257,7 @@ std::vector<SmartAlbum> smartAlbums(Database &db)
 
 std::optional<SmartAlbum> smartAlbum(Database &db, const QString &id)
 {
-    auto s = db.prepare(u"SELECT id, name, filters, createdAt FROM smartAlbum WHERE id = ?"_s);
+    auto s = db.prepare(u"SELECT id, name, filters, createdAt, rules FROM smartAlbum WHERE id = ?"_s);
     s.bind(1, id);
     if (!s.step())
         return std::nullopt;

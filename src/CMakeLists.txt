@@ -65,6 +65,8 @@ target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp sto
 target_sources(ncp_store PRIVATE store/OutboxScheduler.h store/OutboxScheduler.cpp)
 # Discover: search chips, vocabulary, memory rows, smart albums (SPEC §7.7, §7.12).
 target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
+# organize: smart album rules, folder rules, library import journal (SPEC §15.7, §16.4).
+target_sources(ncp_store PRIVATE store/OrganizeStore.h store/OrganizeStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

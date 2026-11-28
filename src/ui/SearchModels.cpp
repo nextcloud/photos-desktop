@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SearchModels.h"
+#include "domain/SmartRule.h" // organize
 
 #include "domain/FuzzyMatch.h"
 #include "store/Sqlite.h"
@@ -584,12 +585,15 @@ QVariant SmartAlbumModel::data(const QModelIndex &index, int role) const
     case Qt::DisplayRole:
     case NameRole: return row.name;
     case SummaryRole: {
+        // organize: an album made with the rule builder shows its rule.
+        if (!row.rules.isEmpty())
+            return domain::SmartRule::fromJsonString(row.rules).summary();
         QStringList labels;
         for (const auto &filter : row.filters)
             labels.append(filter.label());
         return labels.join(u" · "_s);
     }
-    case FiltersJsonRole: return filtersJson(row.filters);
+    case FiltersJsonRole: return !row.rules.isEmpty() ? row.rules : filtersJson(row.filters); // organize: rule albums
     }
     return {};
 }

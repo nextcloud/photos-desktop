@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document>
+    <name>Ride</name>
+    <Placemark>
+      <gx:Track>
+        <when>2024-06-14T12:00:00Z</when>
+        <when>2024-06-14T12:05:00Z</when>
+        <gx:coord>-9.10 38.70 5</gx:coord>
+        <gx:coord>-9.20 38.80 7</gx:coord>
+      </gx:Track>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2024-06-14T13:00:00+02:00</when></TimeStamp>
+      <Point><coordinates>-9.3,38.9,0</coordinates></Point>
+    </Placemark>
+  </Document>
+</kml>

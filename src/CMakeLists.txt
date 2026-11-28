@@ -25,6 +25,12 @@ target_sources(ncp_domain PRIVATE
     domain/CommandPalette.h domain/CommandPalette.cpp
     domain/Memories.h domain/Memories.cpp
     domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
+# organize: GPX geotagging, batch rename, smart album rules, folder rules (SPEC §16.4).
+target_sources(ncp_domain PRIVATE
+    domain/GpxTrack.h domain/GpxTrack.cpp
+    domain/BatchRename.h domain/BatchRename.cpp
+    domain/SmartRule.h domain/SmartRule.cpp
+    domain/FolderRule.h domain/FolderRule.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

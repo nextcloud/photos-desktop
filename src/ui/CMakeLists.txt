@@ -132,6 +132,15 @@ list(APPEND NCP_QML_FILES
     qml/FilmYearReviewPage.qml
     qml/FilmYearReviewCard.qml
     qml/FilmMemoriesRows.qml)
+# edit2: editor tools (masks, remove, RAW, Live, presets) and batch application of a preset (SPEC §7.3).
+list(APPEND NCP_QML_FILES
+    qml/EditMasksPanel.qml
+    qml/EditRemovePanel.qml
+    qml/EditRemoveOverlay.qml
+    qml/EditRawPanel.qml
+    qml/EditLivePanel.qml
+    qml/EditPresetsPanel.qml
+    qml/EditBatchDialog.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -168,6 +177,8 @@ qt_add_qml_module(ncp_ui
         PublicAlbum.h PublicAlbum.cpp
         LinkRouter.h LinkRouter.cpp
         EditorModel.h EditorModel.cpp
+        # edit2: the long exposure of Live Photos, presets' thumbnails
+        EditLiveFrames.h EditLiveFrames.cpp
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
         VideoController.h VideoController.cpp
         BlurHashCache.h BlurHashCache.cpp

@@ -276,6 +276,12 @@ ApplicationWindow {
             enabled: !!App.session && !!App.session.edits && App.session.edits.canPaste && window.editTargets.length > 0
             onTriggered: editorLoader.active ? editorLoader.item.model.pasteEdits() : App.session.edits.pasteEdits(window.editTargets)
         }
+        // edit2: a preset's look on the selected photos, with progress.
+        readonly property Action applyPreset: Action {
+            text: qsTr("Apply Preset…")
+            enabled: !editorLoader.active && window.editTargets.length > 0 && !!App.session && !!App.session.edits
+            onTriggered: editBatchDialog.openFor(window.editTargets.slice())
+        }
         readonly property Action revertEdits: Action {
             text: qsTr("Revert to Original")
             enabled: !editorLoader.active && window.editsRevision >= 0 && window.editTargets.some(id => App.session.edits.hasEdit(id))
@@ -656,6 +662,35 @@ ApplicationWindow {
         case "edit-undo": if (editorLoader.item) editorLoader.item.model.undo(); return "ok"
         case "edit-done": if (editorLoader.item) editorLoader.item.done(); return "ok"
         case "edit-cancel": if (editorLoader.item) editorLoader.active = false; return "ok"
+        case "edit-tool": { // edit2: by name (adjust, crop, remove, presets, filters, curves, color, masks, raw, live)
+            if (!editorLoader.item) return "no editor"
+            const i = editorLoader.item.tools.indexOf(argument)
+            if (i >= 0) editorLoader.item.tab = i
+            return i >= 0 ? "ok" : "no tool"
+        }
+        case "edit-mask": if (editorLoader.item) editorLoader.item.model.addMask(argument); return "ok" // edit2
+        case "edit-preset": if (editorLoader.item) editorLoader.item.model.applyPreset(argument); return "ok" // edit2
+        case "edit-live": if (editorLoader.item) editorLoader.item.model.liveEffect = argument; return "ok" // edit2
+        case "edit-remove": { // edit2: "x1,y1 x2,y2 … radius" in fractions of the shown photo
+            if (!editorLoader.item) return "no editor"
+            const parts = argument.split(" ")
+            const m = editorLoader.item.model
+            const r = parseFloat(parts[parts.length - 1])
+            for (let i = 0; i < parts.length - 1; ++i) {
+                const xy = parts[i].split(",")
+                if (i === 0) m.beginRemoval(Qt.point(parseFloat(xy[0]), parseFloat(xy[1])), r)
+                else m.extendRemoval(Qt.point(parseFloat(xy[0]), parseFloat(xy[1])))
+            }
+            m.endRemoval()
+            return String(m.removalCount)
+        }
+        case "edit-save-preset": return editorLoader.item ? editorLoader.item.model.saveLookAsPreset(argument) : "no editor" // edit2
+        case "presets": return JSON.stringify(App.session.edits.presets.presets) // edit2
+        case "preset-delete": App.session.edits.presets.remove(argument); return "ok" // edit2
+        case "apply-preset": { // edit2: "<preset id>" on the selection
+            App.session.edits.presets.applyToPhotos(argument, window.editTargets)
+            return String(window.editTargets.length)
+        }
         case "edit-gpu": return editorLoader.item ? String(editorLoader.item.model.gpuShowing) : "no editor" // edit2
         case "edit-json": return editorLoader.item ? editorLoader.item.model.recipeJson() : App.session.edits.recipeJson(parseInt(argument))
         case "edit-revert": App.session.edits.revert(parseInt(argument)); return "ok"
@@ -995,6 +1030,9 @@ ApplicationWindow {
             onInfoToggled: window.infoVisible = !window.infoVisible
         }
     }
+
+    // edit2: Apply Preset… on the selection.
+    EditBatchDialog { id: editBatchDialog }
 
     // Editing (D5): the photo editor, over the viewer.
     Loader {

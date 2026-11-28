@@ -24,6 +24,7 @@ ncp_add_test(test_offline ncp_store)
 # Editing (D5)
 ncp_add_test(test_edit ncp_edit)
 ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple app (SPEC §7.3)
+ncp_add_test(test_editpresets ncp_edit) # edit2: presets file, merge, built-ins
 ncp_add_test(test_media ncp_media) # core-finish
 ncp_add_test(test_outbox ncp_store) # core-finish
 ncp_add_test(test_diagnostics ncp_core) # core-finish
@@ -66,3 +67,9 @@ find_package(Qt6 QUIET COMPONENTS GuiPrivate)
 if(TARGET ncp_editgpu AND TARGET Qt6::GuiPrivate)
     ncp_add_test(test_editgpu ncp_editgpu Qt6::GuiPrivate)
 endif()
+# edit2: the long exposure of Live Photos (Qt Multimedia; skipped without a video backend).
+qt_add_executable(test_editlive test_editlive.cpp ${PROJECT_SOURCE_DIR}/src/ui/EditLiveFrames.cpp ${PROJECT_SOURCE_DIR}/src/ui/EditLiveFrames.h)
+target_include_directories(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(test_editlive PRIVATE Qt6::Multimedia Qt6::Test)
+add_test(NAME test_editlive COMMAND test_editlive)
+set_tests_properties(test_editlive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

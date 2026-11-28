@@ -49,6 +49,7 @@ MenuBar {
         MenuSeparator {}
         MenuItem { action: bar.commands.copyEdits }
         MenuItem { action: bar.commands.pasteEdits }
+        MenuItem { action: bar.commands.applyPreset } // edit2
         MenuSeparator {}
         MenuItem { action: bar.commands.revertEdits }
         // photographer: culling, compare, similar photos, external editors (Apple §15.2, §15.5, §16.5.2)

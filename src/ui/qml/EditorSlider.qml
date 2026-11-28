@@ -18,6 +18,9 @@ ColumnLayout {
     property real to: 1
     property real neutral: 0
     property string unit: ""
+    /// edit2: a setting that can be "unset" (a RAW's camera values): shown as `unsetText` while `isSet` is false.
+    property bool isSet: true
+    property string unsetText: ""
 
     readonly property real current: (model.revision, model.value(name))
     readonly property real span: Math.max(to - neutral, neutral - from, 0.0001)
@@ -37,6 +40,10 @@ ColumnLayout {
         }
         Label {
             text: {
+                if (!row.isSet && row.unsetText.length > 0)
+                    return row.unsetText
+                if (row.unit === "K")
+                    return Math.round(row.current) + " K"
                 if (row.unit === "°")
                     return (row.current > 0 ? "+" : "") + row.current.toFixed(1) + "°"
                 const v = Math.round((row.current - row.neutral) / row.span * 100)

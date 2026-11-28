@@ -200,6 +200,9 @@ FocusScope {
                         videoOutput: liveOutput
                         audioOutput: AudioOutput { muted: true }
                         source: viewer.playingLive && viewer.livePath.length > 0 ? App.fileUrl(viewer.livePath) : ""
+                        // edit2: Loop and Bounce repeat the motion (Bounce plays forwards again: Qt plays no video backwards).
+                        loops: (App.session.edits.revision, ["loop", "bounce"].includes(App.session.edits.liveEffect(viewer.currentFileId)))
+                               ? MediaPlayer.Infinite : 1
                         onSourceChanged: if (source.toString().length > 0) play()
                         onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState) viewer.playingLive = false
                     }

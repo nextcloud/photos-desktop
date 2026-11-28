@@ -59,6 +59,17 @@ class EditorModel : public QObject
     Q_PROPERTY(QStringList filters READ filters CONSTANT)
     /// edit2: the live preview is drawn by the GPU renderer.
     Q_PROPERTY(bool gpuShowing READ gpuShowing NOTIFY gpuChanged)
+    // edit2: masks, removed objects, RAW, Live Photo effects, presets (SPEC §7.3).
+    /// The recipe's masks: {target, inverted, status} (status: "found", "none", "unavailable", "finding").
+    Q_PROPERTY(QVariantList masks READ masks NOTIFY masksChanged)
+    Q_PROPERTY(int removalCount READ removalCount NOTIFY recipeChanged)
+    Q_PROPERTY(bool isRaw READ isRaw NOTIFY fileIdChanged)
+    Q_PROPERTY(bool rawHighlightRecovery READ rawHighlightRecovery WRITE setRawHighlightRecovery NOTIFY recipeChanged)
+    Q_PROPERTY(bool isLivePhoto READ isLivePhoto NOTIFY fileIdChanged)
+    /// live, loop, bounce or longExposure.
+    Q_PROPERTY(QString liveEffect READ liveEffect WRITE setLiveEffect NOTIFY recipeChanged)
+    /// The long exposure is being computed from the motion (frames done, 0…1).
+    Q_PROPERTY(double liveProgress READ liveProgress NOTIFY liveProgressChanged)
 
 public:
     explicit EditorModel(QObject *parent = nullptr);
@@ -98,7 +109,11 @@ public:
     /// What the canvas shows (the edited preview, or the original while comparing).
     QImage displayImage() const;
     /// A filter's thumbnail: the photo as edited with that filter.
-    QImage thumbnail(const QString &filter) const { return m_thumbnails.value(filter); }
+    QImage thumbnail(const QString &filter) const
+    {
+        // edit2: `preset:<id>` is a preset's thumbnail.
+        return filter.startsWith(u"preset:") ? m_presetThumbnails.value(filter.mid(7)) : m_thumbnails.value(filter);
+    }
 
     // edit2: the GPU preview (SPEC §7.3). The canvas turns it on when its window can draw it; the model then renders
     // only the source stage on the CPU and gives the canvas a plan per change.
@@ -142,6 +157,46 @@ public:
     Q_INVOKABLE void resetMixer();
     Q_INVOKABLE void resetAdjustments();
 
+    // edit2: masks (EDIT-FORMAT §4.6). Values of a mask are `mask.<index>.<adjustment>` for value/setValue/resetValue.
+    QVariantList masks() const;
+    /// Adds a mask of `target` (subject, background, sky, people) with a visible change to start from.
+    Q_INVOKABLE void addMask(const QString &target);
+    Q_INVOKABLE void removeMask(int index);
+    Q_INVOKABLE void setMaskInverted(int index, bool inverted);
+    /// This computer can look for masks of `target` at all.
+    Q_INVOKABLE bool canFindMask(const QString &target) const;
+
+    // edit2: removed objects (EDIT-FORMAT §4.9): a brush paints a mask, stored as a bitmap ("area") stroke.
+    int removalCount() const { return int(m_current.retouch.size()); }
+    /// A brush stroke starts at `point` (fractions of the canvas's picture as shown) with a radius in fractions of
+    /// the picture's shorter side.
+    Q_INVOKABLE void beginRemoval(QPointF point, double radius);
+    Q_INVOKABLE void extendRemoval(QPointF point);
+    Q_INVOKABLE void endRemoval();
+    Q_INVOKABLE void clearRemovals();
+
+    // edit2: RAW development (values `raw.<name>`: exposure, temperature, tint, shadowBoost, noiseReduction,
+    // colorNoiseReduction, detail).
+    bool isRaw() const;
+    bool rawHighlightRecovery() const { return m_current.raw && m_current.raw->highlightRecovery; }
+    void setRawHighlightRecovery(bool value);
+    /// A RAW setting is set (not the camera's own).
+    Q_INVOKABLE bool rawValueSet(const QString &name) const;
+
+    // edit2: Live Photo effects (EDIT-FORMAT §3.2 `live`).
+    bool isLivePhoto() const { return m_item.isLivePhoto(); }
+    QString liveEffect() const { return m_current.live ? m_current.live->effect : QStringLiteral("live"); }
+    void setLiveEffect(const QString &effect);
+    double liveProgress() const { return m_liveProgress; }
+
+    // edit2: presets.
+    Q_INVOKABLE void applyPreset(const QString &id);
+    /// Saves the current look as a preset; returns its id.
+    Q_INVOKABLE QString saveLookAsPreset(const QString &name);
+    /// A small rendition of the photo with a preset's look (empty until rendered).
+    QImage presetThumbnail(const QString &id) const { return m_presetThumbnails.value(id); }
+    Q_INVOKABLE void renderPresetThumbnails();
+
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE void jumpTo(int index);
@@ -168,6 +223,9 @@ Q_SIGNALS:
     void thumbnailsChanged();
     void saved();
     void gpuChanged();
+    void masksChanged();
+    void liveProgressChanged();
+    void presetThumbnailsChanged();
 
 private:
     void load();
@@ -182,6 +240,9 @@ private:
     QSize uncroppedSize() const;
     void updateGpu();
     void startGpuSource();
+    void findMasks();
+    void startLongExposure();
+    QPointF sourcePoint(QPointF shown) const;
 
     QPointer<core::Session> m_session;
     qint64 m_fileId = 0;
@@ -224,6 +285,17 @@ private:
     bool m_gpuSourcePending = false;
     std::shared_ptr<const edit::EditGpuPlan> m_gpuPlan;
     std::shared_ptr<edit::MaskProvider> m_gpuMasks;
+    // edit2: masks found on this photo (by target name) and the brush stroke being painted.
+    QHash<QString, QString> m_maskStatus;
+    quint64 m_maskGeneration = 0;
+    std::vector<edit::CurvePoint> m_removalPoints;
+    double m_removalRadius = 0;
+    // edit2: the long-exposure still (averaged motion frames) and its progress.
+    QImage m_longExposure;
+    double m_liveProgress = 0;
+    QPointer<QObject> m_liveFrames;
+    QMetaObject::Connection m_originalConnection;
+    QHash<QString, QImage> m_presetThumbnails;
 };
 
 /// Shows the editor's picture (or a filter thumbnail when `variant` is set), fitted into the item.

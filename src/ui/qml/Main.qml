@@ -988,6 +988,8 @@ ApplicationWindow {
         case "film-next": if (filmLoader.item) filmLoader.item.film.next(); return "next"
         case "film-style": if (filmLoader.item) filmLoader.item.film.style = argument; return "styled"
         case "film-music": if (filmLoader.item) filmLoader.item.film.soundtrack = argument; return "music"
+        case "film-choose-music": if (filmLoader.item) { filmLoader.item.film.muted = true; filmLoader.item.film.chooseMusic(App.fileUrl(argument)) } return "choosing" // media-finish (stays muted)
+        case "film-music-menu": if (filmLoader.item) filmLoader.item.openMusicMenu(); return "opened" // media-finish
         case "film-motion": if (filmLoader.item) filmLoader.item.film.reduceMotion = argument === "reduce"; return "motion"
         case "film-chrome": if (filmLoader.item) filmLoader.item.chromeVisible = argument !== "off"; return "chrome"
         case "film-export": {

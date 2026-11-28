@@ -3,15 +3,19 @@
 
 #include "FilmController.h"
 
+#include "domain/FilmBeat.h" // media-finish
 #include "domain/FilmScore.h"
 #include "domain/FilmThroughYears.h"
 #include "domain/FilmTravel.h"
+#include "media/FilmAudio.h" // media-finish
 #include "media/FilmFrameRenderer.h"
 #include "media/FilmScoreSynth.h"
 #include "store/AccountStore.h"
 #include "ui/Models.h"
 #include "ui/VideoController.h"
 
+#include <QAccessible>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -21,6 +25,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -380,6 +385,9 @@ void FilmController::rebuild(bool keepPlace)
         options.style = m_style;
         options.flights = m_kind == u"trip";
         options.rhythm = m_soundtrack == u"style" ? FilmScore(FilmStyles::score(m_style)).rhythm() : FilmStyles::steadyRhythm(m_style);
+        // media-finish: the user's music cuts the film on its beat (no clear beat: the style's steady rhythm).
+        if (m_soundtrack == u"own" && m_ownRhythm)
+            options.rhythm = *m_ownRhythm;
         m_plan = FilmPlan::memory(m_shots, options);
     }
     m_motions.clear();
@@ -406,6 +414,18 @@ void FilmController::rebuild(bool keepPlace)
 void FilmController::prepareMusic()
 {
     const QUrl previous = m_musicSource;
+    // media-finish: the user's own music, once its beat was looked for.
+    if (m_soundtrack == u"own" && m_loaded && !m_plan.segments().empty() && !m_ownMusic.isEmpty()) {
+        if (m_analysedMusic != m_ownMusic) {
+            analyseOwnMusic();
+            return;
+        }
+        m_musicSource = QUrl::fromLocalFile(m_ownMusic);
+        m_musicLength = m_ownLength;
+        Q_EMIT musicChanged();
+        Q_EMIT sought(m_time);
+        return;
+    }
     if (m_soundtrack != u"style" || !m_loaded || m_plan.segments().empty()) {
         m_musicSource.clear();
         m_musicLength = 0;
@@ -427,6 +447,106 @@ void FilmController::prepareMusic()
     });
 }
 
+// MARK: Own music (media-finish)
+
+QString FilmController::musicFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/FilmMusic"_s;
+}
+
+bool FilmController::screenReaderActive()
+{
+    if (qEnvironmentVariableIsSet("NCP_SCREEN_READER"))
+        return qEnvironmentVariableIntValue("NCP_SCREEN_READER") != 0;
+#ifdef Q_OS_MACOS
+    // VoiceOver itself: QAccessible::isActive() is also true for window managers and other assistive apps on the Mac.
+    CFPreferencesAppSynchronize(CFSTR("com.apple.universalaccess"));
+    Boolean valid = false;
+    const Boolean value = CFPreferencesGetAppBooleanValue(CFSTR("voiceOverOnOffKey"), CFSTR("com.apple.universalaccess"), &valid);
+    return valid && value;
+#elif defined(Q_OS_WIN)
+    // Narrator, NVDA, JAWS set the system's screen-reader flag.
+    BOOL running = FALSE;
+    if (SystemParametersInfoW(SPI_GETSCREENREADER, 0, &running, 0))
+        return running;
+    return false;
+#else
+    // Linux: Qt turns its AT-SPI bridge on only when the accessibility bus asks for it (Orca).
+    return QAccessible::isActive();
+#endif
+}
+
+void FilmController::chooseMusic(const QUrl &file)
+{
+    const QString source = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    if (source.isEmpty() || !QFileInfo::exists(source))
+        return;
+    const QString folder = musicFolder();
+    const QString title = QFileInfo(source).completeBaseName();
+    // A copy of its own (the user may move or delete the original), named by its content; off the GUI thread.
+    QtConcurrent::run([source, folder]() -> QString {
+        QFile in(source);
+        if (!in.open(QIODevice::ReadOnly))
+            return {};
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        hash.addData(&in);
+        const QString suffix = QFileInfo(source).suffix().toLower();
+        const QString target = folder + u'/' + QString::fromLatin1(hash.result().toHex().left(24)) +
+                               (suffix.isEmpty() ? QString() : u'.' + suffix);
+        QDir().mkpath(folder);
+        if (!QFileInfo::exists(target) && !QFile::copy(source, target))
+            return {};
+        return target;
+    }).then(this, [this, title, memory = m_memoryId](const QString &copy) {
+        if (copy.isEmpty() || memory != m_memoryId) {
+            if (copy.isEmpty())
+                qCWarning(lcFilm) << "the music could not be copied";
+            return;
+        }
+        m_ownMusic = copy;
+        m_ownTitle = title;
+        m_soundtrack = u"own"_s;
+        saveChoice();
+        Q_EMIT musicChanged();
+        Q_EMIT styleChanged();
+        prepareMusic();
+    });
+}
+
+void FilmController::analyseOwnMusic()
+{
+    const QString file = m_ownMusic;
+    m_analysing = true;
+    Q_EMIT musicChanged();
+    // The whole file for its length (at most ten minutes), the first minutes for the beat (Apple: AudioRhythm).
+    QtConcurrent::run([file] {
+        const auto pcm = media::FilmAudio::decode(file, int(BeatDetection::analysisSampleRate), 1, 600);
+        std::pair<std::optional<FilmRhythm>, double> result{std::nullopt, pcm.seconds()};
+        if (!pcm.isEmpty()) {
+            const auto analysed = std::min<size_t>(pcm.samples.size(), size_t(BeatDetection::analysedSeconds * pcm.rate));
+            result.first = BeatDetection::rhythm(std::vector<float>(pcm.samples.begin(), pcm.samples.begin() + qsizetype(analysed)), pcm.rate);
+        }
+        return result;
+    }).then(this, [this, file](const std::pair<std::optional<FilmRhythm>, double> &result) {
+        if (file != m_ownMusic)
+            return;
+        m_analysing = false;
+        m_analysedMusic = file;
+        m_ownRhythm = result.first;
+        m_ownLength = result.second;
+        qCInfo(lcFilm) << "own music:" << m_ownLength << "s," << (m_ownRhythm ? m_ownRhythm->tempo() : 0) << "bpm";
+        if (m_ownLength <= 0) {
+            // Not readable: the style's music instead.
+            m_ownMusic.clear();
+            m_ownTitle.clear();
+            m_soundtrack = u"style"_s;
+            m_problem.clear();
+        }
+        rebuild(true); // cut to the beat (or back to the style's rhythm)
+        prepareMusic();
+    });
+}
+
 // MARK: Choice
 
 QString FilmController::choiceKey() const
@@ -441,6 +561,16 @@ void FilmController::restoreChoice()
     const QJsonObject choice = all.value(choiceKey()).toObject();
     m_style = FilmStyles::fromName(choice.value(u"style"_s).toString()).value_or(FilmStyles::standard);
     m_soundtrack = choice.value(u"soundtrack"_s).toString(u"style"_s);
+    // media-finish: the memory's own music, when its copy is still there.
+    m_ownMusic = choice.value(u"music"_s).toString();
+    m_ownTitle = choice.value(u"musicTitle"_s).toString();
+    if (!m_ownMusic.isEmpty() && !QFileInfo::exists(m_ownMusic)) {
+        m_ownMusic.clear();
+        m_ownTitle.clear();
+    }
+    if (m_soundtrack == u"own" && m_ownMusic.isEmpty())
+        m_soundtrack = u"style"_s;
+    Q_EMIT musicChanged();
     m_speed = settings.value(u"films/speed"_s, u"normal"_s).toString();
 }
 
@@ -450,9 +580,14 @@ void FilmController::saveChoice()
         return;
     QSettings settings;
     QJsonObject all = QJsonDocument::fromJson(settings.value(u"films/choices"_s).toByteArray()).object();
-    all.insert(choiceKey(), QJsonObject{{u"style"_s, FilmStyles::name(m_style)},
-                                        {u"soundtrack"_s, m_soundtrack},
-                                        {u"at"_s, QDateTime::currentSecsSinceEpoch()}});
+    QJsonObject entry{{u"style"_s, FilmStyles::name(m_style)},
+                      {u"soundtrack"_s, m_soundtrack},
+                      {u"at"_s, QDateTime::currentSecsSinceEpoch()}};
+    if (!m_ownMusic.isEmpty()) { // media-finish
+        entry.insert(u"music"_s, m_ownMusic);
+        entry.insert(u"musicTitle"_s, m_ownTitle);
+    }
+    all.insert(choiceKey(), entry);
     // The last 300.
     while (all.size() > choiceLimit) {
         QString oldest;
@@ -467,6 +602,15 @@ void FilmController::saveChoice()
         all.remove(oldest);
     }
     settings.setValue(u"films/choices"_s, QJsonDocument(all).toJson(QJsonDocument::Compact));
+    // media-finish: copies of music no memory uses any more go.
+    QSet<QString> used;
+    for (auto it = all.begin(); it != all.end(); ++it)
+        used.insert(it.value().toObject().value(u"music"_s).toString());
+    const QDir folder(musicFolder());
+    for (const auto &info : folder.entryInfoList(QDir::Files)) {
+        if (!used.contains(info.filePath()))
+            QFile::remove(info.filePath());
+    }
 }
 
 QString FilmController::style() const
@@ -487,7 +631,9 @@ void FilmController::setStyle(const QString &name)
 
 void FilmController::setSoundtrack(const QString &soundtrack)
 {
-    const QString value = soundtrack == u"none" ? u"none"_s : u"style"_s;
+    const QString value = soundtrack == u"none"                          ? u"none"_s
+                          : soundtrack == u"own" && !m_ownMusic.isEmpty() ? u"own"_s // media-finish
+                                                                          : u"style"_s;
     if (value == m_soundtrack)
         return;
     m_soundtrack = value;

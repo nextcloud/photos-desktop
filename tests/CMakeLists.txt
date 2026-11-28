@@ -90,3 +90,4 @@ endif()
 # media-finish: poster frames of videos, upload/download throttling.
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
+ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish

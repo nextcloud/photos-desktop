@@ -20,6 +20,18 @@
 #include <exiv2/exiv2.hpp>
 #endif
 
+#ifdef NCP_HAVE_EXIV2
+// Exiv2 0.27 (Ubuntu 24.04) and 0.28 differ: auto_ptr vs unique_ptr (compare with .get()), toLong() vs toInt64().
+static long long ncpExivInt(const Exiv2::Exifdatum &datum)
+{
+#if EXIV2_TEST_VERSION(0, 28, 0)
+    return datum.toInt64();
+#else
+    return datum.toLong();
+#endif
+}
+#endif
+
 using namespace Qt::StringLiterals;
 
 namespace ncp::core::LocalFiles {
@@ -163,7 +175,7 @@ std::optional<QDateTime> captureTime(const QString &file)
     try {
         Exiv2::LogMsg::setLevel(Exiv2::LogMsg::mute);
         auto image = Exiv2::ImageFactory::open(QFile::encodeName(file).toStdString());
-        if (!image)
+        if (!image.get())
             return std::nullopt;
         image->readMetadata();
         const Exiv2::ExifData &exif = image->exifData();
@@ -211,7 +223,7 @@ QVariantMap fileInfo(const QString &file)
         try {
             Exiv2::LogMsg::setLevel(Exiv2::LogMsg::mute);
             auto image = Exiv2::ImageFactory::open(QFile::encodeName(file).toStdString());
-            if (image) {
+            if (image.get()) {
                 image->readMetadata();
                 const Exiv2::ExifData &exif = image->exifData();
                 auto text = [&exif](const char *key) -> QString {
@@ -241,7 +253,7 @@ QVariantMap fileInfo(const QString &file)
                 if (!size.isValid() && image->pixelWidth() > 0)
                     size = QSize(int(image->pixelWidth()), int(image->pixelHeight()));
                 const auto orientation = exif.findKey(Exiv2::ExifKey("Exif.Image.Orientation"));
-                if (orientation != exif.end() && orientation->toInt64() >= 5 && orientation->toInt64() <= 8)
+                if (orientation != exif.end() && ncpExivInt(*orientation) >= 5 && ncpExivInt(*orientation) <= 8)
                     size.transpose();
             }
         } catch (const std::exception &) {

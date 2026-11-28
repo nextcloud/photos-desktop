@@ -16,6 +16,7 @@ set_target_properties(nextcloud-photos PROPERTIES
 set_target_properties(nextcloud-photos PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 target_link_libraries(nextcloud-photos PRIVATE ncp_ui ncp_uiplugin Qt6::Widgets ncp_settings)
 target_link_libraries(nextcloud-photos PRIVATE ncp_platform) # tray and start at login (D3)
+target_link_libraries(nextcloud-photos PRIVATE ncp_adwaita ncp_adwaitaplugin) # linux-polish: GNOME look's controls
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # Translations (SPEC §11): English source strings; photos_en.ts holds only the English plural forms, the other

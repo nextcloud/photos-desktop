@@ -138,3 +138,6 @@ if(TARGET Qt6::WebSockets)
     target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
 endif()
+
+# linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
+add_subdirectory(adwaita)

@@ -206,6 +206,8 @@ int main(int argc, char *argv[])
             QQuickStyle::setStyle(u"macOS"_s);
         else if (desktop == u"kde" && styleAvailable(u"org/kde/desktop"_s))
             QQuickStyle::setStyle(u"org.kde.desktop"_s);
+        else if (desktop == u"gnome")
+            QQuickStyle::setStyle(u"Nextcloud.Photos.Adwaita"_s); // linux-polish: Fusion with libadwaita's controls
         else
             QQuickStyle::setStyle(u"Fusion"_s);
     }

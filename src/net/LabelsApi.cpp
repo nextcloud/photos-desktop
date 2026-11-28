@@ -109,6 +109,15 @@ std::optional<PersonPhoto> personPhoto(const dav::Resource &resource, const Serv
     if (!item)
         return std::nullopt;
     photo.item = std::move(*item);
+    // testdata: every detection on the file is listed; this child is the one with its id.
+    const auto detections = QJsonDocument::fromJson(resource.string(p::faceDetections).value_or(QString()).toUtf8()).array();
+    for (const auto &detection : detections) {
+        const auto object = detection.toObject();
+        if (jsonId(object[u"id"]) == photo.detectionId) {
+            photo.box = boxFrom(object);
+            break;
+        }
+    }
     return photo;
 }
 
@@ -232,7 +241,7 @@ std::vector<PersonPhoto> LabelsApi::personPhotos(const QString &name, const QStr
 {
     const auto &c = m_dav.connection();
     auto properties = p::mediaIndex();
-    properties << p::realPath << p::fileName << p::resourceType;
+    properties << p::realPath << p::fileName << p::resourceType << p::faceDetections; // testdata: face boxes
     const auto resources = recognizePropfind(u"recognize/"_s + c.userId + u"/faces/"_s + name + u'/', properties, key);
     std::vector<PersonPhoto> result;
     for (const auto &resource : resources) {

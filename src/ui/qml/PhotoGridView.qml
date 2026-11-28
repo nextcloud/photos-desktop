@@ -292,6 +292,11 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.adjustLocation(grid.selectedFileIds())
         }
+        // delight-b: collage, postcard, sticker (SPEC §15.8.3, §16.7.1, §15.8.2)
+        MenuSeparator {}
+        MenuItem { action: window.commands.createCollage }
+        MenuItem { action: window.commands.sendPostcard; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
+        MenuItem { action: window.commands.makeSticker; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
         MenuSeparator {}
         MenuItem { action: window.commands.exportSelection }
         MenuItem {

@@ -304,18 +304,6 @@ ApplicationWindow {
             enabled: !!App.session && window.delightPhotoTargets.length === 1
             onTriggered: window.openDelightPage("StickerBookPage.qml", { cutFileId: window.delightPhotoTargets[0] })
         }
-        readonly property Action goTravel: Action {
-            text: qsTr("Travel"); enabled: !!App.session
-            onTriggered: window.navigate("travel")
-        }
-        readonly property Action goThenNow: Action {
-            text: qsTr("Then and Now"); enabled: !!App.session
-            onTriggered: window.navigate("thenNow")
-        }
-        readonly property Action goStickers: Action {
-            text: qsTr("Stickers"); enabled: !!App.session
-            onTriggered: window.navigate("stickers")
-        }
     }
 
     // delight-b: the photos the collage, postcard and sticker commands act on (the viewer's photo or the selection).
@@ -346,6 +334,12 @@ ApplicationWindow {
             return null
         }
         return mainView.stack.push(component, args || {})
+    }
+    // delight-b: the weekly prompt's reminder while the app runs (SPEC §16.7.3).
+    PromptModel {
+        session: App.session
+        remindersHere: true
+        onOpenRequested: { window.show(); window.raise(); window.requestActivate(); window.navigate("prompts") }
     }
 
     // Editing (D5): the photos edit commands act on (the editor's, the viewer's, or the grid's selection; photos only).

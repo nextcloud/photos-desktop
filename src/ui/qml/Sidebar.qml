@@ -132,6 +132,21 @@ Rectangle {
                     selected: sidebar.highlight === "places"
                     onClicked: sidebar.go("places", {})
                 }
+                // delight-b: travel, then and now, stickers, weekly prompt, family library (SPEC §15.6, §15.8.2, §16.7).
+                Repeater {
+                    model: !App.session ? [] : [{ target: "travel", text: qsTr("Travel"), icon: "globe" },
+                                                { target: "thenNow", text: qsTr("Then and Now"), icon: "thennow" },
+                                                { target: "stickers", text: qsTr("Stickers"), icon: "sticker" },
+                                                { target: "prompts", text: qsTr("Weekly Prompt"), icon: "prompt" },
+                                                { target: "family", text: qsTr("Family Library"), icon: "family" }]
+                    delegate: SidebarRow {
+                        required property var modelData
+                        text: modelData.text
+                        iconId: modelData.icon
+                        selected: sidebar.highlight === modelData.target
+                        onClicked: sidebar.go(modelData.target, {})
+                    }
+                }
 
                 SectionCaption { text: qsTr("Albums"); visible: !!App.session && !!App.session.features.photosDAV }
                 Repeater {

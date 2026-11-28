@@ -50,6 +50,13 @@ Page {
             width: flick.width - 2 * Theme.margin
             spacing: 12
 
+            // delight-a: the photo of the day (SPEC §7.1 row §15.8.4).
+            PhotoOfDayCard {
+                id: photoOfDay
+                Layout.fillWidth: true
+                cardWidth: Math.min(content.width, 340)
+            }
+
             Repeater {
                 model: [
                     { kind: "onthisday", title: qsTr("On This Day"), wide: true },
@@ -100,7 +107,7 @@ Page {
 
     ColumnLayout {
         anchors.centerIn: parent
-        visible: memories.loaded && memories.count === 0
+        visible: memories.loaded && memories.count === 0 && !photoOfDay.visible
         width: Math.min(parent.width - 48, 420)
         spacing: 10
         Icon {

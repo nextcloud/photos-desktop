@@ -68,6 +68,7 @@ Page {
             cardSubtitle: [isShared && owner ? owner : "", qsTr("%n item(s)", "", itemCount), dateText].filter(s => s.length > 0).join(" · ")
             coverFileId: cover
             coverEtagValue: coverEtag
+            livingAlbumId: albumId // delight-a: living covers
             placeholderIcon: isShared ? "shared" : "album"
             offline: !!App.session && App.session.offline.pinned.indexOf("album:" + albumId) >= 0 // share-offline
             onOpened: window.navigate("album", { albumId: albumId, title: title })

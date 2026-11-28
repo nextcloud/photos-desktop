@@ -12,6 +12,9 @@
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
+// delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC §8.8, §16.8)
+#include "ui/AmbientWallpaper.h"
+#include "ui/GuestModeController.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -226,8 +229,13 @@ int main(int argc, char *argv[])
     // while backup is on and "Keep running in the background" is set.
     ncp::core::BackupModel backup(&model);
     ncp::platform::Tray *tray = nullptr;
-    const auto applyBackground = [&app, &backup] { app.setQuitOnLastWindowClosed(!backup.keepRunningInBackground()); };
+    // delight-a: the wallpaper shuffle keeps the app running in the background too (SPEC §8.8).
+    auto *wallpaper = ncp::ui::AmbientWallpaper::instance();
+    const auto applyBackground = [&app, &backup, wallpaper] {
+        app.setQuitOnLastWindowClosed(!backup.keepRunningInBackground() && !wallpaper->enabled());
+    };
     QObject::connect(&backup, &ncp::core::BackupModel::settingsChanged, &app, applyBackground);
+    QObject::connect(wallpaper, &ncp::ui::AmbientWallpaper::settingsChanged, &app, applyBackground);
     applyBackground();
     QObject::connect(&backup, &ncp::core::BackupModel::startAtLoginChanged, &app,
                      [](bool on) { ncp::platform::Autostart::setEnabled(on); });
@@ -316,6 +324,11 @@ int main(int argc, char *argv[])
                 }
                 for (QObject *root : engine.rootObjects()) {
                     if (auto *window = qobject_cast<QQuickWindow *>(root)) {
+                        // delight-a: in Guest Mode only the guest window comes forward (links open nothing).
+                        if (ncp::ui::GuestModeController::instance()->active()) {
+                            QMetaObject::invokeMethod(window, "showGuestWindow");
+                            continue;
+                        }
                         window->show();
                         window->raise();
                         window->requestActivate();
@@ -339,6 +352,10 @@ int main(int argc, char *argv[])
     ncp::platform::Tray trayIcon(&backup, [&engine] {
         for (QObject *root : engine.rootObjects()) {
             if (auto *window = qobject_cast<QQuickWindow *>(root)) {
+                if (ncp::ui::GuestModeController::instance()->active()) { // delight-a
+                    QMetaObject::invokeMethod(window, "showGuestWindow");
+                    continue;
+                }
                 window->show();
                 window->raise();
                 window->requestActivate();
@@ -346,6 +363,14 @@ int main(int argc, char *argv[])
         }
     });
     tray = &trayIcon;
+    // delight-a: "Next Wallpaper" while the shuffle is on; Guest Mode leaves Open and Quit only.
+    const auto applyAmbientTray = [&trayIcon, wallpaper] {
+        trayIcon.setWallpaperShuffle(wallpaper->enabled(), [wallpaper] { wallpaper->nextPicture(); });
+        trayIcon.setRestricted(ncp::ui::GuestModeController::instance()->active());
+    };
+    QObject::connect(wallpaper, &ncp::ui::AmbientWallpaper::settingsChanged, &trayIcon, applyAmbientTray);
+    QObject::connect(ncp::ui::GuestModeController::instance(), &ncp::ui::GuestModeController::activeChanged, &trayIcon, applyAmbientTray);
+    applyAmbientTray();
     // share-offline: links given on the command line or by the system (SPEC §4.8).
     openEvents.deliver = [&engine](const QStringList &items) {
         auto *window = engine.rootObjects().isEmpty() ? nullptr : engine.rootObjects().first();

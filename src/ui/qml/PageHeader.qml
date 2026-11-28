@@ -18,6 +18,8 @@ ToolBar {
     default property alias actions: trailing.data
     /// Items before the title (filter menus).
     property alias leading: leadingRow.data
+    /// delight-a: a wash of the cover's colour behind the header (SPEC §16.8); transparent for none.
+    property color wash: "transparent"
 
     implicitHeight: Theme.headerHeight
     leftPadding: Theme.isWindows ? Theme.margin : 10
@@ -25,6 +27,11 @@ ToolBar {
 
     background: Rectangle {
         color: Theme.isGnome ? Theme.palette.window : Theme.contentBackground
+        Rectangle { // delight-a
+            anchors.fill: parent
+            color: header.wash
+            Behavior on color { ColorAnimation { duration: 300 } }
+        }
         Rectangle {
             visible: !Theme.isWindows
             anchors.bottom: parent.bottom

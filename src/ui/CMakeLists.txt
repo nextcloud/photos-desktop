@@ -79,6 +79,16 @@ list(APPEND NCP_QML_FILES
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml)
+# delight-a: photo of the day, wallpaper, photo frame, add from phone, living covers, guest mode (SPEC §8.8, §8.9, §16.8).
+list(APPEND NCP_QML_FILES
+    qml/AmbientServices.qml
+    qml/AmbientSettingsPage.qml
+    qml/AmbientCover.qml
+    qml/PhotoOfDayCard.qml
+    qml/FrameWindow.qml
+    qml/PhoneUploadDialog.qml
+    qml/GuestWindow.qml
+    qml/GuestStartDialog.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -126,6 +136,14 @@ qt_add_qml_module(ncp_ui
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
+        # delight-a
+        AmbientQueries.h AmbientQueries.cpp
+        AmbientLook.h AmbientLook.cpp
+        AmbientWallpaper.h AmbientWallpaper.cpp
+        PhotoOfDayModel.h PhotoOfDayModel.cpp
+        FrameSession.h FrameSession.cpp
+        PhoneUploadController.h PhoneUploadController.cpp
+        GuestModeController.h GuestModeController.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

@@ -149,7 +149,10 @@ QtObject {
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
         // Discover: app lock and the Archive (SPEC §10).
-        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
+        // delight-a: Add from Phone, Guest Mode (SPEC §8.9, §16.8).
+        "phone": { win: 0xE8EA, gnome: "phone-symbolic", kde: "smartphone" },
+        "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

@@ -13,6 +13,7 @@ Menu {
     MenuItem { action: window.commands.exportSelection }
     MenuItem { action: window.commands.importFromDevice; visible: enabled; height: visible ? implicitHeight : 0 } // D3
     MenuItem { action: window.commands.openPublicLink }
+    MenuItem { action: window.commands.addFromPhone } // delight-a
     MenuSeparator {}
     // Editing (D5)
     MenuItem { action: window.commands.editPhoto }
@@ -25,6 +26,9 @@ Menu {
     MenuItem { action: window.commands.squareTiles }
     MenuItem { action: window.commands.toggleSidebar }
     MenuItem { action: window.commands.fullScreen }
+    // delight-a: photo frame and Guest Mode
+    MenuItem { action: window.commands.photoFrame }
+    MenuItem { action: window.commands.guestMode }
     MenuSeparator {}
     MenuItem { action: window.commands.settings }
     MenuItem { action: window.commands.lockNow; visible: AppLock.enabled; height: visible ? implicitHeight : 0 } // Discover

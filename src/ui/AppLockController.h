@@ -15,6 +15,8 @@
 #include <QQmlEngine>
 #include <QTimer>
 
+#include <functional>
+
 namespace ncp::ui {
 
 class AppLockController : public QObject
@@ -74,6 +76,9 @@ public:
     Q_INVOKABLE void authenticateArchive();
     Q_INVOKABLE void unlockArchiveWithPin(const QString &pin);
     Q_INVOKABLE void relockArchive();
+    // Guest mode (delight-a): the owner's confirmation with the same means and lock-out as the app lock.
+    /// Checks the app PIN (with the lock-out after wrong tries); `done(ok)` runs on the GUI thread.
+    void checkOwnerPin(const QString &pin, std::function<void(bool)> done) { verifyPin(pin, std::move(done)); }
 
 Q_SIGNALS:
     void settingsChanged();

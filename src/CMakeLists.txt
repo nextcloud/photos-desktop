@@ -28,6 +28,10 @@ target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVA
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)
     add_subdirectory(media)
 endif()
+# Backup and device import (D3).
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/backup/CMakeLists.txt)
+    add_subdirectory(backup)
+endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/core/CMakeLists.txt)
     add_subdirectory(core)
 endif()

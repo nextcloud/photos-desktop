@@ -298,6 +298,14 @@ void AccountStore::migrate()
             }
             m_db.exec(QString::fromUtf16(schemaV1));
         }
+        // Backup (SPEC §8.1.3, D3): what the matcher needs of a local file that is not on the server yet, so a later
+        // pass can match and upload it from the ledger without reading the file again.
+        if (version < 2) {
+            m_db.exec(u"ALTER TABLE backupFile ADD COLUMN kind TEXT"_s);
+            m_db.exec(u"ALTER TABLE backupFile ADD COLUMN pixelWidth INTEGER"_s);
+            m_db.exec(u"ALTER TABLE backupFile ADD COLUMN pixelHeight INTEGER"_s);
+            m_db.exec(u"CREATE INDEX IF NOT EXISTS backupFile_serverFileId ON backupFile(serverFileId)"_s);
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }

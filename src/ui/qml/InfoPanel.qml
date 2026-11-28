@@ -34,6 +34,7 @@ Pane {
                 icon.name: Theme.iconName("close")
                 icon.source: Theme.iconSource("close")
                 display: AbstractButton.IconOnly
+                text: qsTr("Close") // d8-quality: the name screen readers say
                 onClicked: panel.closeRequested()
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Close")

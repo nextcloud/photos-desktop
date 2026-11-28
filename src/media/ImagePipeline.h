@@ -8,10 +8,10 @@
 
 #pragma once
 
+#include "MemoryImageCache.h"
 #include "model/Model.h"
 #include "net/Client.h"
 
-#include <QCache>
 #include <QHash>
 #include <QImage>
 #include <QMutex>
@@ -110,7 +110,29 @@ public:
     void renditionsChanged(const QList<FileId> &fileIds);
 
     void setDiskLimit(qint64 bytes);
+    qint64 diskLimit() const { return m_diskLimit; }
     qint64 diskUsage() const;
+
+    // d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2).
+    /// The eviction tier of every photo that matters (CacheImportance::tier); called on the pipeline's thread when the
+    /// disk cache is trimmed.
+    using ImportanceProvider = std::function<QHash<FileId, quint8>()>;
+    void setImportanceProvider(ImportanceProvider provider);
+    ImportanceProvider importanceProvider() const;
+    static ImportanceProvider importanceFromIndex(const QString &databasePath);
+    /// The user's limit for previews on disk (Settings › Storage; 0: automatic), per computer.
+    static qint64 diskLimitSetting();
+    static void setDiskLimitSetting(qint64 bytes);
+    /// The limit in effect: the setting, else a twentieth of the free space of the cache's disk (512 MB – 4 GB).
+    static qint64 effectiveDiskLimit(const QString &cacheDirectory);
+    /// The photo the viewer shows: under memory pressure its decodes stay.
+    void setViewerFocus(FileId fileId);
+    /// Gives back decoded previews (0: warning, 1: critical); returns the bytes freed.
+    qint64 relieveMemory(int level);
+    qint64 memoryBytes() const;
+    /// Trims the disk cache now (on the pipeline's thread).
+    void trimNow() { Q_EMIT trimQueued(); }
+    void setLastTiers(QHash<FileId, quint8> tiers);
     void clearDiskCache();
     QString cacheDirectory() const { return m_directory; }
 
@@ -135,7 +157,9 @@ private:
     QThread m_thread;
     PipelineWorker *m_worker = nullptr;
     mutable QMutex m_mutex;
-    QCache<QString, QImage> m_memory;
+    mutable MemoryImageCache m_memory; // d8-quality: LRU with a byte budget and memory-pressure policy (Apple §18.2.4)
+    FileId m_viewerFocus = 0;
+    QSet<FileId> m_protected; // tiles of photos that matter most (tier ≥ 3 at the last trim)
     QHash<FileId, QList<int>> m_bucketsByFile;
     QSet<QString> m_requested;
     std::atomic<qint64> m_diskLimit;
@@ -143,6 +167,7 @@ private:
     PathResolver m_pathResolver;                     // guarded by m_mutex (testdata)
     LocalCopyResolver m_localCopyResolver;           // guarded by m_mutex (media-finish)
     std::atomic<bool> m_constrained = false;         // media-finish
+    ImportanceProvider m_importance;                 // guarded by m_mutex (d8-quality)
 };
 
 /// Disk paths of the caches (shared with the worker and tests).

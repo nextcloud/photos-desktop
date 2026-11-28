@@ -18,6 +18,9 @@ Row {
     readonly property bool maximized: !!targetWindow && targetWindow.visibility === Window.Maximized
 
     spacing: 6
+    // d8-quality: as libadwaita's window buttons, not in the Tab order; the window manager's keys close (Ctrl+Q, Alt+F4),
+    // minimise and maximise (Super+Up) the window.
+    property string a11yKeyboardAlternative: qsTr("The window manager's keys (Alt+F4, Super+Up)")
 
     Repeater {
         model: controls.buttons

@@ -161,7 +161,7 @@ ApplicationWindow {
                             height: 18
                             width: newLabel.implicitWidth + 10
                             radius: 9
-                            color: Theme.accent
+                            color: Theme.accentFill // d8-quality: contrast
                             Label { id: newLabel; anchors.centerIn: parent; color: "white"; font: Theme.smallFont; text: qsTr("New") }
                         }
                         // photographer: the culling mark given here.

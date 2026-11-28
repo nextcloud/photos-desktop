@@ -170,8 +170,10 @@ ApplicationWindow {
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("Previews and recently viewed originals are kept on this computer so the library opens fast and works offline. They are removed automatically, least recently used first.")
+                        text: qsTr("Previews and recently viewed originals are kept on this computer so the library opens fast and works offline. They are removed automatically when the space is used up.")
                     }
+                    // d8-quality: the preview cache's limit and use (SPEC §4.6, Apple §18.2.3).
+                    CacheSettingsSection {}
                     Button {
                         text: qsTr("Clear Cache")
                         onClicked: clearDialog.open()

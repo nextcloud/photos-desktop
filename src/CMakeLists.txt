@@ -72,6 +72,8 @@ target_sources(ncp_domain PRIVATE
 target_sources(ncp_domain PRIVATE
     domain/CollagePrint.h domain/CollagePrint.cpp
     domain/SmartAlbumList.h domain/SmartAlbumList.cpp)
+# d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2), the editable sidebar (Apple §19.1).
+target_sources(ncp_domain PRIVATE domain/CacheImportance.h domain/CacheImportance.cpp domain/SidebarLayout.h domain/SidebarLayout.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -118,8 +120,10 @@ target_sources(ncp_store PRIVATE store/CullStore.h store/CullStore.cpp)
 target_sources(ncp_store PRIVATE store/OrganizeStore.h store/OrganizeStore.cpp)
 # delight-b: the family library's decisions and queries (SPEC §16.7.2).
 target_sources(ncp_store PRIVATE store/FamilyStore.h store/FamilyStore.cpp)
-# create-finish: smart albums shared through the user's files, camera make/model for rules (schema migration 10).
+# create-finish: smart albums shared through the user's files, camera make/model for rules (schema migration 9).
 target_sources(ncp_store PRIVATE store/SmartAlbumStore.h store/SmartAlbumStore.cpp)
+# d8-quality: the importance-aware cache (Apple §18.2).
+target_sources(ncp_store PRIVATE store/CacheImportanceStore.h store/CacheImportanceStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

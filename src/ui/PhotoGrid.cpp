@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "PhotoGrid.h"
+#include "PhotoGridAccessible.h" // d8-quality
 
 #include "core/CullService.h" // photographer
 
@@ -41,14 +42,18 @@ public:
             texture->setFiltering(QSGTexture::Linear);
             texture->setMipmapFiltering(QSGTexture::None);
             it = textures.insert(key, texture);
+            const QSize size = texture->textureSize();
+            bytes += qint64(size.width()) * size.height() * 4;
         }
         used[key] = frame;
         return *it;
     }
 
-    void trim(int keep)
+    /// d8-quality: drops the least recently drawn textures beyond `keep` textures or `budget` bytes (SPEC §12: GPU
+    /// textures < 512 MB). Was 900 textures whatever their size: at the 1024 px bucket that is up to 2.7 GB.
+    void trim(int keep, qint64 budget)
     {
-        if (textures.size() <= keep)
+        if (textures.size() <= keep && bytes <= budget)
             return;
         std::vector<std::pair<quint64, QString>> order;
         order.reserve(size_t(textures.size()));
@@ -56,15 +61,20 @@ public:
             order.emplace_back(it.value(), it.key());
         std::sort(order.begin(), order.end());
         for (const auto &[stamp, key] : order) {
-            if (textures.size() <= keep || stamp == frame)
+            if ((textures.size() <= keep && bytes <= budget) || stamp == frame)
                 break;
-            delete textures.take(key);
+            if (QSGTexture *texture = textures.take(key)) {
+                const QSize size = texture->textureSize();
+                bytes -= qint64(size.width()) * size.height() * 4;
+                delete texture;
+            }
             used.remove(key);
         }
     }
 
     QHash<QString, QSGTexture *> textures;
     QHash<QString, quint64> used;
+    qint64 bytes = 0;
     quint64 frame = 0;
 };
 } // namespace
@@ -82,6 +92,9 @@ PhotoGrid::PhotoGrid(QQuickItem *parent)
     m_headerFont.setPointSizeF(m_headerFont.pointSizeF() * 1.15);
     m_headerFont.setWeight(QFont::DemiBold);
     connect(&m_blurHashes, &BlurHashCache::ready, this, &QQuickItem::polish);
+    // d8-quality: tiles for screen readers (SPEC §6.5, §11).
+    PhotoGridAccessible::install();
+    connect(this, &PhotoGrid::currentIndexChanged, this, [this] { PhotoGridAccessible::notifyCurrentChanged(this); });
 }
 
 PhotoGrid::~PhotoGrid() = default;
@@ -422,12 +435,14 @@ QImage PhotoGrid::badgeImage(const QString &name)
         p.setBrush(Qt::NoBrush);
         p.drawPath(tick);
     } else if (name == u"live") {
+        // d8-quality: on a dark disc, so the white rings stay visible on bright photos (snow, sky, white walls).
         canvas(18, 18);
         QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 115));
+        p.drawEllipse(QRectF(0.5, 0.5, 17, 17));
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(0, 0, 0, 70), 1.6));
-        p.drawEllipse(QRectF(2.5, 3.2, 13, 13));
         p.setPen(QPen(Qt::white, 1.4, Qt::DotLine));
         p.drawEllipse(QRectF(2.5, 2.5, 13, 13));
         p.setPen(QPen(Qt::white, 1.4));
@@ -818,7 +833,7 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             root->appendChildNode(line);
         }
     }
-    root->trim(900);
+    root->trim(900, qint64(160) * 1024 * 1024); // d8-quality: a byte budget for the textures of one grid
     return root;
 }
 
@@ -850,6 +865,20 @@ qreal PhotoGrid::yForIndex(int index) const
 int PhotoGrid::indexAt(qreal x, qreal y) const
 {
     return m_layout.itemAt(x, y + viewportTop());
+}
+
+std::pair<int, int> PhotoGrid::tileCounts() const
+{
+    const int exact = int(std::count_if(m_tiles.begin(), m_tiles.end(), [](const Tile &tile) { return tile.exact; }));
+    return {int(m_tiles.size()), exact};
+}
+
+std::pair<int, int> PhotoGrid::visibleRange() const
+{
+    if (!m_items || m_items->empty())
+        return {0, 0};
+    const auto range = m_layout.itemsIn(viewportTop(), viewportTop() + height());
+    return {range.lower, range.upper};
 }
 
 QRectF PhotoGrid::itemRect(int index) const

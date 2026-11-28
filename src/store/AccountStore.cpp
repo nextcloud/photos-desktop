@@ -8,6 +8,7 @@
 #include "OrganizeStore.h" // organize
 #include "FamilyStore.h" // delight-b
 #include "SmartAlbumStore.h" // create-finish
+#include "CacheImportanceStore.h" // d8-quality
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -346,6 +347,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // create-finish: the camera's make and model for smart album rules.
         if (version < 9)
             SmartAlbums::migrate9(m_db);
+        // d8-quality: the importance-aware cache (Apple §18.2): view counts, roles, albums opened.
+        if (version < 10)
+            CacheImportanceStore::createTables(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }
@@ -1042,8 +1046,7 @@ AccountStore::Summary AccountStore::summary()
 
 void AccountStore::noteViewed(FileId fileId)
 {
-    m_db.run(u"INSERT OR REPLACE INTO recentlyViewed(fileId, viewedAt) VALUES (?, ?)"_s,
-             {fileId, double(QDateTime::currentSecsSinceEpoch())});
+    CacheImportanceStore(m_db).noteViewed(fileId); // d8-quality: with a count (Apple §18.2.1)
 }
 
 } // namespace ncp::store

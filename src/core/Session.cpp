@@ -11,6 +11,8 @@
 #include "store/OfflineStore.h"
 #include "store/Outbox.h"
 #include "store/Sqlite.h"
+#include "store/CacheImportanceStore.h" // d8-quality
+#include <QTimer>
 
 #include <QDateTime>
 #include <QDesktopServices>
@@ -72,6 +74,7 @@ Session::Session(Account account, QString appPassword, QString dataDirectory, QS
     m_pipeline = new media::ImagePipeline(m_cacheDirectory, m_connection, this);
     // testdata: local thumbnails (HEIC, RAW) of files the grids name by id only find their path in the index.
     m_pipeline->setPathResolver(media::ImagePipeline::pathsFromIndex(m_databasePath));
+    m_pipeline->setImportanceProvider(media::ImagePipeline::importanceFromIndex(m_databasePath)); // d8-quality (Apple §18.2)
     connect(m_pipeline, &media::ImagePipeline::originalReady, this,
             [this](FileId id, const QString &path) { Q_EMIT originalReady(id, path); });
     connect(m_pipeline, &media::ImagePipeline::originalFailed, this,
@@ -498,11 +501,28 @@ void Session::archiveItems(const QVariantList &fileIds, bool archive)
 
 void Session::noteViewed(qint64 fileId)
 {
+    // d8-quality: a photo counts as viewed once it was shown for a second (Apple §18.2.1); flicking past records
+    // nothing. Under memory pressure its decodes stay.
+    m_pipeline->setViewerFocus(fileId);
+    m_viewing = fileId;
+    QTimer::singleShot(1000, this, [this, fileId] {
+        if (m_viewing != fileId)
+            return;
+        try {
+            m_store->noteViewed(fileId);
+        } catch (const store::SqlError &) {
+        }
+    });
+    m_edits->noteViewed(fileId); // Editing (D5): pick up recipes made elsewhere
+}
+
+// d8-quality: an album opened counts for its photos' importance for 30 days (Apple §18.2.2).
+void Session::noteAlbumOpened(const QString &albumId)
+{
     try {
-        m_store->noteViewed(fileId);
+        store::CacheImportanceStore(m_store->db()).noteAlbumOpened(albumId);
     } catch (const store::SqlError &) {
     }
-    m_edits->noteViewed(fileId); // Editing (D5): pick up recipes made elsewhere
 }
 
 QString Session::webUrl(qint64 fileId) const

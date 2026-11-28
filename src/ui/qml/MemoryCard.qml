@@ -21,6 +21,7 @@ ItemDelegate {
     hoverEnabled: true
     padding: 0
     onClicked: opened()
+    focusPolicy: Qt.StrongFocus // d8-quality: a Tab stop
     Keys.onReturnPressed: opened()
     Keys.onEnterPressed: opened()
     Accessible.name: cardSubtitle.length > 0 ? cardTitle + ", " + cardSubtitle : cardTitle
@@ -65,9 +66,9 @@ ItemDelegate {
                 asynchronous: true
                 sourceSize: Qt.size(Math.max(256, card.width * 2), Math.max(256, card.height * 2))
                 opacity: status === Image.Ready ? 1 : 0
-                scale: card.hovered ? 1.03 : 1
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-                Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                scale: card.hovered && Motion.moves ? 1.03 : 1 // d8-quality: Reduce Motion, platform curves
+                Behavior on opacity { NumberAnimation { duration: Motion.fade } }
+                Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
             }
             Rectangle {
                 anchors.left: parent.left
@@ -75,8 +76,10 @@ ItemDelegate {
                 anchors.bottom: parent.bottom
                 height: parent.height * 0.6
                 gradient: Gradient {
+                    // d8-quality: darker where the text is (white text keeps 4.5:1 even over a white photo).
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.62) }
+                    GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.5) }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
                 }
             }
             Column {
@@ -97,7 +100,7 @@ ItemDelegate {
                     width: parent.width
                     visible: text.length > 0
                     text: card.cardSubtitle
-                    color: Qt.rgba(1, 1, 1, 0.85)
+                    color: Qt.rgba(1, 1, 1, 0.92) // d8-quality: contrast over photos
                     font: Theme.smallFont
                     elide: Text.ElideRight
                 }

@@ -34,6 +34,17 @@ Item {
         window.openViewer(grid.model, index)
     }
 
+    // d8-quality: the room for a classic scroll bar (Windows, KDE) is decided after the layout, not in the grid's width
+    // binding: the width changes the layout, the layout the scroll bar, the scroll bar the width (the binding loop seen
+    // on the Folders and Person pages). Stable: with the room the grid only gets taller.
+    property bool scrollRoom: false
+    function updateScrollRoom() { scrollRoom = !Theme.isMac && !Theme.isGnome && grid.contentHeight > flick.height + 1 }
+    Connections {
+        target: grid
+        function onLayoutChanged() { Qt.callLater(view.updateScrollRoom) }
+    }
+    onHeightChanged: Qt.callLater(updateScrollRoom)
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -53,8 +64,11 @@ Item {
 
         PhotoGrid {
             id: grid
+            // d8-quality: exposed as a list whose tiles are its items (PhotoGridAccessible).
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Photos")
             y: flick.contentY
-            width: flick.width - (scrollBar.visible && !Theme.isMac && !Theme.isGnome ? scrollBar.width : 0)
+            width: flick.width - (view.scrollRoom ? scrollBar.width : 0)
             height: flick.height
             contentY: flick.contentY
             topMargin: 4
@@ -65,7 +79,7 @@ Item {
             textColor: Theme.text
             secondaryTextColor: Theme.secondaryText
             placeholderColor: Theme.placeholder
-            accentColor: Theme.accent
+            accentColor: Theme.accentFill // d8-quality: the white tick keeps 5:1 on it
             headerFont: Theme.sectionFont
             focus: true
             onZoomLevelChanged: appSettings.zoomLevel = zoomLevel

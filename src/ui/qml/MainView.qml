@@ -13,6 +13,7 @@ Item {
 
     property string destination: "library"
     property var params: ({})
+    readonly property alias sidebar: sidebar // d8-quality: the editable sidebar (Edit Sidebar…, automation)
 
     function navigate(target, args) {
         args = args || {}
@@ -40,8 +41,11 @@ Item {
         } else {
             destination = target
             params = args
-            pages.clear()
-            pages.push(owned(pageFor(target, args)))
+            // d8-quality: a page of another sidebar row replaces the whole stack with the replace transition (Motion).
+            if (pages.depth > 0)
+                pages.replace(null, owned(pageFor(target, args)))
+            else
+                pages.push(owned(pageFor(target, args)))
         }
         if (target === "memory" || target === "yearReview")
             sidebar.highlight = "memories"
@@ -197,19 +201,30 @@ Item {
             SplitView.fillWidth: true
             clip: true
             background: Rectangle { color: Theme.contentBackground }
+            // d8-quality: platform motion (Motion.qml); with Reduce Motion only cross-fades. Drilling in slides from the
+            // trailing side; another sidebar row's page fades in (Windows: rises a little, as NavigationView's entrance).
             pushEnter: Transition {
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "x"; from: 24; to: 0; duration: 200; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing }
+                NumberAnimation { property: "x"; from: Motion.pushDistance; to: 0; duration: Motion.normal; easing.type: Motion.enterEasing }
             }
-            pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
-            popEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160 } }
+            pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 } }
+            popEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing } }
             popExit: Transition {
-                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 }
-                NumberAnimation { property: "x"; from: 0; to: 24; duration: 160 }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 }
+                NumberAnimation { property: "x"; from: 0; to: Motion.pushDistance; duration: Motion.normal; easing.type: Motion.exitEasing }
             }
-            replaceEnter: pushEnter
-            replaceExit: pushExit
-            onCurrentItemChanged: window.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
+            replaceEnter: Transition {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing }
+                NumberAnimation { property: "y"; from: Theme.isWindows ? Motion.pushDistance / 2 : 0; to: 0; duration: Motion.normal; easing.type: Motion.enterEasing }
+            }
+            replaceExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 } }
+            onCurrentItemChanged: {
+                window.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
+                // d8-quality: the page is a named page for screen readers (Orca said "page tab" without a name).
+                const page = currentItem
+                if (page && page.Accessible && !page.Accessible.name)
+                    page.Accessible.name = page.title || (sidebar.rowSpecs[root.destination] || {}).text || ""
+            }
         }
     }
 

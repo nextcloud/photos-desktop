@@ -165,11 +165,47 @@ std::vector<Memory> trips(std::vector<MemoryItem> items, const CalendarContext &
     return result;
 }
 
+namespace {
+/// d8-quality: the year and month of many timestamps with one calendar conversion per month met instead of one per
+/// item (the year recap over 100 000 photos took 415 ms, nearly all of it in time-zone conversions).
+class MonthOf
+{
+public:
+    explicit MonthOf(const CalendarContext &calendar)
+        : m_calendar(calendar)
+    {
+    }
+    std::pair<int, int> operator()(double seconds)
+    {
+        if (seconds >= m_start && seconds < m_end)
+            return m_value;
+        const QDateTime date = m_calendar.fromSeconds(seconds);
+        m_value = {m_calendar.year(date), m_calendar.month(date)};
+        const auto start = m_calendar.date(m_value.first, m_value.second, 1);
+        const auto next = m_value.second == 12 ? m_calendar.date(m_value.first + 1, 1, 1) : m_calendar.date(m_value.first, m_value.second + 1, 1);
+        if (start && next && double(start->toSecsSinceEpoch()) <= seconds && seconds < double(next->toSecsSinceEpoch())) {
+            m_start = double(start->toSecsSinceEpoch());
+            m_end = double(next->toSecsSinceEpoch());
+        } else {
+            m_start = m_end = 0;
+        }
+        return m_value;
+    }
+
+private:
+    const CalendarContext &m_calendar;
+    double m_start = 0;
+    double m_end = 0;
+    std::pair<int, int> m_value;
+};
+} // namespace
+
 std::optional<Memory> yearRecap(const std::vector<MemoryItem> &items, std::optional<int> wanted, const CalendarContext &calendar)
 {
+    MonthOf monthOf(calendar);
     QMap<int, std::vector<MemoryItem>> byYear;
     for (const auto &item : items)
-        byYear[calendar.year(toDate(item.timestamp, calendar))].push_back(item);
+        byYear[monthOf(item.timestamp).first].push_back(item);
     QList<int> years;
     if (wanted) {
         years.append(*wanted);
@@ -179,14 +215,14 @@ std::optional<Memory> yearRecap(const std::vector<MemoryItem> &items, std::optio
     }
     std::optional<int> year;
     for (int candidate : years) {
-        if (int(byYear.value(candidate).size()) >= recapMinimum) {
+        if (const auto found = byYear.constFind(candidate); found != byYear.cend() && int(found->size()) >= recapMinimum) {
             year = candidate;
             break;
         }
     }
     if (!year)
         return std::nullopt;
-    auto photos = byYear.value(*year);
+    auto photos = std::move(byYear[*year]);
     std::stable_sort(photos.begin(), photos.end(), [](const MemoryItem &a, const MemoryItem &b) { return a.timestamp < b.timestamp; });
     std::vector<MemoryItem> chosen;
     QSet<qint64> chosenIds;
@@ -199,7 +235,7 @@ std::optional<Memory> yearRecap(const std::vector<MemoryItem> &items, std::optio
     QMap<int, std::vector<MemoryItem>> byMonth;
     for (const auto &item : photos) {
         if (!chosenIds.contains(item.fileId))
-            byMonth[calendar.month(toDate(item.timestamp, calendar))].push_back(item);
+            byMonth[monthOf(item.timestamp).second].push_back(item);
     }
     if (!byMonth.isEmpty()) {
         const int quota = std::max(1, (recapHighlights - int(chosen.size())) / int(byMonth.size()));

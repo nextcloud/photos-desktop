@@ -13,6 +13,7 @@
 #include "store/AccountStore.h"
 #include "ui/Models.h"
 #include "ui/VideoController.h"
+#include "platform/AmbientDesktop.h" // d8-quality
 
 #include <QAccessible>
 #include <QCryptographicHash>
@@ -22,7 +23,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
-#include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
@@ -30,10 +30,10 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #ifdef Q_OS_MACOS
-#include <CoreFoundation/CoreFoundation.h>
+#include <CoreFoundation/CoreFoundation.h> // media-finish: VoiceOver's setting
 #endif
 #ifdef Q_OS_WIN
-#include <windows.h>
+#include <windows.h> // media-finish: SPI_GETSCREENREADER
 #endif
 
 #include <algorithm>
@@ -186,33 +186,8 @@ void FilmController::setSession(core::Session *session)
 
 bool FilmController::systemReducesMotion()
 {
-    if (qEnvironmentVariableIsSet("NCP_REDUCE_MOTION"))
-        return qEnvironmentVariableIntValue("NCP_REDUCE_MOTION") != 0;
-#ifdef Q_OS_MACOS
-    Boolean valid = false;
-    const Boolean value = CFPreferencesGetAppBooleanValue(CFSTR("reduceMotion"), CFSTR("com.apple.universalaccess"), &valid);
-    return valid && value;
-#elif defined(Q_OS_WIN)
-    BOOL animations = TRUE;
-    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0))
-        return !animations;
-    return false;
-#elif defined(Q_OS_LINUX)
-    // KDE: animation speed set to "instant".
-    const QSettings kde(QDir::homePath() + u"/.config/kdeglobals"_s, QSettings::IniFormat);
-    if (kde.value(u"KDE/AnimationDurationFactor"_s, 1.0).toDouble() == 0)
-        return true;
-    // GNOME: Settings › Accessibility › Reduce Animation.
-    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(u"GNOME"_s, Qt::CaseInsensitive)) {
-        QProcess gsettings;
-        gsettings.start(u"gsettings"_s, {u"get"_s, u"org.gnome.desktop.interface"_s, u"enable-animations"_s});
-        if (gsettings.waitForFinished(400))
-            return gsettings.readAllStandardOutput().trimmed() == "false";
-    }
-    return false;
-#else
-    return false;
-#endif
+    // d8-quality: one source of truth for Reduce Motion (also Motion.qml, living covers, Then and Now).
+    return platform::AmbientDesktop::reduceMotion();
 }
 
 QString FilmController::serifFamily() const

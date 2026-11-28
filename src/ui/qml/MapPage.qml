@@ -193,6 +193,8 @@ Page {
 
             Map {
                 id: map
+                // d8-quality: the markers' photos are also in the Places grid (Map | Grid), which the keyboard reaches.
+                property string a11yKeyboardAlternative: qsTr("Places in Grid mode")
                 anchors.fill: parent
                 plugin: tilePlugin
                 copyrightsVisible: false
@@ -289,7 +291,7 @@ Page {
                                 height: 22
                                 width: Math.max(22, countLabel.implicitWidth + 12)
                                 radius: 11
-                                color: Theme.accent
+                                color: Theme.accentFill // d8-quality: contrast of the count
                                 border.color: "white"
                                 border.width: 1.5
                                 Label {

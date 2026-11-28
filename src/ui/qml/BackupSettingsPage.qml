@@ -49,7 +49,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         text: qsTr("Already on your server: %1 · Will upload: %2").arg(Backup.alreadyOnServer).arg(Backup.willUpload)
         font: Theme.sectionFont
-        color: Theme.accent
+        color: Theme.accentText // d8-quality: contrast of accent text
     }
 
     // Account

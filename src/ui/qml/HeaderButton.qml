@@ -17,6 +17,9 @@ ToolButton {
     icon.height: 18
     display: primary && (Theme.isWindows || Theme.isKde) ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
     focusPolicy: Qt.TabFocus
+    // d8-quality: KDE's theme icons (icon.name) are not drawn dimmed when the button is disabled (Undo/Redo in the
+    // editor looked active); dim the button as Breeze does (its disabled opacity).
+    opacity: Theme.isKde && !enabled ? 0.45 : 1
     ToolTip.visible: hovered && display === AbstractButton.IconOnly && text.length > 0
     ToolTip.delay: 600
     ToolTip.text: text

@@ -161,8 +161,10 @@ Page {
 
     Component.onCompleted: {
         if (App.session) {
-            if (albumId.length > 0)
+            if (albumId.length > 0) {
                 App.session.refreshAlbum(albumId, false)
+                App.session.noteAlbumOpened(albumId) // d8-quality: its photos stay in the cache longer (Apple §18.2.2)
+            }
             if (placeName.length > 0)
                 App.session.refreshPlace(placeName)
         }

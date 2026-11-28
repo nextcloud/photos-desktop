@@ -12,7 +12,10 @@ add_library(ncp_media STATIC
     FilmFrameRenderer.h FilmFrameRenderer.cpp
     # create-finish: collages as print-size PDFs, the then-and-now time-lapse as video frames (SPEC §15.8.3, §15.6)
     CollagePdf.h CollagePdf.cpp
-    ThenNowVideo.h ThenNowVideo.cpp)
+    ThenNowVideo.h ThenNowVideo.cpp
+    # d8-quality: decoded previews in memory and memory pressure (Apple §18.2.4)
+    MemoryImageCache.h MemoryImageCache.cpp
+    CacheMemoryPressure.h CacheMemoryPressure.cpp)
 target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # media-finish: poster frames of videos without a server preview (AVFoundation on the Mac, Qt Multimedia elsewhere).
 target_sources(ncp_media PRIVATE VideoPoster.h VideoPoster.cpp)

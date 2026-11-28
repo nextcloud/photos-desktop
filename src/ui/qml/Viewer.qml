@@ -12,6 +12,9 @@ import Nextcloud.Photos.Core
 /// original), zoom and pan, videos and Live Photos, controls that step aside while you look, an info panel.
 FocusScope {
     id: viewer
+    // d8-quality: the viewer's controls have keys (arrows, Space, Escape, F, I, E, Delete); the audit takes this as their
+    // keyboard way (they also take Tab focus where the platform gives it to buttons).
+    property string a11yKeyboardAlternative: qsTr("Arrow keys, Space, Escape, F, I, E, Delete")
 
     property var model
     property int startIndex: 0

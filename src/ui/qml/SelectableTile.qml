@@ -20,6 +20,19 @@ Item {
     signal clicked(int modifiers)
     signal doubleClicked()
 
+    // d8-quality: a selectable list item for screen readers and the keyboard: Tab reaches it, Space selects (Ctrl+Space
+    // adds to the selection), Return opens; a focus ring shows where the keyboard is.
+    activeFocusOnTab: true
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: subtitle.length > 0 ? title + ", " + subtitle : title
+    Accessible.checkable: true
+    Accessible.checked: selected
+    Accessible.onPressAction: tile.clicked(Qt.ControlModifier)
+    Accessible.onToggleAction: tile.clicked(Qt.ControlModifier)
+    Keys.onSpacePressed: event => tile.clicked(event.modifiers & Qt.ControlModifier ? Qt.ControlModifier : 0)
+    Keys.onReturnPressed: tile.doubleClicked()
+    Keys.onEnterPressed: tile.doubleClicked()
+
     Rectangle {
         id: frame
         anchors.left: parent.left
@@ -58,6 +71,14 @@ Item {
         }
         Rectangle {
             anchors.fill: parent
+            visible: tile.activeFocus && !tile.selected // d8-quality: keyboard focus
+            color: "transparent"
+            radius: Theme.radius
+            border.width: 2
+            border.color: Theme.accent
+        }
+        Rectangle {
+            anchors.fill: parent
             visible: tile.selected
             color: "transparent"
             radius: Theme.radius
@@ -72,7 +93,7 @@ Item {
             width: 22
             height: 22
             radius: 11
-            color: Theme.accent
+            color: Theme.accentFill // d8-quality: contrast of the tick
             Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: "white" }
         }
     }
@@ -98,7 +119,7 @@ Item {
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: mouse => tile.clicked(mouse.modifiers)
+        onClicked: mouse => { tile.forceActiveFocus(Qt.MouseFocusReason); tile.clicked(mouse.modifiers) }
         onDoubleClicked: tile.doubleClicked()
     }
 }

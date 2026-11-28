@@ -10,8 +10,8 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 48/48 suites | ✅ against the local test server (all pages below seen via the automation hook) |
-| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 43/43 suites, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 52/52 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 47/47 suites before the last merges, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 43/43 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
 ## D0 — Foundation
@@ -23,7 +23,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
 | Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v9), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v10), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
@@ -141,14 +141,18 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 |---|---|---|
 | Package builds: MSI, MSIX (unsigned), AppImage (zsync), Flatpak | 🟡 | Built and started in CI by the release workflow; signing, Store and Flathub submission ⬜ |
 | Updater (MSI and AppImage; signed feed or GitHub releases) | 🟡 | Seen on the Mac with a local feed; Windows install path unverified; no feed/key/release yet |
-| Motion polish, importance-aware cache in full, editable sidebar, accessibility audit, performance on the reference PCs | ⬜ | |
+| Motion (Apple §17; one Reduce Motion source) | 🟡 | Built (viewer zoom from the tile, page transitions, hovers per platform); checked by state, never watched on screen; Windows not seen |
+| Importance-aware cache (Apple §18) | ✅ | Importance tiers and size pools, trim off the main thread (200k files 7.9 s), memory-pressure relief, Settings › Storage limit; unit tests |
+| Editable sidebar (Apple §19) | ✅ | Pin, hide, reorder (Move Up/Down; no drag), per account; Mac and GNOME |
+| Accessibility audit | 🟡 | Built-in audit (`a11y-audit`): 0 unnamed/role/keyboard findings on the Mac and in the Linux looks; Orca's AT-SPI tree checked on Linux; Narrator/NVDA not run — `docs/ACCESSIBILITY.md` |
+| Performance (§12 budgets) | 🟡 | 100k items: cold start 0.8 s, scrolling without dropped frames (Mac, devel); memory 1.1–1.4 GB over the 600 MB budget; reference PCs not measured — `docs/PERFORMANCE.md` |
 
 ## Known small issues
 
-- Binding-loop warnings: PhotoGrid width on Folders/Person pages (seen on the Mac, not reproduced on Linux).
 - Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
   the shared editor tab widths; not seen.)
 - Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type.
+- Fixed in round 4: PhotoGrid width binding loop, Travel dialog loop, KDE Undo/Redo dimming, batch-preset button order, GNOME Then and Now icon, Live badge on bright photos, RAW panel wording.
 - Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left
   alive after navigation (dialogs stayed on screen).
 
@@ -157,4 +161,4 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions, 9 camera make/model.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions, 9 camera make/model, 10 cache importance.

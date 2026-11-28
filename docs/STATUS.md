@@ -4,63 +4,127 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (D0/D1 foundation).
+Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 
 ## Platforms
 
-| Platform | Build | Run | Notes |
+| Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ local (Homebrew Qt 6.12) | ✅ logged in to the local test server (504-item library, 458 visible), screenshots via the automation hook | Development only (§2) |
-| Linux | 🟡 CI workflow (Ubuntu 24.04, Qt 6.10.1) | ⬜ | Next: build and screenshots on the devel server (Ubuntu 26.04, Qt 6.10.2), KDE and GNOME looks |
-| Windows 11 | 🟡 CI workflow (MSVC 2022, Qt 6.10.1) | ⬜ | Verified by CI only (owner's decision); needs the GitHub repo |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 21/21 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 21/21 suites | ✅ under Xvfb: GNOME and KDE looks of the D0/D1 screens; the round-1 pages not yet looked at on Linux |
+| Windows 11 | 🟡 CI (MSVC 2022, Qt 6.10.1): the D0/D1 code built; the merged round 1 not yet through CI | 🟡 | ⬜ never run (CI only, owner's choice); a runnable zip is uploaded by CI once green |
 
 ## D0 — Foundation
 
 | Item | Status | Notes |
 |---|---|---|
-| Repo, CMake, licences (GPL-2.0-or-later), REUSE.toml | ✅ | REUSE lint runs in CI |
-| CI (Linux, Windows, macOS builds + unit tests, REUSE) | 🟡 | `.github/workflows/build.yml`; first run with the GitHub repo. Warnings are not errors yet. |
-| Model (`src/model`) | ✅ | Unit tests |
-| Networking: HTTP client with own certificate trust, DAV bodies/parser, OCS, Photos API, initial-state scraper | ✅ | Unit tests (golden bodies, multistatus fixture) and against the local server |
-| Login Flow v2 in the browser, pasted `nc://login` links, one-time links, desktop-client accounts, untrusted certificates | 🟡 | Debug login verified against the local server; browser flow and certificate dialog not run yet |
-| Accounts: add, switch, remove (revocation), remote wipe check | 🟡 | Built; remove/wipe not exercised |
-| Secrets in the OS keychain (QtKeychain) | 🟡 | Debug macOS builds use the development file store (as the Apple app) |
-| Feature detection (capabilities, config API / initial state, probes) | ✅ | Ran against the local extended server |
-| Store: SQLite wrapper, schema, change notifications (observed queries) | ✅ | Unit tests incl. 100 000-item timeline query (42 ms on an M-series Mac, Debug) |
-| Logging, redacted log file, diagnostics export | ⬜ | Qt logging categories only |
-| Policies (registry / policy.json) | ⬜ | |
-| Single instance, command line, automation hook | ✅ | Used for all screenshots |
-| Platform looks: FluentWinUI3 / Breeze / Adwaita palette / macOS style, menu bar on KDE+Mac, primary menu on GNOME, More menu on Windows, platform icons (Segoe Fluent glyphs, icon themes, bundled set) | 🟡 | macOS look seen; the others need the Linux/Windows runs. GNOME uses Fusion with an Adwaita palette (own Adwaita style ⬜), no client-side header bar yet |
-| Translations (Qt .ts, English plurals, Transifex) | 🟡 | `i18n/photos_en.ts` (plurals); Transifex resource ⬜ (§17) |
+| Repo, CMake, licences, REUSE, CI (Linux/Windows/macOS + REUSE) | ✅ | Warnings not yet errors in CI |
+| Networking, DAV/OCS, Photos API, initial-state scraper, feature detection | ✅ | Unit tests + local servers |
+| Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
+| Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
+| Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
+| Store, migrations (v5), change notifications | ✅ | Unit tests incl. 100k items |
+| Diagnostics: redacted rotating log, export | ✅ | Mac |
+| Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
+| Platform looks, menus, icons | 🟡 | macOS look seen; GNOME/KDE seen for D0/D1 screens on Linux; own Adwaita style and GNOME header bar (CSD) ⬜ |
+| Translations (English plurals; Transifex resource ⬜) | 🟡 | `tools/fill-english-plurals.py` after `update_translations` |
 
 ## D1 — Browse and view
 
 | Item | Status | Notes |
 |---|---|---|
-| Initial sync (keyset paging, boundary second), incremental sync (root ETags, delta SEARCH, late metadata), favourites check | ✅ | 458 items synced from the local server |
-| Reconciliation (resumable walk, mass-delete guard with suspects) | 🟡 | Built; not exercised against deletes yet. Targeted (folder-tree) walk ⬜ |
-| Outbox (optimistic writes, per-file order, back-off, 412/404 by file id, 423) | 🟡 | Unit test for the optimistic part; runs sequentially (spec: up to 5 in parallel ⬜) |
-| Photo grid (scene graph, sections, zoom levels, rubber band, keyboard, platform click behaviour, badges) | ✅ | Seen on macOS with the test library |
-| Sticky month, year scrubber, empty states | 🟡 | |
-| Previews: memory + disk cache, buckets, local thumbnails from originals (libheif, LibRaw), trimming | ✅ | Seen; WebP storage of previews ⬜ (server bytes are stored as they come) |
-| BlurHash placeholders in the grid | ⬜ | Decoder built; the grid shows a neutral placeholder |
-| Viewer: progressive loading, zoom/pan, wheel/keys, info panel | ✅ | Seen on macOS |
-| Video playback | 🟡 | Plays from the downloaded original; byte-range streaming ⬜ |
-| Live Photos | 🟡 | Plays the motion part on demand; not verified with a Live Photo |
-| Favourite, delete, archive, export, open in browser, copy link | 🟡 | Built; export/delete not exercised |
-| Albums (list, content, create, rename, delete, add/remove, cover), places | 🟡 | Albums list/content seen; writes not exercised |
-| Desktop-client synced copies (§5.6) | ⬜ | |
-| Settings window (account, library, storage, server features) | 🟡 | |
+| Sync (initial, incremental, favourites, reconciliation with mass-delete guard) | ✅ / 🟡 | Reconciliation against deletes not exercised; targeted walk ⬜ |
+| Outbox: optimistic, up to 5 in parallel, ordered per file and per album, back-off, 423 | ✅ | Unit tests; 8 favourites with 5 in flight |
+| Photo grid, sections, zoom, rubber band, keyboard, badges, BlurHash placeholders | ✅ | |
+| Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ | |
+| Viewer: progressive loading, zoom, info, edited renditions | ✅ | |
+| Video: byte-range streaming, renditions | 🟡 | Streaming seen (Darwin backend); FFmpeg backend and renditions unverified |
+| Live Photos | 🟡 | Not verified with a Live Photo |
+| Desktop-client synced copies (§5.6) | 🟡 | Unit tests with a fixture journal; no real client |
 
-## D2–D9
+## D2 — Albums, sharing, upload, offline, desktop integration
 
-Not started: manual upload, sharing, offline albums, drag & drop, file-manager integration, default image viewer (D2);
-backup and device import, tray (D3); map, people, tags, folders, memories, search UI beyond the index, smart albums,
-app lock, notifications, search providers (D4); editing with recipes (D5); D6–D9.
+| Item | Status | Notes |
+|---|---|---|
+| Albums (create, rename, delete, add/remove, cover) | ✅ | |
+| Sharing: collaborators, public link (merge with the server's list) | ✅ | Local server, second user |
+| Public album window without an account | ✅ | |
+| Deep links `nextcloudphotos://`, web links | 🟡 | Parser ✅; routing via automation; Windows registration in the MSI template only |
+| Manual upload (PUT, chunked v2, checksum, never overwrite, folders, into album) | ✅ | 26 MB chunked, collisions, cancel/retry |
+| Transfers view, header indicator, sidebar summary | ✅ | |
+| Upload dialog of §8.4 (account/folder/album, "upload without asking") | ⬜ | Uploads go to the upload folder or the album shown |
+| Drag and drop in/out | 🟡 | Needs real mouse events; Windows virtual files ⬜ |
+| Command line `--upload`, files to the running instance | ✅ | |
+| File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux-only, installer unit-tested; Windows Send to / Explorer command / share target ⬜ |
+| Local viewer as default image viewer | ✅ / 🟡 | Seen on macOS; Live pairs, rotate, "Show in Library", no-sync-first ⬜ |
+| Offline albums, places, selections; badges; Settings › Storage | ✅ | Smart offline scoring and metered check ⬜ |
+
+## D3 — Backup and device import
+
+| Item | Status | Notes |
+|---|---|---|
+| Sources, exclusions, online-only, desktop-client folders | 🟡 | macOS verified; Windows attributes and paths unverified |
+| Ledger, 5 dedup layers, first-run summary | ✅ | 33 unit tests; test server: 4 matched, 2 uploaded, 0 duplicates; hash layer (companion) untested |
+| Uploads (PUT, chunked resume) | 🟡 | Chunked ≥ 100 MB not run; separate uploader from D2 (to unify) |
+| Folder watching | 🟡 | QFileSystemWatcher + rescans; ReadDirectoryChangesW/inotify ⬜ |
+| Backup page, Settings › Backup, "not backed up yet" | 🟡 | Merge into the Library timeline ⬜ |
+| Device import (mass storage with DCIM) | 🟡 | Simulated card; UDisks2/WPD notifications, MTP/PTP phones ⬜ |
+| Tray, keep running, start at login | 🟡 | macOS verified; Linux/Windows unverified |
+| Free up space, bandwidth limit, back up a selection | ⬜ | |
+
+## D4 — Discover
+
+| Item | Status | Notes |
+|---|---|---|
+| Places map (OSM, configurable tiles, clustering, region grids) | ✅ | 50k points in 4–8 ms |
+| People (Recognize) | 🟡 | No Recognize on the test servers |
+| Tags (pages, assign/unassign/create via outbox) | ✅ | |
+| Folders browser | ✅ / 🟡 | Offline fallback not exercised |
+| Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
+| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Server `smartAlbums` sync ⬜; ratings ⬜ |
+| Command palette | ✅ | |
+| App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
+| Notifications (notify_push / polling) | 🟡 | Unit tests only; no notifications app on the test servers |
+| KRunner / GNOME search providers | 🟡 | Compile-checked only |
+
+## D5 — Editing
+
+| Item | Status | Notes |
+|---|---|---|
+| Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
+| CPU renderer | 🟡 | Formulas unit-tested; golden renders from the Apple app ⬜ |
+| GPU renderer | ⬜ | |
+| Editor (Adjust, Crop, Filters, Curves, Color, history, before/after, copy/paste) | ✅ | Masks panel, Remove-objects brush, RAW/Live panels, presets, batch ⬜ |
+| Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
+| External editors | ⬜ | |
+
+## D6 — Advanced
+
+| Item | Status | Notes |
+|---|---|---|
+| Recently deleted | ✅ | |
+| Metadata editing (date, location, batch) | ✅ | No map picker |
+| Clean up (duplicates, large videos, screenshots) | ✅ | Similar shots ⬜ |
+| Culling, Insights, imports (Takeout, iCloud), folder rules, GPX | ⬜ | |
+
+## D7–D9
+
+Not started: memory films and export, Year in Review film, through the years, film styles, then and now, travel globe,
+collages and cards, stickers, photo of the day, wallpaper and lock-screen shuffle, photo frame, Windows screensaver,
+postcards, family library, weekly prompts, add from phone, colour from the photo, living covers, guest mode (D7);
+motion polish, importance-aware cache in full, editable sidebar, accessibility audit, performance on the reference PCs,
+updater, package builds and store submissions (D8).
+
+## Known small issues
+
+- Editor: the Highlights slider sits at the far right while showing 0.
+- `selectionAllFavorite` does not re-evaluate after a toggle (a second toggle on the same selection does nothing).
+- Binding-loop warnings: PhotoGrid width on Folders/Person pages; the delete dialog in Main.qml.
+- Windows look on the Mac: "Curves" tab elided; the selected Map segment's text looks dimmed.
 
 ## Decisions made while building (already in SPEC.md)
 
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
-- §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder (on this Mac a stale symlink of
-  the desktop client sat there and made the database fail to open).
+- §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums.

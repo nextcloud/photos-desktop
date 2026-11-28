@@ -84,7 +84,14 @@ list(APPEND NCP_QML_FILES
 list(APPEND NCP_QML_FILES
     qml/CollagePage.qml
     qml/PostcardPage.qml
-    qml/StickerBookPage.qml)
+    qml/StickerBookPage.qml
+    qml/ThenNowPage.qml
+    qml/GlobePage.qml
+    qml/GlobeFlatMap.qml)
+# The 3D globe only when Qt Quick 3D is there (an optional component); the flat map otherwise.
+if(TARGET Qt6::Quick3D)
+    list(APPEND NCP_QML_FILES qml/GlobeView3D.qml)
+endif()
 set(NCP_DELIGHT_B_SOURCES
     CollageImageLoader.h CollageImageLoader.cpp
     CollageImageStore.h CollageImageStore.cpp
@@ -92,7 +99,9 @@ set(NCP_DELIGHT_B_SOURCES
     PostcardRenderer.h PostcardRenderer.cpp
     PostcardMail.h PostcardMail.cpp
     PostcardModel.h PostcardModel.cpp
-    StickerBookModel.h StickerBookModel.cpp)
+    StickerBookModel.h StickerBookModel.cpp
+    ThenNowModel.h ThenNowModel.cpp
+    GlobeModel.h GlobeModel.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -152,4 +161,8 @@ target_link_libraries(ncp_ui PUBLIC ncp_platform)
 if(TARGET Qt6::WebSockets)
     target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
+endif()
+# delight-b: the 3D travel globe (QML only; the module is loaded at run time).
+if(TARGET Qt6::Quick3D)
+    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_QUICK3D)
 endif()

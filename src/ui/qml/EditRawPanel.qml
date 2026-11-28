@@ -21,7 +21,7 @@ ScrollView {
         x: Theme.margin
         spacing: 6
         Item { implicitHeight: 4 }
-        EditorSlider { model: panel.model; name: "raw.exposure"; label: qsTr("Exposure"); from: -2; to: 2 }
+        EditorSlider { model: panel.model; name: "raw.exposure"; label: qsTr("Exposure"); from: -2; to: 2; unit: "EV" } // d8-quality: in stops (1 showed as +50)
         Label { text: qsTr("White Balance"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
         EditorSlider {
             model: panel.model; name: "raw.temperature"; label: qsTr("Temperature"); from: 2000; to: 12000; neutral: 5500; unit: "K"
@@ -57,7 +57,7 @@ ScrollView {
             wrapMode: Text.Wrap
             font: Theme.smallFont
             color: Theme.secondaryText
-            text: qsTr("While editing, these settings are shown on the server's preview of the RAW file (approximately). Double-click a name to go back to the camera's value.")
+            text: qsTr("These settings develop the RAW file on this computer; while you edit, the preview shows them approximately. Double-click a name, or press Delete on its slider, to go back to the camera's value.")
         }
         Item { implicitHeight: 8 }
     }

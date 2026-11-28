@@ -59,22 +59,31 @@ Dialog {
         }
     }
 
-    footer: DialogButtonBox {
-        Button {
-            text: dialog.running ? qsTr("Stop") : qsTr("Cancel")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        Button {
-            text: qsTr("Apply")
-            enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
-            highlighted: true
-            DialogButtonBox.buttonRole: DialogButtonBox.ApplyRole
-            onClicked: dialog.presets.applyToPhotos(presetBox.currentValue, dialog.fileIds)
-        }
-        onRejected: {
-            if (dialog.running)
-                dialog.presets.cancelBatch()
-            dialog.close()
+    // d8-quality: the platform's button order (Apply at the trailing end on the Mac and GNOME, Cancel last on Windows and
+    // KDE) with Apply in the accept role; wrapped in an Item so the Dialog does not close on "accepted" while the batch
+    // runs (it closes itself when the batch has finished).
+    footer: Item {
+        implicitWidth: buttons.implicitWidth
+        implicitHeight: buttons.implicitHeight
+        DialogButtonBox {
+            id: buttons
+            anchors.fill: parent
+            Button {
+                text: dialog.running ? qsTr("Stop") : qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: qsTr("Apply")
+                enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            onAccepted: dialog.presets.applyToPhotos(presetBox.currentValue, dialog.fileIds)
+            onRejected: {
+                if (dialog.running)
+                    dialog.presets.cancelBatch()
+                dialog.close()
+            }
         }
     }
 

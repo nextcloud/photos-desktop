@@ -97,7 +97,8 @@ Page {
         standardButtons: Dialog.Cancel | Dialog.Ok
         width: Math.min(460, page.width - 40)
         Label {
-            width: lookupDialog.availableWidth // linux-pass: parent.width made a binding loop on implicitHeight
+            // d8-quality: from the page, not from the dialog (availableWidth still made a binding loop on implicitHeight).
+            width: Math.min(460, page.width - 40) - lookupDialog.leftPadding - lookupDialog.rightPadding
             wrapMode: Text.Wrap
             text: qsTr("%n place(s) have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap's Nominatim service to find it; the answers are kept on this computer.",
                        "", travel.placesWithoutCountry)
@@ -173,6 +174,8 @@ Page {
                     required property int index
                     width: ListView.view.width
                     highlighted: page.selectedTrip === index
+                    focusPolicy: Qt.StrongFocus // d8-quality
+                    Accessible.name: modelData.title + ", " + modelData.dates
                     onClicked: {
                         page.selectedTrip = index
                         if (globeLoader.item)
@@ -275,6 +278,7 @@ Page {
                             delegate: ItemDelegate {
                                 id: countryCard
                                 required property var modelData
+                                focusPolicy: Qt.StrongFocus // d8-quality: a Tab stop
                                 width: 250
                                 onClicked: page.openPhotos(modelData.name, travel.countryItems(modelData.code))
                                 background: Rectangle {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>com.nextcloud.photos</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>Nextcloud Photos</name>
+  <summary>Your photos and videos, from your own Nextcloud</summary>
+  <developer id="com.nextcloud">
+    <name>Nextcloud GmbH</name>
+  </developer>
+  <description>
+    <p>Browse, organise and share the photos and videos in your Nextcloud, with a timeline that stays fast with very large libraries, albums, places, people, memories and non-destructive editing.</p>
+    <p>Back up folders, cameras, memory cards and phones to your Nextcloud without duplicates, and keep albums available offline.</p>
+  </description>
+  <launchable type="desktop-id">com.nextcloud.photos.desktop</launchable>
+  <url type="homepage">https://nextcloud.com/</url>
+  <url type="bugtracker">https://github.com/nextcloud/photos-desktop/issues</url>
+  <url type="vcs-browser">https://github.com/nextcloud/photos-desktop</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+  </categories>
+  <releases>
+    <release version="0.1.0" date="2026-11-28">
+      <description><p>First development release.</p></description>
+    </release>
+  </releases>
+</component>

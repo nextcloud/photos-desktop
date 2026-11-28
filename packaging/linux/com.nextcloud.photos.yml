@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Flatpak manifest (SPEC §14): KDE runtime (Qt 6 + KF6, so the KDE look can use Kirigami/qqc2-desktop-style),
+# libraries the runtime lacks as modules, permissions as SPEC §10.
+app-id: com.nextcloud.photos
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+command: nextcloud-photos
+rename-icon: app-icon
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # USB cameras and phones (PTP/MTP) for device import (SPEC §8.2); justified on Flathub.
+  - --device=all
+  - --filesystem=xdg-pictures
+  # The Nextcloud desktop client's accounts and sync folders, read only (SPEC §5.6).
+  - --filesystem=xdg-config/Nextcloud:ro
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd6
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=com.nextcloud.photos.*
+  - --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/man
+  - '*.a'
+modules:
+  - name: libde265
+    buildsystem: cmake-ninja
+    config-opts: [-DENABLE_SDL=OFF, -DENABLE_DECODER=OFF, -DENABLE_ENCODER=OFF]
+    sources:
+      - type: archive
+        url: https://github.com/strukturag/libde265/releases/download/v1.0.16/libde265-1.0.16.tar.gz
+        sha256: b92beb6b53c346db9a8fae968d686ab706240099cdd5aff87777362d668b0de7
+  - name: libheif
+    buildsystem: cmake-ninja
+    config-opts: [-DWITH_EXAMPLES=OFF, -DWITH_GDK_PIXBUF=OFF, -DENABLE_PLUGIN_LOADING=OFF, -DWITH_X265=OFF, -DWITH_AOM_ENCODER=OFF]
+    sources:
+      - type: archive
+        url: https://github.com/strukturag/libheif/releases/download/v1.20.2/libheif-1.20.2.tar.gz
+        sha256: 68ac9084243004e0ef3633f184eeae85d615fe7e4444373a0a21cebccae9d12a
+  - name: libraw
+    config-opts: [--disable-examples, --disable-static]
+    sources:
+      - type: archive
+        url: https://www.libraw.org/data/LibRaw-0.21.4.tar.gz
+        sha256: 6be43f19397e43214ff56aab056bf3ff4925ca14012ce5a1538a172406a09e63
+  - name: exiv2
+    buildsystem: cmake-ninja
+    config-opts: [-DEXIV2_BUILD_SAMPLES=OFF, -DEXIV2_BUILD_EXIV2_COMMAND=OFF, -DEXIV2_ENABLE_INIH=OFF, -DEXIV2_ENABLE_BROTLI=OFF]
+    sources:
+      - type: archive
+        url: https://github.com/Exiv2/exiv2/archive/refs/tags/v0.28.5.tar.gz
+        sha256: e1671f744e379a87ba0c984617406fdf8c0ad0c594e5122f525b2fb7c28d394d
+  - name: qtkeychain
+    buildsystem: cmake-ninja
+    config-opts: [-DBUILD_WITH_QT6=ON, -DBUILD_TRANSLATIONS=OFF]
+    sources:
+      - type: archive
+        url: https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/0.15.0.tar.gz
+        sha256: f4254dc8f0933b06d90672d683eab08ef770acd8336e44dfa030ce041dc2ca22
+  - name: nextcloud-photos
+    buildsystem: cmake-ninja
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF]
+    sources:
+      - type: dir
+        path: ../..

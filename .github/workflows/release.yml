@@ -318,6 +318,11 @@ jobs:
           ls "$QT_ROOT_DIR/plugins/platforms"
           export EXTRA_PLATFORM_PLUGINS="$(cd "$QT_ROOT_DIR/plugins/platforms" && ls libqwayland*.so libqoffscreen.so | paste -sd ';')"
           export LDAI_OUTPUT="Nextcloud_Photos-$VERSION-x86_64.AppImage"
+          # The map's tile plugins (linuxdeploy-plugin-qt does not deploy Qt Location's geoservices); linuxdeploy
+          # bundles their dependencies as it does for every ELF file already in the AppDir.
+          mkdir -p AppDir/usr/plugins && cp -r "$QT_ROOT_DIR/plugins/geoservices" AppDir/usr/plugins/
+          # A PNG for .DirIcon (linuxdeploy would pick the scalable SVG, which appimagetool does not take).
+          cp AppDir/usr/share/icons/hicolor/256x256/apps/com.nextcloud.photos.png AppDir/
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
             --desktop-file AppDir/usr/share/applications/com.nextcloud.photos.desktop \
             --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/com.nextcloud.photos.png

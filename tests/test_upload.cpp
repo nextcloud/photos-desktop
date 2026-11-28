@@ -180,7 +180,9 @@ private Q_SLOTS:
         const QString text = QString::fromUtf8(script.readAll());
         QVERIFY(text.startsWith(u"#!/bin/sh"_s));
         QVERIFY(text.contains(u"exec /usr/bin/nextcloud-photos-test --upload -- \"$@\""_s));
+#ifndef Q_OS_WIN // Windows has no executable bit (the Nautilus script is Linux-only anyway)
         QVERIFY(QFileInfo(shell.nautilusPath()).isExecutable());
+#endif
         QVERIFY(shell.installDolphinServiceMenu());
         QFile menu(shell.dolphinPath());
         QVERIFY(menu.open(QIODevice::ReadOnly));

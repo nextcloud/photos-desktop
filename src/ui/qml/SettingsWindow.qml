@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -40,6 +41,8 @@ ApplicationWindow {
                         { key: "library", title: qsTr("Library"), icon: "library" },
                         { key: "storage", title: qsTr("Storage"), icon: "download" },
                         { key: "server", title: qsTr("Server"), icon: "info" },
+                        // Discover: app lock (SPEC §10)
+                        { key: "privacy", title: qsTr("Privacy"), icon: "lock" },
                         // Discover
                         { key: "map", title: qsTr("Map"), icon: "map" },
                         // D3
@@ -118,6 +121,17 @@ ApplicationWindow {
                         text: qsTr("Square tiles")
                         checked: window.commands.squareTiles.checked
                         onToggled: window.commands.squareTiles.trigger()
+                    }
+                    // Discover: the memories strip at the top of the Library.
+                    CheckBox {
+                        text: qsTr("Show memories in the Library")
+                        checked: discoverSettings.showMemories
+                        onToggled: discoverSettings.showMemories = checked
+                        Settings {
+                            id: discoverSettings
+                            category: "library"
+                            property bool showMemories: true
+                        }
                     }
                     Button {
                         text: qsTr("Sync Now")
@@ -295,6 +309,14 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
+                // Discover: Privacy (SPEC §10).
+                PrivacySettings {
+                    visible: settings.page === "privacy"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
                 // core-finish: diagnostics log and export, managed policies
                 AdvancedSettingsPage {
                     visible: settings.page === "advanced"
@@ -304,6 +326,9 @@ ApplicationWindow {
             }
         }
     }
+
+    // Discover: the lock screen covers this window too (SPEC §10).
+    LockScreen {}
 
     Dialog {
         id: clearDialog

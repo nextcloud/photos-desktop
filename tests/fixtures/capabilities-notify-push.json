@@ -1,0 +1,1 @@
+{"ocs":{"data":{"capabilities":{"notify_push":{"type":["files","activities","notifications"],"endpoints":{"websocket":"wss://cloud.example.com/push/ws","pre_auth":"https://cloud.example.com/apps/notify_push/pre_auth"}}}}}}

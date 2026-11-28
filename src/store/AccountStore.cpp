@@ -3,6 +3,8 @@
 
 #include "AccountStore.h"
 
+#include "SearchStore.h"
+
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -325,6 +327,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
 );
 )SQL"));
         }
+        // Discover: smart albums kept on this device (SPEC §7.7, Apple SR-5).
+        if (version < 5)
+            Discover::createSmartAlbumTable(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }
@@ -571,6 +576,8 @@ QSet<QString> AccountStore::tablesFor(const MediaFilter &filter)
         return {u"media"_s, u"personItem"_s, u"collectionMedia"_s};
     case MediaFilter::Source::Tag:
         return {u"media"_s, u"tagItem"_s, u"collectionMedia"_s};
+    case MediaFilter::Source::Query: // Discover search chips
+        return Discover::searchTables();
     default:
         return {u"media"_s};
     }
@@ -613,6 +620,9 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
     }
     if (filter.favoritesOnly)
         conditions << u"m.isFavorite = 1"_s;
+    // Discover: search with filter chips (SPEC §7.7).
+    if (filter.source == MediaFilter::Source::Query)
+        return Discover::searchItems(m_db, filter.key);
 
     std::vector<GridItem> result;
     // Collections may hold items that are not in the timeline index (someone else's shared album): those come from

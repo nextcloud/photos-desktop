@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -95,9 +96,26 @@ Page {
         }
     }
 
+    // Discover: the memories strip above the grid when no filter is on (Settings › Library turns it off).
+    Settings {
+        id: discoverSettings
+        category: "library"
+        property bool showMemories: true
+    }
+    MemoriesStrip {
+        id: memoriesStrip
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        active: page.kind === "all" && discoverSettings.showMemories
+    }
+
     PhotoGridView {
         id: gridView
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: memoriesStrip.bottom
+        anchors.bottom: parent.bottom
         model: media
         emptyTitle: page.kind === "videos" ? qsTr("No videos") : page.kind === "favorites" ? qsTr("No favourites yet") : qsTr("No photos yet")
         emptyText: App.session ? qsTr("Photos and videos in %1 on your Nextcloud show up here.")

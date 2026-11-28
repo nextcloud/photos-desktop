@@ -19,6 +19,7 @@ Menu {
     MenuItem { action: window.commands.rotateRight }
     MenuItem { action: window.commands.copyEdits }
     MenuItem { action: window.commands.pasteEdits }
+    MenuItem { action: window.commands.commandPalette } // Discover
     MenuSeparator {}
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }
@@ -26,6 +27,7 @@ Menu {
     MenuItem { action: window.commands.fullScreen }
     MenuSeparator {}
     MenuItem { action: window.commands.settings }
+    MenuItem { action: window.commands.lockNow; visible: AppLock.enabled; height: visible ? implicitHeight : 0 } // Discover
     MenuItem {
         text: qsTr("Keyboard Shortcuts")
         visible: Theme.isGnome

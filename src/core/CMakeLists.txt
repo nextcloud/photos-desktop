@@ -15,6 +15,8 @@ add_library(ncp_core STATIC
 target_sources(ncp_core PRIVATE OfflineFiles.h OfflineFiles.cpp)
 # core-finish: diagnostics log, policies
 target_sources(ncp_core PRIVATE Diagnostics.h Diagnostics.cpp Policy.h Policy.cpp)
+# Discover: the app PIN hash (SPEC §10).
+target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)

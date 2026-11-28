@@ -20,12 +20,13 @@ def forms(source):
 
 def fill(match):
     source = match.group(1)
+    comment = match.group(2) or ""
     singular, plural = forms(source)
-    return (f'<message numerus="yes">\n        <source>{source}</source>\n        <translation>\n'
+    return (f'<message numerus="yes">\n        <source>{source}</source>\n{comment}        <translation>\n'
             f'            <numerusform>{singular}</numerusform>\n            <numerusform>{plural}</numerusform>\n'
             f'        </translation>\n    </message>')
 
 
-text = re.sub(r'<message numerus="yes">\s*<source>([^<]*)</source>\s*<translation type="unfinished">.*?</translation>\s*</message>',
+text = re.sub(r'<message numerus="yes">\s*<source>([^<]*)</source>\s*(\s*<comment>[^<]*</comment>\n)?\s*<translation type="unfinished">.*?</translation>\s*</message>',
               fill, text, flags=re.S)
 open(path, "w", encoding="utf-8").write(text)

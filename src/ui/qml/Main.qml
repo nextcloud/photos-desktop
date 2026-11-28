@@ -260,6 +260,27 @@ ApplicationWindow {
             enabled: !editorLoader.active && window.editsRevision >= 0 && window.editTargets.some(id => App.session.edits.hasEdit(id))
             onTriggered: window.editTargets.forEach(id => App.session.edits.revert(id))
         }
+
+        // Discover: memories, command palette, app lock (SPEC §6.3, §7.12, §10).
+        readonly property Action goMemories: Action {
+            text: qsTr("Memories"); shortcut: "Ctrl+5"; enabled: !!App.session
+            onTriggered: window.navigate("memories")
+        }
+        readonly property Action commandPalette: Action {
+            text: Theme.isMac ? qsTr("Quick Actions…") : qsTr("Command Palette…")
+            icon.name: Theme.iconName("search")
+            icon.source: Theme.iconSource("search")
+            shortcut: "Ctrl+K"
+            enabled: !!App.session && !AppLock.locked
+            onTriggered: discover.commandPalette.openWith("")
+        }
+        readonly property Action lockNow: Action {
+            text: qsTr("Lock Now")
+            icon.name: Theme.iconName("lock")
+            icon.source: Theme.iconSource("lock")
+            enabled: AppLock.enabled && !AppLock.locked
+            onTriggered: AppLock.lockNow()
+        }
     }
 
     // Editing (D5): the photos edit commands act on (the editor's, the viewer's, or the grid's selection; photos only).
@@ -378,7 +399,8 @@ ApplicationWindow {
             const parts = argument.split(" ")
             const args = {}
             if (parts.length > 1)
-                args[parts[0] === "album" ? "albumId" : parts[0] === "place" ? "name" : "kind"] = parts.slice(1).join(" ")
+                args[parts[0] === "album" ? "albumId" : parts[0] === "place" ? "name" : parts[0] === "smartAlbum" ? "smartAlbumId"
+                     : parts[0] === "search" ? "text" : "kind"] = parts.slice(1).join(" ")
             navigate(parts[0], args)
             return "navigated"
         }
@@ -473,7 +495,6 @@ ApplicationWindow {
             return JSON.stringify({ pinned: App.session.offline.pinned, files: App.session.offline.fileCount,
                                     bytes: App.session.offline.totalBytes, status: App.session.offline.statusText })
         case "local-copy": return App.session.localCopy(parseInt(argument))
-        case "settings-page": openSettings(); settingsWindow.item.page = parseInt(argument) || 0; return "opened"
         case "public-state": {
             const w = linkHandler.publicWindows[linkHandler.publicWindows.length - 1]
             return w ? w.automationState() : "no window"
@@ -547,6 +568,51 @@ ApplicationWindow {
             const current = mainView && mainView.stack.currentItem
             return current && current.automation ? String(current.automation(argument)) : "no page automation"
         }
+        // Discover (memories, search, palette, app lock, notifications).
+        case "palette": discover.commandPalette.openWith(argument); return "opened"
+        case "open-memory": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.memoryModel)
+                return "no memories page"
+            page.open(page.memoryModel.get(parseInt(argument) || 0))
+            return "opened"
+        }
+        case "close-palette": discover.commandPalette.close(); return "closed"
+        case "search": navigate("search", { text: argument }); return "searching"
+        case "search-submit": navigate("search", { text: argument, submit: true }); return "submitted"
+        case "search-suggest": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.isSearchPage)
+                return "no search page"
+            page.search.addSuggestion(parseInt(argument) || 0)
+            return JSON.stringify(page.search.chips.map(c => c.label))
+        }
+        case "search-state": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.isSearchPage)
+                return "no search page"
+            return JSON.stringify({ chips: page.search.chips.map(c => c.label), suggestions: page.search.suggestions.map(c => c.label),
+                                    understood: page.search.understood.map(c => c.label), query: page.search.queryKey })
+        }
+        case "save-smart-album": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.isSearchPage)
+                return "no search page"
+            page.search.applyUnderstood()
+            return page.search.saveSmartAlbum(argument)
+        }
+        case "applock": return String(AppLock.setEnabled(argument !== "off"))
+        case "applock-timeout": AppLock.timeout = parseInt(argument) || 0; return String(AppLock.timeout)
+        case "set-pin": AppLock.setPin(argument); return "saving"
+        case "lock": AppLock.lockNow(); return String(AppLock.locked)
+        case "unlock-pin": AppLock.unlockWithPin(argument); return "checking"
+        case "archive-pin": AppLock.unlockArchiveWithPin(argument); return "checking"
+        case "applock-state":
+            return JSON.stringify({ enabled: AppLock.enabled, locked: AppLock.locked, hasPin: AppLock.hasPin,
+                                    system: AppLock.systemAuthAvailable, lockout: AppLock.lockoutRemaining,
+                                    archive: AppLock.archiveUnlocked, message: AppLock.message })
+        case "notifications-fetch": discover.notifications.fetchNow(); return discover.notifications.mode
+        case "desktop-search": return discover.desktopSearch.searchTitles(argument).join(" | ")
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -738,6 +804,12 @@ ApplicationWindow {
         function onDeviceAppeared(deviceId, label) {
             banner.show(qsTr("%1 is connected").arg(label), qsTr("Import…"), () => Backup.openImport(deviceId))
         }
+    }
+
+    // Discover: command palette, lock screen, notifications, desktop search (SPEC §5.5, §8.6, §10, §16.2).
+    DiscoverServices {
+        id: discover
+        anchors.fill: parent
     }
 
     MessageBanner {

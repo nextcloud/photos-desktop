@@ -36,6 +36,7 @@ struct GridItem
 /// Which items a grid shows.
 struct MediaFilter
 {
+    /// `Query` (Discover search chips): `key` is a JSON array of `domain::SearchFilter`s.
     enum class Source {
         Timeline,
         Album,
@@ -47,7 +48,8 @@ struct MediaFilter
         Search,
         Ids,
         // Map (discover): geotagged items in a rectangle, key `minLat,minLon,maxLat,maxLon` (DiscoverStore::regionKey).
-        Region
+        Region,
+        Query
     };
     enum class Kind { All, Photos, Videos };
     Source source = Source::Timeline;
@@ -71,7 +73,7 @@ public:
     QString path() const { return m_db.path(); }
     /// Creates or upgrades the schema. Run once, before other connections open the file.
     void migrate();
-    static constexpr int schemaVersion = 4; // 2: backup ledger columns (D3); 3: offline selections; 4: edit recipes (D5)
+    static constexpr int schemaVersion = 5; // 2: backup ledger (D3); 3: offline selections; 4: edit recipes (D5); 5: smart albums
 
     // Sync state (key/value)
     std::optional<QString> syncValue(const QString &key);

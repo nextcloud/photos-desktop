@@ -67,11 +67,16 @@ MenuBar {
         MenuItem { action: bar.commands.goPlaces }
         MenuItem { action: bar.commands.goAlbums }
         MenuItem { action: bar.commands.goShared }
+        // Discover
+        MenuItem { action: bar.commands.goMemories }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.commandPalette }
     }
     Menu {
         title: qsTr("&Settings")
         // On the Mac, Settings… moves into the application menu by itself.
         MenuItem { action: bar.commands.settings }
+        MenuItem { action: bar.commands.lockNow } // Discover: app lock
     }
     Menu {
         title: qsTr("&Help")

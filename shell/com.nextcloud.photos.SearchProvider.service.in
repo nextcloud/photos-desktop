@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Starts the app in the background when GNOME Shell or KRunner asks the search provider and the app is not running.
+[D-BUS Service]
+Name=com.nextcloud.photos.SearchProvider
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/nextcloud-photos --minimized

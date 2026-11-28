@@ -64,7 +64,21 @@ list(APPEND NCP_QML_FILES
     qml/SelectableTile.qml
     qml/TrashPage.qml
     qml/MetadataDialogs.qml
-    qml/CleanupPage.qml)
+    qml/CleanupPage.qml
+    # Discover (memories, search, smart albums, command palette, app lock; SPEC §7.7, §7.12, §10, §16.2).
+    qml/MemoriesPage.qml
+    qml/MemoryCard.qml
+    qml/MemoriesStrip.qml
+    qml/MemoryPage.qml
+    qml/SearchPage.qml
+    qml/SearchChip.qml
+    qml/SmartAlbumPage.qml
+    qml/CommandPalette.qml
+    qml/LockScreen.qml
+    qml/PinDialog.qml
+    qml/ArchivePage.qml
+    qml/PrivacySettings.qml
+    qml/DiscoverServices.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -108,9 +122,19 @@ qt_add_qml_module(ncp_ui
         TrashModel.h TrashModel.cpp
         MetadataEditor.h MetadataEditor.cpp
         CleanupModel.h CleanupModel.cpp
+        SearchModels.h SearchModels.cpp
+        AppLockController.h AppLockController.cpp
+        NotificationCenter.h NotificationCenter.cpp
+        DesktopSearchProvider.h DesktopSearchProvider.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
 # Discover (map): Qt Location's Map with the OSM plugin.
 target_link_libraries(ncp_ui PUBLIC Qt6::Location Qt6::Positioning)
+# Discover: platform integration and notify_push.
+target_link_libraries(ncp_ui PUBLIC ncp_platform)
+if(TARGET Qt6::WebSockets)
+    target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
+    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
+endif()

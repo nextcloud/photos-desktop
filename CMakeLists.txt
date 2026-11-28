@@ -21,6 +21,8 @@ option(NCP_BUILD_TESTS "Build the unit tests" ON)
 find_package(Qt6 6.8 REQUIRED COMPONENTS
     Core Gui Widgets Quick QuickControls2 Qml Network Concurrent Svg Multimedia Positioning Location Test QuickTest LinguistTools)
 find_package(Qt6 6.8 QUIET COMPONENTS DBus Quick3D)
+# Discover: notify_push (SPEC §5.5) when Qt WebSockets is there; polling otherwise.
+find_package(Qt6 6.8 QUIET COMPONENTS WebSockets)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 

@@ -15,6 +15,16 @@ target_sources(ncp_domain PRIVATE domain/DeepLink.h domain/DeepLink.cpp domain/S
 # core-finish: log redaction, metadata edits, clean-up rules
 target_sources(ncp_domain PRIVATE domain/Redaction.h domain/Redaction.cpp domain/MetadataEdit.h domain/MetadataEdit.cpp
     domain/Cleanup.h domain/Cleanup.cpp)
+# Discover (memories, search, command palette, app lock rules; SPEC §7.7, §7.12, §10, §16.2).
+target_sources(ncp_domain PRIVATE
+    domain/DateText.h domain/DateText.cpp
+    domain/FuzzyMatch.h domain/FuzzyMatch.cpp
+    domain/SearchFilter.h domain/SearchFilter.cpp
+    domain/SearchDates.h domain/SearchDates.cpp
+    domain/NaturalSearch.h domain/NaturalSearch.cpp
+    domain/CommandPalette.h domain/CommandPalette.cpp
+    domain/Memories.h domain/Memories.cpp
+    domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -31,6 +41,8 @@ add_library(ncp_net STATIC
 target_sources(ncp_net PRIVATE net/Sharing.h net/Sharing.cpp)
 # core-finish: trash bin
 target_sources(ncp_net PRIVATE net/Trashbin.h net/Trashbin.cpp)
+# Discover: notifications list and notify_push messages (SPEC §5.5).
+target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -45,6 +57,8 @@ add_library(ncp_store STATIC
 target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp store/DesktopClient.h store/DesktopClient.cpp)
 # core-finish: outbox parallelism
 target_sources(ncp_store PRIVATE store/OutboxScheduler.h store/OutboxScheduler.cpp)
+# Discover: search chips, vocabulary, memory rows, smart albums (SPEC §7.7, §7.12).
+target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)
@@ -62,6 +76,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/core/CMakeLists.txt)
     add_subdirectory(core)
 endif()
 # Tray and start at login (D3).
+# Discover: the platform library (system authentication, notifications, Linux desktop search).
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/platform/CMakeLists.txt)
     add_subdirectory(platform)
 endif()

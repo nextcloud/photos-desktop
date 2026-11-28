@@ -25,6 +25,14 @@ Rectangle {
         searchField.selectAll()
     }
 
+    // Discover: sets the field without starting another search.
+    property bool settingText: false
+    function setSearchText(text) {
+        settingText = true
+        searchField.text = text
+        settingText = false
+    }
+
     function go(target, args) {
         highlight = target === "album" ? args.albumId : target
         navigateRequested(target, args || {})
@@ -58,8 +66,9 @@ Rectangle {
                 anchors.leftMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
             }
-            onAccepted: if (text.trim().length > 0) sidebar.go("search", { text: text.trim() })
-            onTextChanged: searchTimer.restart()
+            // Discover: Return applies what the words were understood as (chips).
+            onAccepted: { searchTimer.stop(); sidebar.go("search", { text: text.trim(), submit: true }) }
+            onTextChanged: if (!sidebar.settingText) searchTimer.restart()
             Keys.onEscapePressed: { text = ""; sidebar.go("library", {}) }
             Timer {
                 id: searchTimer
@@ -68,7 +77,7 @@ Rectangle {
                     if (searchField.text.trim().length >= 2)
                         sidebar.go("search", { text: searchField.text.trim() })
                     else if (searchField.text.length === 0 && sidebar.highlight === "search")
-                        sidebar.go("library", {})
+                        sidebar.go("search", { text: "" }) // Discover: the chips stay
                 }
             }
         }
@@ -98,6 +107,14 @@ Rectangle {
                     selected: sidebar.highlight === "favorites"
                     count: App.session && App.session.summary.favorites ? App.session.summary.favorites.toLocaleString(Qt.locale(), "f", 0) : ""
                     onClicked: sidebar.go("favorites", {})
+                }
+                // Discover: memories (SPEC §6.3, Apple §7.12).
+                SidebarRow {
+                    text: qsTr("Memories")
+                    iconId: "memories"
+                    visible: !!App.session
+                    selected: sidebar.highlight === "memories"
+                    onClicked: sidebar.go("memories", {})
                 }
                 // Discover: People when the server has Recognize.
                 SidebarRow {
@@ -134,6 +151,21 @@ Rectangle {
                             showOverlay: false
                             albumId: albumRow.albumId
                             albumTitle: albumRow.title
+                        }
+                    }
+                }
+                // Discover: smart albums kept on this device (Apple SR-5).
+                Repeater {
+                    model: SmartAlbumModel { session: App.session }
+                    delegate: SidebarRow {
+                        required property string smartAlbumId
+                        required property string name
+                        text: name
+                        iconId: "search"
+                        selected: sidebar.highlight === "smart:" + smartAlbumId
+                        onClicked: {
+                            sidebar.highlight = "smart:" + smartAlbumId
+                            sidebar.navigateRequested("smartAlbum", { smartAlbumId: smartAlbumId })
                         }
                     }
                 }

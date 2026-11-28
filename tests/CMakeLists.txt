@@ -29,3 +29,10 @@ ncp_add_test(test_diagnostics ncp_core) # core-finish
 ncp_add_test(test_trashbin ncp_net) # core-finish
 ncp_add_test(test_metadata ncp_domain) # core-finish
 ncp_add_test(test_cleanup ncp_domain) # core-finish
+
+# Discover (memories, search, command palette, app lock).
+ncp_add_test(test_memories ncp_domain)
+ncp_add_test(test_search ncp_domain)
+ncp_add_test(test_applock ncp_core)
+ncp_add_test(test_discover_store ncp_store)
+ncp_add_test(test_notifications ncp_net)

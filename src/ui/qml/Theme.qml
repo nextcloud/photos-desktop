@@ -147,7 +147,9 @@ QtObject {
         // core-finish: Recently deleted, Clean up, date and location
         "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
-        "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" }
+        "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
+        // Discover: app lock and the Archive (SPEC §10).
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

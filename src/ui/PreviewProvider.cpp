@@ -9,6 +9,7 @@
 
 #include <QFont>
 #include <QPainter>
+#include <QPointer>
 #include <QQuickTextureFactory>
 #include <QThreadPool>
 #include <QUrlQuery>
@@ -70,7 +71,10 @@ QQuickImageResponse *PreviewProvider::requestImageResponse(const QString &id, co
     // The provider is called on a loader thread; the pipeline lives on the GUI thread's session.
     QMetaObject::invokeMethod(
         m_app,
-        [app = m_app, response, key] {
+        [app = m_app, response, guard = QPointer<QQuickImageResponse>(response), key] {
+            // The view may have cancelled and deleted the response before this runs (cards scrolled away, a page left).
+            if (!guard)
+                return;
             core::Session *session = app ? app->session() : nullptr;
             if (!session) {
                 response->finish({}, u"No account"_s);

@@ -119,10 +119,15 @@ store::MediaFilter MediaModel::filter() const
                                            {u"place"_s, S::Place},       {u"person"_s, S::Person},
                                            {u"tag"_s, S::Tag},           {u"folder"_s, S::Folder},
                                            {u"archive"_s, S::Archive},   {u"search"_s, S::Search},
-                                           // Map (discover)
-                                           {u"region"_s, S::Region}};
+                                           // Map (discover); search chips (JSON) and memories (comma-separated file ids)
+                                           {u"region"_s, S::Region},     {u"query"_s, S::Query},
+                                           {u"ids"_s, S::Ids}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
+    if (filter.source == S::Ids) {
+        for (const auto &part : QStringView(m_key).split(u','))
+            filter.ids.append(part.toLongLong());
+    }
     filter.kind = m_kind == u"photos" ? store::MediaFilter::Kind::Photos
                   : m_kind == u"videos" ? store::MediaFilter::Kind::Videos
                                         : store::MediaFilter::Kind::All;
@@ -150,7 +155,9 @@ void MediaModel::reload()
         m_queryAgain = true;
         return;
     }
-    if (filter().source == store::MediaFilter::Source::Search && m_key.trimmed().isEmpty()) {
+    if ((filter().source == store::MediaFilter::Source::Search || filter().source == store::MediaFilter::Source::Query ||
+         filter().source == store::MediaFilter::Source::Ids) &&
+        (m_key.trimmed().isEmpty() || m_key.trimmed() == u"[]")) {
         beginResetModel();
         m_items = std::make_shared<Items>();
         m_indexByFile.clear();

@@ -124,12 +124,70 @@
     </message>
 </context>
 <context>
+    <name>UploadController</name>
+    <message numerus="yes">
+        <source>Uploading %n item(s) to “%1”…</source>
+        <translation>
+            <numerusform>Uploading %n item to “%1”…</numerusform>
+            <numerusform>Uploading %n items to “%1”…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Uploading %n item(s)…</source>
+        <translation>
+            <numerusform>Uploading %n item…</numerusform>
+            <numerusform>Uploading %n items…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n upload(s) failed.</source>
+        <translation>
+            <numerusform>%n upload failed.</numerusform>
+            <numerusform>%n uploads failed.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Uploaded %n item(s).</source>
+        <translation>
+            <numerusform>Uploaded %n item.</numerusform>
+            <numerusform>Uploaded %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ncp::core::Session</name>
     <message numerus="yes">
         <source>Updated %n minute(s) ago</source>
         <translation>
             <numerusform>Updated %n minute ago</numerusform>
             <numerusform>Updated %n minutes ago</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::core::Uploads</name>
+    <message numerus="yes">
+        <source>%n upload(s) failed</source>
+        <translation>
+            <numerusform>%n upload failed</numerusform>
+            <numerusform>%n uploads failed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Uploaded %n item(s)</source>
+        <translation>
+            <numerusform>Uploaded %n item</numerusform>
+            <numerusform>Uploaded %n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::PhotoDrag</name>
+    <message numerus="yes">
+        <source>Drag at most %n photos that are not on this computer yet, or use Export….</source>
+        <translation>
+            <numerusform>Drag at most %n photo that is not on this computer yet, or use Export….</numerusform>
+            <numerusform>Drag at most %n photos that are not on this computer yet, or use Export….</numerusform>
         </translation>
     </message>
 </context>

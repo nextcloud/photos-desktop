@@ -13,6 +13,9 @@ MenuBar {
     Menu {
         title: qsTr("&File")
         MenuItem { action: bar.commands.newAlbum }
+        // Manual upload (feat/qt-upload)
+        MenuItem { action: bar.commands.upload }
+        MenuItem { action: bar.commands.uploadFolder }
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
         MenuSeparator { visible: !Theme.isMac }

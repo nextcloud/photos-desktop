@@ -27,7 +27,13 @@ set(NCP_QML_FILES
     qml/NewAlbumDialog.qml
     qml/AboutDialog.qml
     qml/ShortcutsDialog.qml
-    qml/SettingsWindow.qml)
+    qml/SettingsWindow.qml
+    # Manual upload, drag and drop, local viewer (feat/qt-upload)
+    qml/UploadController.qml
+    qml/UploadDropArea.qml
+    qml/TransfersButton.qml
+    qml/TransfersPopup.qml
+    qml/LocalViewer.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -54,6 +60,9 @@ qt_add_qml_module(ncp_ui
         Models.h Models.cpp
         PhotoGrid.h PhotoGrid.cpp
         PreviewProvider.h PreviewProvider.cpp
+        # Manual upload, drag and drop, local viewer (feat/qt-upload)
+        PhotoDrag.h PhotoDrag.cpp
+        LocalViewerModel.h LocalViewerModel.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

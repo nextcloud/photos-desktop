@@ -829,6 +829,7 @@ void PhotoGrid::mousePressEvent(QMouseEvent *event)
     setKeepMouseGrab(true);
     const QPointF pos = event->position();
     m_pressIndex = indexAt(pos.x(), pos.y());
+    m_pressPos = pos;
     m_pressModifiers = event->modifiers();
     if (event->button() == Qt::RightButton) {
         if (m_pressIndex >= 0 && !isSelected(m_pressIndex))
@@ -858,6 +859,15 @@ void PhotoGrid::mousePressEvent(QMouseEvent *event)
 
 void PhotoGrid::mouseMoveEvent(QMouseEvent *event)
 {
+    // Pressing on a selected photo and moving drags the selection out as files (SPEC §8.7; feat/qt-upload).
+    if (!m_banding && m_pressIndex >= 0 && (event->buttons() & Qt::LeftButton) && isSelected(m_pressIndex) &&
+        (event->position() - m_pressPos).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
+        m_pressIndex = -1;
+        setKeepMouseGrab(false);
+        ungrabMouse();
+        Q_EMIT dragRequested();
+        return;
+    }
     if (!m_banding || !m_items)
         return;
     const QPointF pos = event->position();

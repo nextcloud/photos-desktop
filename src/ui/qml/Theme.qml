@@ -101,6 +101,7 @@ QtObject {
         "info": { win: 0xE946, gnome: "dialog-information-symbolic", kde: "documentinfo" },
         "download": { win: 0xE896, gnome: "folder-download-symbolic", kde: "download" },
         "upload": { win: 0xE898, gnome: "document-send-symbolic", kde: "cloud-upload" },
+        "transfers": { win: 0xE753, gnome: "network-transmit-symbolic", kde: "folder-cloud" }, // the uploads (feat/qt-upload)
         "rotate": { win: 0xE7AD, gnome: "object-rotate-right-symbolic", kde: "object-rotate-right" },
         "play": { win: 0xE768, gnome: "media-playback-start-symbolic", kde: "media-playback-start" },
         "pause": { win: 0xE769, gnome: "media-playback-pause-symbolic", kde: "media-playback-pause" },

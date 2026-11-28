@@ -61,6 +61,8 @@ Item {
             onActivated: index => window.openViewer(grid.model, index)
             onQuickLookRequested: index => window.openViewer(grid.model, index)
             onDeleteRequested: window.commands.remove.trigger()
+            // Drag the selection out as files (SPEC §8.7; feat/qt-upload).
+            onDragRequested: if (App.session) PhotoDrag.start(grid, App.session, grid.selectedFileIds())
             onContextMenuRequested: (index, x, y) => {
                 contextMenu.index = index
                 contextMenu.popup(grid, x, y)
@@ -182,6 +184,33 @@ Item {
         anchors.centerIn: parent
         running: view.loading
         visible: running
+    }
+
+    // Files and folders from a file manager: upload, and add to the album shown (SPEC §8.7; feat/qt-upload).
+    UploadDropArea {
+        anchors.fill: parent
+        albumId: view.albumId
+        albumTitle: view.albumId.length > 0 && App.session ? (App.session.album(view.albumId).title || "") : ""
+    }
+    Rectangle {
+        visible: PhotoDrag.preparing
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 80
+        width: prepareLabel.implicitWidth + 32
+        height: 36
+        radius: 18
+        color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+        Label {
+            id: prepareLabel
+            anchors.centerIn: parent
+            color: "white"
+            text: qsTr("Downloading %1 of %2 for the drop…").arg(Math.min(PhotoDrag.prepared + 1, PhotoDrag.total)).arg(PhotoDrag.total)
+        }
+    }
+    Connections {
+        target: PhotoDrag
+        function onMessage(text) { window.showMessage(text) }
     }
 
     Menu {

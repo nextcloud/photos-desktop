@@ -107,6 +107,8 @@ Q_SIGNALS:
     void quickLookRequested(int index);
     void deleteRequested();
     void contextMenuRequested(int index, qreal x, qreal y);
+    /// The selected photos are being dragged out (feat/qt-upload: PhotoDrag starts the drag).
+    void dragRequested();
 
 protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
@@ -183,6 +185,7 @@ private:
     QPointF m_bandStart, m_bandEnd;
     QSet<FileId> m_bandBase;
     int m_pressIndex = -1;
+    QPointF m_pressPos; // drag out (feat/qt-upload)
     Qt::KeyboardModifiers m_pressModifiers;
 
     // Frame for the render thread.

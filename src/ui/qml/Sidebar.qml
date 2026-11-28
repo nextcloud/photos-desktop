@@ -109,12 +109,21 @@ Rectangle {
                 Repeater {
                     model: topAlbums
                     delegate: SidebarRow {
+                        id: albumRow
                         required property string albumId
                         required property string title
                         text: title
                         iconId: "album"
-                        selected: sidebar.highlight === albumId
+                        selected: sidebar.highlight === albumId || albumDrop.active
                         onClicked: sidebar.go("album", { albumId: albumId, title: title })
+                        // Files dropped on an album row: upload and add (SPEC §8.7; feat/qt-upload).
+                        UploadDropArea {
+                            id: albumDrop
+                            anchors.fill: parent
+                            showOverlay: false
+                            albumId: albumRow.albumId
+                            albumTitle: albumRow.title
+                        }
                     }
                 }
                 SidebarRow {
@@ -144,6 +153,52 @@ Rectangle {
                     visible: sidebar.utilitiesOpen
                     selected: sidebar.highlight === "archive"
                     onClicked: sidebar.go("archive", {})
+                }
+            }
+        }
+
+        // Uploads while they run or when some failed (SPEC §7.17; feat/qt-upload).
+        AbstractButton {
+            id: uploadSummary
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.bottomMargin: 4
+            visible: Uploads.running || Uploads.failedCount > 0
+            hoverEnabled: true
+            onClicked: window.uploadController.showTransfers(uploadSummary)
+            Accessible.name: Uploads.summary
+            background: Rectangle {
+                radius: Theme.radius
+                color: uploadSummary.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06) : "transparent"
+            }
+            contentItem: ColumnLayout {
+                spacing: 4
+                RowLayout {
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 4
+                    Layout.topMargin: 4
+                    spacing: 8
+                    Icon {
+                        iconId: "upload"
+                        size: 15
+                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.accent
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: Uploads.summary
+                        font: Theme.smallFont
+                        elide: Text.ElideRight
+                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.text
+                    }
+                }
+                ProgressBar {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    Layout.bottomMargin: 4
+                    visible: Uploads.running
+                    value: Uploads.fraction
                 }
             }
         }

@@ -7,6 +7,9 @@ import QtQuick.Controls
 /// GNOME's primary menu (☰) and Windows' "More" (…) menu: what the menu bar holds on KDE and the Mac.
 Menu {
     MenuItem { action: window.commands.newAlbum }
+    // Manual upload (feat/qt-upload)
+    MenuItem { action: window.commands.upload }
+    MenuItem { action: window.commands.uploadFolder }
     MenuItem { action: window.commands.exportSelection }
     MenuSeparator {}
     MenuItem { action: window.commands.selectAll }

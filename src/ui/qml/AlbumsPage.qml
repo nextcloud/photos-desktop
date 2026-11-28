@@ -31,6 +31,8 @@ Page {
             primary: true
             onClicked: { newAlbumDialog.pendingFileIds = []; newAlbumDialog.open() }
         }
+        // Uploads while they run (feat/qt-upload)
+        TransfersButton {}
         HeaderButton {
             text: qsTr("Refresh")
             iconId: "refresh"

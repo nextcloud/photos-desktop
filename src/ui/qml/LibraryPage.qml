@@ -63,6 +63,8 @@ Page {
                 MenuItem { action: window.commands.squareTiles }
             }
         }
+        // Uploads while they run (feat/qt-upload)
+        TransfersButton {}
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"

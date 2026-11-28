@@ -4,11 +4,14 @@
 // Entry point: single instance, native style per platform (SPEC §6.2), QML engine, image providers.
 
 #include "core/AppModel.h"
+#include "core/ShellIntegration.h"
+#include "core/Uploads.h"
 #include "ui/PreviewProvider.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocalServer>
@@ -100,8 +103,24 @@ int main(int argc, char *argv[])
     // Automation for screenshots and UI smoke tests (debug builds, or NCP_AUTOMATION=1): sent to the running instance.
     QCommandLineOption automation(u"automation"_s, u"Send an automation command to the running app."_s, u"command"_s);
     parser.addOption(automation);
+    // Manual upload from the command line and file-manager hooks (SPEC §4.8, §8.4; feat/qt-upload).
+    QCommandLineOption upload(u"upload"_s, QApplication::translate("main", "Upload the files and folders to Nextcloud Photos."));
+    parser.addOption(upload);
+    QCommandLineOption album(u"album"_s, QApplication::translate("main", "Add the uploaded files to this album (created when missing)."),
+                             QApplication::translate("main", "name"));
+    parser.addOption(album);
+    QCommandLineOption folder(u"folder"_s, QApplication::translate("main", "Upload into this folder of your Nextcloud instead of the Photos upload folder."),
+                              QApplication::translate("main", "path"));
+    parser.addOption(folder);
     parser.addPositionalArgument(u"files"_s, QApplication::translate("main", "Photos or links to open."), u"[files…]"_s);
     parser.process(app);
+    // Local files go to the running instance with absolute paths (it has another working directory).
+    QStringList arguments;
+    for (const auto &argument : parser.positionalArguments()) {
+        const QFileInfo info(argument);
+        arguments.append(!argument.contains(u"://"_s) && info.exists() ? info.absoluteFilePath() : argument);
+    }
+    const bool uploading = parser.isSet(upload) || parser.isSet(album);
 
     // Single instance (SPEC §4.4): a second launch hands its arguments over and exits.
     const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME")) +
@@ -118,7 +137,11 @@ int main(int argc, char *argv[])
                 fputs(answer.constData(), stdout);
                 return answer.startsWith("ok") ? 0 : 1;
             }
-            socket.write(parser.positionalArguments().join(u'\n').toUtf8() + "\nshow\n");
+            if (uploading) {
+                // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
+                socket.write("upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n');
+            }
+            socket.write(arguments.join(u'\n').toUtf8() + "\nshow\n");
             socket.waitForBytesWritten(1000);
             return 0;
         }
@@ -140,6 +163,9 @@ int main(int argc, char *argv[])
     QThreadPool::globalInstance()->setMaxThreadCount(std::max(2, QThread::idealThreadCount() - 1));
 
     ncp::core::AppModel model;
+    // Manual uploads (feat/qt-upload); destroyed before the model.
+    ncp::core::Uploads uploads(&model);
+    ncp::core::ShellIntegration shellIntegration;
 
     // Native look per platform (SPEC §6.2).
     const QString desktop = model.desktop();
@@ -172,13 +198,22 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
-    engine.rootContext()->setContextProperty(u"openOnStart"_s, parser.positionalArguments());
+    engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, socket] {
-                const auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploads, socket] {
+                auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
+                // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
+                if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
+                    const QStringList header = lines.takeFirst().split(u'\t');
+                    lines.removeAll(u"show"_s);
+                    uploads.uploadToAlbumNamed(lines, header.value(1), header.value(2));
+                    lines = QStringList{u"show"_s};
+                }
                 if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
 #ifdef NDEBUG
                     if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
@@ -223,6 +258,8 @@ int main(int argc, char *argv[])
     });
 
     model.restore();
+    if (uploading)
+        uploads.uploadToAlbumNamed(arguments, parser.value(album), parser.value(folder));
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -1,0 +1,154 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtCore
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// Manual upload and local files (SPEC §7.17, §8.5, §8.7): the platform's file dialogs, the transfers view, messages
+/// when uploads finish, and the local viewer for files opened from a file manager. One instance in Main.qml
+/// (`window.uploadController`); it fills the window only to host the local viewer.
+Item {
+    id: controller
+
+    readonly property bool localViewerActive: localViewer.active
+
+    /// The own album on screen, if any: uploads from the toolbar and the menu go there too.
+    function currentAlbumId() {
+        const view = window.mainView
+        const page = view && view.stack ? view.stack.currentItem : null
+        if (page && page.albumId && page.album && !page.album.isShared)
+            return page.albumId
+        return ""
+    }
+
+    function chooseFiles(albumId) {
+        fileDialog.albumId = albumId !== undefined ? albumId : currentAlbumId()
+        fileDialog.open()
+    }
+
+    function chooseFolder(albumId) {
+        folderDialog.albumId = albumId !== undefined ? albumId : currentAlbumId()
+        folderDialog.open()
+    }
+
+    function uploadUrls(urls, albumId) {
+        const count = Uploads.upload(urls, albumId || "")
+        if (count > 0) {
+            const title = albumId ? (App.session.album(albumId).title || "") : ""
+            window.showMessage(title.length > 0 ? qsTr("Uploading %n item(s) to “%1”…", "", count).arg(title)
+                                                : qsTr("Uploading %n item(s)…", "", count),
+                               qsTr("Show"), () => controller.showTransfers(null))
+        }
+        return count
+    }
+
+    /// Opens the transfers view below `anchor` (a header button, the sidebar's summary), or at the top right.
+    function showTransfers(anchor) {
+        const overlay = transfers.parent
+        let x = overlay.width - transfers.width - 12
+        let y = 56
+        if (anchor) {
+            const p = anchor.mapToItem(overlay, 0, anchor.height)
+            x = Math.min(Math.max(8, p.x + anchor.width - transfers.width), overlay.width - transfers.width - 8)
+            if (p.x < overlay.width / 3)
+                x = Math.min(p.x + anchor.width + 8, overlay.width - transfers.width - 8) // the sidebar: beside it
+            y = Math.min(p.y + 4, overlay.height - transfers.height - 8)
+            if (p.x < overlay.width / 3)
+                y = Math.max(8, Math.min(p.y - transfers.height, overlay.height - transfers.height - 8))
+        }
+        transfers.x = x
+        transfers.y = y
+        transfers.open()
+    }
+
+    /// Local files from the command line, a file manager or a second launch (`nextcloud-photos FILE…`).
+    function openLocal(paths) {
+        if (!paths || paths.length === 0)
+            return
+        transfers.close()
+        localViewer.startPath = paths[0]
+        localViewer.active = true
+        if (localViewer.item)
+            localViewer.item.model.path = paths[0]
+    }
+
+    function closeLocal() {
+        localViewer.active = false
+    }
+
+    function toggleLocalInfo() {
+        if (localViewer.item) {
+            localViewer.item.infoVisible = !localViewer.item.infoVisible
+            localViewer.item.showChrome()
+        }
+    }
+
+    // MARK: Dialogs
+
+    readonly property var mediaPatterns: {
+        const suffixes = ["jpg", "jpeg", "png", "heic", "heif", "avif", "webp", "gif", "tif", "tiff", "bmp", "jxl", "dng",
+                          "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "srw", "pef", "mp4", "mov", "m4v", "webm",
+                          "mkv", "3gp", "avi", "mts"]
+        const patterns = []
+        for (let i = 0; i < suffixes.length; ++i) {
+            patterns.push("*." + suffixes[i])
+            if (!Theme.isWindows && !Theme.isMac)
+                patterns.push("*." + suffixes[i].toUpperCase())
+        }
+        return patterns.join(" ")
+    }
+
+    FileDialog {
+        id: fileDialog
+        property string albumId: ""
+        title: albumId.length > 0 ? qsTr("Upload to Album") : qsTr("Upload Photos")
+        fileMode: FileDialog.OpenFiles
+        acceptLabel: qsTr("Upload")
+        nameFilters: [qsTr("Photos and videos (%1)").arg(controller.mediaPatterns), qsTr("All files (*)")]
+        currentFolder: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
+        onAccepted: controller.uploadUrls(selectedFiles, albumId)
+    }
+
+    FolderDialog {
+        id: folderDialog
+        property string albumId: ""
+        title: qsTr("Upload a Folder")
+        acceptLabel: qsTr("Upload")
+        currentFolder: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
+        onAccepted: controller.uploadUrls([selectedFolder], albumId)
+    }
+
+    TransfersPopup {
+        id: transfers
+        parent: Overlay.overlay
+    }
+
+    Connections {
+        target: Uploads
+        function onMessage(text) { window.showMessage(text) }
+        function onBatchFinished(done, failed) {
+            if (failed > 0)
+                window.showMessage(qsTr("%n upload(s) failed.", "", failed), qsTr("Show"), () => controller.showTransfers(null))
+            else
+                window.showMessage(qsTr("Uploaded %n item(s).", "", done))
+        }
+    }
+
+    // MARK: Local viewer
+
+    Loader {
+        id: localViewer
+        property string startPath: ""
+        anchors.fill: parent
+        active: false
+        focus: active
+        sourceComponent: LocalViewer {
+            Component.onCompleted: model.path = localViewer.startPath
+            onCloseRequested: localViewer.active = false
+        }
+    }
+}

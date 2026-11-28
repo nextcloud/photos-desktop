@@ -188,23 +188,29 @@ void Outbox::run()
             m_again = false;
             while (!m_cancel->isCancelled()) {
                 // The oldest pending operation that is due and whose file has no older pending operation.
-                auto statement = store().db().prepare(
-                    u"SELECT o.id, o.kind, o.payload, o.fileId, o.etag, o.attempts, o.lockedAttempts FROM operation o "
-                    u"WHERE o.state = 'pending' AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= ?) "
-                    u"AND NOT EXISTS (SELECT 1 FROM operation e WHERE e.state = 'pending' AND e.fileId = o.fileId "
-                    u"AND e.fileId IS NOT NULL AND e.id < o.id) ORDER BY o.id LIMIT 1"_s);
-                statement.bind(1, now());
-                if (!statement.step())
-                    break;
+                // The statement is finished before the request and the writes after it: a read transaction left open
+                // here makes those writes fail with "database is locked" once another connection (sync, uploads) has
+                // committed meanwhile (WAL snapshot; fix from feat/qt-upload).
                 Row row;
-                row.id = statement.int64(0);
-                const auto kind = PendingOperation::kindFromName(statement.text(1));
-                row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
-                row.operation.fileId = statement.int64(3);
-                row.operation.etag = statement.text(4);
-                row.operation.path = row.operation.payload.value(u"path").toString();
-                row.attempts = statement.integer(5);
-                row.lockedAttempts = statement.integer(6);
+                std::optional<PendingOperation::Kind> kind;
+                {
+                    auto statement = store().db().prepare(
+                        u"SELECT o.id, o.kind, o.payload, o.fileId, o.etag, o.attempts, o.lockedAttempts FROM operation o "
+                        u"WHERE o.state = 'pending' AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= ?) "
+                        u"AND NOT EXISTS (SELECT 1 FROM operation e WHERE e.state = 'pending' AND e.fileId = o.fileId "
+                        u"AND e.fileId IS NOT NULL AND e.id < o.id) ORDER BY o.id LIMIT 1"_s);
+                    statement.bind(1, now());
+                    if (!statement.step())
+                        break;
+                    row.id = statement.int64(0);
+                    kind = PendingOperation::kindFromName(statement.text(1));
+                    row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
+                    row.operation.fileId = statement.int64(3);
+                    row.operation.etag = statement.text(4);
+                    row.operation.path = row.operation.payload.value(u"path").toString();
+                    row.attempts = statement.integer(5);
+                    row.lockedAttempts = statement.integer(6);
+                }
                 if (!kind) {
                     finish(row.id);
                     continue;

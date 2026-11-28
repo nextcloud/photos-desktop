@@ -56,6 +56,14 @@ Page {
             return parts.join(" · ")
         }
 
+        // Upload into this album, and the uploads while they run (feat/qt-upload)
+        TransfersButton {}
+        HeaderButton {
+            text: qsTr("Upload to Album…")
+            iconId: "upload"
+            visible: page.albumId.length > 0 && !page.album.isShared
+            onClicked: window.uploadController.chooseFiles(page.albumId)
+        }
         HeaderButton {
             text: qsTr("Rename Album…")
             iconId: "edit"

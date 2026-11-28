@@ -35,6 +35,21 @@ ApplicationWindow {
             enabled: !!App.session
             onTriggered: newAlbumDialog.open()
         }
+        // Manual upload (SPEC §7.17; feat/qt-upload): File › Upload Photos… (Ctrl+U), Upload Folder….
+        readonly property Action upload: Action {
+            text: qsTr("Upload Photos…")
+            icon.name: Theme.iconName("upload")
+            icon.source: Theme.iconSource("upload")
+            shortcut: "Ctrl+U"
+            enabled: !!App.session && !App.session.signedOut
+            onTriggered: uploadController.chooseFiles()
+        }
+        readonly property Action uploadFolder: Action {
+            text: qsTr("Upload Folder…")
+            shortcut: Theme.isMac ? "Shift+Ctrl+U" : "Ctrl+Shift+U"
+            enabled: !!App.session && !App.session.signedOut
+            onTriggered: uploadController.chooseFolder()
+        }
         readonly property Action exportSelection: Action {
             text: qsTr("Export…")
             icon.name: Theme.iconName("download")
@@ -235,8 +250,8 @@ ApplicationWindow {
         }
     }
 
-    function showMessage(text) {
-        banner.show(text)
+    function showMessage(text, actionText, handler) {
+        banner.show(text, actionText, handler)
     }
 
     function confirmDelete(fileIds) {
@@ -277,6 +292,15 @@ ApplicationWindow {
             return JSON.stringify({ x: p.x, y: p.y, w: activeGrid.width, h: activeGrid.height, columns: activeGrid.columns,
                                     window: [width, height] })
         }
+        // Manual upload and the local viewer (feat/qt-upload).
+        case "upload": return String(uploadController.uploadUrls(argument.split("|"), uploadController.currentAlbumId()))
+        case "upload-album": { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) }
+        case "transfers": uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
+        case "open-local": uploadController.openLocal([argument]); return "opened"
+        case "close-local": uploadController.closeLocal(); return "closed"
+        case "cancel-uploads": Uploads.cancelAll(); return "cancelled"
+        case "retry-uploads": Uploads.retryFailed(); for (let i = 0; i < Uploads.count; ++i) Uploads.retry(i); return "retried"
+        case "local-info": uploadController.toggleLocalInfo(); return "toggled"
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -287,12 +311,25 @@ ApplicationWindow {
 
     /// Files or links handed over by a second launch or the command line.
     function openArguments(args) {
+        const local = []
         for (let i = 0; i < args.length; ++i) {
             const text = args[i]
             if (text.startsWith("nc://login") || text.startsWith("nc://onetime-login"))
                 App.loginWithLink(text)
+            else if (text.startsWith("/") || text.startsWith("file:") || /^[A-Za-z]:[\\/]/.test(text))
+                local.push(text) // a local file: the local viewer (SPEC §8.5; feat/qt-upload)
         }
+        uploadController.openLocal(local)
     }
+
+    // Manual upload, drag and drop, the local viewer (feat/qt-upload).
+    readonly property alias uploadController: uploadController
+    UploadController {
+        id: uploadController
+        anchors.fill: parent
+        z: 11
+    }
+    Component.onCompleted: if (openOnStart.length > 0) openArguments(openOnStart)
 
     Loader {
         id: contentLoader

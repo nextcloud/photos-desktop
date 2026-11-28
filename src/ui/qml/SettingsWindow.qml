@@ -39,7 +39,7 @@ ApplicationWindow {
                         { title: qsTr("Library"), icon: "library" },
                         { title: qsTr("Storage"), icon: "download" },
                         { title: qsTr("Server"), icon: "info" }
-                    ]
+                    ].concat(ShellIntegration.available ? [{ title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
                     delegate: SidebarRow {
                         required property var modelData
                         required property int index
@@ -169,6 +169,61 @@ ApplicationWindow {
                         Layout.topMargin: 8
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
+                    }
+                }
+
+                // File manager (Linux; SPEC §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
+                SettingsGroup {
+                    visible: settings.page === 4
+                    title: qsTr("File Manager")
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Add “Upload to Nextcloud Photos” to your file manager, for the photos and folders you select. Every file manager also offers “Open with Nextcloud Photos” for photos and videos.")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label { text: qsTr("GNOME Files") }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: Theme.secondaryText
+                                font: Theme.smallFont
+                                text: ShellIntegration.nautilusInstalled ? qsTr("Installed: right-click › Scripts › Upload to Nextcloud Photos")
+                                                                         : qsTr("A script in Scripts of the context menu")
+                            }
+                        }
+                        Button {
+                            text: ShellIntegration.nautilusInstalled ? qsTr("Remove") : qsTr("Install")
+                            onClicked: ShellIntegration.nautilusInstalled ? ShellIntegration.removeNautilusScript()
+                                                                          : ShellIntegration.installNautilusScript()
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label { text: qsTr("Dolphin") }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: Theme.secondaryText
+                                font: Theme.smallFont
+                                text: ShellIntegration.dolphinInstalled ? qsTr("Installed: right-click › Nextcloud Photos › Upload to Nextcloud Photos")
+                                                                        : qsTr("An action in the context menu")
+                            }
+                        }
+                        Button {
+                            text: ShellIntegration.dolphinInstalled ? qsTr("Remove") : qsTr("Install")
+                            onClicked: ShellIntegration.dolphinInstalled ? ShellIntegration.removeDolphinServiceMenu()
+                                                                         : ShellIntegration.installDolphinServiceMenu()
+                        }
                     }
                 }
 

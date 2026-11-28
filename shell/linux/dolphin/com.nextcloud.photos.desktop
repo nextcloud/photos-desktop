@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# KDE Dolphin service menu (SPEC §8.4): installed to kio/servicemenus/ by the package, or from
+# Settings › File manager (it must be executable there). Calls the running app (single instance, §4.4).
+[Desktop Entry]
+Type=Service
+MimeType=image/*;video/*;inode/directory;
+Actions=uploadToNextcloudPhotos;
+X-KDE-Submenu=Nextcloud Photos
+X-KDE-Priority=TopLevel
+Icon=com.nextcloud.photos
+
+[Desktop Action uploadToNextcloudPhotos]
+Name=Upload to Nextcloud Photos
+Icon=cloud-upload
+Exec=nextcloud-photos --upload %F

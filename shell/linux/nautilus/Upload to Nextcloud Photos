@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# GNOME Files (Nautilus) script (SPEC §8.4): Scripts › Upload to Nextcloud Photos. Installed to
+# ~/.local/share/nautilus/scripts/ from Settings › File manager. Nautilus passes the selected local files as arguments;
+# the app uploads them through its running instance (§4.4).
+exec nextcloud-photos --upload -- "$@"

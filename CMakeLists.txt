@@ -56,6 +56,8 @@ endif()
 target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${PROJECT_VERSION}")
 
 add_subdirectory(src)
+# File-manager integration files (feat/qt-upload)
+add_subdirectory(shell)
 
 if(NCP_BUILD_TESTS)
     enable_testing()

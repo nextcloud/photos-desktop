@@ -7,13 +7,20 @@ add_library(ncp_core STATIC
     AppModel.h AppModel.cpp
     # Manual upload, local files (feat/qt-upload)
     LocalFiles.h LocalFiles.cpp
+    ShellIntegration.h ShellIntegration.cpp
     Uploads.h Uploads.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)
     target_compile_definitions(ncp_core PRIVATE NCP_HAVE_QTKEYCHAIN)
 endif()
-# Manual upload, local viewer: EXIF of local files (feat/qt-upload)
+# Manual upload, local viewer: EXIF of local files; the file-manager scripts installed from Settings (feat/qt-upload)
+qt_add_resources(ncp_core ncp_shell
+    PREFIX /shell
+    BASE ${PROJECT_SOURCE_DIR}/shell/linux
+    FILES
+        "${PROJECT_SOURCE_DIR}/shell/linux/nautilus/Upload to Nextcloud Photos"
+        ${PROJECT_SOURCE_DIR}/shell/linux/dolphin/com.nextcloud.photos.desktop)
 if(EXIV2_FOUND)
     target_link_libraries(ncp_core PRIVATE PkgConfig::EXIV2)
     target_compile_definitions(ncp_core PRIVATE NCP_HAVE_EXIV2)

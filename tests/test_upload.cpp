@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "core/LocalFiles.h"
+#include "core/ShellIntegration.h"
 #include "net/Uploader.h"
 
 #include <QDir>
@@ -162,6 +163,31 @@ private Q_SLOTS:
         QVERIFY(body.contains(u"<d:eq><d:prop><oc:size/></d:prop><d:literal>12345</d:literal></d:eq>"_s));
     }
 
+    void shellIntegration()
+    {
+        QCOMPARE(core::ShellIntegration::withCommand(u"TryExec=nextcloud-photos\nExec=nextcloud-photos --upload %F\n"_s, u"/opt/x/app"_s),
+                 u"TryExec=nextcloud-photos\nExec=/opt/x/app --upload %F\n"_s);
+        QCOMPARE(core::ShellIntegration::withCommand(u"exec nextcloud-photos --upload -- \"$@\"\n"_s, u"flatpak run com.nextcloud.photos"_s),
+                 u"exec flatpak run com.nextcloud.photos --upload -- \"$@\"\n"_s);
+
+        QTemporaryDir dir;
+        core::ShellIntegration shell(dir.path(), u"/usr/bin/nextcloud-photos-test"_s);
+        QVERIFY(!shell.nautilusInstalled());
+        QVERIFY(shell.installNautilusScript());
+        QVERIFY(shell.nautilusInstalled());
+        QFile script(shell.nautilusPath());
+        QVERIFY(script.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(script.readAll());
+        QVERIFY(text.startsWith(u"#!/bin/sh"_s));
+        QVERIFY(text.contains(u"exec /usr/bin/nextcloud-photos-test --upload -- \"$@\""_s));
+        QVERIFY(QFileInfo(shell.nautilusPath()).isExecutable());
+        QVERIFY(shell.installDolphinServiceMenu());
+        QFile menu(shell.dolphinPath());
+        QVERIFY(menu.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(menu.readAll()).contains(u"Exec=/usr/bin/nextcloud-photos-test --upload %F"_s));
+        QVERIFY(shell.removeNautilusScript());
+        QVERIFY(!shell.nautilusInstalled());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestUpload)

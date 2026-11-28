@@ -4,6 +4,7 @@
 // Entry point: single instance, native style per platform (SPEC §6.2), QML engine, image providers.
 
 #include "core/AppModel.h"
+#include "core/ShellIntegration.h"
 #include "core/Uploads.h"
 #include "ui/PreviewProvider.h"
 
@@ -164,6 +165,7 @@ int main(int argc, char *argv[])
     ncp::core::AppModel model;
     // Manual uploads (feat/qt-upload); destroyed before the model.
     ncp::core::Uploads uploads(&model);
+    ncp::core::ShellIntegration shellIntegration;
 
     // Native look per platform (SPEC §6.2).
     const QString desktop = model.desktop();
@@ -197,6 +199,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
     engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
 

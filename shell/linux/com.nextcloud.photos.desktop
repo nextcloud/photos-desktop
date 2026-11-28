@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The app's launcher entry (SPEC §8.4, §8.5): "Open with Nextcloud Photos" for photos and videos in every file manager,
+# the default-viewer association, and an "Upload to Nextcloud Photos" action.
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Nextcloud Photos
+GenericName=Photo Library
+Comment=Your photos and videos on your Nextcloud
+Icon=com.nextcloud.photos
+Exec=nextcloud-photos %F
+TryExec=nextcloud-photos
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.nextcloud.photos
+SingleMainWindow=true
+Categories=Graphics;Photography;Viewer;
+Keywords=photos;pictures;images;gallery;albums;nextcloud;upload;backup;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/heic;image/heif;image/avif;image/jxl;image/tiff;image/bmp;image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-fuji-raf;image/x-olympus-orf;image/x-panasonic-rw2;image/x-samsung-srw;image/x-pentax-pef;video/mp4;video/quicktime;video/x-m4v;video/webm;video/x-matroska;video/3gpp;video/mpeg;x-scheme-handler/nextcloudphotos;
+Actions=Upload;
+
+[Desktop Action Upload]
+Name=Upload to Nextcloud Photos
+Icon=cloud-upload
+Exec=nextcloud-photos --upload %F

@@ -794,6 +794,34 @@ std::optional<CropRect> cropArea(const PhotoEdits &edits, QSizeF size)
     return area.isFull() ? std::nullopt : std::optional<CropRect>(area);
 }
 
+StraightenFrame straightenFrame(QSize size, double degrees)
+{
+    const double w = std::max(1, size.width()), h = std::max(1, size.height());
+    const double angle = degrees * M_PI / 180;
+    const double c = std::cos(angle), sn = std::sin(angle);
+    const double s = 1 / (std::abs(c) + std::abs(sn) * std::max(w, h) / std::min(w, h));
+    const std::array<std::array<double, 2>, 4> corners{{{0, 0}, {w * c, w * sn}, {-h * sn, h * c}, {w * c - h * sn, w * sn + h * c}}};
+    double minX = 1e300, maxX = -1e300, minY = 1e300, maxY = -1e300;
+    for (const auto &p : corners) {
+        minX = std::min(minX, p[0]);
+        maxX = std::max(maxX, p[0]);
+        minY = std::min(minY, p[1]);
+        maxY = std::max(maxY, p[1]);
+    }
+    const double midX = (std::floor(minX + 1e-9) + std::ceil(maxX - 1e-9)) / 2;
+    const double midY = (std::floor(minY + 1e-9) + std::ceil(maxY - 1e-9)) / 2;
+    StraightenFrame frame;
+    frame.left = midX - w * s / 2;
+    frame.right = midX + w * s / 2;
+    frame.bottom = midY - h * s / 2;
+    frame.top = midY + h * s / 2;
+    frame.x0 = int(std::floor(frame.left + 1e-9));
+    frame.y0 = int(std::floor(frame.bottom + 1e-9));
+    frame.width = std::max(1, int(std::ceil(frame.right - 1e-9)) - frame.x0);
+    frame.height = std::max(1, int(std::ceil(frame.top - 1e-9)) - frame.y0);
+    return frame;
+}
+
 QSize editedSize(const PhotoEdits &edits, QSize size, bool crops)
 {
     if (size.isEmpty())
@@ -801,10 +829,9 @@ QSize editedSize(const PhotoEdits &edits, QSize size, bool crops)
     double w = size.width();
     double h = size.height();
     if (edits.straighten != 0) {
-        const double angle = edits.straighten * M_PI / 180;
-        const double s = 1 / (std::abs(std::cos(angle)) + std::abs(std::sin(angle)) * std::max(w, h) / std::min(w, h));
-        w = std::max(1.0, std::round(w * s));
-        h = std::max(1.0, std::round(h * s));
+        const auto frame = straightenFrame(size, edits.straighten);
+        w = frame.width;
+        h = frame.height;
     }
     if (edits.rotation % 2 != 0)
         std::swap(w, h);

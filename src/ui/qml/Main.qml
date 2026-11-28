@@ -656,6 +656,7 @@ ApplicationWindow {
         case "edit-undo": if (editorLoader.item) editorLoader.item.model.undo(); return "ok"
         case "edit-done": if (editorLoader.item) editorLoader.item.done(); return "ok"
         case "edit-cancel": if (editorLoader.item) editorLoader.active = false; return "ok"
+        case "edit-gpu": return editorLoader.item ? String(editorLoader.item.model.gpuShowing) : "no editor" // edit2
         case "edit-json": return editorLoader.item ? editorLoader.item.model.recipeJson() : App.session.edits.recipeJson(parseInt(argument))
         case "edit-revert": App.session.edits.revert(parseInt(argument)); return "ok"
         case "edit-refresh": App.session.edits.refresh(true); return "ok"

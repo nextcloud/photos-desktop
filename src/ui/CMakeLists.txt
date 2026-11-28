@@ -219,6 +219,11 @@ if(TARGET Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
 endif()
 
+# edit2: the GPU renderer of the editor's live preview (when Qt Shader Tools is there).
+if(TARGET ncp_editgpu)
+    target_link_libraries(ncp_ui PRIVATE ncp_editgpu)
+endif()
+
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
 add_subdirectory(adwaita)
 # Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with

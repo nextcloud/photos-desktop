@@ -1422,23 +1422,12 @@ FloatImage EditRenderer::applyGeometry(const FloatImage &input, const PhotoEdits
         // (s = 1 / (|cos a| + |sin a| × long / short)) centred in them, and the whole pixels that rectangle touches;
         // pixels it covers in part keep that part as alpha.
         const double angle = edits.straighten * pi / 180;
-        const double w = image.width, h = image.height;
+        const double h = image.height;
         const double c = std::cos(angle), sn = std::sin(angle);
-        const double s = 1 / (std::abs(c) + std::abs(sn) * std::max(w, h) / std::min(w, h));
-        const std::array<std::array<double, 2>, 4> corners{{{0, 0}, {w * c, w * sn}, {-h * sn, h * c}, {w * c - h * sn, w * sn + h * c}}};
-        double minX = 1e300, maxX = -1e300, minY = 1e300, maxY = -1e300;
-        for (const auto &p : corners) {
-            minX = std::min(minX, p[0]);
-            maxX = std::max(maxX, p[0]);
-            minY = std::min(minY, p[1]);
-            maxY = std::max(maxY, p[1]);
-        }
-        const double midX = (std::floor(minX + 1e-9) + std::ceil(maxX - 1e-9)) / 2;
-        const double midY = (std::floor(minY + 1e-9) + std::ceil(maxY - 1e-9)) / 2;
-        const double left = midX - w * s / 2, right = midX + w * s / 2, bottom = midY - h * s / 2, top = midY + h * s / 2;
-        const int x0 = int(std::floor(left + 1e-9)), x1 = int(std::ceil(right - 1e-9));
-        const int y0 = int(std::floor(bottom + 1e-9)), y1 = int(std::ceil(top - 1e-9));
-        const int ow = std::max(1, x1 - x0), oh = std::max(1, y1 - y0);
+        const StraightenFrame frame = straightenFrame(QSize(image.width, image.height), edits.straighten);
+        const double left = frame.left, right = frame.right, bottom = frame.bottom, top = frame.top;
+        const int x0 = frame.x0, y1 = frame.y0 + frame.height;
+        const int ow = frame.width, oh = frame.height;
         FloatImage out(ow, oh);
         const bool hadAlpha = !image.alpha.empty();
         out.alpha.assign(size_t(ow) * size_t(oh), 1.0f);

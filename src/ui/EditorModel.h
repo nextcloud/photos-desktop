@@ -11,6 +11,7 @@
 #include "core/Session.h"
 #include "edit/EditRecipe.h"
 #include "edit/EditRenderer.h"
+#include "edit/EditGpuPlan.h"
 
 #include <QImage>
 #include <QObject>
@@ -56,6 +57,8 @@ class EditorModel : public QObject
     /// The canvas's size in device pixels: the preview is rendered for it.
     Q_PROPERTY(QSize viewportSize READ viewportSize WRITE setViewportSize NOTIFY viewportSizeChanged)
     Q_PROPERTY(QStringList filters READ filters CONSTANT)
+    /// edit2: the live preview is drawn by the GPU renderer.
+    Q_PROPERTY(bool gpuShowing READ gpuShowing NOTIFY gpuChanged)
 
 public:
     explicit EditorModel(QObject *parent = nullptr);
@@ -96,6 +99,17 @@ public:
     QImage displayImage() const;
     /// A filter's thumbnail: the photo as edited with that filter.
     QImage thumbnail(const QString &filter) const { return m_thumbnails.value(filter); }
+
+    // edit2: the GPU preview (SPEC §7.3). The canvas turns it on when its window can draw it; the model then renders
+    // only the source stage on the CPU and gives the canvas a plan per change.
+    bool gpuActive() const { return m_gpuActive; }
+    void setGpuActive(bool active);
+    /// The GPU's source picture (EditGpuPlan::sourceStage as a texture image) and a number that changes with it.
+    QImage gpuSource() const { return m_gpuSource; }
+    quint64 gpuSourceVersion() const { return m_gpuSourceVersion; }
+    std::shared_ptr<const edit::EditGpuPlan> gpuPlan() const { return m_gpuPlan; }
+    /// The GPU shows the current recipe (a source is ready, at most four masks, not comparing with the original).
+    bool gpuShowing() const;
 
     /// Adjustments by their recipe names, `straighten`, and `mixer.<range>.<hue|saturation|luminance>`.
     Q_INVOKABLE double value(const QString &name) const;
@@ -153,6 +167,7 @@ Q_SIGNALS:
     void imageChanged();
     void thumbnailsChanged();
     void saved();
+    void gpuChanged();
 
 private:
     void load();
@@ -165,6 +180,8 @@ private:
     void startRender(bool draft);
     void renderThumbnails();
     QSize uncroppedSize() const;
+    void updateGpu();
+    void startGpuSource();
 
     QPointer<core::Session> m_session;
     qint64 m_fileId = 0;
@@ -198,6 +215,15 @@ private:
     bool m_pendingDraft = false;
     quint64 m_generation = 0;
     quint64 m_proxyGeneration = 0;
+    // edit2: GPU preview.
+    bool m_gpuActive = false;
+    QImage m_gpuSource;
+    quint64 m_gpuSourceVersion = 0;
+    edit::EditRecipe m_gpuSourceRecipe;
+    bool m_gpuSourceRunning = false;
+    bool m_gpuSourcePending = false;
+    std::shared_ptr<const edit::EditGpuPlan> m_gpuPlan;
+    std::shared_ptr<edit::MaskProvider> m_gpuMasks;
 };
 
 /// Shows the editor's picture (or a filter thumbnail when `variant` is set), fitted into the item.
@@ -240,6 +266,10 @@ private:
     QImage m_image;
     bool m_dirty = true;
     QRectF m_painted;
+    // edit2: GPU preview.
+    bool m_gpu = false;
+    quint64 m_gpuSourceVersion = 0;
+    std::shared_ptr<const edit::EditGpuPlan> m_gpuPlanShown;
 };
 
 } // namespace ncp::ui

@@ -11,6 +11,11 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <cmath>
+#include <map>
+
+#ifdef NCP_HAVE_EDIT_GPU
+#include "edit/EditGpuNode.h"
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -24,6 +29,25 @@ namespace {
 /// Long edge of the preview while a slider moves.
 constexpr int draftEdge = 640;
 constexpr int thumbnailEdge = 200;
+
+/// Masks found once per photo on the editor's picture (the picture before any edit): moving sliders never looks again.
+class EditorMaskCache : public edit::MaskProvider
+{
+public:
+    std::optional<edit::GrayImage> mask(edit::MaskTarget target, const FloatImage &source) override
+    {
+        const int key = int(target);
+        if (const auto it = m_found.find(key); it != m_found.end())
+            return it->second;
+        auto found = edit::DefaultMaskProvider::shared()->mask(target, source);
+        m_found.emplace(key, found);
+        return found;
+    }
+    bool canFind(edit::MaskTarget target) const override { return edit::DefaultMaskProvider::shared()->canFind(target); }
+
+private:
+    std::map<int, std::optional<edit::GrayImage>> m_found;
+};
 
 std::shared_ptr<const FloatImage> scaledTo(const FloatImage &image, int edge)
 {
@@ -73,6 +97,10 @@ void EditorModel::load()
     m_base = {};
     m_baseBucket = 0;
     m_full.reset();
+    m_gpuSource = {};
+    m_gpuPlan.reset();
+    if (m_gpuActive)
+        m_gpuMasks = std::make_shared<EditorMaskCache>();
     m_draft.reset();
     m_thumbBase.reset();
     m_original = {};
@@ -172,6 +200,10 @@ void EditorModel::rebuildProxies()
         const bool wasReady = ready();
         m_full = proxies.full;
         m_draft = proxies.draft;
+        // edit2: a new picture for the GPU preview, its masks found again.
+        m_gpuSource = {};
+        if (m_gpuActive)
+            m_gpuMasks = std::make_shared<EditorMaskCache>();
         m_thumbBase = proxies.thumb;
         m_original = proxies.original;
         if (!wasReady)
@@ -651,6 +683,10 @@ void EditorModel::startRender(bool draft)
 {
     if (!m_full)
         return;
+    if (m_gpuActive && edit::EditGpuPlan::supports(m_current)) {
+        updateGpu();
+        return;
+    }
     if (m_running) {
         m_pending = true;
         m_pendingDraft = draft;
@@ -703,6 +739,59 @@ void EditorModel::renderThumbnails()
     });
 }
 
+// MARK: GPU preview (edit2)
+
+
+void EditorModel::setGpuActive(bool active)
+{
+    if (m_gpuActive == active)
+        return;
+    m_gpuActive = active;
+    if (active && !m_gpuMasks)
+        m_gpuMasks = std::make_shared<EditorMaskCache>();
+    startRender(false);
+}
+
+bool EditorModel::gpuShowing() const
+{
+    return m_gpuActive && !m_showOriginal && !m_gpuSource.isNull() && m_gpuPlan && edit::EditGpuPlan::supports(m_current);
+}
+
+void EditorModel::updateGpu()
+{
+    if (!m_full)
+        return;
+    if (m_gpuSource.isNull() || !edit::EditGpuPlan::sameSourceStage(m_gpuSourceRecipe, m_current))
+        startGpuSource();
+    // Plans are cheap (tables and uniforms); masks come from the cache.
+    m_gpuPlan = std::make_shared<const edit::EditGpuPlan>(m_current, QSize(m_full->width, m_full->height), !m_cropMode, *m_full,
+                                                          m_gpuMasks.get());
+    Q_EMIT gpuChanged();
+}
+
+void EditorModel::startGpuSource()
+{
+    if (m_gpuSourceRunning) {
+        m_gpuSourcePending = true;
+        return;
+    }
+    m_gpuSourceRunning = true;
+    const auto input = m_full;
+    const EditRecipe recipe = m_current;
+    QtConcurrent::run([input, recipe]() { return edit::EditGpuPlan::textureImage(edit::EditGpuPlan::sourceStage(*input, recipe)); })
+        .then(this, [this, recipe](const QImage &image) {
+            m_gpuSourceRunning = false;
+            m_gpuSource = image;
+            m_gpuSourceRecipe = recipe;
+            ++m_gpuSourceVersion;
+            Q_EMIT gpuChanged();
+            if (m_gpuSourcePending || !edit::EditGpuPlan::sameSourceStage(m_gpuSourceRecipe, m_current)) {
+                m_gpuSourcePending = false;
+                startGpuSource();
+            }
+        });
+}
+
 // MARK: - EditorCanvas
 
 EditorCanvas::EditorCanvas(QQuickItem *parent)
@@ -721,6 +810,13 @@ void EditorCanvas::setModel(EditorModel *model)
     if (m_model) {
         connect(m_model, &EditorModel::imageChanged, this, &EditorCanvas::refresh);
         connect(m_model, &EditorModel::thumbnailsChanged, this, &EditorCanvas::refresh);
+        connect(m_model, &EditorModel::gpuChanged, this, &EditorCanvas::refresh);
+        connect(m_model, &EditorModel::showOriginalChanged, this, &EditorCanvas::refresh);
+#ifdef NCP_HAVE_EDIT_GPU
+        // edit2: the main canvas draws with the GPU when the scene graph can (Metal, Direct3D, Vulkan, OpenGL).
+        if (m_variant.isEmpty() && edit::EditGpuNode::available(window()))
+            m_model->setGpuActive(true);
+#endif
     }
     refresh();
     Q_EMIT modelChanged();
@@ -747,6 +843,15 @@ void EditorCanvas::setFill(bool fill)
 
 void EditorCanvas::refresh()
 {
+    const bool gpu = m_variant.isEmpty() && m_model && m_model->gpuShowing();
+    if (gpu != m_gpu || gpu) {
+        m_gpu = gpu;
+        m_dirty = true;
+        updatePainted();
+        update();
+        if (gpu)
+            return;
+    }
     const QImage next = !m_model ? QImage() : m_variant.isEmpty() ? m_model->displayImage() : m_model->thumbnail(m_variant);
     if (next.cacheKey() == m_image.cacheKey() && !next.isNull())
         return;
@@ -766,10 +871,11 @@ void EditorCanvas::geometryChange(const QRectF &newGeometry, const QRectF &oldGe
 void EditorCanvas::updatePainted()
 {
     QRectF rect;
-    if (!m_image.isNull() && width() > 0 && height() > 0) {
-        const double scale = m_fill ? std::max(width() / m_image.width(), height() / m_image.height())
-                                    : std::min(width() / m_image.width(), height() / m_image.height());
-        const QSizeF size(m_image.width() * scale, m_image.height() * scale);
+    const QSize content = m_gpu && m_model && m_model->gpuPlan() ? m_model->gpuPlan()->outputSize() : m_image.size();
+    if (!content.isEmpty() && width() > 0 && height() > 0) {
+        const double scale = m_fill ? std::max(width() / content.width(), height() / content.height())
+                                    : std::min(width() / content.width(), height() / content.height());
+        const QSizeF size(content.width() * scale, content.height() * scale);
         rect = QRectF(QPointF((width() - size.width()) / 2, (height() - size.height()) / 2), size);
     }
     if (rect != m_painted) {
@@ -780,6 +886,32 @@ void EditorCanvas::updatePainted()
 
 QSGNode *EditorCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
+#ifdef NCP_HAVE_EDIT_GPU
+    // edit2: the GPU preview. The item's node is a plain container whose one child is the GPU or the image node.
+    if (m_gpu && m_model && m_model->gpuPlan() && window()) {
+        auto *gpuNode = old && old->type() == QSGNode::GeometryNodeType ? dynamic_cast<edit::EditGpuNode *>(old) : nullptr;
+        if (!gpuNode) {
+            delete old;
+            gpuNode = new edit::EditGpuNode;
+            m_gpuSourceVersion = 0;
+            m_gpuPlanShown.reset();
+        }
+        if (m_gpuSourceVersion != m_model->gpuSourceVersion()) {
+            gpuNode->setSource(window(), m_model->gpuSource());
+            m_gpuSourceVersion = m_model->gpuSourceVersion();
+        }
+        if (m_gpuPlanShown != m_model->gpuPlan()) {
+            m_gpuPlanShown = m_model->gpuPlan();
+            gpuNode->setPlan(window(), *m_gpuPlanShown);
+        }
+        gpuNode->setRect(m_painted);
+        return gpuNode;
+    }
+    if (old && old->type() == QSGNode::GeometryNodeType && dynamic_cast<edit::EditGpuNode *>(old)) {
+        delete old;
+        old = nullptr;
+    }
+#endif
     auto *node = static_cast<QSGImageNode *>(old);
     if (m_image.isNull() || !window()) {
         delete node;

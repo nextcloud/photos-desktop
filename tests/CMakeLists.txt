@@ -60,3 +60,9 @@ ncp_add_test(test_updates ncp_core)
 # Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC §7.1).
 ncp_add_test(test_films ncp_domain)
 ncp_add_test(test_film_media ncp_media)
+# edit2: the GPU edit renderer against the CPU one (headless QRhi; skipped without a GPU API).
+# QRhi's headers come with Qt's GuiPrivate module.
+find_package(Qt6 QUIET COMPONENTS GuiPrivate)
+if(TARGET ncp_editgpu AND TARGET Qt6::GuiPrivate)
+    ncp_add_test(test_editgpu ncp_editgpu Qt6::GuiPrivate)
+endif()

@@ -281,6 +281,71 @@ ApplicationWindow {
             enabled: AppLock.enabled && !AppLock.locked
             onTriggered: AppLock.lockNow()
         }
+
+        // MARK: delight-b — collages, postcards, stickers, then and now, travel (SPEC §15.6, §15.8.2, §15.8.3, §16.7)
+        readonly property Action createCollage: Action {
+            text: qsTr("Create Collage…")
+            icon.name: Theme.iconName("collage")
+            icon.source: Theme.iconSource("collage")
+            enabled: !!App.session && window.delightPhotoTargets.length > 0
+            onTriggered: window.openDelightPage("CollagePage.qml", { fileIds: window.delightPhotoTargets })
+        }
+        readonly property Action sendPostcard: Action {
+            text: Theme.isMac ? qsTr("Send as Postcard…") : qsTr("Send as postcard…")
+            icon.name: Theme.iconName("postcard")
+            icon.source: Theme.iconSource("postcard")
+            enabled: !!App.session && window.delightPhotoTargets.length === 1
+            onTriggered: window.openDelightPage("PostcardPage.qml", { fileId: window.delightPhotoTargets[0] })
+        }
+        readonly property Action makeSticker: Action {
+            text: qsTr("Make Sticker…")
+            icon.name: Theme.iconName("sticker")
+            icon.source: Theme.iconSource("sticker")
+            enabled: !!App.session && window.delightPhotoTargets.length === 1
+            onTriggered: window.openDelightPage("StickerBookPage.qml", { cutFileId: window.delightPhotoTargets[0] })
+        }
+        readonly property Action goTravel: Action {
+            text: qsTr("Travel"); enabled: !!App.session
+            onTriggered: window.navigate("travel")
+        }
+        readonly property Action goThenNow: Action {
+            text: qsTr("Then and Now"); enabled: !!App.session
+            onTriggered: window.navigate("thenNow")
+        }
+        readonly property Action goStickers: Action {
+            text: qsTr("Stickers"); enabled: !!App.session
+            onTriggered: window.navigate("stickers")
+        }
+    }
+
+    // delight-b: the photos the collage, postcard and sticker commands act on (the viewer's photo or the selection).
+    readonly property var delightPhotoTargets: {
+        if (!App.session)
+            return []
+        if (viewer.active && viewer.item)
+            return viewer.item.currentFileId && !viewer.item.isVideo ? [viewer.item.currentFileId] : []
+        if (!activeGrid || selectionCount === 0 || !activeGrid.model)
+            return []
+        const result = []
+        const indices = activeGrid.selectedIndices()
+        for (let i = 0; i < indices.length; ++i) {
+            const entry = activeGrid.model.get(indices[i])
+            if (!entry.isVideo)
+                result.push(entry.fileId)
+        }
+        return result
+    }
+    /// delight-b: opens one of its pages on top of the current one (Back returns), closing the viewer first.
+    function openDelightPage(file, args) {
+        if (!mainView)
+            return null
+        closeViewer()
+        const component = Qt.createComponent(file)
+        if (component.status === Component.Error) {
+            console.warn(component.errorString())
+            return null
+        }
+        return mainView.stack.push(component, args || {})
     }
 
     // Editing (D5): the photos edit commands act on (the editor's, the viewer's, or the grid's selection; photos only).
@@ -654,6 +719,19 @@ ApplicationWindow {
             const c = page.clusterModel.get(parseInt(argument) || 0)
             page.openCluster(c.regionKey, c.cover, c.count)
             return "opened " + c.count
+        }
+        // delight-b: open its pages; the page in front answers "page <command>".
+        case "delight": {
+            const parts = argument.split(" ")
+            const ids = (parts[1] || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
+            if (parts[0] === "collage")
+                return openDelightPage("CollagePage.qml", { fileIds: ids }) ? "opened" : "failed"
+            if (parts[0] === "postcard")
+                return openDelightPage("PostcardPage.qml", { fileId: ids[0] }) ? "opened" : "failed"
+            if (parts[0] === "sticker")
+                return openDelightPage("StickerBookPage.qml", { cutFileId: ids[0] }) ? "opened" : "failed"
+            navigate(parts[0], {})
+            return "navigated"
         }
         case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
         case "places-mode": MapSettings.placesMode = argument; navigate("places"); return MapSettings.placesMode

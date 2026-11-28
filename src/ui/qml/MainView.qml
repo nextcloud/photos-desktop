@@ -103,6 +103,21 @@ Item {
             return trashPage.createObject(pages)
         case "cleanup":
             return cleanupPage.createObject(pages)
+        // delight-b: collage editor, postcard, sticker book, then and now, travel globe, weekly prompts, family library.
+        case "collage":
+        case "postcard":
+        case "stickers":
+        case "thenNow":
+        case "travel":
+        case "prompts":
+        case "family": {
+            const files = { collage: "CollagePage.qml", postcard: "PostcardPage.qml", stickers: "StickerBookPage.qml",
+                            thenNow: "ThenNowPage.qml", travel: "GlobePage.qml", prompts: "PromptPage.qml", family: "FamilyPage.qml" }
+            const component = Qt.createComponent(files[target])
+            if (component.status === Component.Error)
+                console.warn(component.errorString())
+            return component.createObject(pages, args)
+        }
         }
         return libraryPage.createObject(pages)
     }

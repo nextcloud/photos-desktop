@@ -79,6 +79,18 @@ list(APPEND NCP_QML_FILES
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml)
+# delight-b: collages, postcards, stickers, then and now, travel globe, weekly prompts, family library (SPEC §15.6,
+# §15.8.2, §15.8.3, §16.7).
+list(APPEND NCP_QML_FILES
+    qml/CollagePage.qml
+    qml/PostcardPage.qml)
+set(NCP_DELIGHT_B_SOURCES
+    CollageImageLoader.h CollageImageLoader.cpp
+    CollageImageStore.h CollageImageStore.cpp
+    CollageModel.h CollageModel.cpp
+    PostcardRenderer.h PostcardRenderer.cpp
+    PostcardMail.h PostcardMail.cpp
+    PostcardModel.h PostcardModel.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -126,6 +138,7 @@ qt_add_qml_module(ncp_ui
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
+        ${NCP_DELIGHT_B_SOURCES} # delight-b
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

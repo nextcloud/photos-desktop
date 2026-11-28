@@ -149,7 +149,17 @@ QtObject {
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
         // Discover: app lock and the Archive (SPEC §10).
-        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
+        // delight-b: collages, postcards, stickers, then and now, travel, prompts, family library.
+        "collage": { win: 0xE8A9, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
+        "postcard": { win: 0xE715, gnome: "mail-send-symbolic", kde: "mail-send" },
+        "mail": { win: 0xE715, gnome: "mail-unread-symbolic", kde: "mail-message" },
+        "sticker": { win: 0xE76E, gnome: "face-smile-symbolic", kde: "face-smile" },
+        "shuffle": { win: 0xE8B1, gnome: "media-playlist-shuffle-symbolic", kde: "media-playlist-shuffle" },
+        "globe": { win: 0xE774, gnome: "globe-symbolic", kde: "globe" },
+        "thennow": { win: 0xE823, gnome: "document-open-recent-symbolic", kde: "view-history" },
+        "prompt": { win: 0xE722, gnome: "camera-photo-symbolic", kde: "camera-photo" },
+        "family": { win: 0xE716, gnome: "system-users-symbolic", kde: "group" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

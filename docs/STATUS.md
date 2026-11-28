@@ -4,13 +4,13 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
+Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merged).
 
 ## Platforms
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 21/21 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 27/27 suites | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 21/21 suites | ✅ under Xvfb: GNOME and KDE looks of the D0/D1 screens; the round-1 pages not yet looked at on Linux |
 | Windows 11 | 🟡 CI (MSVC 2022, Qt 6.10.1): the D0/D1 code built; the merged round 1 not yet through CI | 🟡 | ⬜ never run (CI only, owner's choice); a runnable zip is uploaded by CI once green |
 
@@ -23,7 +23,7 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
 | Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v5), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v6), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
 | Platform looks, menus, icons | 🟡 | macOS look seen; GNOME/KDE seen for D0/D1 screens on Linux; own Adwaita style and GNOME header bar (CSD) ⬜ |
@@ -52,7 +52,7 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 | Deep links `nextcloudphotos://`, web links | 🟡 | Parser ✅; routing via automation; Windows registration in the MSI template only |
 | Manual upload (PUT, chunked v2, checksum, never overwrite, folders, into album) | ✅ | 26 MB chunked, collisions, cancel/retry |
 | Transfers view, header indicator, sidebar summary | ✅ | |
-| Upload dialog of §8.4 (account/folder/album, "upload without asking") | ⬜ | Uploads go to the upload folder or the album shown |
+| Upload dialog of §8.4 (account/folder/album, "upload without asking") | ✅ | Mac: dialog, server folder browser, New Folder, upload into the chosen folder; account switch with two accounts not tried |
 | Drag and drop in/out | 🟡 | Needs real mouse events; Windows virtual files ⬜ |
 | Command line `--upload`, files to the running instance | ✅ | |
 | File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux-only, installer unit-tested; Windows Send to / Explorer command / share target ⬜ |
@@ -65,12 +65,12 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 |---|---|---|
 | Sources, exclusions, online-only, desktop-client folders | 🟡 | macOS verified; Windows attributes and paths unverified |
 | Ledger, 5 dedup layers, first-run summary | ✅ | 33 unit tests; test server: 4 matched, 2 uploaded, 0 duplicates; hash layer (companion) untested |
-| Uploads (PUT, chunked resume) | 🟡 | Chunked ≥ 100 MB not run; separate uploader from D2 (to unify) |
-| Folder watching | 🟡 | QFileSystemWatcher + rescans; ReadDirectoryChangesW/inotify ⬜ |
-| Backup page, Settings › Backup, "not backed up yet" | 🟡 | Merge into the Library timeline ⬜ |
-| Device import (mass storage with DCIM) | 🟡 | Simulated card; UDisks2/WPD notifications, MTP/PTP phones ⬜ |
+| Uploads (PUT, chunked resume) | ✅ | One uploader (`net::Uploader`) for manual uploads and backup; chunked resume unit-tested, ≥ 100 MB not run against a server; fixed: a pass no longer starts inside a running pass (double uploads) |
+| Folder watching | 🟡 | inotify (Linux) and ReadDirectoryChangesW (Windows) built, not yet run; Mac keeps QFileSystemWatcher |
+| Backup page, Settings › Backup, "not backed up yet" | ✅ | Not-backed-up photos in the Library timeline with badges, Back Up Now on a selection (Mac) |
+| Device import (cards, cameras, phones) | 🟡 | Cards simulated; MTP/PTP via libgphoto2 verified with its Directory Browse camera on the Mac; WPD, UDisks2 and Windows notifications unverified; no real device |
 | Tray, keep running, start at login | 🟡 | macOS verified; Linux/Windows unverified |
-| Free up space, bandwidth limit, back up a selection | ⬜ | |
+| Free up space, bandwidth limit, back up a selection | ✅ / ⬜ | Free up space ✅ (Mac, to the trash, server re-checked per file); back up a selection ✅; bandwidth limit ⬜ |
 
 ## D4 — Discover
 
@@ -81,7 +81,7 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 | Tags (pages, assign/unassign/create via outbox) | ✅ | |
 | Folders browser | ✅ / 🟡 | Offline fallback not exercised |
 | Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
-| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Server `smartAlbums` sync ⬜; ratings ⬜ |
+| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Server `smartAlbums` sync ⬜; ratings filter ✅ |
 | Command palette | ✅ | |
 | App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
 | Notifications (notify_push / polling) | 🟡 | Unit tests only; no notifications app on the test servers |
@@ -96,7 +96,7 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 | GPU renderer | ⬜ | |
 | Editor (Adjust, Crop, Filters, Curves, Color, history, before/after, copy/paste) | ✅ | Masks panel, Remove-objects brush, RAW/Live panels, presets, batch ⬜ |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
-| External editors | ⬜ | |
+| External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
 
 ## D6 — Advanced
 
@@ -104,8 +104,10 @@ Last update: 2026-11-28 (round 1 merged: D0–D3 mostly, D4–D6 in parts).
 |---|---|---|
 | Recently deleted | ✅ | |
 | Metadata editing (date, location, batch) | ✅ | No map picker |
-| Clean up (duplicates, large videos, screenshots) | ✅ | Similar shots ⬜ |
-| Culling, Insights, imports (Takeout, iCloud), folder rules, GPX | ⬜ | |
+| Clean up (duplicates, large videos, screenshots, similar shots) | ✅ | |
+| Culling (ratings, flags, culling view, loupe, focus/clipping overlays, compare) | ✅ | Ratings are the Apple app's tags (`★`…`★★★★★`, `Pick`, `Rejected`); rating keys in the import window not tried |
+| Similar photos, Insights | ✅ | |
+| Imports (Takeout, iCloud), folder rules, GPX | ⬜ | In progress (round 2) |
 
 ## D7–D9
 
@@ -127,4 +129,4 @@ updater, package builds and store submissions (D8).
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks.

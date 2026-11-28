@@ -6,6 +6,9 @@
 #include "ThenNowModel.h"
 
 #include "CollageImageLoader.h"
+#include "FilmController.h"
+#include "FilmExporter.h"
+#include "media/ThenNowVideo.h"
 #include "Models.h"
 #include "store/AccountStore.h"
 
@@ -333,6 +336,36 @@ void ThenNowModel::align(std::optional<int> anchorYear)
             self->m_aligning = false;
             Q_EMIT self->currentChanged();
         });
+    });
+}
+
+// MARK: create-finish — the time-lapse as a video
+
+void ThenNowModel::exportVideo(FilmExporter *exporter, const QString &path)
+{
+    if (!exporter || exporter->running() || !m_current || !m_session || m_current->years.size() < 2)
+        return;
+    const auto spot = *m_current;
+    const QString title = domain::ThenNow::title(spot, fallbackTitle());
+    QPointer<FilmExporter> target(exporter);
+    QList<qint64> ids;
+    for (const auto &year : spot.years)
+        ids.append(year.cover());
+    CollageImageLoader::load(m_session, ids, 2048, [target, spot, title, path](const QHash<qint64, QImage> &images) {
+        if (!target || target->running())
+            return;
+        std::vector<media::ThenNowVideo::Frame> frames;
+        std::vector<QImage> pictures;
+        for (const auto &year : spot.years) {
+            const QImage image = images.value(year.cover());
+            frames.push_back({image, QString::number(year.year)});
+            if (!image.isNull())
+                pictures.push_back(image);
+        }
+        const QSize size = media::ThenNowVideo::size(pictures, target->resolution());
+        auto video = std::make_shared<media::ThenNowVideo>(std::move(frames), size, media::ThenNowVideo::plan(int(spot.years.size())));
+        qCInfo(lcThenNow) << "exporting the time-lapse of" << title << "at" << size << video->duration() << "s";
+        target->startFrames(title, video->duration(), size, [video](double time) { return video->render(time); }, path);
     });
 }
 

@@ -20,6 +20,7 @@
 #include <QQmlEngine>
 #include <QVariant>
 
+#include <functional>
 #include <memory>
 
 namespace ncp::ui {
@@ -73,6 +74,10 @@ public:
     Q_INVOKABLE void addCard(const QVariant &image);
     /// Exports the collected cards as a film, cross-faded, and forgets them.
     Q_INVOKABLE void startCards(const QString &title, const QString &path = {});
+    /// create-finish: exports pictures drawn by `frame(seconds)` for `duration` seconds at `size`, without sound (the
+    /// then-and-now time-lapse); `frame` is called on the encoder's worker thread.
+    void startFrames(const QString &title, double duration, QSize size, std::function<QImage(double)> frame,
+                     const QString &path = {});
     Q_INVOKABLE void cancel();
     /// A copy of the video of its own for the upload queue (the original may be moved or deleted meanwhile); empty on
     /// failure. Copies older than a day are removed.

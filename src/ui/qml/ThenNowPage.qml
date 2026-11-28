@@ -10,6 +10,7 @@ import Nextcloud.Photos.Core
 /// Then and now (SPEC §15.6, Apple TN-1…TN-4): places photographed in several years. A spot shows its years side by
 /// side, the same view first; "Compare" lays two years over each other with a slider; "Play Time-lapse" cross-fades
 /// through the years with a slow zoom, the year large in the lower left (Space pauses, Escape closes).
+/// create-finish: "Export Video…" writes the time-lapse as an MP4 through the film export (Apple TN-4).
 Page {
     id: page
     readonly property var grid: null
@@ -30,6 +31,11 @@ Page {
         onCurrentChanged: { page.compareFrom = 0; page.compareTo = Math.max(0, page.years.length - 1) }
     }
     Component.onCompleted: if (aroundFileId > 0) thenNow.openAround(aroundFileId)
+
+    // create-finish: the time-lapse as a video, written by the film export.
+    FilmExporter {
+        id: videoExporter
+    }
 
     MediaModel {
         id: yearPhotos
@@ -58,6 +64,10 @@ Page {
         case "seek": player.time = parseFloat(parts[1]); player.paused = true; return JSON.stringify(thenNow.moment(player.time))
         case "stop": player.stop(); return "stopped"
         case "compare": compare.visible = parts[1] !== "off"; compareSlider.value = parseFloat(parts[2] || "0.5"); return String(compare.visible)
+        case "export": exportPanel.open(); thenNow.exportVideo(videoExporter, parts.slice(1).join(" ")); return "exporting"
+        case "export-state": return JSON.stringify({ running: videoExporter.running, finished: videoExporter.finished,
+                                                     progress: videoExporter.progress, error: videoExporter.error,
+                                                     path: videoExporter.outputPath })
         case "state": return JSON.stringify({ loading: thenNow.loading, spots: thenNow.spots.length, detail: page.detail,
                                               title: thenNow.current.title || "", years: page.years.map(y => y.year),
                                               covers: page.years.map(y => y.cover), aligning: thenNow.aligning })
@@ -93,6 +103,13 @@ Page {
         }
         HeaderButton {
             visible: page.detail
+            text: qsTr("Export Video…")
+            iconId: "film"
+            enabled: page.years.length > 1
+            onClicked: exportPanel.open()
+        }
+        HeaderButton {
+            visible: page.detail
             text: qsTr("Play Time-lapse")
             iconId: "play"
             primary: true
@@ -100,6 +117,92 @@ Page {
         }
     }
     Component { id: collectionComponent; CollectionPage {} }
+
+    // create-finish: Export Video (Apple TN-4): the time-lapse (1.6 s per year, cross-faded, the year burnt in) as MP4.
+    Popup {
+        id: exportPanel
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: 420
+        padding: 20
+        closePolicy: videoExporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        contentItem: ColumnLayout {
+            spacing: 12
+            Label {
+                text: qsTr("Export Video")
+                font: Theme.headingFont
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: qsTr("The time-lapse of %n year(s), without sound, is saved in your Videos folder.", "", page.years.length)
+            }
+            GridLayout {
+                columns: 2
+                enabled: !videoExporter.running
+                Label { text: qsTr("Size:") }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: [qsTr("1080p"), qsTr("720p")]
+                    currentIndex: videoExporter.resolution === 720 ? 1 : 0
+                    onActivated: index => videoExporter.resolution = index === 1 ? 720 : 1080
+                }
+                Label { text: qsTr("Format:"); visible: videoExporter.codecs.length > 1 }
+                ComboBox {
+                    Layout.fillWidth: true
+                    visible: videoExporter.codecs.length > 1
+                    model: videoExporter.codecs.map(c => c === "hevc" ? qsTr("HEVC (smaller)") : qsTr("H.264 (most compatible)"))
+                    currentIndex: Math.max(0, videoExporter.codecs.indexOf(videoExporter.codec))
+                    onActivated: index => videoExporter.codec = videoExporter.codecs[index]
+                }
+            }
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: videoExporter.running || videoExporter.finished
+                value: videoExporter.progress
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                wrapMode: Text.Wrap
+                color: videoExporter.error.length > 0 ? "#d33" : Theme.secondaryText
+                text: videoExporter.error.length > 0 ? videoExporter.error
+                      : videoExporter.running ? videoExporter.phase
+                      : videoExporter.finished ? qsTr("Saved as “%1”.").arg(videoExporter.outputPath.split("/").pop()) : ""
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: 8
+                Button {
+                    text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
+                    visible: videoExporter.finished
+                    onClicked: videoExporter.showInFolder()
+                }
+                Button {
+                    text: qsTr("Save to Nextcloud")
+                    visible: videoExporter.finished
+                    onClicked: {
+                        const copy = videoExporter.uploadCopy()
+                        if (copy.length > 0 && Uploads.upload([copy]) > 0)
+                            window.showMessage(qsTr("Uploading the video to your Nextcloud."))
+                        exportPanel.close()
+                    }
+                }
+                Button {
+                    text: videoExporter.running ? qsTr("Cancel") : qsTr("Close")
+                    onClicked: videoExporter.running ? videoExporter.cancel() : exportPanel.close()
+                }
+                Button {
+                    text: qsTr("Export")
+                    highlighted: true
+                    visible: !videoExporter.running && !videoExporter.finished
+                    onClicked: thenNow.exportVideo(videoExporter)
+                }
+            }
+        }
+    }
 
     // MARK: All spots
     GridView {

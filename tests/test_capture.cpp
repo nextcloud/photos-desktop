@@ -59,6 +59,8 @@ private Q_SLOTS:
     {
         const FileId a = CaptureLocalLayer::idFor(u"folder:a"_s, u"2026/IMG_1.JPG"_s);
         QVERIFY(a < 0);
+        QVERIFY(-a < (qint64(1) << 53)); // exact as a JavaScript number in QML
+        QCOMPARE(qint64(double(a)), a);
         QCOMPARE(a, CaptureLocalLayer::idFor(u"folder:a"_s, u"2026/IMG_1.JPG"_s));
         QVERIFY(a != CaptureLocalLayer::idFor(u"folder:a"_s, u"2026/IMG_2.JPG"_s));
         QVERIFY(a != CaptureLocalLayer::idFor(u"folder:b"_s, u"2026/IMG_1.JPG"_s));

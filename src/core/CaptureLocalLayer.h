@@ -5,7 +5,8 @@
 // as grid items of their own that the Library merges into the server's timeline at their capture time, with a "Not
 // backed up" badge. Read from the backup ledger off the GUI thread (one query, at most one rebuild per 0.8 s); the
 // merge runs in the grid model's worker in one pass, so the grid stays as fast as without them.
-// Identity: a negative file id, FNV-1a (64 bit) of the source and relative path, the same in every launch.
+// Identity: a negative file id, FNV-1a (64 bit, kept to 53 bits so QML's numbers hold it exactly) of the source and
+// relative path, the same in every launch.
 // Ported in spirit from photos-apple: PhotosCore/Backup/DeviceTimeline.swift, DeviceMediaID.swift.
 
 #pragma once
@@ -69,7 +70,7 @@ public:
     static std::vector<store::GridItem> merge(const std::vector<store::GridItem> &server, const Snapshot &local,
                                               const store::MediaFilter &filter);
     static bool appliesTo(const store::MediaFilter &filter);
-    /// FNV-1a 64 of `sourceId/relativePath`, made negative (never 0).
+    /// FNV-1a 64 of `sourceId/relativePath`, cut to 53 bits and made negative (never 0).
     static FileId idFor(const QString &sourceId, const QString &relativePath);
     /// Builds a snapshot from the ledger (blocking; for a worker thread).
     static Snapshot build(const QString &databasePath, const QStringList &sourceIds, const QHash<QString, QString> &roots,

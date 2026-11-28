@@ -72,7 +72,8 @@ FileId CaptureLocalLayer::idFor(const QString &sourceId, const QString &relative
         hash ^= quint64(quint8(c));
         hash *= 1099511628211ULL;
     }
-    const qint64 positive = qint64(hash & 0x7fffffffffffffffULL);
+    // 53 bits: the id passes through QML (JavaScript numbers are doubles) without losing a digit.
+    const qint64 positive = qint64(hash & ((1ULL << 53) - 1));
     return positive == 0 ? -1 : -positive;
 }
 

@@ -167,7 +167,12 @@ Item {
         case "freeup-recent": freeUpDialog.includeRecentChecked = rest !== "off"; return "ok"
         case "freeup-accept": freeUpDialog.accept(); return "ok"
         case "freeup-cancel": freeUpDialog.reject(); return "ok"
-        case "local-count": return String(Backup.library.count)
+        case "local-count": return String(Backup.library.count) + " selected-local " +
+                                   (window.activeGrid ? Backup.library.localCount(window.activeGrid.selectedFileIds()) : -1)
+        case "local-paths": {
+            const ids = window.activeGrid ? window.activeGrid.selectedFileIds() : []
+            return ids.filter(id => id < 0).map(id => id + "=" + Backup.library.pathFor(id)).join(" ; ")
+        }
         case "backup-selection": return String(Backup.backUpSelection(window.activeGrid ? window.activeGrid.selectedFileIds() : []))
         case "dialog-accept": uploadDialog.accept(); return "ok"
         case "dialog-cancel": uploadDialog.reject(); return "ok"

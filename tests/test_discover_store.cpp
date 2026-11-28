@@ -4,7 +4,7 @@
 // Search with filter chips, the vocabulary, memory rows and smart albums in the account database (SPEC §7.7, §7.12).
 
 #include "store/AccountStore.h"
-#include "store/DiscoverStore.h"
+#include "store/SearchStore.h"
 
 #include <QJsonDocument>
 #include <QTemporaryDir>

@@ -3,7 +3,7 @@
 
 #include "AccountStore.h"
 
-#include "DiscoverStore.h"
+#include "SearchStore.h"
 
 #include <QDateTime>
 #include <QJsonArray>

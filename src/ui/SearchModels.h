@@ -11,7 +11,7 @@
 #include "domain/CommandPalette.h"
 #include "domain/Memories.h"
 #include "domain/NaturalSearch.h"
-#include "store/DiscoverStore.h"
+#include "store/SearchStore.h"
 
 #include <QAbstractListModel>
 #include <QPointer>

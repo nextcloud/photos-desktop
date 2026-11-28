@@ -36,7 +36,7 @@ add_library(ncp_store STATIC
     store/SyncEngine.h store/SyncEngine.cpp
     store/Outbox.h store/Outbox.cpp)
 # Discover: search chips, vocabulary, memory rows, smart albums (SPEC §7.7, §7.12).
-target_sources(ncp_store PRIVATE store/DiscoverStore.h store/DiscoverStore.cpp)
+target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

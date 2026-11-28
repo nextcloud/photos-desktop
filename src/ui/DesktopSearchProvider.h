@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "DiscoverModels.h"
+#include "SearchModels.h"
 
 #include <QQmlEngine>
 

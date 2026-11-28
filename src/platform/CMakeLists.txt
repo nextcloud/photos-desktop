@@ -3,8 +3,11 @@
 
 # Operating-system integration (SPEC §3.3, §4.1 `platform`).
 
-# Discover: system authentication for the app lock (SPEC §10), native notifications (§8.6), Linux desktop search (§8.6).
+# Per-OS services: tray and start at login (D3); system authentication for the app lock (SPEC §10), native
+# notifications (§8.6) and Linux desktop search (§8.6) (Discover).
 add_library(ncp_platform STATIC
+    Tray.h Tray.cpp
+    Autostart.h Autostart.cpp
     PlatformAuth.h PlatformAuth.cpp
     DesktopNotifier.h DesktopNotifier.cpp)
 target_include_directories(ncp_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)

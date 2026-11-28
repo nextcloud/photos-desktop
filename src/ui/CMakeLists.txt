@@ -68,7 +68,7 @@ qt_add_qml_module(ncp_ui
         Models.h Models.cpp
         PhotoGrid.h PhotoGrid.cpp
         PreviewProvider.h PreviewProvider.cpp
-        DiscoverModels.h DiscoverModels.cpp
+        SearchModels.h SearchModels.cpp
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp

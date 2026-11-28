@@ -499,7 +499,7 @@ MediaInfo MediaInfo::read(const QString &path, MediaKind kind, double mtime)
         initializeExiv2();
         try {
             auto image = Exiv2::ImageFactory::open(std::string(QFile::encodeName(path).constData()));
-            if (image) {
+            if (image.get()) { // .get(): Exiv2 0.27 returns an auto_ptr
                 image->readMetadata();
                 const Exiv2::ExifData &exif = image->exifData();
                 auto value = [&exif](const char *key) -> QString {

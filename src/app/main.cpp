@@ -190,6 +190,11 @@ int main(int argc, char *argv[])
             return 0;
         }
     }
+    // An automation command is for a running app; without one it must not start the app itself.
+    if (parser.isSet(automation)) {
+        fputs("error: the app is not running\n", stdout);
+        return 2;
+    }
     QLocalServer::removeServer(serverName);
     QLocalServer instanceServer;
     instanceServer.listen(serverName);

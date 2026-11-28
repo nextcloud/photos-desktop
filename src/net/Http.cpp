@@ -386,8 +386,29 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
         });
         poll.start(100);
     }
+    // Watchdog: Qt's transfer timeout has been seen not to fire when a tunnel died mid-request (the HTTP thread spun
+    // and the request never finished). No data and no progress for the timeout plus 15 s ends the request here.
+    bool stalled = false;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    if (request.timeoutMs > 0) {
+        watchdog.setInterval(request.timeoutMs + 15'000);
+        const auto alive = [&watchdog] { watchdog.start(); };
+        connect(reply.get(), &QNetworkReply::readyRead, &watchdog, alive);
+        connect(reply.get(), &QNetworkReply::downloadProgress, &watchdog, alive);
+        connect(reply.get(), &QNetworkReply::uploadProgress, &watchdog, alive);
+        connect(&watchdog, &QTimer::timeout, &loop, [&] {
+            stalled = true;
+            reply->abort();
+            loop.quit();
+        });
+        watchdog.start();
+    }
     if (!reply->isFinished())
         loop.exec();
+    watchdog.stop();
+    if (stalled)
+        throw NetworkError(NetworkError::Kind::TimedOut);
     const auto rest = reply->readAll();
     if (file)
         file->write(rest);

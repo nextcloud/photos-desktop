@@ -148,6 +148,12 @@ int main(int argc, char *argv[])
         else
             QQuickStyle::setStyle(u"Fusion"_s);
     }
+#ifdef Q_OS_LINUX
+    // The desktop's icon theme (Breeze, Adwaita); when the platform names none (minimal desktops, offscreen tests) the
+    // one that belongs to the look.
+    if (QIcon::themeName().isEmpty() || QIcon::themeName() == u"hicolor")
+        QIcon::setThemeName(desktop == u"kde" ? u"breeze"_s : u"Adwaita"_s);
+#endif
     if (desktop == u"gnome") {
         const bool dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
         QApplication::setPalette(adwaitaPalette(dark));

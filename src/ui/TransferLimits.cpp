@@ -8,6 +8,8 @@
 #include <QNetworkInformation>
 #include <QSettings>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace ncp::ui {

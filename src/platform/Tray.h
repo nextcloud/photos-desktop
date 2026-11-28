@@ -36,6 +36,10 @@ public:
     bool notify(const QString &title, const QString &text);
     /// The menu's entries (automation and tests): text and enabled state.
     QStringList menuEntries() const;
+    // delight-a (SPEC §8.8, §16.8): the wallpaper shuffle keeps the tray (and the app) running and adds "Next
+    // Wallpaper"; Guest Mode leaves only Open and Quit in the menu.
+    void setWallpaperShuffle(bool on, std::function<void()> next);
+    void setRestricted(bool restricted);
 
 private:
     void update();
@@ -53,6 +57,9 @@ private:
     QAction *m_devicesSeparator = nullptr;
     QList<QAction *> m_deviceActions;
     QString m_lastDevice;
+    QAction *m_nextWallpaper = nullptr; // delight-a
+    bool m_wallpaperShuffle = false;
+    bool m_restricted = false;
 };
 
 } // namespace ncp::platform

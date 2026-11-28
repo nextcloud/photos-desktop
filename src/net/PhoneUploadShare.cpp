@@ -37,15 +37,14 @@ PhoneUploadLink parse(const QJsonValue &data)
     return link;
 }
 
-PhoneUploadLink create(const OcsClient &ocs, const QString &folder, const QDate &expires, const QString &password)
+PhoneUploadLink create(const OcsClient &ocs, const QString &folder, const QDateTime &expires, const QString &password)
 {
     QList<std::pair<QString, QString>> form{
         {u"path"_s, folder},
         {u"shareType"_s, u"3"_s},
         {u"permissions"_s, QString::number(createOnly)},
-        {u"publicUpload"_s, u"true"_s},
         {u"hideDownload"_s, u"true"_s},
-        {u"expireDate"_s, expires.toString(Qt::ISODate)},
+        {u"expireDate"_s, expires.toString(u"yyyy-MM-dd HH:mm:ss"_s)},
     };
     if (!password.isEmpty())
         form.append({u"password"_s, password});

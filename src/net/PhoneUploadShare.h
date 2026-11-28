@@ -40,9 +40,10 @@ namespace PhoneUploadShare {
 /// `permissions=4`: create only (no listing, no download, no overwrite).
 inline constexpr int createOnly = 4;
 
-/// Creates the upload-only link on `folder` (a path in the user's files) that expires at `expires` (the server takes
-/// a date; the link is deleted when the dialog closes anyway).
-PhoneUploadLink create(const OcsClient &ocs, const QString &folder, const QDate &expires, const QString &password = {});
+/// Creates the upload-only link on `folder` (a path in the user's files) that expires at `expires` (servers keep the
+/// link until the end of that day; the app deletes it after an hour or when the dialog closes). No `publicUpload`
+/// flag: with it the server widens the permissions to read and write.
+PhoneUploadLink create(const OcsClient &ocs, const QString &folder, const QDateTime &expires, const QString &password = {});
 /// Hides the download and sets the label (a second request: the create call ignores them on older servers).
 void configure(const OcsClient &ocs, const QString &shareId, const QString &label);
 void remove(const OcsClient &ocs, const QString &shareId);

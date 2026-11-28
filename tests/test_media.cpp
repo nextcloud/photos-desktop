@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "media/ImagePipeline.h"
 #include "media/PreviewStorage.h"
 #include "media/VideoStream.h"
+#include "store/AccountStore.h"
 
 #include <QBuffer>
 #include <QImage>
 #include <QPainter>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QtConcurrent/QtConcurrentRun>
 
 using namespace ncp::media;
 using namespace Qt::StringLiterals;
@@ -94,6 +98,31 @@ private Q_SLOTS:
         QCOMPARE(back.size(), image.size());
         // Bytes that are not an image are stored as they came.
         QCOMPARE(PreviewStorage::encodeForDisk("not an image"), QByteArray("not an image"));
+    }
+
+    // testdata: HEIC and RAW files without a server preview are named by id in grids; their path comes from the index.
+    void pathsFromIndex()
+    {
+        QTemporaryDir dir;
+        const QString database = dir.filePath(u"library.sqlite"_s);
+        ncp::store::AccountStore store(database);
+        store.migrate();
+        ncp::MediaItem heic;
+        heic.fileId = 7289;
+        heic.path = u"/Photos/Test data/Live Photos/IMG_0101.HEIC"_s;
+        heic.name = u"IMG_0101.HEIC"_s;
+        heic.mimeType = u"image/heic"_s;
+        heic.kind = ncp::MediaKind::Image;
+        heic.etag = u"e1"_s;
+        heic.modifiedAt = 1000;
+        heic.hasPreview = false;
+        store.upsert({heic});
+
+        const auto resolve = ImagePipeline::pathsFromIndex(database);
+        // The pipeline calls it on its worker thread: a connection of that thread's own.
+        QCOMPARE(QtConcurrent::run([resolve] { return resolve(7289); }).result(), heic.path);
+        QCOMPARE(resolve(7289), heic.path);
+        QVERIFY(resolve(1).isEmpty());
     }
 };
 

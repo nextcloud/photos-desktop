@@ -6,6 +6,7 @@
 #include "FilmController.h"
 #ifdef Q_OS_MACOS
 #include "FilmAssetWriter.h"
+#include "FilmClipReader.h"
 #endif
 #include "VideoController.h"
 #include "core/Session.h"
@@ -33,6 +34,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QThread>
 #include <QTimer>
 #include <QUuid>
@@ -61,6 +63,16 @@ constexpr int audioRate = 48'000;
 constexpr size_t queueLimit = 8;
 
 /// Decoded frames of a clip, kept small (JPEG in memory) until they are drawn.
+/// A clip's frame as kept until the render (JPEG: a 10-second clip stays small).
+QByteArray clipJpeg(const QImage &image)
+{
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "JPEG", 88);
+    return bytes;
+}
+
 struct ClipFrames
 {
     std::vector<std::pair<double, QByteArray>> frames;
@@ -96,6 +108,7 @@ struct FilmExportJob : public QObject
     std::vector<int> clipShots;
     size_t nextClip = 0;
     QPointer<QMediaPlayer> clipPlayer;
+    std::shared_ptr<std::atomic<bool>> clipStop = std::make_shared<std::atomic<bool>>(false); // testdata
     QTimer timeout;
 
     // Rendering and encoding
@@ -120,6 +133,7 @@ struct FilmExportJob : public QObject
     ~FilmExportJob() override
     {
         cancelled = true;
+        *clipStop = true;
         space.wakeAll();
         if (worker) {
             worker->wait();
@@ -221,6 +235,28 @@ struct FilmExportJob : public QObject
         clipPlayer = player;
         player->setVideoSink(sink);
         const QSize limit = input.size;
+#ifdef Q_OS_MACOS
+        // testdata: Qt's Darwin backend gives a QVideoSink no frames without a window (the clips came out black); the
+        // frames are read with AVFoundation on a worker thread instead.
+        QtConcurrent::run([file, wanted, limit, stop = clipStop] {
+            std::vector<std::pair<double, QByteArray>> read;
+            const bool ok = FilmClipReader::read(file, wanted, limit, [&](double time, const QImage &image) {
+                if (*stop || time > wanted)
+                    return false;
+                if (read.empty() || time > read.back().first)
+                    read.emplace_back(time, clipJpeg(image));
+                return true;
+            });
+            if (!ok)
+                qCWarning(lcFilmExport) << "clip not read:" << file;
+            return read;
+        }).then(this, [this, shot](std::vector<std::pair<double, QByteArray>> read) {
+            (*clips)[shot].frames = std::move(read);
+            ++nextClip;
+            nextClipOrRender();
+        });
+        return;
+#endif
         ClipFrames *frames = &(*clips)[shot];
         auto done = [this, player] {
             if (!player->property("done").toBool()) {
@@ -242,12 +278,8 @@ struct FilmExportJob : public QObject
             QImage image = frame.toImage();
             if (image.width() > limit.width() || image.height() > limit.height())
                 image = image.scaled(limit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QByteArray bytes;
-            QBuffer buffer(&bytes);
-            buffer.open(QIODevice::WriteOnly);
-            image.save(&buffer, "JPEG", 88);
             if (frames->frames.empty() || time > frames->frames.back().first)
-                frames->frames.emplace_back(std::max(0.0, time), bytes);
+                frames->frames.emplace_back(std::max(0.0, time), clipJpeg(image));
         });
         connect(player, &QMediaPlayer::mediaStatusChanged, this, [done](QMediaPlayer::MediaStatus status) {
             if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia)

@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "EditLiveFrames.h"
+#ifdef Q_OS_MACOS
+#include "FilmClipReader.h"
+
+#include <QtConcurrent/QtConcurrentRun>
+#endif
 
 #include <QUrl>
 #include <QVideoFrame>
@@ -35,8 +40,47 @@ EditLiveFrames::EditLiveFrames(const QString &videoPath, int maxEdge, QObject *p
     connect(&m_timeout, &QTimer::timeout, this, &EditLiveFrames::finish);
 }
 
+std::vector<int> EditLiveFrames::sampleWeights(const std::vector<double> &timesMs, double durationMs, int count)
+{
+    std::vector<int> weights(timesMs.size(), 0);
+    const double duration = std::max(1.0, durationMs);
+    int next = 0;
+    for (size_t i = 0; i < timesMs.size() && next < count; ++i) {
+        while (next < count && duration * next / count <= timesMs[i] + 1) {
+            ++weights[i];
+            ++next;
+        }
+    }
+    return weights;
+}
+
 void EditLiveFrames::start()
 {
+#ifdef Q_OS_MACOS
+    // testdata: Qt's Darwin backend gives a QVideoSink no frames without a window, so the long exposure always
+    // failed on the Mac. AVFoundation reads the motion on a worker thread: once for the frame times, then the frames
+    // the sample times pick are added up (the sums are only touched there until `finish` runs here).
+    QtConcurrent::run([this, path = m_path] {
+        std::vector<double> times;
+        if (!FilmClipReader::read(path, 0, QSize(64, 64), [&](double time, const QImage &) {
+                times.push_back(time * 1000);
+                return true;
+            }) || times.empty())
+            return;
+        const double step = times.size() > 1 ? (times.back() - times.front()) / double(times.size() - 1) : 33.3;
+        const auto weights = sampleWeights(times, times.back() + step);
+        size_t index = 0;
+        FilmClipReader::read(path, 0, QSize(), [&](double, const QImage &image) {
+            if (index < weights.size()) {
+                for (int i = 0; i < weights[index]; ++i)
+                    add(image);
+            }
+            ++index;
+            return index < weights.size();
+        });
+    }).then(this, [this] { finish(); });
+    return;
+#endif
     m_timeout.start();
     m_player.setSource(QUrl::fromLocalFile(m_path));
 }

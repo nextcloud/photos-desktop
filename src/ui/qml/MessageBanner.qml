@@ -18,7 +18,8 @@ Rectangle {
         hideTimer.restart()
     }
 
-    width: Math.min(row.implicitWidth + 32, (parent ? parent.width : 600) - 48)
+    readonly property real maxWidth: (parent ? parent.width : 600) - 48
+    width: Math.min(row.implicitWidth + 32, maxWidth)
     height: 44
     radius: Theme.isGnome ? 22 : Theme.radius + 4
     color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
@@ -34,7 +35,9 @@ Rectangle {
             id: label
             color: "white"
             elide: Text.ElideRight
-            Layout.maximumWidth: banner.width - 32 - (actionButton.visible ? actionButton.width + 12 : 0)
+            // From the window, not the banner: the banner's width follows the row, so a bound to it squeezed the text
+            // to nothing (an empty pill; testdata).
+            Layout.maximumWidth: banner.maxWidth - 32 - (actionButton.visible ? actionButton.implicitWidth + 12 : 0)
         }
         Button {
             id: actionButton

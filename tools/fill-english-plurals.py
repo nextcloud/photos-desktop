@@ -13,7 +13,14 @@ path = args[0] if args else "i18n/photos_en.ts"
 text = open(path, encoding="utf-8").read()
 
 
+# Irregular plurals (testdata: "%n person(s)" read "4 persons").
+IRREGULAR = {"person(s)": "people"}
+
+
 def forms(source):
+    for word, plural in IRREGULAR.items():
+        if word in source:
+            return source.replace(word, word[:-3]), source.replace(word, plural)
     if "(s)" in source:
         # "memory(s)" → "memories", "day(s)" → "days".
         plural = re.sub(r"(?<=[^aeiou])y\(s\)", "ies", source).replace("(s)", "s")
@@ -34,4 +41,5 @@ text = re.sub(r'<message numerus="yes">\s*<source>([^<]*)</source>\s*(\s*<commen
               fill, text, flags=re.S)
 if "--fix" in sys.argv:
     text = re.sub(r"(<numerusform>[^<]*?[^aeiou<\s])ys\b", r"\1ies", text)
+    text = re.sub(r"(<numerusform>[^<]*?)\bpersons\b", r"\1people", text)
 open(path, "w", encoding="utf-8").write(text)

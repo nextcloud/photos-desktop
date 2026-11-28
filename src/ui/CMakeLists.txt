@@ -271,6 +271,9 @@ if(APPLE)
     enable_language(OBJCXX)
     target_sources(ncp_ui PRIVATE FilmAssetWriter.h macos/FilmAssetWriterMac.mm)
     set_source_files_properties(macos/FilmAssetWriterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    # testdata: video frames for the export's clips and the long exposure (Darwin gives a QVideoSink no frames).
+    target_sources(ncp_ui PRIVATE FilmClipReader.h macos/FilmClipReaderMac.mm)
+    set_source_files_properties(macos/FilmClipReaderMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
 endif()

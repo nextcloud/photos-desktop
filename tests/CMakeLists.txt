@@ -78,3 +78,12 @@ target_include_directories(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(test_editlive PRIVATE Qt6::Multimedia Qt6::Test)
 add_test(NAME test_editlive COMMAND test_editlive)
 set_tests_properties(test_editlive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# testdata: on the Mac the motion is read with AVFoundation (FilmClipReader).
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm)
+    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm TARGET_DIRECTORY test_editlive
+        PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(test_editlive PRIVATE Qt6::Concurrent "-framework Foundation" "-framework AVFoundation"
+        "-framework CoreMedia" "-framework CoreVideo")
+endif()

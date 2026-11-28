@@ -71,17 +71,18 @@ int LabelSync::refreshPeople(const QString &key, bool full)
     const auto server = m_api.people(key);
     DiscoverStore labels(m_store);
     const auto stored = labels.storedPersonCounts();
+    const auto withoutBoxes = labels.peopleWithoutBoxes(); // testdata
     std::vector<PersonRow> rows;
     for (const auto &person : server)
         rows.push_back({person.name, person.itemCount, person.coverFileId, person.coverBox});
     labels.replacePeople(rows);
     int count = 0;
     for (const auto &row : rows) {
-        if (!row.isNamed() || (!full && stored.value(row.name, -1) == row.itemCount))
+        if (!row.isNamed() || (!full && stored.value(row.name, -1) == row.itemCount && !withoutBoxes.contains(row.name)))
             continue;
         std::vector<PersonMember> members;
         for (const auto &photo : m_api.personPhotos(row.name, key))
-            members.push_back({photo.detectionId, photo.childName, photo.item.fileId});
+            members.push_back({photo.detectionId, photo.childName, photo.item.fileId, photo.box});
         labels.setPersonMembers(row.name, members);
         ++count;
     }

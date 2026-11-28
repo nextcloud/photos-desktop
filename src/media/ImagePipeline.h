@@ -21,6 +21,7 @@
 #include <QThread>
 
 #include <deque>
+#include <functional>
 #include <memory>
 
 class QNetworkReply;
@@ -83,6 +84,14 @@ public:
     /// Downloads an original (signals `originalReady` / `originalFailed`).
     void fetchOriginal(const MediaItem &item);
 
+    /// testdata: the path of a file (`/Photos/a.heic`, see `MediaItem::path`), for local thumbnails of files the
+    /// server has no preview of (HEIC without a provider, RAW) when the key carries no path. Called on the worker thread.
+    using PathResolver = std::function<QString(FileId)>;
+    void setPathResolver(PathResolver resolver);
+    PathResolver pathResolver() const;
+    /// A resolver reading the account's index (`media.path`) with a read-only connection per thread.
+    static PathResolver pathsFromIndex(const QString &databasePath);
+
     // Edit renditions (D5)
     void setRenditionHook(std::shared_ptr<RenditionHook> hook);
     std::shared_ptr<RenditionHook> renditionHook() const;
@@ -122,6 +131,7 @@ private:
     QSet<QString> m_requested;
     std::atomic<qint64> m_diskLimit;
     std::shared_ptr<RenditionHook> m_renditionHook; // guarded by m_mutex
+    PathResolver m_pathResolver;                     // guarded by m_mutex (testdata)
 };
 
 /// Disk paths of the caches (shared with the worker and tests).

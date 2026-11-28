@@ -43,6 +43,8 @@ Session::Session(Account account, QString appPassword, QString dataDirectory, QS
     m_store->migrate();
     loadFeatures();
     m_pipeline = new media::ImagePipeline(m_cacheDirectory, m_connection, this);
+    // testdata: local thumbnails (HEIC, RAW) of files the grids name by id only find their path in the index.
+    m_pipeline->setPathResolver(media::ImagePipeline::pathsFromIndex(m_databasePath));
     connect(m_pipeline, &media::ImagePipeline::originalReady, this,
             [this](FileId id, const QString &path) { Q_EMIT originalReady(id, path); });
     connect(m_pipeline, &media::ImagePipeline::originalFailed, this,

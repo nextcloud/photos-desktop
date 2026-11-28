@@ -228,4 +228,13 @@ Page {
     }
 
     Component.onCompleted: actions.refreshLabels(false)
+
+    // testdata: automation ("page refresh", "page state").
+    function automation(command) {
+        if (command === "refresh") {
+            actions.refreshLabels(true)
+            return "refreshing"
+        }
+        return JSON.stringify({ named: named.count, unnamed: unnamed.count, state: actions.peopleState, refreshing: actions.refreshing })
+    }
 }

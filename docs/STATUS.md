@@ -36,10 +36,10 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Sync (initial, incremental, favourites, reconciliation with mass-delete guard) | ✅ / 🟡 | Reconciliation against deletes not exercised; targeted walk ⬜ |
 | Outbox: optimistic, up to 5 in parallel, ordered per file and per album, back-off, 423 | ✅ | Unit tests; 8 favourites with 5 in flight |
 | Photo grid, sections, zoom, rubber band, keyboard, badges, BlurHash placeholders | ✅ | |
-| Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ | |
+| Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ | Also for HEIC/RAW in grids when the server has no preview; no local video poster frames yet |
 | Viewer: progressive loading, zoom, info, edited renditions | ✅ | |
-| Video: byte-range streaming, renditions | 🟡 | Streaming seen (Darwin backend); FFmpeg backend and renditions unverified |
-| Live Photos | 🟡 | Not verified with a Live Photo |
+| Video: byte-range streaming, renditions | 🟡 | Streaming verified with H.264, HEVC and portrait clips (Darwin backend); FFmpeg backend and renditions unverified |
+| Live Photos | ✅ | Badge, viewer motion, editor Live/Loop/Bounce/Long Exposure (Mac; test data on :8089) |
 | Desktop-client synced copies (§5.6) | 🟡 | Unit tests with a fixture journal; no real client |
 
 ## D2 — Albums, sharing, upload, offline, desktop integration
@@ -77,7 +77,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Places map (OSM, configurable tiles, clustering, region grids) | ✅ | 50k points in 4–8 ms |
-| People (Recognize) | 🟡 | No Recognize on the test servers |
+| People (Recognize) | ✅ | Recognize 13.2.1 on :8089: people page, person page, rename |
 | Tags (pages, assign/unassign/create via outbox) | ✅ | |
 | Folders browser | ✅ / 🟡 | Offline fallback not exercised |
 | Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
@@ -94,7 +94,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
 | CPU renderer | ✅ | 79 golden renders from the Apple app (`test_editgolden`): every case mean ΔE ≤ 1.0; 12 cases have a raised max with a reason; auto-enhance informational. Filters and some tones use tables fitted to Apple's output (`EditFittedData.cpp`, decision pending) |
 | GPU renderer | ✅ / ⬜ | Editor live preview (QRhi shader), compared with the CPU headless via Metal; viewer ⬜ |
-| Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels 🟡 (no RAW or Live Photo on the test servers; long exposure does not work with the Mac's Darwin backend) |
+| Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels ✅ (real RAW files and Live Photos on :8089; long exposure reads frames through AVFoundation on the Mac) |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
 | External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
 
@@ -115,10 +115,10 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Item | Status | Notes |
 |---|---|---|
-| Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089; inline video, Live Photos and map flights unverified (no data) |
-| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter (ffprobe checked); Windows/Linux QMediaRecorder/FFmpeg path compiled only |
+| Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089 incl. inline video and Live shots; map flights unverified |
+| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips (ffprobe checked); Windows/Linux QMediaRecorder/FFmpeg path compiled only |
 | Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
-| Through the years | 🟡 | No Recognize on the test servers |
+| Through the years | ✅ | With Recognize's face boxes on :8089 |
 | Own music, videos' sound in exports, start paused with a screen reader | ⬜ | |
 | Photo of the day | ✅ | |
 | Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux portal and Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
@@ -133,7 +133,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Then and now (spots, compare, time-lapse) | 🟡 | "Same view" by greyscale signatures (no ML); no video export of the time-lapse |
 | Travel globe and countries | 🟡 | Qt Quick 3D globe with a flat-map fallback; countries via an opt-in Nominatim lookup (the test server has no country codes) |
 | Weekly prompts | ✅ / 🟡 | Album add verified; reminder only while the app runs |
-| Family library (suggestions, move/copy) | 🟡 | Day/place rule, copy and move verified; members rule untested (no Recognize) |
+| Family library (suggestions, move/copy) | ✅ | Day/place and members rules, copy and move verified |
 
 ## D8–D9
 
@@ -148,6 +148,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 - Binding-loop warnings: PhotoGrid width on Folders/Person pages (seen on the Mac, not reproduced on Linux).
 - Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
   the shared editor tab widths; not seen.)
+- Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type.
 - Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left
   alive after navigation (dialogs stayed on screen).
 

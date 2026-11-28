@@ -5,6 +5,7 @@
 #include "Decoders.h"
 #include "PreviewStorage.h"
 #include "net/PhotosApi.h"
+#include "store/AccountStore.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -15,6 +16,7 @@
 #include <QLoggingCategory>
 #include <QNetworkReply>
 #include <QSaveFile>
+#include <QThreadStorage>
 #include <QThreadPool>
 #include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
@@ -342,8 +344,13 @@ private:
         });
     }
 
-    void startOriginal(const ImageKey &key)
+    void startOriginal(ImageKey key)
     {
+        // testdata: grids and the viewer name only the file id of the user's own files; the path comes from the index.
+        if (key.path.isEmpty() && key.fileId > 0 && m_pipeline) {
+            if (const auto resolve = m_pipeline->pathResolver())
+                key.path = resolve(key.fileId);
+        }
         if (key.path.isEmpty() || key.mimeType.startsWith(u"video/")) {
             if (m_pipeline)
                 Q_EMIT m_pipeline->failed(key.cacheKey(), key.fileId, tr("No preview."));
@@ -464,6 +471,33 @@ void ImagePipeline::setRenditionHook(std::shared_ptr<RenditionHook> hook)
 {
     QMutexLocker lock(&m_mutex);
     m_renditionHook = std::move(hook);
+}
+
+void ImagePipeline::setPathResolver(PathResolver resolver)
+{
+    QMutexLocker lock(&m_mutex);
+    m_pathResolver = std::move(resolver);
+}
+
+ImagePipeline::PathResolver ImagePipeline::pathResolver() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_pathResolver;
+}
+
+ImagePipeline::PathResolver ImagePipeline::pathsFromIndex(const QString &databasePath)
+{
+    return [databasePath](FileId fileId) -> QString {
+        static QThreadStorage<QHash<QString, std::shared_ptr<store::AccountStore>>> readers;
+        auto &map = readers.localData();
+        auto reader = map.value(databasePath);
+        if (!reader) {
+            reader = std::make_shared<store::AccountStore>(databasePath, store::Database::Mode::ReadOnly);
+            map.insert(databasePath, reader);
+        }
+        const auto item = reader->item(fileId);
+        return item ? item->path : QString();
+    };
 }
 
 std::shared_ptr<RenditionHook> ImagePipeline::renditionHook() const

@@ -313,8 +313,20 @@ private Q_SLOTS:
         QVERIFY(!people[1].isNamed());
         QCOMPARE(people[0].coverBox, std::optional(QRectF(0.1, 0.2, 0.3, 0.4)));
         // Two faces of Anna in photo 1 show it once; photo 7 is outside the index.
-        discover.setPersonMembers(u"Anna"_s, {{5, u"5-a.jpg"_s, 1}, {6, u"6-a.jpg"_s, 1}, {8, u"8-x.jpg"_s, 7}},
+        discover.setPersonMembers(u"Anna"_s,
+                                  {{5, u"5-a.jpg"_s, 1, QRectF(0.5, 0.25, 0.125, 0.25)}, {6, u"6-a.jpg"_s, 1, {}}, {8, u"8-x.jpg"_s, 7, {}}},
                                   {item(7, u"/Other/x.jpg"_s)});
+        QVERIFY(discover.peopleWithoutBoxes().isEmpty());
+        discover.setPersonMembers(u"42"_s, {{9, u"9-b.jpg"_s, 2, {}}});
+        QCOMPARE(discover.peopleWithoutBoxes(), QSet<QString>{u"42"_s});
+        // testdata: the face boxes are kept (Through the Years, the films' camera).
+        {
+            auto boxes = m_store->db().prepare(u"SELECT detectionId, box FROM personItem ORDER BY detectionId"_s);
+            QVERIFY(boxes.step());
+            QCOMPARE(boxes.text(1), u"[0.5,0.25,0.125,0.25]"_s);
+            QVERIFY(boxes.step());
+            QVERIFY(boxes.isNull(1));
+        }
         MediaFilter person;
         person.source = MediaFilter::Source::Person;
         person.key = u"Anna"_s;
@@ -379,6 +391,8 @@ private Q_SLOTS:
         QCOMPARE(photos[0].childName, u"77-IMG_0001.jpg"_s);
         QCOMPARE(photos[0].item.fileId, 4711);
         QCOMPARE(photos[0].item.path, u"/Photos/2024/IMG_0001.jpg"_s);
+        // testdata: the box of this child's own detection, not of the other face in the photo.
+        QCOMPARE(photos[0].box, std::optional(QRectF(0.25, 0.125, 0.375, 0.5)));
     }
 
     void parseTags()

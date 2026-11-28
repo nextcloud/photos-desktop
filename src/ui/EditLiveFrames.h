@@ -27,6 +27,10 @@ public:
     EditLiveFrames(const QString &videoPath, int maxEdge, QObject *parent = nullptr);
     void start();
 
+    /// testdata: how often each frame (times in ms, ascending) counts when `count` sample times are spread evenly over
+    /// `durationMs`, the first at 0 — every sample time a frame reaches counts it, as the player-driven sampling does.
+    static std::vector<int> sampleWeights(const std::vector<double> &timesMs, double durationMs, int count = frameCount);
+
 Q_SIGNALS:
     void progress(double fraction);
     void finished(const QImage &image);

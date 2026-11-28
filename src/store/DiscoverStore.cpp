@@ -298,6 +298,15 @@ QHash<QString, int> DiscoverStore::storedPersonCounts()
     return result;
 }
 
+QSet<QString> DiscoverStore::peopleWithoutBoxes()
+{
+    QSet<QString> result;
+    auto statement = m_db.prepare(u"SELECT person FROM personItem GROUP BY person HAVING count(box) = 0"_s);
+    while (statement.step())
+        result.insert(statement.text(0));
+    return result;
+}
+
 void DiscoverStore::setPersonMembers(const QString &person, const std::vector<PersonMember> &members,
                                      const std::vector<MediaItem> &extraItems)
 {
@@ -305,10 +314,10 @@ void DiscoverStore::setPersonMembers(const QString &person, const std::vector<Pe
         upsertCollectionMedia(extraItems);
         m_db.run(u"DELETE FROM personItem WHERE person = ?"_s, {person});
         auto statement = m_db.prepare(
-            u"INSERT OR REPLACE INTO personItem(person, detectionId, fileId, childName) VALUES (?, ?, ?, ?)"_s);
+            u"INSERT OR REPLACE INTO personItem(person, detectionId, fileId, childName, box) VALUES (?, ?, ?, ?, ?)"_s);
         for (const auto &member : members) {
             statement.reset();
-            statement.bindAll({person, member.detectionId, member.fileId, member.childName});
+            statement.bindAll({person, member.detectionId, member.fileId, member.childName, sqlNullable(boxJson(member.box))});
             statement.run();
         }
     });

@@ -762,7 +762,7 @@
         <source>%n person(s)</source>
         <translation>
             <numerusform>%n person</numerusform>
-            <numerusform>%n persons</numerusform>
+            <numerusform>%n people</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1343,10 +1343,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>These %n photo(s) show your family</source>
+        <source>%n photo(s) of your family</source>
         <translation>
-            <numerusform>These %n photo show your family</numerusform>
-            <numerusform>These %n photos show your family</numerusform>
+            <numerusform>%n photo of your family</numerusform>
+            <numerusform>%n photos of your family</numerusform>
         </translation>
     </message>
     <message numerus="yes">

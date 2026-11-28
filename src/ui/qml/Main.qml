@@ -763,6 +763,9 @@ ApplicationWindow {
         case "sync": if (App.session) App.session.syncNow(); return "syncing"
         case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
+        // testdata: Live Photo motion in the viewer.
+        case "live-play": return viewer.active && viewer.item ? String(viewer.item.playLive()) : "no viewer"
+        case "live-state": return viewer.active && viewer.item ? viewer.item.liveState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
         case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
         case "adjust-date": adjustDate(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"
@@ -944,6 +947,28 @@ ApplicationWindow {
             return "playing"
         }
         case "film-years": playThroughTheYears(argument); return "playing"
+        // testdata: the memories of the Memories page in front, "index: title · subtitle (n items)".
+        case "memories-list": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.memoryModel)
+                return "no memories page"
+            const rows = []
+            for (let i = 0; i < page.memoryModel.count; ++i) {
+                const m = page.memoryModel.get(i)
+                rows.push(i + ": " + m.title + " · " + m.subtitle + " (" + m.fileIds.length + ")")
+            }
+            return rows.join("\n")
+        }
+        // testdata: silent variants (never play sound on a Mac in use): no music and muted before anything loads.
+        case "film-quiet":
+        case "film-years-quiet": {
+            const result = automation(name === "film-quiet" ? "film" : "film-years", argument)
+            if (filmLoader.item) {
+                filmLoader.item.film.soundtrack = "none"
+                filmLoader.item.film.muted = true
+            }
+            return result
+        }
         case "film-state": return filmLoader.item ? filmLoader.item.automationState() : "no film"
         case "film-segments": {
             if (!filmLoader.item)
@@ -952,7 +977,7 @@ ApplicationWindow {
             const list = []
             for (let i = 0; i < f.segmentCount; ++i) {
                 const s = f.segment(i)
-                list.push(s.kind + "@" + s.start.toFixed(1))
+                list.push(s.kind + (s.shotKind && s.shotKind !== "photo" ? ":" + s.shotKind : "") + "@" + s.start.toFixed(1)) // testdata: video/live
             }
             return list.join(" ")
         }

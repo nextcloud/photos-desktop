@@ -32,6 +32,9 @@ struct PersonPhoto
     qint64 detectionId = 0;
     QString childName;
     MediaItem item;
+    /// testdata: the face in the photo (0…1, origin top left) from `nc:face-detections`; Through the Years and the
+    /// films' camera need it.
+    std::optional<QRectF> box;
 };
 
 /// A system tag as the server lists it.

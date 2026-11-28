@@ -41,6 +41,7 @@ Page {
         case "find": family.findFolders(); return "searching"
         case "folder": family.setFolder(rest); page.settingUp = false; return family.folder
         case "mode": family.mode = parts[1]; return family.mode
+        case "members": family.setMembers(rest.length > 0 ? rest.split("|") : []); return family.members.join("|") // testdata
         case "setup": page.settingUp = parts[1] !== "off"; if (page.settingUp) family.findFolders(); return String(page.settingUp)
         case "share": {
             const s = family.suggestions[parseInt(parts[1]) || 0]

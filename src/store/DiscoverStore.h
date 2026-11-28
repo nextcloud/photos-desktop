@@ -11,6 +11,7 @@
 #include "domain/MapClusters.h"
 
 #include <QRectF>
+#include <QSet>
 
 namespace ncp::store {
 
@@ -47,6 +48,8 @@ struct PersonMember
     qint64 detectionId = 0;
     QString childName;
     FileId fileId = 0;
+    /// testdata: the face in the photo (0…1), stored in `personItem.box`.
+    std::optional<QRectF> box;
 };
 
 /// Items under a folder (recursively) in the index, and its newest photo.
@@ -103,6 +106,8 @@ public:
     void replacePeople(const std::vector<PersonRow> &people);
     std::vector<PersonRow> people();
     QHash<QString, int> storedPersonCounts();
+    /// testdata: people whose photos were stored without any face box (before boxes were read): read again once.
+    QSet<QString> peopleWithoutBoxes();
     void setPersonMembers(const QString &person, const std::vector<PersonMember> &members,
                           const std::vector<MediaItem> &extraItems = {});
     void renamePerson(const QString &from, const QString &to);

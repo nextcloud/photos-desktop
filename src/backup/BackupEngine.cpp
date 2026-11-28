@@ -108,6 +108,8 @@ void BackupEngine::prioritize(const QStringList &keys)
 
 void BackupEngine::forgetSource(const QString &sourceId)
 {
+    if (deferWhileBusy([this, sourceId] { forgetSource(sourceId); }))
+        return;
     open();
     m_ledger->removeSource(sourceId);
     refreshCounts();
@@ -290,7 +292,48 @@ void BackupEngine::reconcile(std::vector<Work *> &batch, bool force)
     }
 }
 
+// Waiting for the server runs a local event loop (net::HttpClient, net::Uploader), which also delivers queued calls
+// to this object: a pass asked while one runs would start inside it and upload the same files again. Work asked
+// meanwhile waits and runs after the current call.
+bool BackupEngine::deferWhileBusy(std::function<void()> work)
+{
+    if (!m_busy)
+        return false;
+    m_deferred.push_back(std::move(work));
+    return true;
+}
+
+void BackupEngine::runDeferred()
+{
+    if (m_deferred.empty())
+        return;
+    auto next = std::move(m_deferred.front());
+    m_deferred.erase(m_deferred.begin());
+    QMetaObject::invokeMethod(this, std::move(next), Qt::QueuedConnection);
+}
+
 void BackupEngine::runPass(bool force)
+{
+    if (m_busy) {
+        // Folded into one pass after the current work (forced if any request was).
+        m_passForce = m_passForce || force;
+        if (!m_passPending) {
+            m_passPending = true;
+            m_deferred.push_back([this] {
+                const bool forced = std::exchange(m_passForce, false);
+                m_passPending = false;
+                runPass(forced);
+            });
+        }
+        return;
+    }
+    m_busy = true;
+    runPassNow(force);
+    m_busy = false;
+    runDeferred();
+}
+
+void BackupEngine::runPassNow(bool force)
 {
     if (cancelled())
         return;
@@ -541,6 +584,7 @@ net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, con
             const auto existing = uploader.stat(net::Uploader::joinPath(folder, name));
             if (!existing)
                 break;
+            qCDebug(lcBackup) << "destination taken:" << name << existing->size << existing->fileId << "local size" << size;
             if (existing->size == size && existing->fileId > 0) {
                 net::UploadedFile found = *existing;
                 found.alreadyThere = true;
@@ -556,6 +600,7 @@ net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, con
     options.modifiedAt = qint64(std::floor(captureTime)); // the capture time, as the Apple app does
     options.sha256 = sha256;
     reserved.insert(name);
+    qCDebug(lcBackup) << "uploading" << localPath << "as" << name;
     return uploader.uploadTo(localPath, net::Uploader::joinPath(folder, name), options, progress);
 }
 
@@ -626,6 +671,16 @@ void BackupEngine::indexUploaded(FileId fileId)
 }
 
 void BackupEngine::importFiles(const ImportRequest &request)
+{
+    if (deferWhileBusy([this, request] { importFiles(request); }))
+        return;
+    m_busy = true;
+    importNow(request);
+    m_busy = false;
+    runDeferred();
+}
+
+void BackupEngine::importNow(const ImportRequest &request)
 {
     open();
     ImportResult result;

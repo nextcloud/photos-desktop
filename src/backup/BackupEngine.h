@@ -23,6 +23,7 @@
 #include <QStringList>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 
 namespace ncp::store {
@@ -161,6 +162,10 @@ private:
 
     void open();
     void publish(bool force = false);
+    void runPassNow(bool force);
+    void importNow(const ImportRequest &request);
+    bool deferWhileBusy(std::function<void()> work);
+    void runDeferred();
     std::optional<Work> evaluate(const LocalFile &file, const LedgerEntry *row, const BackupSource &source,
                                  bool *unstable, bool checkStable = true);
     void hashLayer(std::vector<Work> &work);
@@ -187,6 +192,11 @@ private:
     std::unique_ptr<BackupRemote> m_remote;
     std::unique_ptr<net::Uploader> m_uploader;
     QSet<QString> m_createdFolders;
+    /// A pass or import runs (calls arriving through nested event loops wait in `m_deferred`).
+    bool m_busy = false;
+    bool m_passPending = false;
+    bool m_passForce = false;
+    std::vector<std::function<void()>> m_deferred;
     /// "Back Up Now" on a selection (Apple §21.1.1): `sourceId\nrelativePath` of files that go first.
     QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;

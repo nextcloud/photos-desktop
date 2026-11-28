@@ -763,6 +763,9 @@ ApplicationWindow {
         case "sync": if (App.session) App.session.syncNow(); return "syncing"
         case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
+        // testdata: Live Photo motion in the viewer.
+        case "live-play": return viewer.active && viewer.item ? String(viewer.item.playLive()) : "no viewer"
+        case "live-state": return viewer.active && viewer.item ? viewer.item.liveState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
         case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
         case "adjust-date": adjustDate(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"

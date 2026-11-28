@@ -52,6 +52,27 @@ FocusScope {
                                 playing: player.playbackState === MediaPlayer.PlayingState, position: player.position,
                                 duration: player.duration, streamed: video.bytesStreamed(), error: player.errorString })
     }
+    // testdata: plays the motion of a Live Photo (the Live button; automation "live-play").
+    function playLive() {
+        if (!details.isLivePhoto)
+            return false
+        playingLive = true
+        if (livePath.length === 0) {
+            const cached = App.session.cachedOriginal(details.livePhotoPeer)
+            if (cached.length > 0)
+                livePath = cached
+            else
+                App.session.requestOriginal(details.livePhotoPeer)
+        } else {
+            livePlayer.play()
+        }
+        return true
+    }
+    function liveState() {
+        return JSON.stringify({ isLivePhoto: !!details.isLivePhoto, peer: details.livePhotoPeer || 0, playing: playingLive,
+                                path: livePath, mediaStatus: livePlayer.mediaStatus, position: livePlayer.position,
+                                duration: livePlayer.duration, error: livePlayer.errorString })
+    }
     function showChrome() {
         chromeVisible = true
         hideTimer.restart()
@@ -418,18 +439,7 @@ FocusScope {
                         iconId: "live"
                         text: qsTr("Play Live Photo")
                         checked: viewer.playingLive
-                        onClicked: {
-                            viewer.playingLive = true
-                            if (viewer.livePath.length === 0) {
-                                const cached = App.session.cachedOriginal(viewer.details.livePhotoPeer)
-                                if (cached.length > 0)
-                                    viewer.livePath = cached
-                                else
-                                    App.session.requestOriginal(viewer.details.livePhotoPeer)
-                            } else {
-                                livePlayer.play()
-                            }
-                        }
+                        onClicked: viewer.playLive()
                     }
                     ViewerButton {
                         // Editing (D5)

@@ -23,6 +23,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 find_package(Qt6 6.8 QUIET COMPONENTS DBus Quick3D)
 # Discover: notify_push (SPEC §5.5) when Qt WebSockets is there; polling otherwise.
 find_package(Qt6 6.8 QUIET COMPONENTS WebSockets)
+# create-finish: printing collages (QPrintDialog) when Qt Print Support is there.
+find_package(Qt6 6.8 QUIET COMPONENTS PrintSupport)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 

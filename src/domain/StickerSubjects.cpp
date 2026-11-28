@@ -10,6 +10,8 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 namespace ncp::domain::StickerSubjects {
 
@@ -94,6 +96,40 @@ QList<qint64> packPhotos(const std::vector<MediaItem> &items, const QHash<qint64
     for (const auto &item : chosen)
         result.append(item.fileId);
     return result;
+}
+
+QList<QPointF> portraitOutline(const QRectF &face, double aspect)
+{
+    if (face.isEmpty() || aspect <= 0)
+        return {};
+    // Worked out with the picture `aspect` units wide and 1 high, so the proportions are those of the photo.
+    const double x0 = face.x() * aspect;
+    const double y0 = face.y();
+    const double fw = face.width() * aspect;
+    const double fh = face.height();
+    const double cx = x0 + fw / 2;
+    // The head: an ellipse a little wider than the face and reaching above it for the hair.
+    const double cy = y0 + fh * 0.42;
+    const double rx = fw * 0.8;
+    const double ry = fh * 0.98;
+    QList<QPointF> points;
+    // From the right side below the middle, over the top, to the left side (y grows downwards).
+    constexpr int steps = 28;
+    for (int i = 0; i <= steps; ++i) {
+        const double degrees = -30.0 + 240.0 * i / steps;
+        const double angle = degrees * std::numbers::pi / 180.0;
+        points << QPointF(cx + rx * std::cos(angle), cy - ry * std::sin(angle));
+    }
+    // Neck, shoulders and the chest down to the frame of a portrait.
+    const double neck = y0 + fh * 1.2;
+    const double shoulder = y0 + fh * 1.75;
+    const double bottom = y0 + fh * 2.9;
+    points << QPointF(cx - fw * 0.42, neck) << QPointF(cx - fw * 1.55, shoulder) << QPointF(cx - fw * 1.75, bottom)
+           << QPointF(cx + fw * 1.75, bottom) << QPointF(cx + fw * 1.55, shoulder) << QPointF(cx + fw * 0.42, neck);
+    QList<QPointF> unit;
+    for (const auto &p : std::as_const(points))
+        unit << QPointF(std::clamp(p.x() / aspect, 0.0, 1.0), std::clamp(p.y(), 0.0, 1.0));
+    return unit;
 }
 
 } // namespace ncp::domain::StickerSubjects

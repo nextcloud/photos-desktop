@@ -54,6 +54,7 @@ Page {
         case "state": return JSON.stringify({ loading: travel.loading, stats: travel.statsText, trips: travel.trips.length,
                                               places: travel.places.length, legs: travel.legs.length, countries: travel.countryCount,
                                               texture: travel.textureSource, has3D: travel.has3D, lookingUp: travel.lookingUp,
+                                              withoutCover: travel.trips.filter(t => !t.cover).map(t => t.title + " " + t.dates),
                                               globe: globeLoader.status === Loader.Ready ? String(globeLoader.source) : "not ready" })
         }
         return "unknown"
@@ -95,12 +96,16 @@ Page {
         modal: true
         title: qsTr("Look up countries with OpenStreetMap?")
         standardButtons: Dialog.Cancel | Dialog.Ok
-        width: Math.min(460, page.width - 40)
-        Label {
-            width: lookupDialog.availableWidth // linux-pass: parent.width made a binding loop on implicitHeight
-            wrapMode: Text.Wrap
-            text: qsTr("%n place(s) have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap's Nominatim service to find it; the answers are kept on this computer.",
-                       "", travel.placesWithoutCountry)
+        // create-finish: the text in a layout of a fixed width; a label sized from the dialog (parent.width,
+        // availableWidth, contentWidth) made binding loops on the dialog's implicit size.
+        ColumnLayout {
+            width: 420
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("%n place(s) have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap's Nominatim service to find it; the answers are kept on this computer.",
+                           "", travel.placesWithoutCountry)
+            }
         }
         onAccepted: travel.lookUpCountries()
     }
@@ -180,13 +185,37 @@ Page {
                     }
                     contentItem: RowLayout {
                         spacing: 10
-                        Image {
+                        // create-finish: a placeholder while the cover loads or when it could not be loaded, and one more
+                        // try after a failure (a cover asked for while many trips' covers load could fail and stay empty).
+                        Rectangle {
                             Layout.preferredWidth: 52
                             Layout.preferredHeight: 52
-                            source: tripRow.modelData.cover
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            sourceSize: Qt.size(104, 104)
+                            color: Theme.placeholder
+                            radius: 4
+                            clip: true
+                            Icon {
+                                anchors.centerIn: parent
+                                visible: tripCover.status !== Image.Ready
+                                iconId: "place"
+                                size: 20
+                                color: Theme.tertiaryText
+                            }
+                            Image {
+                                id: tripCover
+                                property int attempt: 0
+                                anchors.fill: parent
+                                source: tripRow.modelData.cover.length === 0 ? ""
+                                        : attempt === 0 ? tripRow.modelData.cover : tripRow.modelData.cover + "&retry=" + attempt
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                sourceSize: Qt.size(104, 104)
+                                onStatusChanged: if (status === Image.Error && attempt < 2) retryTimer.start()
+                                Timer {
+                                    id: retryTimer
+                                    interval: 1500
+                                    onTriggered: tripCover.attempt += 1
+                                }
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true

@@ -16,6 +16,7 @@
 #include <QHash>
 #include <QImage>
 #include <QObject>
+#include <QPainter>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QTimer>
@@ -50,6 +51,10 @@ class CollageModel : public QObject
     Q_PROPERTY(bool loading READ loading NOTIFY previewChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(int maxPhotos READ maxPhotos NOTIFY layoutChanged)
+    // create-finish: a one-page PDF at print size, and printing (where Qt Print Support is there).
+    /// "8 × 10 in": the PDF's page for the format.
+    Q_PROPERTY(QString printSize READ printSize NOTIFY layoutChanged)
+    Q_PROPERTY(bool canPrint READ canPrint CONSTANT)
 
 public:
     explicit CollageModel(QObject *parent = nullptr);
@@ -81,6 +86,8 @@ public:
     bool loading() const { return m_loading; }
     bool busy() const { return m_busy; }
     int maxPhotos() const { return domain::collageMaxPhotos(m_style); }
+    QString printSize() const;
+    static bool canPrint();
 
     /// Starts from a memory or album: up to 6 photos chosen by the picker, with a title and dates.
     Q_INVOKABLE void startFrom(const QVariantList &ids, const QString &title, const QString &subtitle);
@@ -91,6 +98,10 @@ public:
     Q_INVOKABLE void shuffle();
     /// Writes the collage into `folderUrl` (a folder) as JPEG or PNG; `exported` reports the file.
     Q_INVOKABLE void exportTo(const QUrl &folderUrl, const QString &imageFormat);
+    /// create-finish: writes the collage into `folderUrl` as a one-page PDF of its print size; `exported` reports it.
+    Q_INVOKABLE void exportPdf(const QUrl &folderUrl);
+    /// create-finish: the system's print dialog, then the collage on the chosen paper (as large as fits, centred).
+    Q_INVOKABLE void print();
     /// Uploads the JPEG into the account's upload folder; `uploaded` reports the path.
     Q_INVOKABLE void saveToNextcloud();
     /// The rendered collage at a size (for tests and automation): saved to a local file, true on success.
@@ -121,6 +132,10 @@ public:
     };
     /// Draws a collage at `longEdge` pixels (thread-safe; pure function of its input).
     static QImage render(const RenderInput &input, int longEdge);
+    /// Draws a collage into `target` of a painter (background, photos, title); the image, the PDF and the printer use it.
+    static void paint(QPainter &painter, const RenderInput &input, const QRectF &target);
+    /// create-finish: the collage as a PDF page of its format's print size (thread-safe).
+    static bool writePdf(const QString &path, const RenderInput &input, const QString &format, const QString &title);
 
 Q_SIGNALS:
     void sessionChanged();

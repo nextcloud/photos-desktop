@@ -1014,6 +1014,13 @@
 <context>
     <name>StickerBookPage</name>
     <message numerus="yes">
+        <source>Added %n sticker(s) of %1 to the sticker book.</source>
+        <translation>
+            <numerusform>Added %n sticker of %1 to the sticker book.</numerusform>
+            <numerusform>Added %n stickers of %1 to the sticker book.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n sticker(s)</source>
         <translation>
             <numerusform>%n sticker</numerusform>
@@ -1025,6 +1032,13 @@
         <translation>
             <numerusform>Imported %n sticker.</numerusform>
             <numerusform>Imported %n stickers.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sticker(s) of %1 so far</source>
+        <translation>
+            <numerusform>%n sticker of %1 so far</numerusform>
+            <numerusform>%n stickers of %1 so far</numerusform>
         </translation>
     </message>
 </context>
@@ -1069,6 +1083,13 @@
         <translation>
             <numerusform>%n place photographed in different years</numerusform>
             <numerusform>%n places photographed in different years</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The time-lapse of %n year(s), without sound, is saved in your Videos folder.</source>
+        <translation>
+            <numerusform>The time-lapse of %n year, without sound, is saved in your Videos folder.</numerusform>
+            <numerusform>The time-lapse of %n years, without sound, is saved in your Videos folder.</numerusform>
         </translation>
     </message>
 </context>

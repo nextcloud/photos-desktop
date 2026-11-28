@@ -111,6 +111,19 @@ Page {
             visible: page.offlinePinId.length > 0
             onClicked: page.toggleOffline()
         }
+        // create-finish: a collage of the album's best photos with its title (Apple §15.8.3).
+        HeaderButton {
+            text: qsTr("Create Collage…")
+            iconId: "collage"
+            visible: page.albumId.length > 0
+            enabled: media.count > 0
+            onClicked: {
+                const indices = []
+                for (let i = 0; i < media.count; ++i)
+                    indices.push(i)
+                window.openDelightPage("CollagePage.qml", { fileIds: media.fileIds(indices), cardTitle: page.album.title || page.title })
+            }
+        }
         HeaderButton {
             text: qsTr("Rename Album…")
             iconId: "edit"

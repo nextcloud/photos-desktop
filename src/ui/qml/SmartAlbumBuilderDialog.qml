@@ -124,8 +124,22 @@ Dialog {
                     Component.onCompleted: editText = row.modelData.value
                     onActiveFocusChanged: if (!activeFocus && editText !== row.modelData.value) builder.setConditionField(row.index, "value", editText)
                 }
+                // create-finish: cameras and lenses the library has, or typed (make, model or name contains it).
+                ComboBox {
+                    visible: row.modelData.type === "camera" || row.modelData.type === "lens"
+                    Layout.fillWidth: true
+                    editable: true
+                    model: row.modelData.type === "camera" ? builder.cameras : builder.lenses
+                    // The typed text stays when the suggestions arrive (they would otherwise show their first entry).
+                    currentIndex: model.indexOf(row.modelData.value)
+                    onModelChanged: editText = row.modelData.value
+                    onAccepted: builder.setConditionField(row.index, "value", editText)
+                    onActivated: index => builder.setConditionField(row.index, "value", textAt(index))
+                    Component.onCompleted: editText = row.modelData.value
+                    onActiveFocusChanged: if (!activeFocus && editText !== row.modelData.value) builder.setConditionField(row.index, "value", editText)
+                }
                 TextField {
-                    visible: ["folder", "name", "text", "camera"].indexOf(row.modelData.type) >= 0
+                    visible: ["folder", "name", "text"].indexOf(row.modelData.type) >= 0
                     Layout.fillWidth: true
                     placeholderText: row.modelData.type === "folder" ? "/Photos/Camera" : ""
                     text: row.modelData.value
@@ -237,7 +251,16 @@ Dialog {
                 text: builder.counting ? qsTr("Counting…") : qsTr("%n matching item(s)", "", builder.count)
                 font: Theme.sectionFont
             }
-            Item { Layout.fillWidth: true }
+            // create-finish: camera conditions count what has been read so far.
+            Label {
+                Layout.fillWidth: true
+                visible: builder.cameraNote.length > 0
+                elide: Text.ElideRight
+                color: Theme.secondaryText
+                font: Theme.smallFont
+                text: builder.cameraNote
+            }
+            Item { Layout.fillWidth: true; visible: builder.cameraNote.length === 0 }
         }
         Row {
             Layout.fillWidth: true

@@ -5,7 +5,8 @@
 // each one can be negated ("is not"); a group of conditions with its own All/Any gives a second level (what a search
 // with two chips of one kind becomes). Conditions: person, place (name or country code), tag, album, favourite, media
 // type (photo, video, Live Photo, screenshot, RAW), date range, taken in the last n days, older than n days, folder
-// (and below), file name, any text, camera (only where camera details are cached). The JSON form is Apple's, so other
+// (and below), file name, any text, camera (make, model or the camera's name contains the text) and lens
+// (create-finish), matched against the EXIF Insights reads from the server. The JSON form is Apple's, so other
 // clients can read it: `{"all":[…]}`, `{"any":[…]}`, `{"not":{…}}`, conditions `{"type":"person","value":"Anna"}`.
 // Conditions this version does not know are kept as written and match nothing. Pure; the store turns a rule into SQL.
 // Ported from photos-apple: PhotosModel/Organize/SmartRules.swift.
@@ -36,6 +37,8 @@ struct SmartCondition
         Name,
         Text,
         Camera,
+        /// create-finish: the lens model contains the text (Apple `lens`).
+        Lens,
         /// Children combined with `groupAll` (true: all, false: any).
         Group,
         /// Written by a newer version; kept as `raw`, never matches.

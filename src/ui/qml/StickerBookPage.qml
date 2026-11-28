@@ -11,6 +11,8 @@ import Nextcloud.Photos.Core
 /// Stickers (SPEC §15.8.2, Apple §15.8.2): the sticker book of the account on this computer, and "Make Sticker" — the
 /// system's subject cut-out where the platform has one (Windows AI), otherwise drawing around the subject with the
 /// lasso and touching up with the brush. Stickers made on a Mac, iPhone or iPad come in with "Import…".
+/// create-finish: a person's sticker pack ("Make Sticker Pack…" on a person's page): the pack's photos one after the
+/// other, each starting from a head-and-shoulders outline around the face, added to the book under the person's name.
 Page {
     id: page
     readonly property var grid: null
@@ -22,6 +24,9 @@ Page {
     property string stickerStyle: "outline"
     property real brushWidth: 0.04
     readonly property bool cutting: book.cutFileId > 0
+    /// create-finish: the person whose sticker pack is made (set when the page is opened for a pack).
+    property string packPerson: ""
+    readonly property bool packing: book.packActive
     readonly property alias stickerBook: book
 
     background: Rectangle { color: Theme.contentBackground }
@@ -30,9 +35,29 @@ Page {
         id: book
         session: App.session
         cutFileId: page.cutFileId
-        onAdded: stickerId => { window.showMessage(qsTr("Added the sticker to the sticker book.")); page.closeCut() }
+        onAdded: stickerId => {
+            if (book.packActive)
+                return
+            window.showMessage(qsTr("Added the sticker to the sticker book."))
+            page.closeCut()
+        }
         onFailed: message => window.showMessage(message)
+        // create-finish: each photo of a pack starts from the outline around the face.
+        onPackChanged: {
+            if (!book.packActive || book.packFileId <= 0 || page.cutFileId === book.packFileId)
+                return
+            page.strokes = JSON.parse(book.packOutline)
+            page.cutFileId = book.packFileId
+            page.updatePreview()
+        }
+        onPackFinished: (person, count) => {
+            window.showMessage(count > 0 ? qsTr("Added %n sticker(s) of %1 to the sticker book.", "", count).arg(person)
+                                         : qsTr("No stickers of %1 were added.").arg(person))
+            page.packPerson = ""
+            page.closeCut()
+        }
     }
+    Component.onCompleted: if (packPerson.length > 0) book.startPack(packPerson)
 
     function updatePreview() {
         book.previewCut(JSON.stringify(strokes), stickerStyle)
@@ -57,18 +82,34 @@ Page {
         case "copy": return String(book.copy(book.stickers[parseInt(parts[1]) || 0].id))
         case "delete": book.remove(book.stickers[parseInt(parts[1]) || 0].id); return String(book.count)
         case "close": closeCut(); return "closed"
+        case "pack": book.startPack(rest); return "starting"
+        case "pack-skip": book.skipPackPhoto(); return String(book.packIndex)
+        case "pack-finish": book.finishPack(); return "finished"
+        case "pack-outline": return book.packOutline
         case "state": return JSON.stringify({ count: book.count, cutting: page.cutting, preview: book.cutPreview, busy: book.busy,
-                                              directory: book.directory(), segmentation: book.segmentationAvailable })
+                                              directory: book.directory(), segmentation: book.segmentationAvailable,
+                                              pack: { person: book.packPerson, loading: book.packLoading, index: book.packIndex,
+                                                      total: book.packTotal, made: book.packMade.length, fileId: book.packFileId } })
         }
         return "unknown"
     }
 
     header: PageHeader {
-        title: page.cutting ? qsTr("Make Sticker") : qsTr("Stickers")
-        subtitle: page.cutting ? (book.segmentationAvailable ? "" : qsTr("Draw around the subject"))
-                               : qsTr("%n sticker(s)", "", book.count)
-        showBack: page.cutting || (page.StackView.view && page.StackView.view.depth > 1)
-        onBackClicked: page.cutting && page.StackView.view.depth <= 1 ? page.closeCut() : page.StackView.view.pop()
+        title: page.packing ? qsTr("Sticker Pack of %1").arg(book.packPerson)
+                            : page.cutting ? qsTr("Make Sticker") : qsTr("Stickers")
+        subtitle: page.packing ? (book.packLoading ? qsTr("Choosing photos…")
+                                                   : qsTr("Photo %1 of %2 · Adjust the outline, then add the sticker").arg(book.packIndex + 1).arg(book.packTotal))
+                  : page.cutting ? (book.segmentationAvailable ? "" : qsTr("Draw around the subject"))
+                  : qsTr("%n sticker(s)", "", book.count)
+        showBack: page.cutting || page.packing || (page.StackView.view && page.StackView.view.depth > 1)
+        onBackClicked: {
+            if (page.packing)
+                book.finishPack()
+            else if (page.cutting && page.StackView.view.depth <= 1)
+                page.closeCut()
+            else
+                page.StackView.view.pop()
+        }
 
         HeaderButton {
             visible: !page.cutting
@@ -89,6 +130,13 @@ Page {
             enabled: book.count > 0
             onClicked: Qt.openUrlExternally(App.fileUrl(book.directory()))
         }
+        // create-finish: a pack goes on without this photo.
+        HeaderButton {
+            visible: page.packing && !book.packLoading
+            text: qsTr("Skip Photo")
+            iconId: "forward"
+            onClicked: book.skipPackPhoto()
+        }
         HeaderButton {
             visible: page.cutting
             text: qsTr("Copy")
@@ -98,10 +146,11 @@ Page {
         }
         HeaderButton {
             visible: page.cutting
-            text: qsTr("Add to Sticker Book")
+            text: page.packing ? (book.packIndex + 1 < book.packTotal ? qsTr("Add and Next") : qsTr("Add and Finish"))
+                               : qsTr("Add to Sticker Book")
             iconId: "sticker"
             primary: true
-            enabled: book.cutPreview.length > 0
+            enabled: book.cutPreview.length > 0 && !book.busy
             onClicked: book.addCut(JSON.stringify(page.strokes), page.stickerStyle)
         }
     }
@@ -131,12 +180,25 @@ Page {
         onAccepted: if (!book.saveTo(stickerId, selectedFolder)) window.showMessage(qsTr("The sticker couldn't be saved."))
     }
 
+    // create-finish: while the pack's photos are chosen.
+    ColumnLayout {
+        anchors.centerIn: parent
+        visible: page.packing && !page.cutting
+        spacing: 10
+        BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            color: Theme.secondaryText
+            text: qsTr("Choosing photos of %1…").arg(book.packPerson)
+        }
+    }
+
     // MARK: The book
     GridView {
         id: bookGrid
         anchors.fill: parent
         anchors.margins: Theme.margin
-        visible: !page.cutting
+        visible: !page.cutting && !page.packing
         clip: true
         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 170)))
         cellHeight: cellWidth
@@ -408,11 +470,37 @@ Page {
             }
             Label {
                 Layout.fillWidth: true
-                visible: !book.segmentationAvailable
+                visible: !book.segmentationAvailable && !page.packing
                 wrapMode: Text.Wrap
                 font: Theme.smallFont
                 color: Theme.secondaryText
                 text: book.segmentationNote
+            }
+            // create-finish: the stickers of the pack made so far.
+            Label {
+                visible: page.packing && book.packMade.length > 0
+                Layout.topMargin: 8
+                text: qsTr("%n sticker(s) of %1 so far", "", book.packMade.length).arg(book.packPerson)
+                font: Theme.captionFont
+                color: Theme.secondaryText
+            }
+            Flow {
+                Layout.fillWidth: true
+                visible: page.packing && book.packMade.length > 0
+                spacing: 6
+                Repeater {
+                    model: book.packMade
+                    delegate: Image {
+                        required property var modelData
+                        width: 56
+                        height: 56
+                        source: modelData.source
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        sourceSize: Qt.size(112, 112)
+                        mipmap: true
+                    }
+                }
             }
             Item { Layout.fillHeight: true }
         }

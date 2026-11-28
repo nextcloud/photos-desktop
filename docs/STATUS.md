@@ -10,7 +10,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 43/43 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 45/45 suites | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 43/43 suites, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 43/43 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -23,7 +23,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
 | Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v8), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v9), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
@@ -81,7 +81,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Tags (pages, assign/unassign/create via outbox) | ✅ | |
 | Folders browser | ✅ / 🟡 | Offline fallback not exercised |
 | Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
-| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Rule builder (All/Any/None, negation, live count); camera conditions wait for an EXIF cache; server `smartAlbums` sync ⬜; ratings filter ✅ |
+| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Rule builder (All/Any/None, negation, live count); camera and lens conditions over Insights' EXIF; synced through `/.nextcloud-photos/smart-albums.json` with the Apple app (records and tombstones kept; Apple-only conditions kept but match nothing here); ratings filter ✅ |
 | Command palette | ✅ | |
 | App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
 | Notifications (notify_push / polling) | 🟡 | Unit tests; Linux: freedesktop Notify call seen on the bus, tray balloon fallback; no notifications app on the test servers |
@@ -127,10 +127,10 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Add from phone (QR, upload-only link, one hour) | ✅ | :8089 |
 | Colour from the photo, living covers | ✅ | No Live Photo or depth covers |
 | Guest mode | ✅ | PIN path; system authentication not triggered |
-| Collages | ✅ | Export (3000 px) and Save to Nextcloud verified; no PDF, no "Create Card" from a memory in the UI yet |
+| Collages and cards | ✅ / 🟡 | JPEG/PNG and print-size PDF, Save to Nextcloud, Create Card from memories, Create Collage from albums; Print dialog not run |
 | Postcards (send as link with note, e-mail, save) | 🟡 | Send verified on :8089; Linux e-mail portal run with the mailto fallback; Windows/Mac use mailto |
-| Stickers (book in the Apple format, manual cut-out, clipboard) | 🟡 | Mac; Windows AI cut-out is a stub; no person-pack UI |
-| Then and now (spots, compare, time-lapse) | 🟡 | "Same view" by greyscale signatures (no ML); no video export of the time-lapse |
+| Stickers (book in the Apple format, manual cut-out, clipboard, person packs) | ✅ / 🟡 | Mac; person packs start from a head-and-shoulders outline; Windows AI cut-out is a stub |
+| Then and now (spots, compare, time-lapse, video export) | ✅ / 🟡 | "Same view" by greyscale signatures (no ML); MP4 export verified on the Mac, FFmpeg path not run |
 | Travel globe and countries | 🟡 | Qt Quick 3D globe (also on Linux/llvmpipe) with a flat-map fallback; countries via an opt-in Nominatim lookup (the test server has no country codes) |
 | Weekly prompts | ✅ / 🟡 | Album add and Linux notification verified; reminder only while the app runs |
 | Family library (suggestions, move/copy) | ✅ | Day/place and members rules, copy and move verified |
@@ -157,4 +157,4 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions, 9 camera make/model.

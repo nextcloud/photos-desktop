@@ -12,6 +12,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QPointF>
 #include <QRectF>
 
 #include <optional>
@@ -44,6 +45,11 @@ QList<int> choose(const std::vector<StickerSubject> &subjects, const std::option
 /// The photos for a person's sticker pack: those where the face is large enough, favourites first, the rest spread
 /// over time; at most `count`, larger faces first.
 QList<qint64> packPhotos(const std::vector<MediaItem> &items, const QHash<qint64, QRectF> &faces, int count = packSize);
+/// create-finish: where no segmentation is available, the outline a person's sticker starts from — head (with room for
+/// hair) and shoulders around a face box — as a lasso in the picture's unit coordinates (origin top left), clipped to
+/// the picture. `aspect` is the picture's width / height, so the head stays round in portrait and landscape photos.
+/// The user adjusts it with the manual cut-out's lasso and brush.
+QList<QPointF> portraitOutline(const QRectF &face, double aspect);
 } // namespace StickerSubjects
 
 } // namespace ncp::domain

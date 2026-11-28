@@ -1,0 +1,73 @@
+{
+  "items" : [
+    {
+      "id" : "6F1C2B0E-1D2A-4C3B-9E8F-0A1B2C3D4E5F",
+      "limit" : 50,
+      "modifiedAt" : 1764000000.25,
+      "name" : "Sharp portraits",
+      "rule" : {
+        "all" : [
+          {
+            "type" : "person",
+            "value" : "Anna"
+          },
+          {
+            "min" : 4,
+            "type" : "rating"
+          },
+          {
+            "any" : [
+              {
+                "type" : "lens",
+                "value" : "85mm"
+              },
+              {
+                "max" : 135,
+                "min" : 70,
+                "type" : "focalLength"
+              }
+            ]
+          },
+          {
+            "not" : {
+              "type" : "flag",
+              "value" : "rejected"
+            }
+          }
+        ]
+      },
+      "sort" : "oldestFirst",
+      "tint" : "blue"
+    },
+    {
+      "id" : "A0000000-0000-0000-0000-000000000002",
+      "modifiedAt" : 1764000100,
+      "name" : "Canon",
+      "rule" : {
+        "all" : [
+          {
+            "type" : "camera",
+            "value" : "Canon"
+          }
+        ]
+      },
+      "sort" : "newestFirst"
+    },
+    {
+      "deleted" : true,
+      "id" : "A0000000-0000-0000-0000-000000000003",
+      "modifiedAt" : 1764000200,
+      "name" : "Gone",
+      "rule" : {
+        "all" : [
+
+        ]
+      },
+      "sort" : "newestFirst"
+    },
+    {
+      "name" : "no id: skipped"
+    }
+  ],
+  "version" : 1
+}

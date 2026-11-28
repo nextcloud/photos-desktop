@@ -166,6 +166,10 @@ ExifFacts ExifFacts::parse(const QHash<QString, QString> &tags)
 {
     ExifFacts facts;
     facts.camera = cameraName(tags.value(u"Make"_s), tags.value(u"Model"_s));
+    if (const QString make = clean(tags.value(u"Make"_s)); !make.isEmpty())
+        facts.make = make;
+    if (const QString model = clean(tags.value(u"Model"_s)); !model.isEmpty())
+        facts.model = model;
     if (const auto lens = first(tags, {u"LensModel", u"UndefinedTag:0xA434", u"UndefinedTag_0xA434", u"Lens"}))
         facts.lens = lensName(*lens);
     if (const auto value = number(tags.value(u"FocalLength"_s)); value && *value > 0.5 && *value < 5000)

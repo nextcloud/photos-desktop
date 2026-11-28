@@ -352,10 +352,11 @@ std::vector<CullStore::ExifPending> CullStore::photosWithoutExif(int limit)
 
 void CullStore::saveExif(FileId fileId, const QString &etag, const domain::ExifFacts &f)
 {
+    // create-finish: make and model (migration 10) for the smart albums' camera conditions.
     m_db.run(u"INSERT OR REPLACE INTO insightsExif (fileId, etag, camera, lens, focalLength, focalLength35, aperture, iso, "
-             u"exposure, hour) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
+             u"exposure, hour, make, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
              {fileId, etag, sqlValue(f.camera), sqlValue(f.lens), sqlValue(f.focalLength), sqlValue(f.focalLength35),
-              sqlValue(f.aperture), sqlValue(f.iso), sqlValue(f.exposure), sqlValue(f.hour)});
+              sqlValue(f.aperture), sqlValue(f.iso), sqlValue(f.exposure), sqlValue(f.hour), sqlValue(f.make), sqlValue(f.model)});
 }
 
 static domain::ExifFacts readFacts(const Statement &s, int c)

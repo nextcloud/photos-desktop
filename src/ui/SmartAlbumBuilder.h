@@ -4,7 +4,8 @@
 // The smart album builder (SPEC §7.1 row §16.4, Apple §16.4.1): name, the rules (All / Any / None of the conditions,
 // each one negatable), order and limit, with a live count and the first photos while the user edits (recounted 250 ms
 // after the last change, on a worker thread). Edits the smart albums kept on this device (`smartAlbum` table); a saved
-// search opens as its rule and is saved as a rule album. Camera conditions only appear when camera details are cached.
+// search opens as its rule and is saved as a rule album. create-finish: camera and lens conditions match the EXIF that
+// Insights reads from the server; a rule that needs them starts that reading, and the builder says how far it got.
 
 #pragma once
 
@@ -43,6 +44,10 @@ class SmartAlbumBuilder : public QObject
     Q_PROPERTY(QStringList people READ people NOTIFY vocabularyChanged)
     Q_PROPERTY(QStringList tags READ tags NOTIFY vocabularyChanged)
     Q_PROPERTY(QStringList albums READ albums NOTIFY vocabularyChanged)
+    // create-finish: the cameras and lenses of the library, and how far reading their details has got.
+    Q_PROPERTY(QStringList cameras READ cameras NOTIFY vocabularyChanged)
+    Q_PROPERTY(QStringList lenses READ lenses NOTIFY vocabularyChanged)
+    Q_PROPERTY(QString cameraNote READ cameraNote NOTIFY cameraChanged)
 
 public:
     explicit SmartAlbumBuilder(QObject *parent = nullptr);
@@ -68,6 +73,9 @@ public:
     QStringList people() const { return m_people; }
     QStringList tags() const { return m_tags; }
     QStringList albums() const { return m_albums; }
+    QStringList cameras() const { return m_cameras; }
+    QStringList lenses() const { return m_lenses; }
+    QString cameraNote() const;
 
     /// Starts a new smart album (one empty place condition).
     Q_INVOKABLE void startNew();
@@ -89,11 +97,13 @@ Q_SIGNALS:
     void ruleChanged();
     void countChanged();
     void vocabularyChanged();
+    void cameraChanged();
 
 private:
     void changed();
     void recount();
     void loadVocabulary();
+    void readCameraDetails();
 
     QPointer<core::Session> m_session;
     QString m_albumId;
@@ -106,6 +116,8 @@ private:
     QTimer m_debounce;
     QStringList m_places, m_people, m_tags, m_albums;
     bool m_hasCamera = false;
+    QStringList m_cameras, m_lenses;
+    bool m_readingCamera = false;
 };
 
 } // namespace ncp::ui

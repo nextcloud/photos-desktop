@@ -5,6 +5,8 @@
 
 #include "CollageImageLoader.h"
 #include "CollageImageStore.h"
+#include "domain/CollagePrint.h"
+#include "media/CollagePdf.h"
 #include "net/Uploader.h"
 
 #include <QCoreApplication>
@@ -20,6 +22,11 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
+
+#ifdef NCP_HAVE_PRINTSUPPORT
+#include <QPrintDialog>
+#include <QPrinter>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -118,15 +125,18 @@ void CollageModel::startFrom(const QVariantList &ids, const QString &title, cons
 {
     m_title = title;
     m_subtitle = subtitle;
-    if (m_session && ids.size() > domain::CollagePicker::defaultCount) {
+    if (m_session) {
+        // create-finish: always the picker (a memory or album of a few items may hold videos it leaves out).
         QList<qint64> list;
         for (const auto &id : ids)
             list.append(id.toLongLong());
         QVariantList picked;
         for (const auto &item : domain::CollagePicker::pick(m_session->store().items(list)))
             picked.append(item.fileId);
-        setFileIds(picked);
-        return;
+        if (!picked.isEmpty()) {
+            setFileIds(picked);
+            return;
+        }
     }
     setFileIds(ids);
 }
@@ -356,7 +366,19 @@ QImage CollageModel::render(const RenderInput &input, int longEdge)
     image.fill(input.background);
     QPainter painter(&image);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
-    painter.scale(scale, scale);
+    paint(painter, input, QRectF(QPointF(0, 0), QSizeF(image.size())));
+    painter.end();
+    return image;
+}
+
+void CollageModel::paint(QPainter &painter, const RenderInput &input, const QRectF &target)
+{
+    const QSizeF canvas = input.layout.canvas.isEmpty() ? QSizeF(1000, 1000) : input.layout.canvas;
+    painter.save();
+    painter.fillRect(target, input.background);
+    painter.translate(target.topLeft());
+    painter.scale(target.width() / canvas.width(), target.height() / canvas.height());
+    painter.setClipRect(QRectF(QPointF(0, 0), canvas));
 
     auto drawPhoto = [&](const QImage &photo, const QRectF &target, const QRectF &crop, double radius) {
         if (photo.isNull()) {
@@ -444,8 +466,101 @@ QImage CollageModel::render(const RenderInput &input, int longEdge)
                              subtitleMetrics.elidedText(input.subtitle, Qt::ElideRight, text.width()));
         }
     }
-    painter.end();
-    return image;
+    painter.restore();
+}
+
+// MARK: create-finish — PDF and printing
+
+QString CollageModel::printSize() const
+{
+    return domain::CollagePrint::pageLabel(m_format);
+}
+
+bool CollageModel::canPrint()
+{
+#ifdef NCP_HAVE_PRINTSUPPORT
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool CollageModel::writePdf(const QString &path, const RenderInput &input, const QString &format, const QString &title)
+{
+    const QSizeF canvas = input.layout.canvas.isEmpty() ? QSizeF(1000, 1000) : input.layout.canvas;
+    return media::CollagePdf::write(path, domain::CollagePrint::pageSize(format), title, [&](QPainter &painter, const QRectF &page) {
+        paint(painter, input, domain::CollagePrint::placement(canvas, page));
+    });
+}
+
+void CollageModel::exportPdf(const QUrl &folderUrl)
+{
+    if (!m_session || m_busy || m_ids.isEmpty())
+        return;
+    const QString folder = folderUrl.isLocalFile() ? folderUrl.toLocalFile() : folderUrl.toString();
+    const QString name = fileName(u"pdf"_s);
+    const QString format = m_format;
+    const QString title = m_title.trimmed().isEmpty() ? QFileInfo(name).completeBaseName() : m_title.trimmed();
+    m_busy = true;
+    Q_EMIT busyChanged();
+    QPointer<CollageModel> self(this);
+    CollageImageLoader::load(m_session, m_ids, exportBucket, [self, folder, name, format, title](const QHash<qint64, QImage> &images) {
+        if (!self)
+            return;
+        RenderInput input = self->input();
+        input.images.insert(images);
+        QtConcurrent::run([input, folder, name, format, title]() -> QString {
+            const QString path = freeName(folder, name);
+            return writePdf(path, input, format, title) ? path : QString();
+        }).then(self, [self](const QString &path) {
+            self->m_busy = false;
+            Q_EMIT self->busyChanged();
+            if (path.isEmpty())
+                Q_EMIT self->failed(tr("The collage couldn't be saved."));
+            else
+                Q_EMIT self->exported(path);
+        });
+    });
+}
+
+void CollageModel::print()
+{
+#ifdef NCP_HAVE_PRINTSUPPORT
+    if (!m_session || m_busy || m_ids.isEmpty())
+        return;
+    auto printer = std::make_shared<QPrinter>(QPrinter::HighResolution);
+    printer->setDocName(m_title.trimmed().isEmpty() ? QFileInfo(fileName(u"pdf"_s)).completeBaseName() : m_title.trimmed());
+    // The print size of the format as the paper offered first; the dialog may change it.
+    printer->setPageSize(QPageSize(domain::CollagePrint::pageSize(m_format), QPageSize::Point, QString(), QPageSize::FuzzyMatch));
+    printer->setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout::Point);
+    QPrintDialog dialog(printer.get());
+    dialog.setWindowTitle(tr("Print Collage"));
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    m_busy = true;
+    Q_EMIT busyChanged();
+    QPointer<CollageModel> self(this);
+    CollageImageLoader::load(m_session, m_ids, exportBucket, [self, printer](const QHash<qint64, QImage> &images) {
+        if (!self)
+            return;
+        RenderInput input = self->input();
+        input.images.insert(images);
+        // On the GUI thread: the system's print engines are not all thread-safe.
+        QPainter painter;
+        bool ok = painter.begin(printer.get());
+        if (ok) {
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
+            const QRectF page = printer->pageLayout().paintRectPixels(printer->resolution());
+            const QSizeF canvas = input.layout.canvas.isEmpty() ? QSizeF(1000, 1000) : input.layout.canvas;
+            paint(painter, input, domain::CollagePrint::placement(canvas, QRectF(QPointF(0, 0), page.size())));
+            ok = painter.end();
+        }
+        self->m_busy = false;
+        Q_EMIT self->busyChanged();
+        if (!ok)
+            Q_EMIT self->failed(tr("The collage couldn't be printed."));
+    });
+#endif
 }
 
 QString CollageModel::fileName(const QString &extension) const

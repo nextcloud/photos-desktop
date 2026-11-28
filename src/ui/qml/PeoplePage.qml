@@ -235,6 +235,11 @@ Page {
             actions.refreshLabels(true)
             return "refreshing"
         }
+        // create-finish: "page open <name>" opens a named person.
+        if (command.startsWith("open ")) {
+            openPerson(command.substring(5), true)
+            return "opened"
+        }
         return JSON.stringify({ named: named.count, unnamed: unnamed.count, state: actions.peopleState, refreshing: actions.refreshing })
     }
 }

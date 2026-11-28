@@ -6,16 +6,22 @@
 #include "CollageImageLoader.h"
 #include "CollageImageStore.h"
 #include "Models.h"
+#include "domain/StickerSubjects.h"
+#include "store/AccountStore.h"
 
 #include <QBuffer>
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QLoggingCategory>
 #include <QMimeData>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
+
+Q_LOGGING_CATEGORY(lcStickerPack, "ncp.ui.stickerpack")
 
 using namespace Qt::StringLiterals;
 
@@ -149,8 +155,12 @@ void StickerBookModel::loadCutPhoto()
         self->m_busy = false;
         Q_EMIT self->busyChanged();
         Q_EMIT self->cutChanged();
-        if (!self->m_pendingStrokes.isEmpty())
-            self->previewCut(self->m_pendingStrokes, self->m_pendingStyle);
+        // create-finish: by value — previewCut clears the pending strokes it would otherwise be reading.
+        if (!self->m_pendingStrokes.isEmpty()) {
+            const QString strokes = self->m_pendingStrokes;
+            const QString style = self->m_pendingStyle;
+            self->previewCut(strokes, style);
+        }
     });
 }
 
@@ -204,13 +214,20 @@ void StickerBookModel::addCut(const QString &strokesJson, const QString &request
         Q_EMIT failed(tr("Draw around the part of the photo the sticker should show."));
         return;
     }
-    const auto sticker = book()->add(image, m_cutFileId, {}, style);
+    auto stickerBook = book();
+    const auto sticker = stickerBook->add(image, m_cutFileId, m_packPerson, style);
     if (!sticker) {
         Q_EMIT failed(tr("The sticker couldn't be saved."));
         return;
     }
     reload();
     Q_EMIT added(sticker->id.toString(QUuid::WithoutBraces));
+    // create-finish: in a pack, on to the next photo.
+    if (packActive()) {
+        m_packMade.append(QVariantMap{{u"id"_s, sticker->id.toString(QUuid::WithoutBraces)},
+                                      {u"source"_s, QUrl::fromLocalFile(stickerBook->path(*sticker)).toString()}});
+        showPackPhoto(m_packIndex + 1);
+    }
 }
 
 int StickerBookModel::importUrls(const QList<QUrl> &urls)
@@ -272,6 +289,157 @@ bool StickerBookModel::saveTo(const QString &id, const QUrl &folderUrl)
         }
     }
     return false;
+}
+
+// MARK: create-finish — a person's sticker pack
+
+std::vector<StickerBookModel::PackPhoto> StickerBookModel::packPhotos(const QString &databasePath, const QString &person)
+{
+    std::vector<PackPhoto> result;
+    try {
+        store::AccountStore reader(databasePath, store::Database::Mode::ReadOnly);
+        QHash<qint64, QRectF> faces;
+        auto s = reader.db().prepare(u"SELECT fileId, box FROM personItem WHERE person = ? AND box IS NOT NULL"_s);
+        s.bind(1, person);
+        while (s.step()) {
+            // Recognize's box as the store keeps it: [x, y, width, height] in fractions of the picture.
+            const auto box = QJsonDocument::fromJson(s.text(1).toUtf8()).array();
+            if (box.size() != 4)
+                continue;
+            const QRectF face(box[0].toDouble(), box[1].toDouble(), box[2].toDouble(), box[3].toDouble());
+            const qint64 id = s.int64(0);
+            // A person can be found twice in one photo (mirror, poster): the larger face counts.
+            if (face.isValid() && face.width() > faces.value(id).width())
+                faces.insert(id, face);
+        }
+        std::vector<MediaItem> items;
+        for (auto it = faces.cbegin(); it != faces.cend(); ++it) {
+            if (const auto item = reader.anyItem(it.key()))
+                items.push_back(*item);
+        }
+        for (const auto id : domain::StickerSubjects::packPhotos(items, faces))
+            result.push_back({id, faces.value(id)});
+    } catch (const store::SqlError &error) {
+        qCWarning(lcStickerPack) << error.message();
+    }
+    return result;
+}
+
+void StickerBookModel::startPack(const QString &person)
+{
+    if (!m_session || person.trimmed().isEmpty())
+        return;
+    m_packPerson = person;
+    m_packPhotos.clear();
+    m_packMade.clear();
+    m_packIndex = 0;
+    m_packLoading = true;
+    Q_EMIT packChanged();
+    QtConcurrent::run([path = m_session->databasePath(), person] { return packPhotos(path, person); })
+        .then(this, [this, person](const std::vector<PackPhoto> &photos) {
+            if (m_packPerson != person)
+                return;
+            m_packLoading = false;
+            m_packPhotos = photos;
+            qCInfo(lcStickerPack) << "pack of" << person << ":" << photos.size() << "photos";
+            if (photos.empty()) {
+                Q_EMIT packChanged();
+                Q_EMIT failed(tr("No photo of %1 shows the face large enough for a sticker.").arg(person));
+                finishPack();
+                return;
+            }
+            if (segmentationAvailable()) {
+                autoMakePack();
+                return;
+            }
+            showPackPhoto(0);
+        });
+}
+
+qint64 StickerBookModel::packFileId() const
+{
+    return m_packIndex >= 0 && size_t(m_packIndex) < m_packPhotos.size() ? m_packPhotos[size_t(m_packIndex)].fileId : 0;
+}
+
+QString StickerBookModel::packOutline() const
+{
+    if (m_packIndex < 0 || size_t(m_packIndex) >= m_packPhotos.size())
+        return u"[]"_s;
+    const auto &photo = m_packPhotos[size_t(m_packIndex)];
+    double aspect = 1;
+    if (m_session) {
+        if (const auto item = m_session->store().anyItem(photo.fileId); item && item->width.value_or(0) > 0 && item->height.value_or(0) > 0)
+            aspect = double(*item->width) / *item->height;
+    }
+    QJsonArray points;
+    for (const auto &point : domain::StickerSubjects::portraitOutline(photo.face, aspect))
+        points.append(QJsonArray{point.x(), point.y()});
+    const QJsonArray strokes{QJsonObject{{u"kind"_s, u"lasso"_s}, {u"width"_s, 0.04}, {u"points"_s, points}}};
+    return QString::fromUtf8(QJsonDocument(strokes).toJson(QJsonDocument::Compact));
+}
+
+void StickerBookModel::showPackPhoto(int index)
+{
+    if (size_t(index) >= m_packPhotos.size()) {
+        finishPack();
+        return;
+    }
+    m_packIndex = index;
+    Q_EMIT packChanged();
+}
+
+void StickerBookModel::skipPackPhoto()
+{
+    if (packActive())
+        showPackPhoto(m_packIndex + 1);
+}
+
+void StickerBookModel::finishPack()
+{
+    if (!packActive())
+        return;
+    const QString person = std::exchange(m_packPerson, QString());
+    const int count = int(m_packMade.size());
+    m_packPhotos.clear();
+    m_packIndex = 0;
+    m_packLoading = false;
+    Q_EMIT packChanged();
+    Q_EMIT packFinished(person, count);
+}
+
+void StickerBookModel::autoMakePack()
+{
+    // The system's segmentation (Windows AI): every photo of the pack at once, in the default style, as the Apple app
+    // does; only the subject holding the face is kept where the segmentation tells subjects apart.
+    std::vector<qint64> ids;
+    for (const auto &photo : m_packPhotos)
+        ids.push_back(photo.fileId);
+    m_busy = true;
+    Q_EMIT busyChanged();
+    QPointer<StickerBookModel> self(this);
+    const QString person = m_packPerson;
+    CollageImageLoader::load(m_session, QList<qint64>(ids.begin(), ids.end()), cutBucket,
+                             [self, person](const QHash<qint64, QImage> &images) {
+                                 if (!self || self->m_packPerson != person)
+                                     return;
+                                 auto stickerBook = self->book();
+                                 for (const auto &photo : self->m_packPhotos) {
+                                     const QImage picture = images.value(photo.fileId);
+                                     const QImage mask = picture.isNull() ? QImage() : core::StickerSegmenter::segment(picture);
+                                     const QImage image = mask.isNull() ? QImage() : core::StickerCutout::make(picture, mask, u"outline"_s);
+                                     if (image.isNull() || !stickerBook)
+                                         continue;
+                                     if (const auto sticker = stickerBook->add(image, photo.fileId, person, u"outline"_s)) {
+                                         self->m_packMade.append(
+                                             QVariantMap{{u"id"_s, sticker->id.toString(QUuid::WithoutBraces)},
+                                                         {u"source"_s, QUrl::fromLocalFile(stickerBook->path(*sticker)).toString()}});
+                                     }
+                                 }
+                                 self->m_busy = false;
+                                 Q_EMIT self->busyChanged();
+                                 self->reload();
+                                 self->finishPack();
+                             });
 }
 
 } // namespace ncp::ui

@@ -3,6 +3,7 @@
 
 #include "SmartAlbumBuilder.h"
 
+#include "core/InsightsService.h"
 #include "store/OrganizeStore.h"
 #include "store/SearchStore.h"
 
@@ -75,6 +76,7 @@ void SmartAlbumBuilder::loadVocabulary()
     {
         domain::SearchVocabulary vocabulary;
         bool camera = false;
+        QStringList cameras, lenses;
     };
     QtConcurrent::run([path] {
         Loaded loaded;
@@ -82,6 +84,8 @@ void SmartAlbumBuilder::loadVocabulary()
             auto &db = reader(path).db();
             loaded.vocabulary = store::Discover::vocabulary(db);
             loaded.camera = store::Organize::hasCameraDetails(db);
+            loaded.cameras = store::Organize::cameraNames(db, false);
+            loaded.lenses = store::Organize::cameraNames(db, true);
         } catch (const store::SqlError &error) {
             qCWarning(lcSmartBuilder) << error.message();
         }
@@ -96,6 +100,8 @@ void SmartAlbumBuilder::loadVocabulary()
         for (const auto &album : loaded.vocabulary.albums)
             m_albums.append(album.title);
         m_hasCamera = loaded.camera;
+        m_cameras = loaded.cameras;
+        m_lenses = loaded.lenses;
         Q_EMIT vocabularyChanged();
     });
 }
@@ -184,8 +190,9 @@ QVariantList SmartAlbumBuilder::conditionTypes() const
         QVariantMap{{u"type"_s, u"name"_s}, {u"label"_s, tr("File Name")}},
         QVariantMap{{u"type"_s, u"text"_s}, {u"label"_s, tr("Any Text")}},
     };
-    if (m_hasCamera)
-        types.append(QVariantMap{{u"type"_s, u"camera"_s}, {u"label"_s, tr("Camera")}});
+    // create-finish: always offered; choosing one starts reading the camera details (Apple §16.4.1).
+    types.append(QVariantMap{{u"type"_s, u"camera"_s}, {u"label"_s, tr("Camera")}});
+    types.append(QVariantMap{{u"type"_s, u"lens"_s}, {u"label"_s, tr("Lens")}});
     return types;
 }
 
@@ -293,6 +300,8 @@ QString SmartAlbumBuilder::save()
 
 void SmartAlbumBuilder::changed()
 {
+    if (m_rule.needsCamera())
+        readCameraDetails();
     Q_EMIT ruleChanged();
     m_counting = true;
     Q_EMIT countChanged();
@@ -327,6 +336,36 @@ void SmartAlbumBuilder::recount()
         m_counting = false;
         Q_EMIT countChanged();
     });
+}
+
+// MARK: create-finish — camera details
+
+void SmartAlbumBuilder::readCameraDetails()
+{
+    if (m_readingCamera || !m_session)
+        return;
+    auto *insights = core::InsightsService::of(m_session);
+    if (!insights)
+        return;
+    m_readingCamera = true;
+    // Counts follow the details as they come in (the rule's tables include them); the note follows the reader.
+    connect(insights, &core::InsightsService::progressChanged, this, [this] {
+        Q_EMIT cameraChanged();
+        if (m_cameras.isEmpty())
+            loadVocabulary();
+    });
+    insights->start();
+    Q_EMIT cameraChanged();
+}
+
+QString SmartAlbumBuilder::cameraNote() const
+{
+    if (!m_readingCamera || !m_session || !m_rule.needsCamera())
+        return {};
+    auto *insights = core::InsightsService::of(m_session);
+    if (!insights || insights->total() <= 0 || insights->read() >= insights->total())
+        return {};
+    return tr("Camera details are read from your server: %1 of %2 photos so far.").arg(insights->read()).arg(insights->total());
 }
 
 } // namespace ncp::ui

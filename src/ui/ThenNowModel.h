@@ -25,6 +25,8 @@ class AccountStore;
 
 namespace ncp::ui {
 
+class FilmExporter;
+
 class ThenNowModel : public QObject
 {
     Q_OBJECT
@@ -65,6 +67,11 @@ public:
     Q_INVOKABLE QVariantMap moment(double seconds) const;
     /// All photos of the open spot (comma-separated ids, for a grid).
     Q_INVOKABLE QString allItems() const;
+    /// create-finish: writes the open spot's time-lapse as an MP4 through the film export (Apple TN-4 "Export video…"):
+    /// the years' photos (2048 px previews), 1.6 s each with a 0.9 s cross-fade and a slow zoom, the year burnt in.
+    /// `path` empty: a new file in the Movies/Videos folder named after the spot. Progress and the result are the
+    /// exporter's.
+    Q_INVOKABLE void exportVideo(ncp::ui::FilmExporter *exporter, const QString &path = {});
 
     /// The geotagged rows of the index (shared with the travel globe).
     static std::vector<domain::LocatedItem> readLocated(store::AccountStore &store);

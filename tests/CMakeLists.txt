@@ -66,6 +66,9 @@ ncp_add_test(test_thennow ncp_domain)
 ncp_add_test(test_collage ncp_domain)
 ncp_add_test(test_family ncp_store)
 ncp_add_test(test_stickers ncp_core)
+# create-finish: sticker packs, collage PDFs, the time-lapse video's frames, shared smart albums, camera rules.
+ncp_add_test(test_create ncp_media)
+ncp_add_test(test_create_store ncp_store)
 # edit2: the GPU edit renderer against the CPU one (headless QRhi; skipped without a GPU API).
 # QRhi's headers come with Qt's GuiPrivate module.
 find_package(Qt6 QUIET COMPONENTS GuiPrivate)

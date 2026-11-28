@@ -59,3 +59,5 @@ target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FE
 target_link_libraries(ncp_core PUBLIC Qt6::Network)
 # delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
 target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)
+# create-finish: smart albums shared through the user's files (SPEC §16.4).
+target_sources(ncp_core PRIVATE SmartAlbumSync.h SmartAlbumSync.cpp)

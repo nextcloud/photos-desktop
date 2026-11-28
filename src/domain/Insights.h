@@ -24,6 +24,10 @@ struct ExifFacts
 {
     /// "Nikon D700", "iPhone 14 Pro".
     std::optional<QString> camera;
+    /// create-finish: the maker and model as the camera wrote them ("NIKON CORPORATION", "NIKON D700"), for smart
+    /// album rules (which match them as the Apple app does).
+    std::optional<QString> make;
+    std::optional<QString> model;
     std::optional<QString> lens;
     /// The real focal length in millimetres.
     std::optional<double> focalLength;

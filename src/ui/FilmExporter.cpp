@@ -153,6 +153,19 @@ struct FilmExportJob : public QObject
     QString path;
     std::shared_ptr<QHash<int, ClipFrames>> clips = std::make_shared<QHash<int, ClipFrames>>();
     std::vector<QImage> cards;
+    /// create-finish: frames drawn by the caller instead of a film plan (the then-and-now time-lapse), and their length.
+    std::function<QImage(double)> frames;
+    double framesDuration = 0;
+
+    double duration() const { return frames ? framesDuration : input.plan.duration(); }
+    /// What draws the frame at a time: the caller's function or the film renderer.
+    std::function<QImage(double)> frameSource() const
+    {
+        if (frames)
+            return frames;
+        auto renderer = std::make_shared<media::FilmFrameRenderer>(input);
+        return [renderer](double time) { return renderer->render(time); };
+    }
 
     // Preparing
     QSet<QString> pendingPictures;
@@ -349,7 +362,7 @@ struct FilmExportJob : public QObject
         if (cancelled)
             return;
         owner->setProgress(0.4, FilmExporter::tr("Rendering…"));
-        totalFrames = std::max(1, int(std::ceil(input.plan.duration() * frameRate)));
+        totalFrames = std::max(1, int(std::ceil(duration() * frameRate)));
 #ifdef Q_OS_MACOS
         // Qt's Darwin backend takes no frames from the app: AVFoundation writes the video (FilmAssetWriter).
         renderWithAssetWriter();
@@ -365,7 +378,7 @@ struct FilmExportJob : public QObject
         capture.setVideoFrameInput(videoInput);
         connect(videoInput, &QVideoFrameInput::readyToSendVideoFrame, this, [this] { pump(); });
         if (!scoreFile.isEmpty()) {
-            sound = FilmExporter::soundtrack(scoreFile, input.plan.duration(), audioRate);
+            sound = FilmExporter::soundtrack(scoreFile, duration(), audioRate);
             audioFormat.setSampleRate(audioRate);
             audioFormat.setChannelCount(2);
             audioFormat.setSampleFormat(QAudioFormat::Int16);
@@ -398,10 +411,9 @@ struct FilmExportJob : public QObject
         });
 
         // Frames are rendered on a worker thread, a few ahead of the encoder.
-        auto renderer = std::make_shared<media::FilmFrameRenderer>(input);
-        worker = QThread::create([this, renderer] {
+        worker = QThread::create([this, render = frameSource()] {
             for (int index = 0; index < totalFrames && !cancelled; ++index) {
-                const QImage image = renderer->render(double(index) / frameRate);
+                const QImage image = render(double(index) / frameRate);
                 QVideoFrame frame = yuv420Frame(image);
                 frame.setStartTime(qint64(index) * 1'000'000 / frameRate);
                 frame.setEndTime(qint64(index + 1) * 1'000'000 / frameRate);
@@ -426,10 +438,9 @@ struct FilmExportJob : public QObject
     void renderWithAssetWriter()
     {
         if (!scoreFile.isEmpty())
-            sound = FilmExporter::soundtrack(scoreFile, input.plan.duration(), audioRate);
+            sound = FilmExporter::soundtrack(scoreFile, duration(), audioRate);
         const bool hevc = owner->m_codec == u"hevc";
-        auto renderer = std::make_shared<media::FilmFrameRenderer>(input);
-        worker = QThread::create([this, renderer, hevc] {
+        worker = QThread::create([this, render = frameSource(), hevc] {
             FilmAssetWriter writer;
             QString error;
             if (!writer.open(path, input.size, frameRate, hevc, sound.isEmpty() ? 0 : audioRate, &error)) {
@@ -462,7 +473,7 @@ struct FilmExportJob : public QObject
                 return true;
             };
             for (int index = 0; index < totalFrames; ++index) {
-                const QImage frame = renderer->render(double(index) / frameRate);
+                const QImage frame = render(double(index) / frameRate);
                 // The writer interleaves pictures and sound and says itself which one it wants next: sound goes in
                 // whenever it takes it, pictures when they are ready.
                 int waited = 0;
@@ -755,6 +766,26 @@ void FilmExporter::startCards(const QString &title, const QString &requestedPath
     begin(std::move(job), requestedPath.isEmpty() ? uniquePath(folder, title) : requestedPath, title);
 }
 
+void FilmExporter::startFrames(const QString &title, double duration, QSize size, std::function<QImage(double)> frame,
+                               const QString &requestedPath)
+{
+    if (m_job || !frame || duration <= 0 || size.isEmpty())
+        return;
+    if (availableCodecs().isEmpty()) {
+        m_error = tr("This computer cannot write MP4 videos (no H.264 encoder).");
+        Q_EMIT stateChanged();
+        return;
+    }
+    auto job = std::make_unique<FilmExportJob>();
+    job->owner = this;
+    // Even sizes: YUV 4:2:0 halves both sides.
+    job->input.size = QSize(size.width() & ~1, size.height() & ~1);
+    job->frames = std::move(frame);
+    job->framesDuration = duration;
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    begin(std::move(job), requestedPath.isEmpty() ? uniquePath(folder, title) : requestedPath, title);
+}
+
 void FilmExporter::begin(std::unique_ptr<FilmExportJob> job, const QString &path, const QString &)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -765,7 +796,7 @@ void FilmExporter::begin(std::unique_ptr<FilmExportJob> job, const QString &path
     m_finished = false;
     m_job = std::move(job);
     Q_EMIT stateChanged();
-    qCInfo(lcFilmExport) << "exporting" << m_job->input.plan.duration() << "s at" << m_job->input.size << m_codec << "to" << path;
+    qCInfo(lcFilmExport) << "exporting" << m_job->duration() << "s at" << m_job->input.size << m_codec << "to" << path;
     m_job->start();
 }
 

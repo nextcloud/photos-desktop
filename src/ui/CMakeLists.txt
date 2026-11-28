@@ -46,7 +46,15 @@ set(NCP_QML_FILES
     # Backup and device import (D3)
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
-    qml/ImportWindow.qml)
+    qml/ImportWindow.qml
+    qml/SettingsWindow.qml)
+# share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
+list(APPEND NCP_QML_FILES
+    qml/AlbumShareDialog.qml
+    qml/OpenPublicLinkDialog.qml
+    qml/PublicAlbumWindow.qml
+    qml/LinkHandler.qml
+    qml/OfflineSettings.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -78,6 +86,10 @@ qt_add_qml_module(ncp_ui
         LocalViewerModel.h LocalViewerModel.cpp
         # Discover (map, people, tags, folders)
         DiscoverModels.h DiscoverModels.cpp
+        # share-offline
+        AlbumSharing.h AlbumSharing.cpp
+        PublicAlbum.h PublicAlbum.cpp
+        LinkRouter.h LinkRouter.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

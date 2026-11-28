@@ -134,6 +134,7 @@ private:
         bool current = false;
         bool favorite = false;
         bool live = false;
+        bool offline = false; // share-offline: kept on this computer (SPEC §7.19)
         QString duration;
         int width = 0, height = 0;
     };
@@ -197,6 +198,7 @@ private:
     QHash<FileId, int> m_visibleFiles;
     int m_lastFirstVisible = -1;
     QMetaObject::Connection m_pipelineConnection;
+    QMetaObject::Connection m_offlineConnection; // share-offline
     QPointer<QObject> m_pipelineObject;
 };
 

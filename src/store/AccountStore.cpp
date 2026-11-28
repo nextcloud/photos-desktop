@@ -306,6 +306,11 @@ void AccountStore::migrate()
             m_db.exec(u"ALTER TABLE backupFile ADD COLUMN pixelHeight INTEGER"_s);
             m_db.exec(u"CREATE INDEX IF NOT EXISTS backupFile_serverFileId ON backupFile(serverFileId)"_s);
         }
+        // share-offline (SPEC §7.19): the photos of an offline selection; album and place pins use their collection.
+        if (version < 3) {
+            m_db.exec(u"CREATE TABLE IF NOT EXISTS offlinePinItem (pinId TEXT NOT NULL, fileId INTEGER NOT NULL, "
+                      u"PRIMARY KEY (pinId, fileId))"_s);
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }

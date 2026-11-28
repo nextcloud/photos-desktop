@@ -71,7 +71,7 @@ public:
     QString path() const { return m_db.path(); }
     /// Creates or upgrades the schema. Run once, before other connections open the file.
     void migrate();
-    static constexpr int schemaVersion = 2; // 2: backup ledger columns (D3)
+    static constexpr int schemaVersion = 3; // 2: backup ledger columns (D3); 3: offline selections
 
     // Sync state (key/value)
     std::optional<QString> syncValue(const QString &key);

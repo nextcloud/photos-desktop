@@ -18,3 +18,6 @@ ncp_add_test(test_upload ncp_core)
 ncp_add_test(test_discover ncp_store)
 # Backup (D3)
 ncp_add_test(test_backup ncp_backup)
+# share-offline: deep links and sharing rules, sharee parsing, offline store and desktop-client journals.
+ncp_add_test(test_deeplink ncp_domain)
+ncp_add_test(test_offline ncp_store)

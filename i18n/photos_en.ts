@@ -131,6 +131,23 @@
     </message>
 </context>
 <context>
+    <name>OfflineSettings</name>
+    <message numerus="yes">
+        <source>%1 in %n item(s) on this computer.</source>
+        <translation>
+            <numerusform>%1 in %n item on this computer.</numerusform>
+            <numerusform>%1 in %n items on this computer.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>PeoplePage</name>
     <message numerus="yes">
         <source>%n person(s)</source>
@@ -166,6 +183,13 @@
             <numerusform>Added %n items to “%1”.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n item(s) will be kept on this computer.</source>
+        <translation>
+            <numerusform>%n item will be kept on this computer.</numerusform>
+            <numerusform>%n items will be kept on this computer.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>PlacesPage</name>
@@ -181,6 +205,30 @@
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PublicAlbumWindow</name>
+    <message numerus="yes">
+        <source>Exported %n item(s).</source>
+        <translation>
+            <numerusform>Exported %n item.</numerusform>
+            <numerusform>Exported %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exporting %n item(s)…</source>
+        <translation>
+            <numerusform>Exporting %n item…</numerusform>
+            <numerusform>Exporting %n items…</numerusform>
         </translation>
     </message>
 </context>
@@ -336,6 +384,23 @@
         <translation>
             <numerusform>%n online only</numerusform>
             <numerusform>%n online only</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::core::OfflineFiles</name>
+    <message numerus="yes">
+        <source>%n selected item(s)</source>
+        <translation>
+            <numerusform>%n selected item</numerusform>
+            <numerusform>%n selected items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) could not be downloaded: %1</source>
+        <translation>
+            <numerusform>%n item could not be downloaded: %1</numerusform>
+            <numerusform>%n items could not be downloaded: %1</numerusform>
         </translation>
     </message>
 </context>

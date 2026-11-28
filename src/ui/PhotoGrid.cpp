@@ -109,6 +109,11 @@ void PhotoGrid::connectPipeline()
         m_pipelineObject = pipeline;
         m_pipelineConnection = connect(pipeline, &media::ImagePipeline::loaded, this, &PhotoGrid::onImageLoaded);
     }
+    // share-offline: badges follow the offline files.
+    if (m_offlineConnection)
+        disconnect(m_offlineConnection);
+    if (m_model && m_model->session())
+        m_offlineConnection = connect(m_model->session()->offline(), &core::OfflineFiles::filesChanged, this, [this] { polish(); });
     polish();
 }
 
@@ -421,6 +426,23 @@ QImage PhotoGrid::badgeImage(const QString &name)
         p.drawEllipse(QRectF(5.5, 5.5, 7, 7));
         p.setBrush(Qt::white);
         p.drawEllipse(QRectF(7.5, 7.5, 3, 3));
+    } else if (name == u"offline") {
+        // share-offline: an arrow into a tray in a circle, white with a soft shadow like the other badges.
+        canvas(18, 18);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 90));
+        p.drawEllipse(QRectF(1, 1.7, 16, 16));
+        p.setPen(QPen(Qt::white, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QRectF(1.5, 1.5, 15, 15));
+        p.drawLine(QPointF(9, 5), QPointF(9, 11.5));
+        QPainterPath arrow;
+        arrow.moveTo(6.2, 9.2);
+        arrow.lineTo(9, 12);
+        arrow.lineTo(11.8, 9.2);
+        p.drawPath(arrow);
     } else if (name.startsWith(u"duration:")) {
         const QString text = name.mid(9);
         QFont font = QGuiApplication::font();
@@ -450,6 +472,7 @@ void PhotoGrid::updatePolish()
         return;
     }
     auto *pipeline = m_model->session()->pipeline();
+    const auto *offline = m_model->session()->offline();
     const double top = viewportTop();
     const double bottom = top + height();
     const int b = bucket();
@@ -488,6 +511,7 @@ void PhotoGrid::updatePolish()
         tile.current = m_showFocus && hasActiveFocus() && item.fileId == m_current;
         tile.favorite = item.isFavorite;
         tile.live = item.isLivePhoto;
+        tile.offline = offline && offline->contains(item.fileId);
         if (item.isVideo && item.duration > 0) {
             const int s = int(std::round(item.duration));
             tile.duration = s >= 3600 ? u"%1:%2:%3"_s.arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
@@ -613,6 +637,8 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             }
             if (tile.live)
                 addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, 5));
+            if (tile.offline && !tile.selected)
+                addBadge(u"offline"_s, tile.rect.topRight() + QPointF(-23, 5));
         }
         if (tile.selected) {
             // Dim slightly, outline in the accent colour, check mark.

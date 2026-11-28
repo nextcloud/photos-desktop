@@ -210,6 +210,13 @@ ApplicationWindow {
             text: qsTr("Shared Albums"); shortcut: "Ctrl+8"; enabled: !!App.session
             onTriggered: window.navigate("shared")
         }
+        // share-offline: public album links (SPEC §4.8, §7.6).
+        readonly property Action openPublicLink: Action {
+            text: qsTr("Open Public Link…")
+            icon.name: Theme.iconName("link")
+            icon.source: Theme.iconSource("link")
+            onTriggered: linkHandler.openPublicLink("")
+        }
     }
 
     // Selection facts for the commands.
@@ -365,6 +372,56 @@ ApplicationWindow {
             Backup.startImport(parts[0] || "", parts[1] || "", parts[2] === "delete", "")
             return "importing"
         }
+        // share-offline: links, sharing, offline files.
+        case "open": return linkHandler.open(argument) ? "handled" : "not a link"
+        case "share":
+            if (mainView && mainView.stack.currentItem && mainView.stack.currentItem.openShareDialog) {
+                mainView.stack.currentItem.openShareDialog()
+                return "opened"
+            }
+            return "no album"
+        case "share-with": {
+            // "<albumId>|<user>|link": the user and a public link as collaborators (through the outbox).
+            const parts = argument.split("|")
+            const list = [{ id: parts[1], label: parts[1], type: 0 }]
+            if (parts[2] === "link")
+                list.push({ id: "", label: "Public link", type: 3 })
+            App.session.setAlbumCollaborators(parts[0], list)
+            return "queued"
+        }
+        case "offline-album": {
+            const album = App.session.album(argument)
+            App.session.offline.pinAlbum(argument, album.title || argument)
+            return "pinned"
+        }
+        case "offline-selection": App.session.offline.pinSelection(activeGrid.selectedFileIds()); return "pinned"
+        case "offline-state":
+            return JSON.stringify({ pinned: App.session.offline.pinned, files: App.session.offline.fileCount,
+                                    bytes: App.session.offline.totalBytes, status: App.session.offline.statusText })
+        case "local-copy": return App.session.localCopy(parseInt(argument))
+        case "settings-page": openSettings(); settingsWindow.item.page = parseInt(argument) || 0; return "opened"
+        case "public-state": {
+            const w = linkHandler.publicWindows[linkHandler.publicWindows.length - 1]
+            return w ? w.automationState() : "no window"
+        }
+        case "public-viewer": {
+            const w = linkHandler.publicWindows[linkHandler.publicWindows.length - 1]
+            if (w) w.openViewer(parseInt(argument) || 0)
+            return w ? "opened" : "no window"
+        }
+        case "public-screenshot": {
+            const w = linkHandler.publicWindows[linkHandler.publicWindows.length - 1]
+            if (!w)
+                return "no window"
+            w.contentItem.grabToImage(result => result.saveToFile(argument))
+            return "grabbing"
+        }
+        case "accept-dialog": {
+            // The public link dialog's Open button.
+            const d = linkHandler.publicLinkDialog
+            if (d.opened) { d.accept(); return "accepted" }
+            return "no dialog"
+        }
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -431,6 +488,8 @@ ApplicationWindow {
                 App.loginWithLink(text)
             else if (text.startsWith("/") || text.startsWith("file:") || /^[A-Za-z]:[\\/]/.test(text))
                 local.push(text) // a local file: the local viewer (SPEC §8.5; feat/qt-upload)
+            else
+                linkHandler.open(text) // share-offline: deep links, web and public album links (SPEC §4.8)
         }
         uploadController.openLocal(local)
     }
@@ -442,7 +501,6 @@ ApplicationWindow {
         anchors.fill: parent
         z: 11
     }
-    Component.onCompleted: if (openOnStart.length > 0) openArguments(openOnStart)
 
     Loader {
         id: contentLoader
@@ -607,5 +665,11 @@ ApplicationWindow {
     AboutDialog {
         id: aboutDialog
         anchors.centerIn: parent
+    }
+
+    // share-offline: links from outside (SPEC §4.8).
+    LinkHandler {
+        id: linkHandler
+        anchors.fill: parent
     }
 }

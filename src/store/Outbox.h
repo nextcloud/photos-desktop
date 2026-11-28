@@ -10,6 +10,7 @@
 #include "AccountStore.h"
 #include "net/PhotosApi.h"
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QTimer>
@@ -31,7 +32,9 @@ struct PendingOperation
         // Tags (discover): payload `tagId`, `tagName`, `userVisible`, `userAssignable`, `canAssign`.
         TagAssign,
         TagUnassign,
-        Last_ = TagUnassign
+        // share-offline: the collaborators and public link of an own album (SPEC §7.6).
+        AlbumCollaborators,
+        Last_ = AlbumCollaborators
     };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
@@ -42,6 +45,10 @@ struct PendingOperation
     static QString kindName(Kind kind);
     static std::optional<Kind> kindFromName(const QString &name);
 };
+
+/// share-offline: collaborators in an `AlbumCollaborators` payload (`base`, `desired`).
+QList<Collaborator> collaboratorsFromJson(const QJsonArray &array);
+QJsonArray collaboratorsToJson(const QList<Collaborator> &collaborators);
 
 /// Queues operations from any thread (each call opens its own short-lived connection on the caller's store).
 namespace OutboxQueue {

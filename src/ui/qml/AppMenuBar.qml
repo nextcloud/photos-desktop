@@ -16,6 +16,7 @@ MenuBar {
         // Manual upload (feat/qt-upload)
         MenuItem { action: bar.commands.upload }
         MenuItem { action: bar.commands.uploadFolder }
+        MenuItem { action: bar.commands.openPublicLink }
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
         MenuItem { action: bar.commands.importFromDevice } // D3

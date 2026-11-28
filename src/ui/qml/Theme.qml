@@ -128,6 +128,8 @@ QtObject {
         "live": { win: 0xE7F8, gnome: "camera-video-symbolic", kde: "media-playback-start" },
         "sync": { win: 0xE895, gnome: "emblem-synchronizing-symbolic", kde: "view-refresh" },
         "offline": { win: 0xF384, gnome: "network-offline-symbolic", kde: "network-disconnect" },
+        // share-offline: kept on this computer (SPEC §7.19).
+        "available-offline": { win: 0xEBD3, gnome: "folder-download-symbolic", kde: "cloud-download" },
         "grid": { win: 0xF0E2, gnome: "view-grid-symbolic", kde: "view-list-icons" },
         "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
         "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },

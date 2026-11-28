@@ -56,6 +56,7 @@ Page {
             coverFileId: cover
             coverEtagValue: coverEtag
             placeholderIcon: "place"
+            offline: !!App.session && App.session.offline.pinned.indexOf("place:" + name) >= 0 // share-offline
             onOpened: window.navigate("place", { name: name })
         }
     }

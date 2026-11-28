@@ -98,7 +98,10 @@ QVariantList AppModel::accountList() const
                                 {u"userId"_s, account.userId},
                                 {u"host"_s, account.host()},
                                 {u"signedOut"_s, account.signedOut},
-                                {u"current"_s, m_session && m_session->accountId() == account.id()}});
+                                {u"current"_s, m_session && m_session->accountId() == account.id()},
+                                // share-offline: deep links name accounts by server and user (SPEC §4.8).
+                                {u"serverUrl"_s, account.serverUrl},
+                                {u"loginName"_s, account.loginName}});
     }
     return list;
 }

@@ -269,6 +269,17 @@ Item {
             height: visible ? implicitHeight : 0
             onTriggered: App.session.setAlbumCover(view.albumId, grid.selectedFileIds()[0])
         }
+        // share-offline: keep the selection on this computer (SPEC §7.19).
+        MenuItem {
+            text: qsTr("Make Available Offline")
+            icon.name: Theme.iconName("available-offline")
+            icon.source: Theme.iconSource("available-offline")
+            enabled: contextMenu.selected > 0 && !!App.session
+            onTriggered: {
+                App.session.offline.pinSelection(grid.selectedFileIds())
+                window.showMessage(qsTr("%n item(s) will be kept on this computer.", "", contextMenu.selected))
+            }
+        }
         MenuSeparator {}
         MenuItem { action: window.commands.exportSelection }
         MenuItem {

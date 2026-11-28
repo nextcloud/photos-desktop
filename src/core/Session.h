@@ -7,10 +7,12 @@
 
 #pragma once
 
+#include "OfflineFiles.h"
 #include "media/ImagePipeline.h"
 #include "model/Model.h"
 #include "net/Client.h"
 #include "store/AccountStore.h"
+#include "store/DesktopClient.h"
 #include "store/SyncEngine.h"
 
 #include <QObject>
@@ -46,6 +48,9 @@ class Session : public QObject
     Q_PROPERTY(QVariantMap features READ featuresMap NOTIFY featuresChanged)
     Q_PROPERTY(QVariantMap summary READ summary NOTIFY summaryChanged)
     Q_PROPERTY(bool signedOut READ signedOut NOTIFY accountChanged)
+    // share-offline: offline files (SPEC §7.19) and the desktop client's sync folders (SPEC §5.6).
+    Q_PROPERTY(ncp::core::OfflineFiles *offline READ offline CONSTANT)
+    Q_PROPERTY(QStringList desktopClientFolders READ desktopClientFolders NOTIFY desktopClientChanged)
 
 public:
     Session(Account account, QString appPassword, QString dataDirectory, QString cacheDirectory,
@@ -119,6 +124,15 @@ public:
     Q_INVOKABLE void setAlbumCover(const QString &albumId, qint64 fileId);
     Q_INVOKABLE QVariantList recentAlbums(int count = 8);
 
+    // share-offline: sharing (SPEC §7.6), offline files (§7.19), the desktop client's copies (§5.6).
+    OfflineFiles *offline() const { return m_offline; }
+    QStringList desktopClientFolders() const;
+    /// A local original of the current version without downloading: a kept offline original, else the desktop
+    /// client's synced copy. Empty when there is none.
+    Q_INVOKABLE QString localCopy(qint64 fileId);
+    /// Sets the collaborators of an own album (users, groups, `{type: 3}` for a public link) through the outbox.
+    Q_INVOKABLE void setAlbumCollaborators(const QString &albumId, const QVariantList &collaborators);
+
     void markSignedOut();
     void updateCredentials(const QString &appPassword);
 
@@ -127,6 +141,7 @@ Q_SIGNALS:
     void syncChanged();
     void outboxChanged();
     void featuresChanged();
+    void desktopClientChanged();
     void summaryChanged();
     void unauthorized();
     void message(const QString &text);
@@ -171,6 +186,9 @@ private:
     QTimer m_summaryTimer;
     bool m_detecting = false;
     bool m_started = false;
+    // share-offline
+    OfflineFiles *m_offline = nullptr;
+    store::DesktopClient::Copies m_desktopCopies;
 };
 
 } // namespace ncp::core

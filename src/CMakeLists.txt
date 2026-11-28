@@ -25,6 +25,14 @@ target_sources(ncp_domain PRIVATE
     domain/CommandPalette.h domain/CommandPalette.cpp
     domain/Memories.h domain/Memories.cpp
     domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
+# delight-a: photo of the day, colour from the photo, rotation and key photos, the QR code of "Add from Phone" (SPEC §8.8,
+# §8.9, §16.8).
+target_sources(ncp_domain PRIVATE
+    domain/PhotoOfDay.h domain/PhotoOfDay.cpp
+    domain/AmbientPalette.h domain/AmbientPalette.cpp
+    domain/AmbientRotation.h domain/AmbientRotation.cpp
+    domain/AmbientKeyPhoto.h domain/AmbientKeyPhoto.cpp
+    domain/PhoneUploadQr.h domain/PhoneUploadQr.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -43,6 +51,8 @@ target_sources(ncp_net PRIVATE net/Sharing.h net/Sharing.cpp)
 target_sources(ncp_net PRIVATE net/Trashbin.h net/Trashbin.cpp)
 # Discover: notifications list and notify_push messages (SPEC §5.5).
 target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
+# delight-a: the upload-only link of "Add from Phone" (SPEC §8.9).
+target_sources(ncp_net PRIVATE net/PhoneUploadShare.h net/PhoneUploadShare.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC

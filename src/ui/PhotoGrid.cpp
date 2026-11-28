@@ -494,6 +494,36 @@ QImage PhotoGrid::badgeImage(const QString &name)
             p.setPen(QColor(0xff, 0xcc, 0x00));
             p.drawText(QPointF(x, 9 + (metrics.ascent() - metrics.descent()) / 2), stars);
         }
+    } else if (name.startsWith(u"backup-")) {
+        // capture: a cloud in a dark disc — slashed (not backed up), with an arrow (uploading), with "!" (failed).
+        canvas(20, 20);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(name == u"backup-failed" ? QColor(196, 43, 28, 230) : QColor(0, 0, 0, 120));
+        p.drawEllipse(QRectF(1, 1, 18, 18));
+        QPainterPath cloud;
+        cloud.addEllipse(QRectF(4.6, 8.2, 5.2, 5.2));
+        cloud.addEllipse(QRectF(7.2, 5.6, 6.4, 6.4));
+        cloud.addEllipse(QRectF(10.6, 8.0, 5.0, 5.0));
+        cloud.addRect(QRectF(7.2, 10.4, 6.0, 3.0));
+        p.setPen(QPen(Qt::white, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(cloud.simplified());
+        if (name == u"backup-none") {
+            p.setPen(QPen(QColor(0, 0, 0, 120), 2.6, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(5, 5), QPointF(15, 15));
+            p.setPen(QPen(Qt::white, 1.3, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(5, 5), QPointF(15, 15));
+        } else if (name == u"backup-uploading") {
+            p.setPen(QPen(Qt::white, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawLine(QPointF(10.2, 15.6), QPointF(10.2, 9.8));
+            p.drawLine(QPointF(8.4, 11.6), QPointF(10.2, 9.8));
+            p.drawLine(QPointF(12.0, 11.6), QPointF(10.2, 9.8));
+        } else {
+            p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(10.2, 15.0), QPointF(10.2, 15.1));
+        }
     } else if (name.startsWith(u"duration:")) {
         const QString text = name.mid(9);
         QFont font = QGuiApplication::font();
@@ -563,7 +593,7 @@ void PhotoGrid::updatePolish()
                 tile.image = m_blurHashes.image(item.fileId);
                 if (!tile.image.isNull())
                     tile.key = u"blur:"_s + QString::number(item.fileId);
-                else if (m_blurHashes.shouldFetch(item.fileId))
+                else if (item.fileId > 0 && m_blurHashes.shouldFetch(item.fileId)) // capture: local items have none
                     blurHashesWanted.insert(item.fileId, QSize(item.width, item.height));
             }
             pipeline->request(key, 1);
@@ -579,6 +609,7 @@ void PhotoGrid::updatePolish()
             tile.cullRating = mark.rating;
             tile.cullFlag = mark.flag == domain::CullFlag::Pick ? 1 : mark.flag == domain::CullFlag::Reject ? 2 : 0;
         }
+        tile.backup = item.backup; // capture
         if (item.isVideo && item.duration > 0) {
             const int s = int(std::round(item.duration));
             tile.duration = s >= 3600 ? u"%1:%2:%3"_s.arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
@@ -718,6 +749,13 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                 addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, culled ? 26 : 5));
             if (tile.offline && !tile.selected)
                 addBadge(u"offline"_s, tile.rect.topRight() + QPointF(-23, 5));
+            // capture: local photos not backed up yet (SPEC §8.1.5, Apple §21.1.1), top trailing corner.
+            if (tile.backup != store::GridItem::Backup::None && !tile.selected) {
+                const QString name = tile.backup == store::GridItem::Backup::Uploading ? u"backup-uploading"_s
+                                     : tile.backup == store::GridItem::Backup::Failed  ? u"backup-failed"_s
+                                                                                       : u"backup-none"_s;
+                addBadge(name, tile.rect.topRight() + QPointF(-25, 5));
+            }
         }
         if (tile.selected) {
             // Dim slightly, outline in the accent colour, check mark.

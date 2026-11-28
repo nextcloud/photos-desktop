@@ -3,6 +3,7 @@
 
 #include "Models.h"
 
+#include "core/CaptureLocalLayer.h"
 #include "domain/Timeline.h"
 #include "store/Sqlite.h"
 
@@ -64,6 +65,13 @@ MediaModel::MediaModel(QObject *parent)
                 if (tables.intersects(store::AccountStore::tablesFor(filter())))
                     schedule(m_items->empty() ? 50 : 300);
             });
+    // capture: photos not backed up yet join the Library's timeline (SPEC §8.1.5).
+    if (auto *layer = core::CaptureLocalLayer::instance()) {
+        connect(layer, &core::CaptureLocalLayer::changed, this, [this] {
+            if (core::CaptureLocalLayer::appliesTo(filter()))
+                schedule(100);
+        });
+    }
 }
 
 void MediaModel::setSession(core::Session *session)
@@ -203,6 +211,9 @@ void MediaModel::reload()
                     return position.value(a.fileId) < position.value(b.fileId);
                 });
             }
+            // capture: merged in one pass by time (SPEC §8.1.5).
+            if (const auto local = core::CaptureLocalLayer::snapshot(path); local && core::CaptureLocalLayer::appliesTo(filter))
+                return std::make_shared<const Items>(core::CaptureLocalLayer::merge(items, *local, filter));
             return std::make_shared<const Items>(std::move(items));
         } catch (const store::SqlError &error) {
             qCWarning(lcModels) << "query failed:" << error.message();
@@ -235,13 +246,16 @@ int MediaModel::photoCount() const
 {
     int count = 0;
     for (const auto &item : *m_items)
-        count += item.isVideo ? 0 : 1;
+        count += item.isVideo || item.backup != store::GridItem::Backup::None ? 0 : 1; // capture: server items only
     return count;
 }
 
 int MediaModel::videoCount() const
 {
-    return count() - photoCount();
+    int count = 0;
+    for (const auto &item : *m_items)
+        count += item.isVideo && item.backup == store::GridItem::Backup::None ? 1 : 0; // capture: server items only
+    return count;
 }
 
 int MediaModel::rowCount(const QModelIndex &parent) const
@@ -317,6 +331,9 @@ QString MediaModel::previewSource(int index, int bucket) const
     if (index < 0 || index >= count())
         return {};
     const auto &item = (*m_items)[size_t(index)];
+    if (item.backup != store::GridItem::Backup::None) // capture: a local photo not backed up yet
+        return u"image://local/"_s + QString::fromLatin1(QUrl::toPercentEncoding(item.collectionPath, "/")) +
+               u"?max="_s + QString::number(bucket);
     return previewUrl(item.fileId, item.etag, bucket, item.mimeType, item.collectionPath, item.hasPreview,
                       m_session ? m_session->pipeline()->renditionTag(item.fileId) : QString());
 }

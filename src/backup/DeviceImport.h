@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Import from cameras, memory cards and phones (SPEC §8.2): detection of removable volumes with a `DCIM` folder
-// (QStorageInfo polled every few seconds; Windows device notifications, UDisks2 and MTP/PTP are follow-ups), and the
+// (QStorageInfo, polled and woken by UDisks2 on Linux and device notifications on Windows) and of cameras and phones
+// over MTP/PTP (`MtpBackend`: libgphoto2, Windows Portable Devices), and the
 // catalog the Import window shows: the device's photos and videos grouped by day, each marked New, Already on your
 // Nextcloud (matcher, §8.1.4) or Imported before (ledger).
 
 #pragma once
 
 #include "BackupMatcher.h"
+#include "MtpBackend.h"
 #include "net/Client.h"
 
 #include <QFutureWatcher>
@@ -20,6 +22,8 @@
 
 namespace ncp::backup {
 
+class WatchDevices;
+
 struct Device
 {
     /// `device:<hash of volume name, file system and size>` (a stand-in for the serial QStorageInfo does not give).
@@ -27,6 +31,10 @@ struct Device
     QString label;
     QString rootPath;
     QString dcimPath;
+    /// capture: a camera or phone over MTP/PTP (no folder; files through `MtpBackend`).
+    QString mtpModel;
+    QString mtpPort;
+    bool isMtp() const { return !mtpModel.isEmpty(); }
     bool operator==(const Device &) const = default;
 };
 
@@ -41,6 +49,8 @@ public:
     /// Volumes that count as devices: removable mounts with a DCIM folder, plus the folders in `NCP_DEVICE_ROOT`
     /// (`:`-separated; for tests without a card). Blocking (touches the file system).
     static std::vector<Device> scan();
+    /// capture: the MTP/PTP device of a Device.
+    static MtpDevice mtpDevice(const Device &device);
     static QString deviceId(const QString &name, const QString &fileSystem, qint64 size, const QString &root);
 
 Q_SIGNALS:
@@ -50,6 +60,9 @@ Q_SIGNALS:
 
 private:
     void poll();
+    /// capture: a system notification (UDisks2, Windows device events): look now and again while a volume mounts.
+    void wake();
+    WatchDevices *m_notifier = nullptr;
     QTimer m_timer;
     QFutureWatcher<std::vector<Device>> m_watcher;
     std::vector<Device> m_devices;
@@ -70,6 +83,8 @@ struct DeviceItem
     Mark mark = Mark::New;
     /// `yyyy-MM-dd` of the capture time (local).
     QString day;
+    /// capture: MTP/PTP devices: the backend's object id (WPD) and the file's modification time on the device.
+    QString objectId;
 };
 QString toString(DeviceItem::Mark mark);
 

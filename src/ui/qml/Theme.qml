@@ -137,6 +137,10 @@ QtObject {
         "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
         // Backup and device import (D3)
         "device": { win: 0xE88E, gnome: "media-removable-symbolic", kde: "drive-removable-media" },
+        // capture: upload dialog, folder browser, backup in the Library, free up space
+        "folder-new": { win: 0xE8F4, gnome: "folder-new-symbolic", kde: "folder-new" },
+        "not-backed-up": { win: 0xE753, gnome: "network-offline-symbolic", kde: "cloud-upload" },
+        "free-up": { win: 0xEDA2, gnome: "drive-harddisk-symbolic", kde: "edit-clear-all" },
         // Editing (D5)
         "undo": { win: 0xE7A7, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "redo": { win: 0xE7A6, gnome: "edit-redo-symbolic", kde: "edit-redo" },

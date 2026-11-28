@@ -46,3 +46,7 @@ target_sources(ncp_core PRIVATE
     SimilarService.h SimilarService.cpp
     InsightsService.h InsightsService.cpp
     CullEditors.h CullEditors.cpp)
+# capture: the Upload dialog's requests (SPEC §8.4).
+target_sources(ncp_core PRIVATE CaptureUploadRouter.h CaptureUploadRouter.cpp)
+# capture: photos not backed up yet in the Library (SPEC §8.1.5).
+target_sources(ncp_core PRIVATE CaptureLocalLayer.h CaptureLocalLayer.cpp)

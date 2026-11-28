@@ -92,7 +92,12 @@ list(APPEND NCP_QML_FILES
     qml/CullSimilarSection.qml
     qml/SimilarPage.qml
     qml/InsightsPage.qml
-    qml/InsightsChart.qml)
+    qml/InsightsChart.qml
+    # capture: upload dialog, server folder browser, backup in the Library, free up space, phones (SPEC §8.1–§8.4)
+    qml/CaptureFolderPicker.qml
+    qml/CaptureUploadDialog.qml
+    qml/CaptureUploadSettings.qml
+    qml/CaptureFreeUpDialog.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -143,6 +148,10 @@ qt_add_qml_module(ncp_ui
         # photographer: culling, similar photos, Insights, external editors, loupe analysis
         CullModels.h CullModels.cpp
         CullAnalysis.h CullAnalysis.cpp
+        # capture: the server folder browser (SPEC §8.4)
+        CaptureFolderModel.h CaptureFolderModel.cpp
+        # capture: thumbnails of cameras and phones over MTP/PTP (SPEC §8.2)
+        MtpImageProvider.h MtpImageProvider.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

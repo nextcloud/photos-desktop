@@ -41,3 +41,8 @@ ncp_add_test(test_notifications ncp_net)
 ncp_add_test(test_cull ncp_domain)
 ncp_add_test(test_cull_store ncp_store)
 ncp_add_test(test_cull_editors ncp_core)
+# capture: the one uploader (manual uploads and backup) against an in-process WebDAV server.
+ncp_add_test(test_capture_upload ncp_backup)
+# capture: backup in the Library, the Upload dialog's requests, free up space.
+ncp_add_test(test_capture ncp_core)
+ncp_add_test(test_capture_mtp ncp_backup) # capture: MTP/PTP through gphoto2's Directory Browse camera

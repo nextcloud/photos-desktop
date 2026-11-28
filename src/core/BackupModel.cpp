@@ -4,8 +4,10 @@
 #include "BackupModel.h"
 
 #include "AppModel.h"
+#include "CaptureLocalLayer.h"
 #include "Session.h"
 #include "backup/BackupLedger.h"
+#include "backup/CaptureFreeUp.h"
 #include "backup/FolderWatcher.h"
 #include "backup/LocalFiles.h"
 #include "backup/SystemConditions.h"
@@ -48,6 +50,8 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
     qRegisterMetaType<backup::ImportResult>();
     m_settings = backup::BackupSettings::load(settingsPath());
     m_status.phase = m_settings.enabled ? Phase::Idle : Phase::Off;
+
+    m_layer = new CaptureLocalLayer(this); // capture: photos not backed up yet in the Library
 
     m_conditions = new backup::SystemConditions(this);
     connect(m_conditions, &backup::SystemConditions::changed, this, &BackupModel::updatePause);
@@ -135,10 +139,12 @@ void BackupModel::attach()
     });
     connect(this, &BackupModel::engineImport, m_engine, &backup::BackupEngine::importFiles);
     connect(this, &BackupModel::engineForget, m_engine, &backup::BackupEngine::forgetSource);
+    connect(this, &BackupModel::enginePrioritize, m_engine, &backup::BackupEngine::prioritize); // capture
     connect(m_engine, &backup::BackupEngine::statusChanged, this, &BackupModel::onStatus);
     connect(m_engine, &backup::BackupEngine::ledgerChanged, this, [this] {
         if (!m_listTimer.isActive())
             m_listTimer.start();
+        m_layer->refresh(); // capture
     });
     connect(m_engine, &backup::BackupEngine::importProgress, this,
             [this](const QString &, int done, int total, const QString &name) {
@@ -192,6 +198,8 @@ void BackupModel::detach()
     m_engine = nullptr;
     m_engineAccount.clear();
     m_passQueued.store(false);
+    if (m_layer)
+        configureLayer(); // capture
 }
 
 void BackupModel::apply()
@@ -206,6 +214,108 @@ void BackupModel::apply()
         }
     }
     m_watcher->setRoots(roots, {AppModel::dataRoot(), AppModel::cacheRoot()});
+    configureLayer();
+}
+
+// MARK: - Free up space (capture, SPEC §8.1.6)
+
+bool BackupModel::canFreeUp() const
+{
+    return std::any_of(m_settings.sources.begin(), m_settings.sources.end(), [](const auto &s) { return s.mayCleanUp; }) ||
+           !m_devices->devices().empty();
+}
+
+void BackupModel::prepareFreeUp()
+{
+    if (!m_session || m_freeUpBusy)
+        return;
+    QHash<QString, QString> roots;
+    QVariantList sources;
+    for (const auto &source : m_settings.sources) {
+        if (source.mayCleanUp) {
+            roots.insert(source.id, source.path);
+            sources.append(source.label.isEmpty() ? QDir::toNativeSeparators(source.path) : source.label);
+        }
+    }
+    // Devices (SPEC §8.2) that are plugged in: their imports went through the same ledger.
+    for (const auto &device : m_devices->devices()) {
+        roots.insert(device.id, device.rootPath);
+        sources.append(device.label);
+    }
+    m_freeUpBusy = true;
+    m_freeUpPlan = {{u"loading"_s, true}, {u"sources"_s, sources}};
+    Q_EMIT freeUpChanged();
+    const QString databasePath = m_session->databasePath();
+    QtConcurrent::run([databasePath, roots] {
+        return std::make_shared<const backup::CaptureFreeUp::Plan>(
+            backup::CaptureFreeUp::plan(backup::CaptureFreeUp::doneRows(databasePath, roots.keys()), roots, now()));
+    }).then(this, [this, sources](std::shared_ptr<const backup::CaptureFreeUp::Plan> plan) {
+        m_freeUpBusy = false;
+        m_freeUpData = plan;
+        m_freeUpPlan = {{u"loading"_s, false},
+                        {u"sources"_s, sources},
+                        {u"count"_s, plan->count},
+                        {u"bytes"_s, double(plan->bytes)},
+                        {u"recentCount"_s, plan->recentCount},
+                        {u"recentBytes"_s, double(plan->recentBytes)},
+                        {u"olderCount"_s, plan->count - plan->recentCount},
+                        {u"olderBytes"_s, double(plan->bytes - plan->recentBytes)}};
+        Q_EMIT freeUpChanged();
+    });
+}
+
+void BackupModel::freeUp(bool includeRecent)
+{
+    const auto plan = std::static_pointer_cast<const backup::CaptureFreeUp::Plan>(m_freeUpData);
+    if (!m_session || m_freeUpBusy || !plan)
+        return;
+    m_freeUpBusy = true;
+    Q_EMIT freeUpChanged();
+    const auto connection = m_session->connection();
+    QtConcurrent::run([plan, includeRecent, connection] {
+        return backup::CaptureFreeUp::run(*plan, includeRecent, connection);
+    }).then(this, [this](const backup::CaptureFreeUp::Result &result) {
+        m_freeUpBusy = false;
+        m_freeUpData.reset();
+        m_freeUpPlan.clear();
+        QStringList parts;
+        parts << tr("%n photo(s) moved to the trash", "", result.removed) +
+                     (result.removed > 0 ? u" ("_s + QLocale().formattedDataSize(result.bytes) + u')' : QString());
+        if (result.notVerified > 0)
+            parts << tr("%n kept because the server copy could not be verified", "", result.notVerified);
+        if (result.failed > 0)
+            parts << tr("%n could not be moved to the trash", "", result.failed);
+        if (!result.error.isEmpty())
+            parts << result.error;
+        Q_EMIT freeUpChanged();
+        Q_EMIT freeUpFinished(parts.join(u" · "_s));
+        Q_EMIT message(parts.join(u" · "_s));
+    });
+}
+
+// MARK: - Backup you can see (capture, SPEC §8.1.5)
+
+void BackupModel::configureLayer()
+{
+    m_layer->configure(m_session ? m_session->databasePath() : QString(), m_settings, m_engine && accountShown());
+}
+
+QObject *BackupModel::library() const
+{
+    return m_layer;
+}
+
+int BackupModel::backUpSelection(const QVariantList &fileIds)
+{
+    const QStringList keys = m_layer->keysFor(fileIds);
+    if (keys.isEmpty() || !m_engine || !m_settings.enabled)
+        return 0;
+    Q_EMIT enginePrioritize(keys);
+    m_pausedUntil = 0; // the user's request overrides their own pause, not the network's
+    m_resumeTimer.stop();
+    updatePause();
+    requestPass(true);
+    return int(keys.size());
 }
 
 void BackupModel::save()
@@ -252,6 +362,7 @@ void BackupModel::onStatus(const BackupStatus &status)
 {
     const bool finished = m_status.isRunning() && !status.isRunning();
     m_status = status;
+    m_layer->setUploading(status.phase == Phase::Uploading ? status.currentPath : QString()); // capture
     if (status.retryIn > 0)
         m_retry.start(status.retryIn * 1000);
     if (finished && !m_listTimer.isActive())
@@ -395,6 +506,8 @@ void BackupModel::setOption(const QString &key, const QVariant &value)
         s.photos = value.toBool();
     } else if (key == u"videos") {
         s.videos = value.toBool();
+    } else if (key == u"showInLibrary") { // capture
+        s.showInLibrary = value.toBool();
     } else if (key == u"uploadSidecars") {
         s.uploadSidecars = value.toBool();
     } else if (key == u"pauseOnMetered") {
@@ -737,7 +850,8 @@ QVariantList BackupModel::devices() const
     for (const auto &device : m_devices->devices()) {
         list.append(QVariantMap{{u"id"_s, device.id},
                                 {u"label"_s, device.label},
-                                {u"root"_s, QDir::toNativeSeparators(device.rootPath)},
+                                {u"isPhone"_s, device.isMtp()}, // capture: MTP/PTP
+                                {u"root"_s, device.isMtp() ? tr("Camera or phone (MTP/PTP)") : QDir::toNativeSeparators(device.rootPath)},
                                 {u"choice"_s, deviceChoice(device.id)}});
     }
     return list;
@@ -839,7 +953,12 @@ QVariantList BackupModel::importDays() const
         items.append(QVariantMap{
             {u"relativePath"_s, item.relativePath},
             {u"name"_s, item.name},
-            {u"url"_s, u"image://local/"_s + QString::fromLatin1(QUrl::toPercentEncoding(item.absolutePath, "/")) + u"?max=256"_s},
+            {u"url"_s, m_importDevice.isMtp()
+                           // capture: thumbnails of a camera or phone come from the device (MtpImageProvider)
+                           ? u"image://mtp/"_s + QString::fromLatin1(QUrl::toPercentEncoding(m_importDevice.id)) + u'/' +
+                                 QString::fromLatin1(QUrl::toPercentEncoding(item.relativePath, "/")) + u"?max=256&object="_s +
+                                 QString::fromLatin1(QUrl::toPercentEncoding(item.objectId)) + u"&size="_s + QString::number(item.size)
+                           : u"image://local/"_s + QString::fromLatin1(QUrl::toPercentEncoding(item.absolutePath, "/")) + u"?max=256"_s},
             {u"isVideo"_s, item.kind == MediaKind::Video},
             {u"mark"_s, backup::toString(item.mark)},
             {u"selected"_s, m_importSelection.contains(item.relativePath)},
@@ -875,8 +994,9 @@ void BackupModel::selectImport(const QString &which)
     Q_EMIT importChanged();
 }
 
-void BackupModel::startImport(const QString &folder, const QString &album, bool deleteAfterUpload, const QString &remember)
+void BackupModel::startImport(const QString &folder, const QString &album, bool deleteAfterUploadWanted, const QString &remember)
 {
+    bool deleteAfterUpload = deleteAfterUploadWanted;
     if (!m_engine || m_importDevice.id.isEmpty() || m_importSelection.isEmpty())
         return;
     backup::ImportRequest request;
@@ -885,6 +1005,16 @@ void BackupModel::startImport(const QString &folder, const QString &album, bool 
     for (const auto &item : m_importItems) {
         if (m_importSelection.contains(item.relativePath))
             request.relativePaths.append(item.relativePath);
+    }
+    if (m_importDevice.isMtp()) {
+        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §8.2).
+        request.root = backup::MtpBackend::stagingPath(AppModel::cacheRoot() + u"/device-staging"_s, m_importDevice.id, {});
+        request.mtpDevice = backup::DeviceWatcher::mtpDevice(m_importDevice);
+        for (const auto &item : m_importItems) {
+            if (m_importSelection.contains(item.relativePath))
+                request.mtpFiles.push_back({item.relativePath, item.size, item.mtime, item.objectId});
+        }
+        deleteAfterUpload = false;
     }
     request.folder = folder.trimmed().isEmpty() ? m_settings.folder : folder.trimmed();
     request.albumName = album;

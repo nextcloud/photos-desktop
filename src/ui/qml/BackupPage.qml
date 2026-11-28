@@ -41,6 +41,14 @@ Page {
                 MenuItem { text: qsTr("Pause Until Tomorrow"); onTriggered: Backup.pauseUntilTomorrow() }
             }
         }
+        // capture: free up space (SPEC §8.1.6)
+        HeaderButton {
+            text: qsTr("Free Up Space…")
+            iconId: "free-up"
+            visible: Backup.enabled && Backup.canFreeUp
+            enabled: !Backup.freeUpBusy
+            onClicked: window.uploadController.showFreeUp()
+        }
         HeaderButton {
             text: qsTr("Backup Settings")
             iconId: "settings"

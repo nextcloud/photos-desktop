@@ -108,54 +108,85 @@ QUrl Uploader::uploadFolderUrl(const QString &name) const
 
 // MARK: - Upload
 
-UploadedFile Uploader::upload(const QString &localFile, const QString &folder, const QString &fileName,
-                              std::optional<qint64> modifiedAt, const Progress &progress) const
+Uploader::Target Uploader::makeTarget(const QString &localFile, const Options &options) const
 {
     const QFileInfo info(localFile);
     if (!info.isFile() || !info.isReadable())
         throw NetworkError(NetworkError::Kind::Transport, QCoreApplication::translate("Uploader", "The file cannot be read."));
-    const qint64 size = info.size();
-
     Target target;
-    target.size = size;
+    target.size = info.size();
     target.headers.append(std::pair<QByteArray, QByteArray>("X-NC-WebDAV-Auto-Mkcol", "1"));
-    if (modifiedAt) {
-        const QByteArray seconds = QByteArray::number(*modifiedAt);
+    if (options.modifiedAt) {
+        const QByteArray seconds = QByteArray::number(*options.modifiedAt);
         target.headers.append({"X-OC-MTime", seconds});
         target.headers.append({"X-OC-CTime", seconds});
     }
-    if (checksum) {
+    if (!options.sha256.isEmpty()) {
+        target.digest = options.sha256.toLower();
+    } else if (checksum) {
         target.digest = sha256(localFile, m_cancel);
         if (m_cancel && m_cancel->isCancelled())
             throw NetworkError(NetworkError::Kind::Cancelled);
-        if (!target.digest.isEmpty())
-            target.headers.append({"OC-Checksum", "SHA256:" + target.digest.toLatin1()});
     }
-    // Stands in for the checksum in the upload folder's name when none was computed.
-    const QString fingerprint = !target.digest.isEmpty()
-                                    ? target.digest
-                                    : QString::number(size) + u'-' + QString::number(info.lastModified().toSecsSinceEpoch());
+    if (!target.digest.isEmpty())
+        target.headers.append({"OC-Checksum", "SHA256:" + target.digest.toLatin1()});
+    target.fingerprint = !target.digest.isEmpty()
+                             ? target.digest
+                             : QString::number(target.size) + u'-' + QString::number(info.lastModified().toSecsSinceEpoch());
+    return target;
+}
 
+UploadedFile Uploader::transfer(const QString &localFile, const Target &target, const Progress &progress) const
+{
+    const Response response = target.size > chunkThreshold ? putChunked(localFile, target, target.fingerprint, progress)
+                                                           : putWhole(localFile, target, progress);
+    UploadedFile file = finish(target.path, response);
+    file.size = target.size;
+    return file;
+}
+
+UploadedFile Uploader::upload(const QString &localFile, const QString &folder, const QString &fileName,
+                              std::optional<qint64> modifiedAt, const Progress &progress) const
+{
+    Target target = makeTarget(localFile, Options{modifiedAt, {}});
     ensureFolder(folder);
     for (int attempt = 1;; ++attempt) {
         target.path = freePath(fileName, folder);
         try {
-            const Response response = size > chunkThreshold ? putChunked(localFile, target, fingerprint, progress)
-                                                            : putWhole(localFile, target, progress);
-            return finish(target.path, response);
+            return transfer(localFile, target, progress);
         } catch (const NetworkError &error) {
             // The name was taken after it was found free: nothing was overwritten. A file of this size there is this
             // upload (its answer got lost); anything else gets the next free name.
             if (error.kind() != NetworkError::Kind::PreconditionFailed || attempt >= maxNameAttempts)
                 throw;
-            if (auto existing = existingFile(target.path, size))
+            if (auto existing = existingFile(target.path, target.size))
                 return *existing;
         }
     }
 }
 
+UploadedFile Uploader::uploadTo(const QString &localFile, const QString &path, const Options &options,
+                                const Progress &progress) const
+{
+    Target target = makeTarget(localFile, options);
+    target.path = path;
+    try {
+        return transfer(localFile, target, progress);
+    } catch (const NetworkError &error) {
+        // 412: a file took the name. One of this size is this upload whose answer got lost; anything else is the
+        // caller's to decide (nothing was overwritten).
+        if (error.kind() == NetworkError::Kind::PreconditionFailed) {
+            if (auto existing = existingFile(path, target.size))
+                return *existing;
+        }
+        throw;
+    }
+}
+
 void Uploader::ensureFolder(const QString &folder) const
 {
+    if (folder.isEmpty() || folder == u"/")
+        return;
     try {
         m_dav.propfind(m_dav.connection().filesUrl(folder), 0, {p::resourceType});
     } catch (const NetworkError &error) {
@@ -347,18 +378,35 @@ QMap<int, qint64> Uploader::existingChunks(const QUrl &folder) const
     return chunks;
 }
 
+std::optional<UploadedFile> Uploader::stat(const QString &path) const
+{
+    try {
+        const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::size, p::contentLength, p::etag});
+        if (found.empty())
+            return std::nullopt;
+        const auto &resource = found.front();
+        UploadedFile file;
+        file.path = path;
+        file.fileId = resource.toInt64(p::fileId).value_or(0);
+        file.size = resource.toInt64(p::size).value_or(resource.toInt64(p::contentLength).value_or(-1));
+        file.etag = resource.string(p::etag).value_or(QString());
+        file.etag.remove(u'"');
+        return file;
+    } catch (const NetworkError &error) {
+        if (error.kind() == NetworkError::Kind::NotFound)
+            return std::nullopt;
+        throw;
+    }
+}
+
 std::optional<UploadedFile> Uploader::existingFile(const QString &path, qint64 size) const
 {
     try {
-        const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::size, p::etag});
-        if (found.empty() || found.front().toInt64(p::size) != size)
+        auto file = stat(path);
+        if (!file || file->size != size || file->fileId <= 0)
             return std::nullopt;
-        const auto id = found.front().toInt64(p::fileId);
-        if (!id)
-            return std::nullopt;
-        QString etag = found.front().string(p::etag).value_or(QString());
-        etag.remove(u'"');
-        return UploadedFile{*id, path, etag};
+        file->alreadyThere = true;
+        return file;
     } catch (const NetworkError &) {
         return std::nullopt;
     }
@@ -371,12 +419,13 @@ UploadedFile Uploader::finish(const QString &path, const Response &response) con
     etag.remove(u'"');
     if (const auto id = parseFileId(response.header("oc-fileid")))
         return UploadedFile{*id, path, etag};
-    const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::etag});
-    if (found.empty() || !found.front().toInt64(p::fileId))
+    // Some servers (or a MOVE through a proxy) leave the header out: ask.
+    const auto found = stat(path);
+    if (!found || found->fileId <= 0)
         throw NetworkError(NetworkError::Kind::InvalidResponse, u"upload without file id"_s);
-    etag = found.front().string(p::etag).value_or(QString());
-    etag.remove(u'"');
-    return UploadedFile{*found.front().toInt64(p::fileId), path, etag};
+    UploadedFile file = *found;
+    file.alreadyThere = false;
+    return file;
 }
 
 Response Uploader::send(Request request, const std::function<void(qint64)> &sent) const

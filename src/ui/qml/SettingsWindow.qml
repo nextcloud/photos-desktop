@@ -47,6 +47,8 @@ ApplicationWindow {
                         { key: "map", title: qsTr("Map"), icon: "map" },
                         // D3
                         { key: "backup", title: qsTr("Backup"), icon: "upload" },
+                        // capture: the Upload dialog (SPEC §8.4)
+                        { key: "uploads", title: qsTr("Uploads"), icon: "transfers" },
                         // core-finish
                         { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
@@ -304,6 +306,14 @@ ApplicationWindow {
                 // Backup (D3)
                 BackupSettingsPage {
                     visible: settings.page === "backup"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // capture: Uploads (SPEC §8.4)
+                CaptureUploadSettings {
+                    visible: settings.page === "uploads"
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin

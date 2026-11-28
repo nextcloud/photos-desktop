@@ -19,6 +19,54 @@
     </message>
 </context>
 <context>
+    <name>CaptureFreeUpDialog</name>
+    <message numerus="yes">
+        <source>%n photo(s) · %1</source>
+        <translation>
+            <numerusform>%n photo · %1</numerusform>
+            <numerusform>%n photos · %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Also remove photos from the last 30 days (%n · %1)</source>
+        <translation>
+            <numerusform>Also remove photos from the last 30 days (%n · %1)</numerusform>
+            <numerusform>Also remove photos from the last 30 days (%n · %1)</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CaptureUploadDialog</name>
+    <message numerus="yes">
+        <source>Uploading %n item(s)…</source>
+        <translation>
+            <numerusform>Uploading %n item…</numerusform>
+            <numerusform>Uploading %n items…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n video(s)</source>
+        <translation>
+            <numerusform>%n video</numerusform>
+            <numerusform>%n videos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> and %n more</source>
+        <translation>
+            <numerusform> and %n more</numerusform>
+            <numerusform> and %n more</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>CleanupPage</name>
     <message numerus="yes">
         <source>%n set(s) of identical copies</source>
@@ -420,6 +468,13 @@
 <context>
     <name>PhotoGridView</name>
     <message numerus="yes">
+        <source>Backing up %n photo(s) first.</source>
+        <translation>
+            <numerusform>Backing up %n photo first.</numerusform>
+            <numerusform>Backing up %n photos first.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Added %n item(s) to “%1”.</source>
         <translation>
             <numerusform>Added %n item to “%1”.</numerusform>
@@ -649,6 +704,27 @@
         <translation>
             <numerusform>%n deleted from the device</numerusform>
             <numerusform>%n deleted from the device</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) moved to the trash</source>
+        <translation>
+            <numerusform>%n photo moved to the trash</numerusform>
+            <numerusform>%n photos moved to the trash</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n kept because the server copy could not be verified</source>
+        <translation>
+            <numerusform>%n kept because the server copy could not be verified</numerusform>
+            <numerusform>%n kept because the server copy could not be verified</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n could not be moved to the trash</source>
+        <translation>
+            <numerusform>%n could not be moved to the trash</numerusform>
+            <numerusform>%n could not be moved to the trash</numerusform>
         </translation>
     </message>
     <message numerus="yes">

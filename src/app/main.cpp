@@ -6,9 +6,11 @@
 #include "core/AppModel.h"
 #include "core/ShellIntegration.h"
 #include "core/Uploads.h"
+#include "core/CaptureUploadRouter.h" // capture
 #include "core/BackupModel.h"
 #include "platform/Autostart.h"
 #include "platform/Tray.h"
+#include "ui/MtpImageProvider.h" // capture
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
@@ -195,6 +197,8 @@ int main(int argc, char *argv[])
     ncp::core::AppModel model;
     // Manual uploads (feat/qt-upload); destroyed before the model.
     ncp::core::Uploads uploads(&model);
+    // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC §8.4).
+    ncp::core::CaptureUploadRouter uploadRouter(&model, &uploads);
     ncp::core::ShellIntegration shellIntegration;
 
     // Native look per platform (SPEC §6.2).
@@ -240,9 +244,11 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
+    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §8.2)
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "UploadRouter", &uploadRouter); // capture
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Backup", &backup); // D3
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
@@ -250,13 +256,13 @@ int main(int argc, char *argv[])
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploads, &tray, socket] {
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploadRouter, &tray, socket] {
                 auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
                 // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
                 if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
                     const QStringList header = lines.takeFirst().split(u'\t');
                     lines.removeAll(u"show"_s);
-                    uploads.uploadToAlbumNamed(lines, header.value(1), header.value(2));
+                    uploadRouter.requestPaths(lines, header.value(1), header.value(2)); // capture: the Upload dialog
                     lines = QStringList{u"show"_s};
                 }
                 if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
@@ -332,7 +338,7 @@ int main(int argc, char *argv[])
 
     model.restore();
     if (uploading)
-        uploads.uploadToAlbumNamed(arguments, parser.value(album), parser.value(folder));
+        uploadRouter.requestPaths(arguments, parser.value(album), parser.value(folder)); // capture: the Upload dialog
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;

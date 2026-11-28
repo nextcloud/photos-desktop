@@ -138,6 +138,7 @@ private:
         bool offline = false; // share-offline: kept on this computer (SPEC §7.19)
         int cullRating = 0;   // photographer: stars and flag (0 none, 1 pick, 2 rejected), Apple §15.2
         int cullFlag = 0;
+        store::GridItem::Backup backup = store::GridItem::Backup::None; // capture: not backed up yet (SPEC §8.1.5)
         QString duration;
         int width = 0, height = 0;
     };

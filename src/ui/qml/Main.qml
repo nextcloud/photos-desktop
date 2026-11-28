@@ -427,7 +427,7 @@ ApplicationWindow {
         case "zoom-in": if (activeGrid) activeGrid.zoomIn(); return activeGrid ? String(activeGrid.zoomLevel) : ""
         case "zoom-out": if (activeGrid) activeGrid.zoomOut(); return activeGrid ? String(activeGrid.zoomLevel) : ""
         case "scroll": if (activeGrid) activeGrid.scrollToFraction(parseFloat(argument) || 0); return "scrolled"
-        case "settings": openSettings(); return "opened"
+        case "settings": if (argument) openSettingsPage(argument); else openSettings(); return "opened"
         case "resize": { const wh = argument.split("x"); width = parseInt(wh[0]); height = parseInt(wh[1]); return "resized" }
         case "geometry": {
             if (!activeGrid)
@@ -441,6 +441,8 @@ ApplicationWindow {
         case "upload-album": { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) }
         case "transfers": uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
         case "open-local": uploadController.openLocal([argument]); return "opened"
+        // capture: upload dialog, folder browser, backup in the Library, free up space (`capture <command> [argument]`).
+        case "capture": return uploadController.captureAutomation(argument)
         case "close-local": uploadController.closeLocal(); return "closed"
         case "cancel-uploads": Uploads.cancelAll(); return "cancelled"
         case "retry-uploads": Uploads.retryFailed(); for (let i = 0; i < Uploads.count; ++i) Uploads.retry(i); return "retried"

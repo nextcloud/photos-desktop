@@ -225,11 +225,24 @@ ApplicationWindow {
             columnSpacing: 10
             rowSpacing: 6
             Label { text: qsTr("To"); color: Theme.secondaryText }
-            TextField {
-                id: destination
+            RowLayout {
                 Layout.fillWidth: true
-                text: Backup.folder
-                selectByMouse: true
+                spacing: 6
+                TextField {
+                    id: destination
+                    Layout.fillWidth: true
+                    text: Backup.folder
+                    selectByMouse: true
+                }
+                // capture: the server folder browser (SPEC §8.2, §8.4)
+                Button {
+                    text: qsTr("Choose…")
+                    enabled: !!App.session
+                    onClicked: {
+                        importFolderPicker.startPath = destination.text
+                        importFolderPicker.open()
+                    }
+                }
             }
             Label { text: qsTr("Album"); color: Theme.secondaryText }
             TextField {
@@ -241,7 +254,16 @@ ApplicationWindow {
             CheckBox {
                 id: deleteAfter
                 Layout.columnSpan: 2
+                // capture: not offered for cameras and phones over MTP/PTP
+                visible: !Backup.importIsPhone
                 text: qsTr("Delete from the device after a verified upload")
+            }
+            Label {
+                Layout.columnSpan: 2
+                visible: Backup.importIsPhone
+                color: Theme.secondaryText
+                font: Theme.smallFont
+                text: qsTr("Photos are copied from the device; nothing on it is changed.")
             }
             Label { text: qsTr("Next time"); color: Theme.secondaryText }
             ComboBox {
@@ -279,5 +301,14 @@ ApplicationWindow {
         Backup.closeImport()
         if (window.cull)
             window.cull.actions.applyPendingMarks() // photographer
+    }
+
+    CaptureFolderPicker {
+        id: importFolderPicker
+        parent: Overlay.overlay
+        title: qsTr("Import To")
+        acceptText: qsTr("Import Here")
+        timelineFolders: Backup.timelineFolders
+        onChosen: path => destination.text = path
     }
 }

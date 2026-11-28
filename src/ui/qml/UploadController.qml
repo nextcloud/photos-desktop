@@ -46,6 +46,11 @@ Item {
         return count
     }
 
+    /// capture: files from outside the app (a drop, the file manager, the command line) ask first (SPEC §8.4).
+    function requestUpload(urls, albumId) {
+        UploadRouter.request(urls, albumId || "")
+    }
+
     /// Opens the transfers view below `anchor` (a header button, the sidebar's summary), or at the top right.
     function showTransfers(anchor) {
         const overlay = transfers.parent
@@ -125,6 +130,54 @@ Item {
     TransfersPopup {
         id: transfers
         parent: Overlay.overlay
+    }
+
+    // capture: the Upload dialog (account, folder, album) for uploads from outside the app (SPEC §8.4).
+    CaptureUploadDialog {
+        id: uploadDialog
+        parent: Overlay.overlay
+    }
+    // capture: free up space (SPEC §8.1.6).
+    CaptureFreeUpDialog {
+        id: freeUpDialog
+        parent: Overlay.overlay
+    }
+    function showFreeUp() { freeUpDialog.open() }
+
+    Connections {
+        target: UploadRouter
+        function onDialogRequested() { uploadDialog.openNext() }
+    }
+    Component.onCompleted: Qt.callLater(uploadDialog.openNext) // requests from the command line at start
+
+    /// capture: the automation hook's `capture …` commands (screenshots, smoke tests).
+    function captureAutomation(argument) {
+        const name = argument.split(" ")[0]
+        const rest = argument.substring(name.length + 1)
+        switch (name) {
+        case "dialog-folders": uploadDialog.openFolderPicker(); return "ok"
+        case "dialog-folder": uploadDialog.folder = rest; return "ok"
+        case "picker-open": uploadDialog.picker.openPath(rest); return "ok"
+        case "picker-new": uploadDialog.picker.startNewFolder(rest); return "ok"
+        case "picker-create": uploadDialog.picker.createNow(); return "ok"
+        case "picker-choose": uploadDialog.picker.chooseCurrent(); return uploadDialog.folder
+        case "source-option": { const p = rest.split(" "); Backup.setSourceOption(p[0], p[1], p[2] === "true"); return "ok" }
+        case "freeup": freeUpDialog.open(); return "ok"
+        case "freeup-plan": return JSON.stringify(Backup.freeUpPlan)
+        case "freeup-recent": freeUpDialog.includeRecentChecked = rest !== "off"; return "ok"
+        case "freeup-accept": freeUpDialog.accept(); return "ok"
+        case "freeup-cancel": freeUpDialog.reject(); return "ok"
+        case "local-count": return String(Backup.library.count) + " selected-local " +
+                                   (window.activeGrid ? Backup.library.localCount(window.activeGrid.selectedFileIds()) : -1)
+        case "local-paths": {
+            const ids = window.activeGrid ? window.activeGrid.selectedFileIds() : []
+            return ids.filter(id => id < 0).map(id => id + "=" + Backup.library.pathFor(id)).join(" ; ")
+        }
+        case "backup-selection": return String(Backup.backUpSelection(window.activeGrid ? window.activeGrid.selectedFileIds() : []))
+        case "dialog-accept": uploadDialog.accept(); return "ok"
+        case "dialog-cancel": uploadDialog.reject(); return "ok"
+        }
+        return "unknown capture command"
     }
 
     Connections {

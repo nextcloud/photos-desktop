@@ -29,6 +29,7 @@ class SystemConditions;
 namespace ncp::core {
 
 class AppModel;
+class CaptureLocalLayer; // capture
 class Session;
 
 class BackupModel : public QObject
@@ -89,6 +90,15 @@ class BackupModel : public QObject
     Q_PROPERTY(QVariantList importDays READ importDays NOTIFY importChanged)
     Q_PROPERTY(int importNewCount READ importNewCount NOTIFY importChanged)
     Q_PROPERTY(int importTotalCount READ importTotalCount NOTIFY importChanged)
+    // capture: backup you can see (SPEC §8.1.5)
+    Q_PROPERTY(bool showInLibrary READ showInLibrary NOTIFY settingsChanged)
+    Q_PROPERTY(QObject *library READ library CONSTANT)
+    // capture: free up space (SPEC §8.1.6)
+    Q_PROPERTY(QVariantMap freeUpPlan READ freeUpPlan NOTIFY freeUpChanged)
+    Q_PROPERTY(bool freeUpBusy READ freeUpBusy NOTIFY freeUpChanged)
+    Q_PROPERTY(bool canFreeUp READ canFreeUp NOTIFY settingsChanged)
+    // capture: the device of the Import window is a camera or phone over MTP/PTP (no "delete after upload")
+    Q_PROPERTY(bool importIsPhone READ importIsPhone NOTIFY importChanged)
 
 public:
     explicit BackupModel(AppModel *app, QObject *parent = nullptr);
@@ -152,6 +162,23 @@ public:
     /// The settings file (`backup.json` in the app's data folder).
     static QString settingsPath();
 
+    // capture: backup you can see (SPEC §8.1.5)
+    bool showInLibrary() const { return m_settings.showInLibrary; }
+    QObject *library() const;
+    /// "Back Up Now" on a selection of the Library: its local photos go first, failed ones at once.
+    Q_INVOKABLE int backUpSelection(const QVariantList &fileIds);
+
+    // capture: free up space (SPEC §8.1.6)
+    QVariantMap freeUpPlan() const { return m_freeUpPlan; }
+    bool freeUpBusy() const { return m_freeUpBusy; }
+    /// A watched folder may be cleaned up, or a device is plugged in.
+    bool canFreeUp() const;
+    bool importIsPhone() const { return m_importDevice.isMtp(); }
+    /// Works out what may go (`freeUpPlan`: count, bytes, recentCount, recentBytes, olderCount, olderBytes, sources).
+    Q_INVOKABLE void prepareFreeUp();
+    /// Verifies on the server and moves the files to the trash; `freeUpFinished` with what happened.
+    Q_INVOKABLE void freeUp(bool includeRecent);
+
     // Setup and options
     Q_INVOKABLE void setEnabled(bool on);
     Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
@@ -188,12 +215,15 @@ Q_SIGNALS:
     /// For the tray and the window.
     void startAtLoginChanged(bool on);
     void showImportRequested();
+    void freeUpChanged(); // capture
+    void freeUpFinished(const QString &text); // capture
     // To the engine
     void engineSettings(const ncp::backup::BackupSettings &settings);
     void engineFeatures(const ncp::ServerFeatures &features);
     void enginePass(bool force);
     void engineImport(const ncp::backup::ImportRequest &request);
     void engineForget(const QString &sourceId);
+    void enginePrioritize(const QStringList &keys); // capture
 
 private:
     void attach();
@@ -238,6 +268,12 @@ private:
     QString m_importProgressText;
     std::shared_ptr<std::atomic<bool>> m_importCancel;
     QSet<QString> m_autoImporting;
+    CaptureLocalLayer *m_layer = nullptr; // capture
+    // capture: free up space
+    QVariantMap m_freeUpPlan;
+    bool m_freeUpBusy = false;
+    std::shared_ptr<const void> m_freeUpData;
+    void configureLayer(); // capture
 };
 
 } // namespace ncp::core

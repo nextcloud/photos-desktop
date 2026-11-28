@@ -80,19 +80,24 @@ ColumnLayout {
             Layout.fillWidth: true
 
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
-            ComboBox {
-                id: folderBox
+            // capture: the server folder browser instead of a typed path (SPEC §8.1.1, §8.4).
+            RowLayout {
                 Layout.fillWidth: true
-                editable: true
-                model: Backup.timelineFolders
-                Component.onCompleted: editText = Backup.folder
-                Connections {
-                    target: Backup
-                    function onSettingsChanged() { if (!folderBox.activeFocus) folderBox.editText = Backup.folder }
+                spacing: 8
+                Icon { iconId: "folder"; size: 18; color: Theme.accent }
+                Label {
+                    Layout.fillWidth: true
+                    text: Backup.folder
+                    elide: Text.ElideMiddle
                 }
-                onAccepted: Backup.setOption("folder", editText)
-                onActivated: Backup.setOption("folder", currentText)
-                onActiveFocusChanged: if (!activeFocus && editText !== Backup.folder) Backup.setOption("folder", editText)
+                Button {
+                    text: qsTr("Change…")
+                    enabled: !!App.session && Backup.accountShown
+                    onClicked: {
+                        destinationPicker.startPath = Backup.folder
+                        destinationPicker.open()
+                    }
+                }
             }
 
             Item { width: 1; height: 1; visible: !Backup.folderInTimeline }
@@ -188,6 +193,13 @@ ColumnLayout {
                         font: Theme.smallFont
                         onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
                     }
+                    // capture: free up space (SPEC §8.1.6)
+                    CheckBox {
+                        text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
+                        checked: modelData.mayCleanUp
+                        font: Theme.smallFont
+                        onToggled: Backup.setSourceOption(modelData.id, "mayCleanUp", checked)
+                    }
                 }
                 Button {
                     text: qsTr("Remove")
@@ -239,6 +251,12 @@ ColumnLayout {
             checked: Backup.uploadSidecars
             onToggled: Backup.setOption("uploadSidecars", checked)
         }
+        // capture: backup you can see (SPEC §8.1.5)
+        CheckBox {
+            text: qsTr("Show photos that are not backed up yet in the Library")
+            checked: Backup.showInLibrary
+            onToggled: Backup.setOption("showInLibrary", checked)
+        }
         Label {
             visible: !Backup.hasExiv2
             Layout.fillWidth: true
@@ -277,6 +295,15 @@ ColumnLayout {
             checked: Backup.startAtLogin
             onToggled: Backup.setOption("startAtLogin", checked)
         }
+    }
+
+    CaptureFolderPicker {
+        id: destinationPicker
+        parent: Overlay.overlay
+        title: qsTr("Back Up To")
+        acceptText: qsTr("Back Up Here")
+        timelineFolders: Backup.timelineFolders
+        onChosen: path => Backup.setOption("folder", path)
     }
 
     FolderDialog {

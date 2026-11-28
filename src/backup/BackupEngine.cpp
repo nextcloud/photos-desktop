@@ -6,9 +6,9 @@
 
 #include "BackupEngine.h"
 #include "BackupRemote.h"
-#include "BackupUploader.h"
 
 #include "net/PhotosApi.h"
+#include "net/Uploader.h"
 #include "store/AccountStore.h"
 
 #include <QDateTime>
@@ -84,7 +84,8 @@ void BackupEngine::open()
     m_store = std::make_unique<store::AccountStore>(m_databasePath);
     m_ledger = std::make_unique<BackupLedger>(m_store->db());
     m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
-    m_uploader = std::make_unique<BackupUploader>(net::DavClient(m_connection, m_cancel));
+    m_uploader = std::make_unique<net::Uploader>(m_connection, m_cancel);
+    m_uploader->chunkThreshold = chunkThreshold;
 }
 
 void BackupEngine::updateSettings(const BackupSettings &settings)
@@ -99,8 +100,16 @@ void BackupEngine::updateFeatures(const ServerFeatures &features)
         m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
 }
 
+void BackupEngine::prioritize(const QStringList &keys)
+{
+    for (const auto &key : keys)
+        m_prioritized.insert(key);
+}
+
 void BackupEngine::forgetSource(const QString &sourceId)
 {
+    if (deferWhileBusy([this, sourceId] { forgetSource(sourceId); }))
+        return;
     open();
     m_ledger->removeSource(sourceId);
     refreshCounts();
@@ -283,7 +292,48 @@ void BackupEngine::reconcile(std::vector<Work *> &batch, bool force)
     }
 }
 
+// Waiting for the server runs a local event loop (net::HttpClient, net::Uploader), which also delivers queued calls
+// to this object: a pass asked while one runs would start inside it and upload the same files again. Work asked
+// meanwhile waits and runs after the current call.
+bool BackupEngine::deferWhileBusy(std::function<void()> work)
+{
+    if (!m_busy)
+        return false;
+    m_deferred.push_back(std::move(work));
+    return true;
+}
+
+void BackupEngine::runDeferred()
+{
+    if (m_deferred.empty())
+        return;
+    auto next = std::move(m_deferred.front());
+    m_deferred.erase(m_deferred.begin());
+    QMetaObject::invokeMethod(this, std::move(next), Qt::QueuedConnection);
+}
+
 void BackupEngine::runPass(bool force)
+{
+    if (m_busy) {
+        // Folded into one pass after the current work (forced if any request was).
+        m_passForce = m_passForce || force;
+        if (!m_passPending) {
+            m_passPending = true;
+            m_deferred.push_back([this] {
+                const bool forced = std::exchange(m_passForce, false);
+                m_passPending = false;
+                runPass(forced);
+            });
+        }
+        return;
+    }
+    m_busy = true;
+    runPassNow(force);
+    m_busy = false;
+    runDeferred();
+}
+
+void BackupEngine::runPassNow(bool force)
 {
     if (cancelled())
         return;
@@ -338,13 +388,19 @@ void BackupEngine::runPass(bool force)
 
     // Failed files wait for their back-off unless the user asked.
     const double t = now();
+    auto isPrioritized = [this](const Work &w) { return m_prioritized.contains(w.entry.sourceId + u'\n' + w.entry.relativePath); };
     std::erase_if(work, [&](const Work &w) {
-        return !force && w.entry.state == LedgerState::Failed && t - w.entry.updatedAt < retryDelay(w.entry.attempts);
+        return !force && !isPrioritized(w) && w.entry.state == LedgerState::Failed &&
+               t - w.entry.updatedAt < retryDelay(w.entry.attempts);
     });
 
     try {
         hashLayer(work);
-        std::sort(work.begin(), work.end(), [](const Work &a, const Work &b) {
+        // Oldest first; what the user asked for with "Back Up Now" on a selection before everything else.
+        std::sort(work.begin(), work.end(), [&](const Work &a, const Work &b) {
+            const bool pa = isPrioritized(a), pb = isPrioritized(b);
+            if (pa != pb)
+                return pa;
             return a.entry.captureTime.value_or(a.entry.mtime) < b.entry.captureTime.value_or(b.entry.mtime);
         });
         const bool firstRun = !m_settings.firstRunConfirmed;
@@ -416,6 +472,7 @@ void BackupEngine::runPass(bool force)
 
 void BackupEngine::finishPass()
 {
+    m_prioritized.clear(); // a pass went through: the request is done
     refreshCounts();
     m_status.lastRun = now();
     m_status.currentName.clear();
@@ -457,21 +514,13 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     m_status.currentSize = entry.size;
     publish(true);
 
-    BackupUploader::Job job;
-    job.localPath = work.absolutePath;
-    job.folder = folder;
-    job.fileName = name;
-    job.size = entry.size;
-    job.captureTime = captured;
-    job.sha256 = entry.sha256;
-    job.reserved = m_reservedNames.value(folder);
     try {
-        const auto result = m_uploader->upload(job, [this](qint64 sent, qint64 total) {
-            m_status.currentSent = sent;
-            m_status.currentSize = total;
-            publish();
-        }, &m_cancelled);
-        m_reservedNames[folder].insert(result.path.section(u'/', -1));
+        const auto result = uploadFile(work.absolutePath, folder, name, entry.size, captured, entry.sha256,
+                                       [this](qint64 sent, qint64 total) {
+                                           m_status.currentSent = sent;
+                                           m_status.currentSize = total;
+                                           publish();
+                                       });
         entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
         entry.matchedBy = result.alreadyThere ? std::optional(MatchReason::ServerDestination) : std::nullopt;
         entry.serverPath = result.path;
@@ -481,6 +530,7 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
         entry.lastError.clear();
         entry.updatedAt = now();
         m_ledger->upsert(entry);
+        m_prioritized.remove(entry.sourceId + u'\n' + entry.relativePath);
         if (!result.alreadyThere) {
             ++m_status.uploadedThisPass;
             if (result.fileId > 0) {
@@ -493,15 +543,9 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
             const QString uploadedBase = BackupMatcher::baseName(result.path.section(u'/', -1));
             for (const auto &sidecar : work.sidecars) {
                 const QFileInfo sidecarInfo(sidecar);
-                BackupUploader::Job side;
-                side.localPath = sidecar;
-                side.folder = folder;
-                side.fileName = uploadedBase + u'.' + sidecarInfo.suffix().toLower();
-                side.size = sidecarInfo.size();
-                side.captureTime = captured;
-                side.sha256 = LocalFiles::sha256(sidecar, &m_cancelled);
                 try {
-                    m_uploader->upload(side);
+                    uploadFile(sidecar, folder, uploadedBase + u'.' + sidecarInfo.suffix().toLower(), sidecarInfo.size(),
+                               captured, LocalFiles::sha256(sidecar, &m_cancelled), {});
                 } catch (const NetworkError &error) {
                     qCInfo(lcBackup) << "sidecar upload failed:" << error.description();
                 }
@@ -513,6 +557,51 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     } catch (const NetworkError &error) {
         return handleError(work, error);
     }
+}
+
+net::UploadedFile BackupEngine::uploadFile(const QString &localPath, const QString &folder, const QString &fileName,
+                                           qint64 size, double captureTime, const QString &sha256,
+                                           const net::Uploader::Progress &progress)
+{
+    if (!m_createdFolders.contains(folder)) {
+        m_uploader->ensureFolder(folder);
+        m_createdFolders.insert(folder);
+    }
+    return uploadChecked(*m_uploader, localPath, folder, fileName, size, captureTime, sha256, m_reservedNames[folder], progress);
+}
+
+net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, const QString &localPath, const QString &folder,
+                                              const QString &fileName, qint64 size, double captureTime,
+                                              const QString &sha256, QSet<QString> &reserved,
+                                              const net::Uploader::Progress &progress)
+{
+    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already; different → the next
+    // free "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a
+    // name that was taken since (412), and the next pass looks again.
+    QString name = fileName;
+    for (int n = 2;; ++n) {
+        if (!reserved.contains(name)) {
+            const auto existing = uploader.stat(net::Uploader::joinPath(folder, name));
+            if (!existing)
+                break;
+            qCDebug(lcBackup) << "destination taken:" << name << existing->size << existing->fileId << "local size" << size;
+            if (existing->size == size && existing->fileId > 0) {
+                net::UploadedFile found = *existing;
+                found.alreadyThere = true;
+                reserved.insert(name);
+                return found;
+            }
+        }
+        if (n > 999)
+            throw NetworkError(NetworkError::Kind::Conflict, u"No free file name"_s, 409);
+        name = BackupNaming::conflictName(fileName, n);
+    }
+    net::Uploader::Options options;
+    options.modifiedAt = qint64(std::floor(captureTime)); // the capture time, as the Apple app does
+    options.sha256 = sha256;
+    reserved.insert(name);
+    qCDebug(lcBackup) << "uploading" << localPath << "as" << name;
+    return uploader.uploadTo(localPath, net::Uploader::joinPath(folder, name), options, progress);
 }
 
 BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception &exception)
@@ -583,9 +672,59 @@ void BackupEngine::indexUploaded(FileId fileId)
 
 void BackupEngine::importFiles(const ImportRequest &request)
 {
+    if (deferWhileBusy([this, request] { importFiles(request); }))
+        return;
+    m_busy = true;
+    importNow(request);
+    m_busy = false;
+    runDeferred();
+}
+
+void BackupEngine::importNow(const ImportRequest &request)
+{
     open();
     ImportResult result;
     result.deviceId = request.deviceId;
+    if (request.mtpFiles.empty()) {
+        importBatch(request, result);
+    } else {
+        // capture: a camera or phone over MTP/PTP (SPEC §8.2): files are copied to the staging folder a batch at a
+        // time, uploaded from there and removed again, so the cache never holds more than one batch.
+        auto *mtp = MtpBackend::instance();
+        constexpr size_t batch = 25;
+        for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
+            ImportRequest part = request;
+            part.relativePaths.clear();
+            part.mtpFiles.clear();
+            part.deleteAfterUpload = false; // deleting on the device is not offered for MTP/PTP
+            QStringList staged;
+            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch); ++i) {
+                const auto &file = request.mtpFiles[i];
+                Q_EMIT importProgress(request.deviceId, int(i), int(request.mtpFiles.size()), file.path.section(u'/', -1));
+                const QString local = QDir(request.root).filePath(file.path);
+                QDir().mkpath(QFileInfo(local).absolutePath());
+                if (!mtp || !mtp->download(request.mtpDevice, file, local)) {
+                    ++result.failed;
+                    continue;
+                }
+                staged.append(local);
+                part.relativePaths.append(file.path);
+            }
+            const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
+            for (const auto &local : staged)
+                QFile::remove(local);
+            if (!go)
+                break;
+        }
+        QDir(request.root).removeRecursively();
+    }
+    refreshCounts();
+    Q_EMIT ledgerChanged();
+    Q_EMIT importFinished(result);
+}
+
+bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &result)
+{
     const QString sourceId = deviceSourceId(request.deviceId);
     BackupSource source;
     source.id = sourceId;
@@ -596,7 +735,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
     int index = 0;
     for (const auto &relative : request.relativePaths) {
         if (cancelled())
-            return;
+            return false;
         const QString absolute = QDir(request.root).filePath(relative);
         const QFileInfo info(absolute);
         const auto kind = LocalFiles::kindOf(info.fileName());
@@ -633,8 +772,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
         }
     } catch (const NetworkError &error) {
         result.error = error.description();
-        Q_EMIT importFinished(result);
-        return;
+        return false;
     }
     // Album (optional), created when missing.
     std::optional<Album> album;
@@ -659,6 +797,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
     }
     const QString folder = request.folder.isEmpty() ? m_settings.folder : request.folder;
     m_reservedNames.clear();
+    m_createdFolders.clear();
     int done = 0;
     for (auto &w : work) {
         Q_EMIT importProgress(request.deviceId, done++, int(work.size()), w.entry.name());
@@ -668,7 +807,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
             m_paused.store(wasPaused);
             if (outcome == Outcome::Stop) {
                 result.error = m_status.message;
-                break;
+                return false;
             }
         }
         if (w.entry.state == LedgerState::Uploaded)
@@ -700,9 +839,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
             }
         }
     }
-    refreshCounts();
-    Q_EMIT ledgerChanged();
-    Q_EMIT importFinished(result);
+    return true;
 }
 
 } // namespace ncp::backup

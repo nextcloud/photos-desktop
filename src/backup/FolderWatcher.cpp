@@ -3,6 +3,7 @@
 
 #include "FolderWatcher.h"
 #include "LocalFiles.h"
+#include "WatchBackend.h"
 
 namespace ncp::backup {
 
@@ -23,6 +24,24 @@ FolderWatcher::FolderWatcher(QObject *parent)
     m_daily.setInterval(24 * 3600 * 1000);
     connect(&m_daily, &QTimer::timeout, this, &FolderWatcher::changed);
     m_daily.start();
+
+    m_native = WatchBackend::create(this);
+    if (m_native) {
+        connect(m_native, &WatchBackend::changed, this, [this] { m_debounce.start(); });
+        connect(m_native, &WatchBackend::overflowed, this, [this] { m_debounce.start(); });
+        connect(m_native, &WatchBackend::limitReached, this, &FolderWatcher::fallBack);
+    }
+}
+
+void FolderWatcher::fallBack()
+{
+    // The native watcher cannot cover everything (watch limit): per-folder watches and periodic rescans from now on.
+    m_nativeFailed = true;
+    if (m_native)
+        m_native->stop();
+    m_nativeActive = false;
+    rebuild();
+    Q_EMIT changed();
 }
 
 void FolderWatcher::setRoots(const QStringList &roots, const QStringList &excludedRoots)
@@ -31,11 +50,24 @@ void FolderWatcher::setRoots(const QStringList &roots, const QStringList &exclud
         return;
     m_roots = roots;
     m_excluded = excludedRoots;
+    if (m_native && !m_nativeFailed) {
+        m_nativeActive = m_native->watch(m_roots, m_excluded);
+        if (m_nativeActive) {
+            if (!m_watcher.directories().isEmpty())
+                m_watcher.removePaths(m_watcher.directories());
+            m_polling = false;
+            m_rescan.stop();
+            return;
+        }
+        m_nativeFailed = true; // the limit was hit at once: rescans
+    }
     rebuild();
 }
 
 void FolderWatcher::rebuild()
 {
+    if (m_nativeActive)
+        return; // the native watcher follows new subfolders itself
     QStringList wanted;
     bool polling = false;
     for (const auto &root : m_roots) {

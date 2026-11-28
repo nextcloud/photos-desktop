@@ -275,6 +275,26 @@ private:
 
     void start(const ImageKey &key)
     {
+        // capture: a local photo that is not backed up yet (negative id, the local file as path; SPEC §8.1.5). Decoded
+        // from the file, kept in memory only; the file itself is never written or touched.
+        if (key.fileId < 0 && !key.path.isEmpty()) {
+            ++m_running;
+            QPointer<ImagePipeline> pipeline = m_pipeline;
+            QThreadPool::globalInstance()->start([this, pipeline, key] {
+                const QImage image = decodeFile(key.path, key.bucket);
+                QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
+                    --m_running;
+                    if (pipeline) {
+                        if (image.isNull())
+                            Q_EMIT pipeline->failed(key.cacheKey(), key.fileId, tr("The picture could not be read."));
+                        else
+                            pipeline->insert(key, image);
+                    }
+                    pump();
+                });
+            });
+            return;
+        }
         const QString path = CachePaths::preview(m_directory, key);
         if (QFileInfo::exists(path)) {
             decodeAndDeliver(key, path, key.bucket, false);

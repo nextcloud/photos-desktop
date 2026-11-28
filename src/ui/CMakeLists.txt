@@ -180,7 +180,8 @@ set(NCP_D8_SOURCES
     CacheSettingsModel.h CacheSettingsModel.cpp
     SidebarLayoutModel.h SidebarLayoutModel.cpp
     PhotoGridAccessible.h PhotoGridAccessible.cpp
-    AccessibilityAudit.h AccessibilityAudit.cpp)
+    AccessibilityAudit.h AccessibilityAudit.cpp
+    PerfProbe.h PerfProbe.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

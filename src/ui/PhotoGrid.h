@@ -94,6 +94,8 @@ public:
     Q_INVOKABLE void scrollToFraction(double fraction);
     /// d8-quality: the items in view, [first, last) (accessibility).
     std::pair<int, int> visibleRange() const;
+    /// d8-quality: tiles in view and how many of them show their preview (performance probe).
+    std::pair<int, int> tileCounts() const;
 
 Q_SIGNALS:
     void modelChanged();

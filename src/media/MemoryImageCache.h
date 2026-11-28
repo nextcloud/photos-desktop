@@ -20,7 +20,7 @@ namespace ncp::media {
 class MemoryImageCache
 {
 public:
-    explicit MemoryImageCache(qint64 budgetBytes = qint64(320) * 1024 * 1024);
+    explicit MemoryImageCache(qint64 budgetBytes = qint64(192) * 1024 * 1024);
 
     qint64 budget() const { return m_budget; }
     void setBudget(qint64 bytes);

@@ -468,7 +468,7 @@ ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection conne
     qRegisterMetaType<ImageKey>();
     qRegisterMetaType<MediaItem>();
     qRegisterMetaType<FileId>("ncp::FileId");
-    // d8-quality: 320 MB of decoded previews (SPEC §12: < 600 MB resident while scrolling); was a QCache of 768 MB.
+    // d8-quality: 192 MB of decoded previews (SPEC §12: < 600 MB resident while scrolling); was a QCache of 768 MB.
     m_worker = new PipelineWorker(this, m_directory, std::move(connection));
     m_worker->m_diskLimit = m_diskLimit;
     connect(CacheMemoryPressure::instance(), &CacheMemoryPressure::pressure, this, [this](int level) {

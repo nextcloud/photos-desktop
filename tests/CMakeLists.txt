@@ -69,6 +69,7 @@ ncp_add_test(test_stickers ncp_core)
 ncp_add_test(test_cache ncp_domain) # d8-quality: importance-aware cache (Apple §18.2)
 ncp_add_test(test_cache_store ncp_store) # d8-quality
 ncp_add_test(test_sidebar ncp_domain) # d8-quality: the editable sidebar (Apple §19.1)
+ncp_add_test(test_perf ncp_store) # d8-quality: §12 budgets on a synthetic 100 000-item library
 # edit2: the GPU edit renderer against the CPU one (headless QRhi; skipped without a GPU API).
 # QRhi's headers come with Qt's GuiPrivate module.
 find_package(Qt6 QUIET COMPONENTS GuiPrivate)

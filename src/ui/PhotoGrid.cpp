@@ -42,14 +42,18 @@ public:
             texture->setFiltering(QSGTexture::Linear);
             texture->setMipmapFiltering(QSGTexture::None);
             it = textures.insert(key, texture);
+            const QSize size = texture->textureSize();
+            bytes += qint64(size.width()) * size.height() * 4;
         }
         used[key] = frame;
         return *it;
     }
 
-    void trim(int keep)
+    /// d8-quality: drops the least recently drawn textures beyond `keep` textures or `budget` bytes (SPEC §12: GPU
+    /// textures < 512 MB). Was 900 textures whatever their size: at the 1024 px bucket that is up to 2.7 GB.
+    void trim(int keep, qint64 budget)
     {
-        if (textures.size() <= keep)
+        if (textures.size() <= keep && bytes <= budget)
             return;
         std::vector<std::pair<quint64, QString>> order;
         order.reserve(size_t(textures.size()));
@@ -57,15 +61,20 @@ public:
             order.emplace_back(it.value(), it.key());
         std::sort(order.begin(), order.end());
         for (const auto &[stamp, key] : order) {
-            if (textures.size() <= keep || stamp == frame)
+            if ((textures.size() <= keep && bytes <= budget) || stamp == frame)
                 break;
-            delete textures.take(key);
+            if (QSGTexture *texture = textures.take(key)) {
+                const QSize size = texture->textureSize();
+                bytes -= qint64(size.width()) * size.height() * 4;
+                delete texture;
+            }
             used.remove(key);
         }
     }
 
     QHash<QString, QSGTexture *> textures;
     QHash<QString, quint64> used;
+    qint64 bytes = 0;
     quint64 frame = 0;
 };
 } // namespace
@@ -824,7 +833,7 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             root->appendChildNode(line);
         }
     }
-    root->trim(900);
+    root->trim(900, qint64(160) * 1024 * 1024); // d8-quality: a byte budget for the textures of one grid
     return root;
 }
 
@@ -856,6 +865,12 @@ qreal PhotoGrid::yForIndex(int index) const
 int PhotoGrid::indexAt(qreal x, qreal y) const
 {
     return m_layout.itemAt(x, y + viewportTop());
+}
+
+std::pair<int, int> PhotoGrid::tileCounts() const
+{
+    const int exact = int(std::count_if(m_tiles.begin(), m_tiles.end(), [](const Tile &tile) { return tile.exact; }));
+    return {int(m_tiles.size()), exact};
 }
 
 std::pair<int, int> PhotoGrid::visibleRange() const

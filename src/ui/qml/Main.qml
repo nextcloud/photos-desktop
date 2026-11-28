@@ -1074,6 +1074,16 @@ ApplicationWindow {
         return "unknown command"
     }
 
+    // d8-quality: the performance probe's scroll (constant speed, as a steady wheel or touchpad scroll) and its result.
+    property var d8Frames: ({})
+    NumberAnimation {
+        id: d8ScrollAnimation
+        property: "contentY"
+        easing.type: Easing.Linear
+        onFinished: window.d8Frames = JSON.parse(PerfProbe.stopRecording())
+    }
+    Component.onCompleted: PerfProbe.attach(window)
+
     // d8-quality: automation of the quality milestone (D8).
     function d8Automation(name, argument) {
         const sidebar = mainView ? mainView.sidebar : null
@@ -1105,6 +1115,39 @@ ApplicationWindow {
             else if (parts[0] === "edit") sidebar.editSidebar()
             else if (parts[0] === "utilities") sidebar.utilitiesOpen = parts[1] !== "off"
             return l.toJson()
+        }
+        // Performance (SPEC §12): the cold start, frame times while scrolling, memory.
+        case "d8-perf":
+            return JSON.stringify({ firstGridMs: Math.round(PerfProbe.firstGridMs), uptimeMs: Math.round(PerfProbe.uptimeMs()),
+                                    residentMB: Math.round(PerfProbe.residentBytes() / 1048576), frames: d8Frames,
+                                    count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
+                                    zoom: activeGrid ? activeGrid.zoomLevel : -1, columns: activeGrid ? activeGrid.columns : -1 })
+        case "d8-scroll": { // "<pixels per second> <seconds>": scrolls the grid down (and up again at the end), recording frames
+            if (!activeGrid)
+                return "no grid"
+            const parts = argument.split(" ")
+            const speed = parseFloat(parts[0]) || 2000
+            const seconds = parseFloat(parts[1]) || 5
+            const flick = activeGrid.parent.parent
+            const room = Math.max(0, flick.contentHeight - flick.height)
+            const from = Math.min(flick.contentY, room)
+            const distance = Math.min(speed * seconds, room - from)
+            d8ScrollAnimation.target = flick
+            d8ScrollAnimation.from = from
+            d8ScrollAnimation.to = from + distance
+            d8ScrollAnimation.duration = distance / speed * 1000
+            d8Frames = ({})
+            PerfProbe.startRecording()
+            d8ScrollAnimation.start()
+            return JSON.stringify({ from: from, to: from + distance, ms: d8ScrollAnimation.duration })
+        }
+        case "d8-cache-limit": { // bytes (0: automatic); the perf profile keeps its linked previews with a large limit
+            const model = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)
+            model.session = App.session
+            model.setLimit(parseFloat(argument) || 0)
+            const limit = model.limitBytes
+            model.destroy()
+            return String(limit)
         }
         case "d8-motion": return JSON.stringify({ reduced: Motion.reduced, fast: Motion.fast, normal: Motion.normal, slow: Motion.slow,
                                                   zoomRunning: viewerZoom.running })

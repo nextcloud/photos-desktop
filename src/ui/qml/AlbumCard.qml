@@ -35,7 +35,8 @@ ItemDelegate {
             radius: Theme.cardRadius
             color: Theme.placeholder
             // Rounded corners for the cover, as the platforms' own photo apps draw album cards.
-            layer.enabled: true
+            // (Not with the software renderer, which has no shader effects: square covers there.)
+            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
             layer.effect: MultiEffect {
                 maskEnabled: true
                 maskSource: coverMask

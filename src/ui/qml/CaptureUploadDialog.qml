@@ -22,6 +22,9 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(500, parent ? parent.width - 48 : 500)
 
+    // linux-pass: albums are only synced once the Albums page was shown; the album list was empty before.
+    onAboutToShow: if (App.session) App.session.refreshAlbums(false)
+
     readonly property alias picker: folderPicker
     function openFolderPicker() {
         folderPicker.startPath = dialog.folder
@@ -51,7 +54,10 @@ Dialog {
             window.showMessage(qsTr("Uploading %n item(s)…", "", count), qsTr("Show"),
                                () => window.uploadController.showTransfers(null))
     }
-    onClosed: Qt.callLater(openNext)
+    onClosed: {
+        folderPicker.close() // linux-pass: the picker stayed on screen when the dialog was closed under it
+        Qt.callLater(openNext)
+    }
 
     AlbumModel {
         id: albums

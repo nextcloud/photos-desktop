@@ -15,6 +15,8 @@ ColumnLayout {
     spacing: 10
 
     AlbumModel { id: albums; session: App.session; kind: "all" }
+    // linux-pass: albums are only synced once the Albums page was shown; the album choice was empty before.
+    Component.onCompleted: if (App.session) App.session.refreshAlbums(false)
     PersonModel { id: people; session: App.session }
     MemoryModel { id: memories; session: App.session }
 

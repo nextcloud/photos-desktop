@@ -97,7 +97,7 @@ Page {
         standardButtons: Dialog.Cancel | Dialog.Ok
         width: Math.min(460, page.width - 40)
         Label {
-            width: parent.width
+            width: lookupDialog.availableWidth // linux-pass: parent.width made a binding loop on implicitHeight
             wrapMode: Text.Wrap
             text: qsTr("%n place(s) have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap's Nominatim service to find it; the answers are kept on this computer.",
                        "", travel.placesWithoutCountry)

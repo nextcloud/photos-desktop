@@ -4,6 +4,7 @@
 #include "EditRenderer.h"
 
 #include "EditFittedData.h"
+#include "EditMaskProviders.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -1140,8 +1141,8 @@ GrayImage EditRenderer::upsampleMask(const GrayImage &small, const FloatImage &g
 
 std::shared_ptr<MaskProvider> DefaultMaskProvider::shared()
 {
-    static const auto provider = std::make_shared<DefaultMaskProvider>();
-    return provider;
+    // edit2: the platform's provider (Windows AI segmentation where it exists, EditMaskProviders).
+    return platformMaskProvider();
 }
 
 void EditRenderer::applyMasks(FloatImage &image, const std::vector<MaskAdjustment> &masks, const FloatImage &source,

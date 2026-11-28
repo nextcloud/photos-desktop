@@ -10,6 +10,7 @@
 #pragma once
 
 #include "EditRecipe.h"
+#include "EditPresets.h"
 #include "media/ImagePipeline.h"
 #include "model/Model.h"
 #include "net/Client.h"
@@ -42,6 +43,8 @@ class EditLibrary : public QObject
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY clipboardChanged)
     /// A file is being rendered or written (Save as Copy, Apply Edits to the File).
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    /// edit2: the built-in and the user's presets (EDIT-FORMAT §5), and batch application of a look.
+    Q_PROPERTY(ncp::edit::EditPresets *presets READ presets CONSTANT)
 
 public:
     EditLibrary(QString databasePath, net::ServerConnection connection, QString cacheDirectory, media::ImagePipeline *pipeline,
@@ -53,6 +56,7 @@ public:
     void shutdown();
 
     int revision() const { return m_revision; }
+    EditPresets *presets() const { return m_presets; }
     bool canPaste() const { return m_clipboard.has_value(); }
     bool busy() const { return m_busy > 0; }
 
@@ -88,6 +92,8 @@ public:
     Q_INVOKABLE void restoreOriginal(qint64 fileId);
     /// Reads the recipes on the server now (`force`: even when the folder's ETag did not change).
     Q_INVOKABLE void refresh(bool force = false);
+    /// edit2: the photo's Live Photo effect (live, loop, bounce, longExposure): how the viewer plays its motion.
+    Q_INVOKABLE QString liveEffect(qint64 fileId) const;
     /// The recipe as JSON (diagnostics, automation).
     Q_INVOKABLE QString recipeJson(qint64 fileId) const;
 
@@ -128,6 +134,7 @@ private:
     QElapsedTimer m_lastPull;
     int m_revision = 0;
     int m_busy = 0;
+    EditPresets *m_presets = nullptr; // edit2
 };
 
 /// The recipes the pipeline renders with (thread-safe), and the disk cache of renditions.

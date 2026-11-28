@@ -9,6 +9,8 @@ add_library(ncp_edit STATIC
     EditColor.h EditColor.cpp
     EditFittedData.h EditFittedData.cpp
     EditGpuPlan.h EditGpuPlan.cpp
+    EditPresets.h EditPresets.cpp
+    EditMaskProviders.h EditMaskProviders.cpp
     RecipeSync.h RecipeSync.cpp
     EditFiles.h EditFiles.cpp
     EditLibrary.h EditLibrary.cpp)

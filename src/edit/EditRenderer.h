@@ -84,6 +84,7 @@ class DefaultMaskProvider : public MaskProvider
 public:
     std::optional<GrayImage> mask(MaskTarget target, const FloatImage &source) override;
     bool canFind(MaskTarget target) const override { return target == MaskTarget::Sky; }
+    /// The provider of this platform (EditMaskProviders: the sky everywhere, Windows AI segmentation where present).
     static std::shared_ptr<MaskProvider> shared();
 };
 

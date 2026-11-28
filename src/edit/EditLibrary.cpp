@@ -4,6 +4,7 @@
 #include "EditLibrary.h"
 
 #include "EditFiles.h"
+#include "EditPresets.h"
 #include "EditRenderer.h"
 #include "RecipeSync.h"
 #include "media/Decoders.h"
@@ -133,6 +134,8 @@ EditLibrary::EditLibrary(QString databasePath, net::ServerConnection connection,
     }
     if (m_pipeline)
         m_pipeline->setRenditionHook(m_renditions);
+    // edit2: presets, kept next to the account's database.
+    m_presets = new EditPresets(m_connection, m_databasePath + u".edit-presets.json"_s, this, this);
 }
 
 EditLibrary::~EditLibrary()
@@ -485,6 +488,16 @@ void EditLibrary::syncFinished()
     Q_EMIT pushRequested();
     if (!m_lastPull.isValid() || m_lastPull.elapsed() > pullAfterSyncMs)
         refresh(false);
+}
+
+} // namespace ncp::edit
+
+namespace ncp::edit {
+
+QString EditLibrary::liveEffect(qint64 fileId) const
+{
+    const auto found = recipe(FileId(fileId));
+    return found && found->live ? found->live->effect : QStringLiteral("live");
 }
 
 } // namespace ncp::edit

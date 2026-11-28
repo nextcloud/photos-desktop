@@ -1,0 +1,416 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Uploader.h"
+
+#include <QBuffer>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QLoggingCategory>
+#include <QNetworkReply>
+#include <QTimer>
+
+#include <algorithm>
+
+Q_LOGGING_CATEGORY(lcUpload, "ncp.upload")
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::net {
+
+namespace p = dav::prop;
+using Headers = QList<std::pair<QByteArray, QByteArray>>;
+
+Uploader::Uploader(ServerConnection connection, CancelTokenPtr cancel)
+    : m_dav(std::move(connection), cancel)
+    , m_cancel(std::move(cancel))
+{
+}
+
+// MARK: - Helpers
+
+QString Uploader::numberedName(const QString &fileName, int number)
+{
+    if (number <= 1)
+        return fileName;
+    const qsizetype dot = fileName.lastIndexOf(u'.');
+    // A leading dot (".hidden") or none: the number goes at the end.
+    if (dot <= 0)
+        return fileName + u" (%1)"_s.arg(number);
+    return fileName.left(dot) + u" (%1)"_s.arg(number) + fileName.mid(dot);
+}
+
+std::optional<FileId> Uploader::parseFileId(const QByteArray &header)
+{
+    qsizetype digits = 0;
+    while (digits < header.size() && header.at(digits) >= '0' && header.at(digits) <= '9')
+        ++digits;
+    if (digits == 0)
+        return std::nullopt;
+    bool ok = false;
+    const FileId id = header.left(digits).toLongLong(&ok);
+    return ok ? std::optional(id) : std::nullopt;
+}
+
+QString Uploader::sha256(const QString &file, const CancelTokenPtr &cancel)
+{
+    QFile input(file);
+    if (!input.open(QIODevice::ReadOnly))
+        return {};
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    QByteArray buffer;
+    while (!input.atEnd()) {
+        if (cancel && cancel->isCancelled())
+            return {};
+        buffer = input.read(4 * 1024 * 1024);
+        if (buffer.isEmpty() && input.error() != QFileDevice::NoError)
+            return {};
+        hash.addData(buffer);
+    }
+    return QString::fromLatin1(hash.result().toHex());
+}
+
+qint64 Uploader::effectiveChunkSize(qint64 size, qint64 chunkSize)
+{
+    return std::max(chunkSize, (size + 9'999) / 10'000);
+}
+
+int Uploader::chunkCount(qint64 size, qint64 chunkSize)
+{
+    if (chunkSize <= 0)
+        return 1;
+    return int(std::max<qint64>(1, (size + chunkSize - 1) / chunkSize));
+}
+
+QString Uploader::uploadFolderName(const QString &path, qint64 size, qint64 chunkSize, const QString &fingerprint)
+{
+    const QByteArray key = (path + u'|' + QString::number(size) + u'|' + QString::number(chunkSize) + u'|' + fingerprint).toUtf8();
+    return u"photos-"_s + QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha256).left(16).toHex());
+}
+
+QString Uploader::joinPath(const QString &folder, const QString &name)
+{
+    QString base = folder.isEmpty() ? u"/"_s : folder;
+    if (!base.startsWith(u'/'))
+        base.prepend(u'/');
+    if (!base.endsWith(u'/'))
+        base += u'/';
+    return base + name;
+}
+
+QUrl Uploader::uploadFolderUrl(const QString &name) const
+{
+    return m_dav.connection().davUrl(u"uploads/"_s + m_dav.connection().userId + u'/' + name);
+}
+
+// MARK: - Upload
+
+UploadedFile Uploader::upload(const QString &localFile, const QString &folder, const QString &fileName,
+                              std::optional<qint64> modifiedAt, const Progress &progress) const
+{
+    const QFileInfo info(localFile);
+    if (!info.isFile() || !info.isReadable())
+        throw NetworkError(NetworkError::Kind::Transport, QCoreApplication::translate("Uploader", "The file cannot be read."));
+    const qint64 size = info.size();
+
+    Target target;
+    target.size = size;
+    target.headers.append(std::pair<QByteArray, QByteArray>("X-NC-WebDAV-Auto-Mkcol", "1"));
+    if (modifiedAt) {
+        const QByteArray seconds = QByteArray::number(*modifiedAt);
+        target.headers.append({"X-OC-MTime", seconds});
+        target.headers.append({"X-OC-CTime", seconds});
+    }
+    if (checksum) {
+        target.digest = sha256(localFile, m_cancel);
+        if (m_cancel && m_cancel->isCancelled())
+            throw NetworkError(NetworkError::Kind::Cancelled);
+        if (!target.digest.isEmpty())
+            target.headers.append({"OC-Checksum", "SHA256:" + target.digest.toLatin1()});
+    }
+    // Stands in for the checksum in the upload folder's name when none was computed.
+    const QString fingerprint = !target.digest.isEmpty()
+                                    ? target.digest
+                                    : QString::number(size) + u'-' + QString::number(info.lastModified().toSecsSinceEpoch());
+
+    ensureFolder(folder);
+    for (int attempt = 1;; ++attempt) {
+        target.path = freePath(fileName, folder);
+        try {
+            const Response response = size > chunkThreshold ? putChunked(localFile, target, fingerprint, progress)
+                                                            : putWhole(localFile, target, progress);
+            return finish(target.path, response);
+        } catch (const NetworkError &error) {
+            // The name was taken after it was found free: nothing was overwritten. A file of this size there is this
+            // upload (its answer got lost); anything else gets the next free name.
+            if (error.kind() != NetworkError::Kind::PreconditionFailed || attempt >= maxNameAttempts)
+                throw;
+            if (auto existing = existingFile(target.path, size))
+                return *existing;
+        }
+    }
+}
+
+void Uploader::ensureFolder(const QString &folder) const
+{
+    try {
+        m_dav.propfind(m_dav.connection().filesUrl(folder), 0, {p::resourceType});
+    } catch (const NetworkError &error) {
+        if (error.kind() != NetworkError::Kind::NotFound)
+            throw;
+        m_dav.mkcolRecursive(folder);
+    }
+}
+
+QString Uploader::freePath(const QString &fileName, const QString &folder) const
+{
+    for (int number = 1; number <= 1000; ++number) {
+        const QString path = joinPath(folder, numberedName(fileName, number));
+        try {
+            m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId});
+        } catch (const NetworkError &error) {
+            if (error.kind() == NetworkError::Kind::NotFound)
+                return path;
+            throw;
+        }
+    }
+    throw NetworkError(NetworkError::Kind::Conflict, QCoreApplication::translate("Uploader", "No free file name was found."), 409);
+}
+
+Response Uploader::putWhole(const QString &localFile, const Target &target, const Progress &progress) const
+{
+    QFile file(localFile);
+    if (!file.open(QIODevice::ReadOnly))
+        throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+    Request request;
+    request.method = "PUT";
+    request.url = m_dav.connection().filesUrl(target.path);
+    request.headers = target.headers;
+    // Refused (412) instead of overwriting when a file with this name appeared after it was found free.
+    request.header("If-None-Match", "*");
+    request.header("Content-Type", "application/octet-stream");
+    request.header("Content-Length", QByteArray::number(target.size));
+    request.bodyDevice = &file;
+    request.timeoutMs = 120'000;
+    const qint64 total = target.size;
+    return send(request, [&progress, total](qint64 sent) {
+        if (progress)
+            progress(std::min(sent, total), total);
+    });
+}
+
+Response Uploader::putChunked(const QString &localFile, const Target &target, const QString &fingerprint,
+                              const Progress &progress) const
+{
+    const qint64 size = target.size;
+    const qint64 chunk = effectiveChunkSize(size, chunkSize);
+    const int count = chunkCount(size, chunk);
+    const QString name = uploadFolderName(target.path, size, chunk, fingerprint);
+    const QUrl folder = uploadFolderUrl(name);
+    const Headers common{{"Destination", m_dav.connection().filesUrl(target.path).toEncoded()},
+                         {"OC-Total-Length", QByteArray::number(size)}};
+
+    for (bool restarted = false;; restarted = true) {
+        // The upload folder, or the chunks an earlier attempt left in it (405: it exists).
+        QMap<int, qint64> existing;
+        Request mkcol;
+        mkcol.method = "MKCOL";
+        mkcol.url = folder;
+        mkcol.headers = m_dav.connection().standardHeaders() + common;
+        const Response made = m_dav.send(mkcol);
+        if (made.status == 405)
+            existing = existingChunks(folder);
+        else
+            HttpClient::throwIfError(made);
+
+        auto length = [&](int index) { return index < count ? chunk : size - qint64(count - 1) * chunk; };
+        int index = 1;
+        while (index <= count && existing.value(index, -1) == length(index))
+            ++index;
+
+        QFile file(localFile);
+        if (!file.open(QIODevice::ReadOnly))
+            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+        qint64 done = qint64(index - 1) * chunk;
+        if (!file.seek(done))
+            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+        if (progress && done > 0)
+            progress(done, size);
+        try {
+            for (; index <= count; ++index) {
+                if (m_cancel && m_cancel->isCancelled())
+                    throw NetworkError(NetworkError::Kind::Cancelled);
+                const qint64 expected = length(index);
+                QByteArray bytes = file.read(expected);
+                if (bytes.size() != expected)
+                    throw NetworkError(NetworkError::Kind::Transport,
+                                       QCoreApplication::translate("Uploader", "The file changed while it was uploaded."));
+                QBuffer body(&bytes);
+                body.open(QIODevice::ReadOnly);
+                Request put;
+                put.method = "PUT";
+                put.url = uploadFolderUrl(name + u'/' + QString::number(index));
+                put.headers = common;
+                put.header("Content-Type", "application/octet-stream");
+                put.header("Content-Length", QByteArray::number(expected));
+                put.bodyDevice = &body;
+                put.timeoutMs = 120'000;
+                // One retry of a chunk after a transient failure; the next attempt of the upload continues from here.
+                for (int tries = 1;; ++tries) {
+                    try {
+                        body.seek(0);
+                        const Response response = send(put, [&progress, done, size](qint64 sent) {
+                            if (progress)
+                                progress(std::min(done + sent, size), size);
+                        });
+                        HttpClient::throwIfError(response);
+                        break;
+                    } catch (const NetworkError &error) {
+                        if (tries >= 2 || !error.isTransient())
+                            throw;
+                    }
+                }
+                done += expected;
+                if (progress)
+                    progress(done, size);
+            }
+            Headers moveHeaders = target.headers + common;
+            moveHeaders.append(std::pair<QByteArray, QByteArray>("Overwrite", "F"));
+            return assemble(name, target, moveHeaders);
+        } catch (const NetworkError &error) {
+            // The server expired the upload folder in the middle: once more from the start.
+            if (error.kind() == NetworkError::Kind::NotFound && !restarted)
+                continue;
+            // Cancelled by the user, or given up for good (not a lost connection or a login problem): the chunks are of
+            // no use any more. After a transient failure they stay, and the next attempt continues them.
+            if (!error.isTransient() && error.kind() != NetworkError::Kind::Unauthorized)
+                abandonChunks(name);
+            throw;
+        }
+    }
+}
+
+Response Uploader::assemble(const QString &name, const Target &target, const Headers &headers) const
+{
+    Request move;
+    move.method = "MOVE";
+    move.url = uploadFolderUrl(name + u"/.file"_s);
+    move.headers = m_dav.connection().standardHeaders() + headers;
+    move.timeoutMs = 30 * 60'000; // the server puts large files together before it answers
+    Response done;
+    done.status = 201;
+    Response response;
+    try {
+        response = HttpClient::forCurrentThread().send(move, m_cancel);
+    } catch (const NetworkError &error) {
+        // The server may have put the file together although its answer got lost; a second MOVE would fail.
+        if (error.kind() != NetworkError::Kind::Cancelled && existingFile(target.path, target.size))
+            return done;
+        throw;
+    }
+    if (response.isSuccess())
+        return response;
+    if ((response.status == 404 || response.status >= 500) && existingFile(target.path, target.size))
+        return done;
+    // 412: another file took the name meanwhile; this upload starts again under the next free name.
+    if (response.status == 412)
+        abandonChunks(name);
+    HttpClient::throwIfError(response);
+    return response;
+}
+
+void Uploader::abandonChunks(const QString &uploadFolderName) const
+{
+    if (uploadFolderName.isEmpty())
+        return;
+    // Without the cancel token: a cancelled upload still removes its chunks.
+    try {
+        DavClient(m_dav.connection()).remove(uploadFolderUrl(uploadFolderName));
+    } catch (const NetworkError &error) {
+        qCDebug(lcUpload) << "could not remove an upload folder:" << error.description();
+    }
+}
+
+QMap<int, qint64> Uploader::existingChunks(const QUrl &folder) const
+{
+    QMap<int, qint64> chunks;
+    for (const auto &resource : m_dav.propfind(folder, 1, {p::contentLength, p::size})) {
+        bool ok = false;
+        const int number = resource.lastPathComponent().toInt(&ok);
+        if (!ok || number <= 0)
+            continue;
+        chunks.insert(number, resource.toInt64(p::contentLength).value_or(resource.toInt64(p::size).value_or(-1)));
+    }
+    return chunks;
+}
+
+std::optional<UploadedFile> Uploader::existingFile(const QString &path, qint64 size) const
+{
+    try {
+        const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::size, p::etag});
+        if (found.empty() || found.front().toInt64(p::size) != size)
+            return std::nullopt;
+        const auto id = found.front().toInt64(p::fileId);
+        if (!id)
+            return std::nullopt;
+        QString etag = found.front().string(p::etag).value_or(QString());
+        etag.remove(u'"');
+        return UploadedFile{*id, path, etag};
+    } catch (const NetworkError &) {
+        return std::nullopt;
+    }
+}
+
+UploadedFile Uploader::finish(const QString &path, const Response &response) const
+{
+    HttpClient::throwIfError(response);
+    QString etag = QString::fromLatin1(response.header("oc-etag").isEmpty() ? response.header("etag") : response.header("oc-etag"));
+    etag.remove(u'"');
+    if (const auto id = parseFileId(response.header("oc-fileid")))
+        return UploadedFile{*id, path, etag};
+    const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::etag});
+    if (found.empty() || !found.front().toInt64(p::fileId))
+        throw NetworkError(NetworkError::Kind::InvalidResponse, u"upload without file id"_s);
+    etag = found.front().string(p::etag).value_or(QString());
+    etag.remove(u'"');
+    return UploadedFile{*found.front().toInt64(p::fileId), path, etag};
+}
+
+Response Uploader::send(Request request, const std::function<void(qint64)> &sent) const
+{
+    if (m_cancel && m_cancel->isCancelled())
+        throw NetworkError(NetworkError::Kind::Cancelled);
+    request.headers = m_dav.connection().standardHeaders() + request.headers;
+    std::unique_ptr<QNetworkReply> reply(HttpClient::forCurrentThread().start(request));
+    QByteArray data;
+    QEventLoop loop;
+    QObject::connect(reply.get(), &QNetworkReply::readyRead, &loop, [&] { data += reply->readAll(); });
+    QObject::connect(reply.get(), &QNetworkReply::uploadProgress, &loop, [&sent](qint64 bytes, qint64) {
+        if (sent)
+            sent(bytes);
+    });
+    QObject::connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QTimer poll;
+    if (m_cancel) {
+        QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+            if (m_cancel->isCancelled())
+                reply->abort();
+        });
+        poll.start(100);
+    }
+    if (!reply->isFinished())
+        loop.exec();
+    data += reply->readAll();
+    if (m_cancel && m_cancel->isCancelled())
+        throw NetworkError(NetworkError::Kind::Cancelled);
+    if (auto error = HttpClient::transportError(reply.get()))
+        throw *error;
+    Response response = HttpClient::responseFrom(reply.get());
+    response.data = std::move(data);
+    return response;
+}
+
+} // namespace ncp::net

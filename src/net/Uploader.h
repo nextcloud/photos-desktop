@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Uploads local files into the user's files (SPEC §7.17 via Apple §7.17): one WebDAV PUT for files up to 10 MB,
+// Nextcloud chunking v2 above (MKCOL `uploads/<uid>/<id>`, numbered chunk PUTs with `Destination` and
+// `OC-Total-Length`, the final MOVE of `.file`). `X-OC-MTime`/`X-OC-CTime` from the file, `OC-Checksum: SHA256:<hex>`,
+// a taken name gets " (2)", " (3)"… and nothing is ever overwritten (`If-None-Match: *`, `Overwrite: F`).
+// Blocking; for worker threads. Cancellable through the CancelToken.
+// Ported from photos-apple: PhotosNetworking/Upload/Uploader.swift (manual-upload path, `ConflictPolicy.rename`).
+
+#pragma once
+
+#include "Client.h"
+#include "model/Model.h"
+
+#include <QMap>
+
+#include <functional>
+#include <optional>
+
+namespace ncp::net {
+
+/// The result of an upload.
+struct UploadedFile
+{
+    FileId fileId = 0;
+    /// Path below the user's files, e.g. `/Photos/IMG_1 (2).jpg`.
+    QString path;
+    QString etag;
+};
+
+class Uploader
+{
+public:
+    /// Bytes of the file the server has, and the file's size.
+    using Progress = std::function<void(qint64 sent, qint64 total)>;
+
+    explicit Uploader(ServerConnection connection, CancelTokenPtr cancel = {});
+
+    /// Files above this size are uploaded in chunks.
+    qint64 chunkThreshold = 10 * 1024 * 1024;
+    qint64 chunkSize = 10 * 1024 * 1024;
+    /// Sends `OC-Checksum` (reads the file once more before the upload).
+    bool checksum = true;
+
+    /// Uploads `localFile` to `<folder>/<fileName>` (the folder is created when missing). A taken name is never
+    /// overwritten: the file gets the next free name. `modifiedAt` (Unix seconds) goes out as `X-OC-MTime`.
+    /// Throws `NetworkError` (Cancelled after `cancel()`), or a Transport error when the file cannot be read.
+    UploadedFile upload(const QString &localFile, const QString &folder, const QString &fileName,
+                        std::optional<qint64> modifiedAt, const Progress &progress = {}) const;
+
+    /// Removes the upload folders this uploader left on the server for `localFile` → any destination. Best effort.
+    void abandonChunks(const QString &uploadFolderName) const;
+
+    // MARK: Pure helpers (unit-tested)
+
+    /// `IMG_1.jpg` → `IMG_1 (2).jpg`; number 1 is the name itself.
+    static QString numberedName(const QString &fileName, int number);
+    /// `OC-FileId` is the numeric id zero-padded and followed by the instance id, e.g. `00000123ocabcdef`.
+    static std::optional<FileId> parseFileId(const QByteArray &header);
+    /// Lower-case hex SHA-256 of a file; empty when it cannot be read or the work was cancelled.
+    static QString sha256(const QString &file, const CancelTokenPtr &cancel = {});
+    /// Chunking v2 allows 10 000 chunks; very large files get bigger chunks.
+    static qint64 effectiveChunkSize(qint64 size, qint64 chunkSize);
+    static int chunkCount(qint64 size, qint64 chunkSize);
+    /// The same file going to the same place always uses the same upload folder, so an interrupted upload continues.
+    static QString uploadFolderName(const QString &path, qint64 size, qint64 chunkSize, const QString &fingerprint);
+    static QString joinPath(const QString &folder, const QString &name);
+    /// How often an upload looks for a free name again after the server said the name was taken meanwhile.
+    static constexpr int maxNameAttempts = 3;
+
+private:
+    struct Target
+    {
+        QString path;
+        qint64 size = 0;
+        QList<std::pair<QByteArray, QByteArray>> headers;
+        QString digest;
+    };
+
+    void ensureFolder(const QString &folder) const;
+    QString freePath(const QString &fileName, const QString &folder) const;
+    Response putWhole(const QString &localFile, const Target &target, const Progress &progress) const;
+    Response putChunked(const QString &localFile, const Target &target, const QString &fingerprint,
+                        const Progress &progress) const;
+    Response assemble(const QString &name, const Target &target, const QList<std::pair<QByteArray, QByteArray>> &headers) const;
+    QMap<int, qint64> existingChunks(const QUrl &folder) const;
+    std::optional<UploadedFile> existingFile(const QString &path, qint64 size) const;
+    UploadedFile finish(const QString &path, const Response &response) const;
+    /// Sends one request with a body device and reports the bytes sent; never retried (the body is consumed).
+    Response send(Request request, const std::function<void(qint64)> &sent = {}) const;
+    QUrl uploadFolderUrl(const QString &name) const;
+
+    DavClient m_dav;
+    CancelTokenPtr m_cancel;
+};
+
+} // namespace ncp::net

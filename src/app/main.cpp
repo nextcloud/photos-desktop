@@ -10,6 +10,7 @@
 #include "platform/Autostart.h"
 #include "platform/DesktopNotifier.h"
 #include "platform/Tray.h"
+#include "ui/CsdController.h"
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
@@ -218,6 +219,12 @@ int main(int argc, char *argv[])
     if (QIcon::themeName().isEmpty() || QIcon::themeName() == u"hicolor")
         QIcon::setThemeName(desktop == u"kde" ? u"breeze"_s : u"Adwaita"_s);
 #endif
+    // linux-polish: a colour scheme for testing and for desktops that report none (NCP_COLOR_SCHEME=dark|light), and
+    // the alpha channel the GNOME header bar's rounded window corners need (before any window exists).
+    if (const auto scheme = qEnvironmentVariable("NCP_COLOR_SCHEME"); scheme == u"dark" || scheme == u"light")
+        QGuiApplication::styleHints()->setColorScheme(scheme == u"dark" ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+    if (ncp::ui::CsdController::enabledForDesktop(desktop))
+        QQuickWindow::setDefaultAlphaBuffer(true);
     if (desktop == u"gnome") {
         const bool dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
         QApplication::setPalette(adwaitaPalette(dark));

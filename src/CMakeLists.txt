@@ -25,6 +25,8 @@ target_sources(ncp_domain PRIVATE
     domain/CommandPalette.h domain/CommandPalette.cpp
     domain/Memories.h domain/Memories.cpp
     domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
+# linux-polish: the GNOME header bar's window buttons.
+target_sources(ncp_domain PRIVATE domain/HeaderBarLayout.h domain/HeaderBarLayout.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

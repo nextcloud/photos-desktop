@@ -47,7 +47,7 @@ Page {
             onClicked: window.openSettingsPage("backup")
         }
         HeaderButton {
-            visible: !Theme.usesMenuBar
+            visible: Theme.isWindows // linux-polish: GNOME's primary menu is in the sidebar's header bar
             text: Theme.isGnome ? qsTr("Main Menu") : qsTr("More")
             iconId: Theme.isGnome ? "menu" : "more"
             onClicked: primaryMenu.popup(this, width - primaryMenu.width, height)

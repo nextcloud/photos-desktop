@@ -17,9 +17,13 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 480
     title: Backup.importDeviceLabel.length > 0 ? qsTr("Import from %1").arg(Backup.importDeviceLabel) : qsTr("Import from Device")
-    color: Theme.contentBackground
+    color: csdChrome.radius > 0 ? "transparent" : Theme.contentBackground
+    // linux-polish: frameless on GNOME, where the PageHeader is the header bar (client-side decorations).
+    flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    CsdWindowChrome { id: csdChrome }
 
     header: PageHeader {
+        cornerRadius: csdChrome.radius // linux-polish
         title: importWindow.title
         subtitle: Backup.importScanning ? qsTr("Reading the device…")
                   : qsTr("%1 new of %2").arg(Backup.importNewCount).arg(Backup.importTotalCount)

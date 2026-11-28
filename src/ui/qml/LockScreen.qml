@@ -61,6 +61,11 @@ Popup {
     background: Rectangle { color: Theme.contentBackground }
 
     contentItem: Item {
+        // linux-polish: the window stays movable and closable in a frameless GNOME window.
+        CsdTitleBar {
+            anchors.left: parent.left
+            anchors.right: parent.right
+        }
         ColumnLayout {
             anchors.centerIn: parent
             width: Math.min(parent.width - 48, 360)

@@ -36,3 +36,6 @@ ncp_add_test(test_search ncp_domain)
 ncp_add_test(test_applock ncp_core)
 ncp_add_test(test_discover_store ncp_store)
 ncp_add_test(test_notifications ncp_net)
+
+# linux-polish: GNOME header bar button layout.
+ncp_add_test(test_headerbar ncp_domain)

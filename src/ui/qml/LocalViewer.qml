@@ -248,11 +248,18 @@ FocusScope {
                     GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.6) }
                     GradientStop { position: 1; color: "transparent" }
                 }
+                // linux-polish: in a frameless GNOME window the top bar is the header bar (moves, maximises).
+                CsdDragArea { anchors.fill: parent }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     spacing: 6
+                    CsdWindowControls {
+                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                        buttons: Csd.startButtons
+                        color: "white"
+                    }
                     ViewerButton {
                         iconId: App.session ? "back" : "close"
                         text: App.session ? qsTr("Back to Library") : qsTr("Close")
@@ -362,6 +369,11 @@ FocusScope {
                         iconId: "trash"
                         text: qsTr("Move to %1…").arg(viewer.trashWord)
                         onClicked: trashDialog.open()
+                    }
+                    CsdWindowControls { // linux-polish
+                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                        buttons: Csd.endButtons
+                        color: "white"
                     }
                 }
             }

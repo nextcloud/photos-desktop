@@ -49,11 +49,49 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
+        // linux-polish: on GNOME the sidebar has a header bar of its own (as in libadwaita's split views): the window
+        // buttons GNOME puts at the start, the app's name and the primary menu (☰); it moves the window too.
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: Theme.headerHeight
+            visible: Theme.isGnome
+            CsdDragArea { anchors.fill: parent }
+            Label {
+                // Centred on the bar while it fits between the two sides, else in the room left; hidden rather than cut.
+                readonly property real side: Math.max(sidebarStartControls.visible ? sidebarStartControls.width : 0, sidebarMenuButton.width) + 12
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: implicitWidth <= parent.width - 2 * side ? 0
+                    : ((sidebarStartControls.visible ? sidebarStartControls.width : 0) - sidebarMenuButton.width) / 2
+                visible: implicitWidth <= parent.width - (sidebarStartControls.visible ? sidebarStartControls.width : 0) - sidebarMenuButton.width - 36
+                text: qsTr("Photos")
+                font: Theme.titleFont
+            }
+            CsdWindowControls {
+                id: sidebarStartControls
+                anchors.left: parent.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Csd.enabled && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                buttons: Csd.startButtons
+            }
+            HeaderButton {
+                id: sidebarMenuButton
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Main Menu")
+                iconId: "menu"
+                onClicked: sidebarMenu.popup(this, width - sidebarMenu.width, height)
+                PrimaryMenu { id: sidebarMenu }
+            }
+        }
+
         // Search: the AutoSuggestBox position of Windows' NavigationView, KDE's search field, GNOME's sidebar search.
         TextField {
             id: searchField
             Layout.fillWidth: true
             Layout.margins: Theme.isWindows ? 12 : 10
+            Layout.topMargin: Theme.isGnome ? 0 : (Theme.isWindows ? 12 : 10) // linux-polish: below the GNOME header bar
             Layout.bottomMargin: 6
             placeholderText: qsTr("Search")
             selectByMouse: true

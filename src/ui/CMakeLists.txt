@@ -79,6 +79,12 @@ list(APPEND NCP_QML_FILES
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml)
+# linux-polish: GNOME header bar (client-side decorations).
+list(APPEND NCP_QML_FILES
+    qml/CsdWindowControls.qml
+    qml/CsdDragArea.qml
+    qml/CsdWindowChrome.qml
+    qml/CsdTitleBar.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -126,6 +132,8 @@ qt_add_qml_module(ncp_ui
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
+        # linux-polish: GNOME header bar (client-side decorations)
+        CsdController.h CsdController.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

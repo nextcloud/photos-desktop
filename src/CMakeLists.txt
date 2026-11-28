@@ -68,6 +68,9 @@ target_sources(ncp_domain PRIVATE
     domain/StickerSubjects.h domain/StickerSubjects.cpp
     domain/PromptWeeks.h domain/PromptWeeks.cpp
     domain/FamilySuggestions.h domain/FamilySuggestions.cpp)
+# create-finish: collage print pages, smart albums shared through the user's files (SPEC §15.8.3, §16.4).
+target_sources(ncp_domain PRIVATE
+    domain/CollagePrint.h domain/CollagePrint.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

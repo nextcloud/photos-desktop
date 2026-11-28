@@ -11,6 +11,8 @@ import Nextcloud.Photos.Core
 /// Collage and card editor (SPEC §15.8.3, Apple §15.8.3): the preview on the left, the options on the right as the
 /// photo editor has them. Click a photo, then another, to swap them. Export as JPEG or PNG to a folder, or save the
 /// JPEG to Nextcloud (the upload folder).
+/// create-finish: also a one-page PDF at print size (8 × 8 in, 8 × 10 in, 9 × 6 in, 4.5 × 8 in) and Print…; memories
+/// ("Create Card…") and albums ("Create Collage…") open it with their best photos, title and dates.
 Page {
     id: page
     readonly property var grid: null
@@ -52,16 +54,24 @@ Page {
         case "select": page.selectedIndex = parseInt(parts[1]); return String(page.selectedIndex)
         case "shuffle": collageModel.shuffle(); return "shuffled"
         case "render": return String(collageModel.renderToFile(parts[1], parseInt(parts[2]) || 3000))
-        case "export": collageModel.exportTo(App.fileUrl(parts[1]), parts[2] || "jpeg"); return "exporting"
+        case "export": {
+            if (parts[2] === "pdf")
+                collageModel.exportPdf(App.fileUrl(parts[1]))
+            else
+                collageModel.exportTo(App.fileUrl(parts[1]), parts[2] || "jpeg")
+            return "exporting"
+        }
         case "upload": collageModel.saveToNextcloud(); return "uploading"
         case "state": return JSON.stringify({ ids: collageModel.fileIds, cells: collageModel.cells.length, busy: collageModel.busy, loading: collageModel.loading,
-                                              style: collageModel.style, format: collageModel.format, preview: collageModel.previewSource })
+                                              style: collageModel.style, format: collageModel.format, preview: collageModel.previewSource,
+                                              title: collageModel.title, subtitle: collageModel.subtitle, printSize: collageModel.printSize,
+                                              canPrint: collageModel.canPrint })
         }
         return "unknown"
     }
 
     header: PageHeader {
-        title: qsTr("Collage")
+        title: page.cardTitle.length > 0 ? qsTr("Card") : qsTr("Collage")
         subtitle: qsTr("%n photo(s)", "", collageModel.fileIds.length)
         showBack: page.StackView.view && page.StackView.view.depth > 1
         onBackClicked: page.StackView.view.pop()
@@ -81,6 +91,18 @@ Page {
                 id: exportMenu
                 MenuItem { text: qsTr("Export as JPEG…"); onTriggered: { folderDialog.imageFormat = "jpeg"; folderDialog.open() } }
                 MenuItem { text: qsTr("Export as PNG…"); onTriggered: { folderDialog.imageFormat = "png"; folderDialog.open() } }
+                // create-finish: a print-size PDF and printing.
+                MenuItem {
+                    text: qsTr("Export as PDF (%1)…").arg(collageModel.printSize)
+                    onTriggered: { folderDialog.imageFormat = "pdf"; folderDialog.open() }
+                }
+                MenuSeparator { visible: collageModel.canPrint }
+                MenuItem {
+                    visible: collageModel.canPrint
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Print…")
+                    onTriggered: collageModel.print()
+                }
             }
         }
         HeaderButton {
@@ -96,7 +118,7 @@ Page {
         id: folderDialog
         property string imageFormat: "jpeg"
         title: qsTr("Export Collage")
-        onAccepted: collageModel.exportTo(selectedFolder, imageFormat)
+        onAccepted: imageFormat === "pdf" ? collageModel.exportPdf(selectedFolder) : collageModel.exportTo(selectedFolder, imageFormat)
     }
     ColorDialog {
         id: colorDialog

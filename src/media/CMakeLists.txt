@@ -9,7 +9,9 @@ add_library(ncp_media STATIC
     PreviewStorage.h PreviewStorage.cpp
     # Films: the score synthesiser and the frame renderer of the video export (SPEC §7.1)
     FilmScoreSynth.h FilmScoreSynth.cpp
-    FilmFrameRenderer.h FilmFrameRenderer.cpp)
+    FilmFrameRenderer.h FilmFrameRenderer.cpp
+    # create-finish: collages as print-size PDFs, the then-and-now time-lapse as video frames (SPEC §15.8.3, §15.6)
+    CollagePdf.h CollagePdf.cpp)
 target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(LIBHEIF_FOUND)
     target_link_libraries(ncp_media PRIVATE PkgConfig::LIBHEIF)

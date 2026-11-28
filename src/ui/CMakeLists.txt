@@ -277,6 +277,11 @@ if(APPLE)
     target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
 endif()
+# create-finish: printing collages.
+if(TARGET Qt6::PrintSupport)
+    target_link_libraries(ncp_ui PRIVATE Qt6::PrintSupport)
+    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_PRINTSUPPORT)
+endif()
 # delight-b: the 3D travel globe (QML only; the module is loaded at run time).
 if(TARGET Qt6::Quick3D)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_QUICK3D)

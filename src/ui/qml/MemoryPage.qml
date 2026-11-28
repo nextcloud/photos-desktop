@@ -42,6 +42,13 @@ Page {
             onClicked: window.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
                                          kind: page.memoryKind, fileIds: page.fileIds })
         }
+        // create-finish: a card of the memory (Apple §15.8.3): its best photos with its title and dates.
+        HeaderButton {
+            text: qsTr("Create Card…")
+            iconId: "collage"
+            enabled: media.count > 0
+            onClicked: page.createCard()
+        }
         HeaderButton {
             text: qsTr("Save as Album…")
             iconId: "album"
@@ -68,6 +75,15 @@ Page {
     }
 
     Component.onCompleted: gridView.grid.forceActiveFocus()
+
+    // create-finish: "Create Card…", also for the automation hook ("page card").
+    function createCard() {
+        return window.openDelightPage("CollagePage.qml", { fileIds: page.fileIds.split(",").map(s => Number(s)),
+                                                          cardTitle: page.memoryTitle, cardSubtitle: page.memorySubtitle })
+    }
+    function automation(argument) {
+        return argument === "card" ? (createCard() ? "opened" : "failed") : "unknown"
+    }
 
     Dialog {
         id: saveDialog

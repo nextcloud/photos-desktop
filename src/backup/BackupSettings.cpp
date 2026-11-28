@@ -82,6 +82,7 @@ QJsonObject BackupSettings::toJson() const
                      {u"photos"_s, photos},
                      {u"videos"_s, videos},
                      {u"uploadSidecars"_s, uploadSidecars},
+                     {u"showInLibrary"_s, showInLibrary}, // capture
                      {u"pauseOnMetered"_s, pauseOnMetered},
                      {u"pauseOnBattery"_s, pauseOnBattery},
                      {u"keepRunning"_s, keepRunning},
@@ -110,6 +111,7 @@ BackupSettings BackupSettings::fromJson(const QJsonObject &json)
     if (json.contains(u"since"_s) && json.value(u"since"_s).isDouble())
         s.since = json.value(u"since"_s).toDouble();
     s.uploadSidecars = json.value(u"uploadSidecars"_s).toBool(defaults.uploadSidecars);
+    s.showInLibrary = json.value(u"showInLibrary"_s).toBool(defaults.showInLibrary); // capture
     s.pauseOnMetered = json.value(u"pauseOnMetered"_s).toBool(defaults.pauseOnMetered);
     s.pauseOnBattery = json.value(u"pauseOnBattery"_s).toBool(defaults.pauseOnBattery);
     s.keepRunning = json.value(u"keepRunning"_s).toBool(defaults.keepRunning);

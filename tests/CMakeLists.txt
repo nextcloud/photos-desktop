@@ -38,3 +38,5 @@ ncp_add_test(test_discover_store ncp_store)
 ncp_add_test(test_notifications ncp_net)
 # capture: the one uploader (manual uploads and backup) against an in-process WebDAV server.
 ncp_add_test(test_capture_upload ncp_backup)
+# capture: backup in the Library, the Upload dialog's requests, free up space.
+ncp_add_test(test_capture ncp_core)

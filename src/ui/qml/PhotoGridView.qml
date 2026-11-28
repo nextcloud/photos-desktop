@@ -22,6 +22,18 @@ Item {
 
     readonly property bool loading: !grid.model || !grid.model.loaded
 
+    /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §8.1.5, §8.5).
+    function activate(index) {
+        const fileId = grid.model ? grid.model.fileIdAt(index) : 0
+        if (fileId < 0) {
+            const path = Backup.library.pathFor(fileId)
+            if (path.length > 0)
+                window.uploadController.openLocal([path])
+            return
+        }
+        window.openViewer(grid.model, index)
+    }
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -58,7 +70,7 @@ Item {
             focus: true
             onZoomLevelChanged: appSettings.zoomLevel = zoomLevel
             onScrollRequested: y => flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
-            onActivated: index => window.openViewer(grid.model, index)
+            onActivated: index => view.activate(index)
             onQuickLookRequested: index => window.openViewer(grid.model, index)
             onDeleteRequested: window.commands.remove.trigger()
             // Drag the selection out as files (SPEC §8.7; feat/qt-upload).
@@ -217,11 +229,24 @@ Item {
         id: contextMenu
         property int index: -1
         readonly property int selected: grid.selectionCount
+        // capture: local photos that are not backed up yet among the selection (SPEC §8.1.5).
+        property int localSelected: 0
+        onAboutToShow: localSelected = Backup.library.localCount(grid.selectedFileIds())
         MenuItem {
             text: qsTr("Open")
             visible: contextMenu.index >= 0
             height: visible ? implicitHeight : 0
-            onTriggered: window.openViewer(grid.model, contextMenu.index)
+            onTriggered: view.activate(contextMenu.index)
+        }
+        MenuItem {
+            text: qsTr("Back Up Now")
+            visible: contextMenu.localSelected > 0
+            height: visible ? implicitHeight : 0
+            enabled: Backup.enabled
+            onTriggered: {
+                const n = Backup.backUpSelection(grid.selectedFileIds())
+                window.showMessage(qsTr("Backing up %n photo(s) first.", "", n))
+            }
         }
         MenuSeparator { visible: contextMenu.index >= 0 }
         MenuItem { action: window.commands.favorite }

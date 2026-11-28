@@ -71,6 +71,8 @@ struct BackupSettings
     /// Keep running in the tray when the window is closed (default on once backup is on, SPEC §4.4).
     bool keepRunning = true;
     bool startAtLogin = false;
+    /// capture: photos that are not backed up yet stand in the Library with a badge (SPEC §8.1.5); older files keep it on.
+    bool showInLibrary = true;
     /// The user saw the first-run summary and started the uploads.
     bool firstRunConfirmed = false;
     QList<BackupSource> sources;

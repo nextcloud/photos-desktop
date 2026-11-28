@@ -244,6 +244,12 @@ ColumnLayout {
             checked: Backup.uploadSidecars
             onToggled: Backup.setOption("uploadSidecars", checked)
         }
+        // capture: backup you can see (SPEC §8.1.5)
+        CheckBox {
+            text: qsTr("Show photos that are not backed up yet in the Library")
+            checked: Backup.showInLibrary
+            onToggled: Backup.setOption("showInLibrary", checked)
+        }
         Label {
             visible: !Backup.hasExiv2
             Layout.fillWidth: true

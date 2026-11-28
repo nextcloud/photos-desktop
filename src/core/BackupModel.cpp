@@ -4,6 +4,7 @@
 #include "BackupModel.h"
 
 #include "AppModel.h"
+#include "CaptureLocalLayer.h"
 #include "Session.h"
 #include "backup/BackupLedger.h"
 #include "backup/FolderWatcher.h"
@@ -48,6 +49,8 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
     qRegisterMetaType<backup::ImportResult>();
     m_settings = backup::BackupSettings::load(settingsPath());
     m_status.phase = m_settings.enabled ? Phase::Idle : Phase::Off;
+
+    m_layer = new CaptureLocalLayer(this); // capture: photos not backed up yet in the Library
 
     m_conditions = new backup::SystemConditions(this);
     connect(m_conditions, &backup::SystemConditions::changed, this, &BackupModel::updatePause);
@@ -135,10 +138,12 @@ void BackupModel::attach()
     });
     connect(this, &BackupModel::engineImport, m_engine, &backup::BackupEngine::importFiles);
     connect(this, &BackupModel::engineForget, m_engine, &backup::BackupEngine::forgetSource);
+    connect(this, &BackupModel::enginePrioritize, m_engine, &backup::BackupEngine::prioritize); // capture
     connect(m_engine, &backup::BackupEngine::statusChanged, this, &BackupModel::onStatus);
     connect(m_engine, &backup::BackupEngine::ledgerChanged, this, [this] {
         if (!m_listTimer.isActive())
             m_listTimer.start();
+        m_layer->refresh(); // capture
     });
     connect(m_engine, &backup::BackupEngine::importProgress, this,
             [this](const QString &, int done, int total, const QString &name) {
@@ -192,6 +197,8 @@ void BackupModel::detach()
     m_engine = nullptr;
     m_engineAccount.clear();
     m_passQueued.store(false);
+    if (m_layer)
+        configureLayer(); // capture
 }
 
 void BackupModel::apply()
@@ -206,6 +213,32 @@ void BackupModel::apply()
         }
     }
     m_watcher->setRoots(roots, {AppModel::dataRoot(), AppModel::cacheRoot()});
+    configureLayer();
+}
+
+// MARK: - Backup you can see (capture, SPEC §8.1.5)
+
+void BackupModel::configureLayer()
+{
+    m_layer->configure(m_session ? m_session->databasePath() : QString(), m_settings, m_engine && accountShown());
+}
+
+QObject *BackupModel::library() const
+{
+    return m_layer;
+}
+
+int BackupModel::backUpSelection(const QVariantList &fileIds)
+{
+    const QStringList keys = m_layer->keysFor(fileIds);
+    if (keys.isEmpty() || !m_engine || !m_settings.enabled)
+        return 0;
+    Q_EMIT enginePrioritize(keys);
+    m_pausedUntil = 0; // the user's request overrides their own pause, not the network's
+    m_resumeTimer.stop();
+    updatePause();
+    requestPass(true);
+    return int(keys.size());
 }
 
 void BackupModel::save()
@@ -252,6 +285,7 @@ void BackupModel::onStatus(const BackupStatus &status)
 {
     const bool finished = m_status.isRunning() && !status.isRunning();
     m_status = status;
+    m_layer->setUploading(status.phase == Phase::Uploading ? status.currentPath : QString()); // capture
     if (status.retryIn > 0)
         m_retry.start(status.retryIn * 1000);
     if (finished && !m_listTimer.isActive())
@@ -395,6 +429,8 @@ void BackupModel::setOption(const QString &key, const QVariant &value)
         s.photos = value.toBool();
     } else if (key == u"videos") {
         s.videos = value.toBool();
+    } else if (key == u"showInLibrary") { // capture
+        s.showInLibrary = value.toBool();
     } else if (key == u"uploadSidecars") {
         s.uploadSidecars = value.toBool();
     } else if (key == u"pauseOnMetered") {

@@ -136,6 +136,7 @@ private:
         bool favorite = false;
         bool live = false;
         bool offline = false; // share-offline: kept on this computer (SPEC §7.19)
+        store::GridItem::Backup backup = store::GridItem::Backup::None; // capture: not backed up yet (SPEC §8.1.5)
         QString duration;
         int width = 0, height = 0;
     };

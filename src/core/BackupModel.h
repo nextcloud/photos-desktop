@@ -29,6 +29,7 @@ class SystemConditions;
 namespace ncp::core {
 
 class AppModel;
+class CaptureLocalLayer; // capture
 class Session;
 
 class BackupModel : public QObject
@@ -89,6 +90,9 @@ class BackupModel : public QObject
     Q_PROPERTY(QVariantList importDays READ importDays NOTIFY importChanged)
     Q_PROPERTY(int importNewCount READ importNewCount NOTIFY importChanged)
     Q_PROPERTY(int importTotalCount READ importTotalCount NOTIFY importChanged)
+    // capture: backup you can see (SPEC §8.1.5)
+    Q_PROPERTY(bool showInLibrary READ showInLibrary NOTIFY settingsChanged)
+    Q_PROPERTY(QObject *library READ library CONSTANT)
 
 public:
     explicit BackupModel(AppModel *app, QObject *parent = nullptr);
@@ -152,6 +156,12 @@ public:
     /// The settings file (`backup.json` in the app's data folder).
     static QString settingsPath();
 
+    // capture: backup you can see (SPEC §8.1.5)
+    bool showInLibrary() const { return m_settings.showInLibrary; }
+    QObject *library() const;
+    /// "Back Up Now" on a selection of the Library: its local photos go first, failed ones at once.
+    Q_INVOKABLE int backUpSelection(const QVariantList &fileIds);
+
     // Setup and options
     Q_INVOKABLE void setEnabled(bool on);
     Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
@@ -194,6 +204,7 @@ Q_SIGNALS:
     void enginePass(bool force);
     void engineImport(const ncp::backup::ImportRequest &request);
     void engineForget(const QString &sourceId);
+    void enginePrioritize(const QStringList &keys); // capture
 
 private:
     void attach();
@@ -238,6 +249,8 @@ private:
     QString m_importProgressText;
     std::shared_ptr<std::atomic<bool>> m_importCancel;
     QSet<QString> m_autoImporting;
+    CaptureLocalLayer *m_layer = nullptr; // capture
+    void configureLayer(); // capture
 };
 
 } // namespace ncp::core

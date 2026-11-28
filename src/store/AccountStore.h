@@ -31,6 +31,10 @@ struct GridItem
     bool hasPreview = true;
     /// For collection children that are not in the user's files: the DAV path, so previews and originals work.
     QString collectionPath;
+    /// capture: a local photo that is not backed up yet (SPEC §8.1.5); its file id is negative and `collectionPath`
+    /// is the local file. 0 for server items.
+    enum class Backup : quint8 { None, NotBackedUp, Uploading, Failed };
+    Backup backup = Backup::None;
 };
 
 /// Which items a grid shows.

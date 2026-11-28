@@ -7,6 +7,7 @@
 #include "core/ShellIntegration.h"
 #include "core/Uploads.h"
 #include "core/BackupModel.h"
+#include "core/Updates.h" // packaging
 #include "platform/Autostart.h"
 #include "platform/Tray.h"
 #include "ui/PreviewProvider.h"
@@ -25,6 +26,7 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QPalette>
+#include <QQmlError>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -33,6 +35,7 @@
 #include <QStyleHints>
 #include <QThread>
 #include <QThreadPool>
+#include <QTimer>
 #include <QTranslator>
 
 #include <functional>
@@ -142,6 +145,10 @@ int main(int argc, char *argv[])
     QCommandLineOption folder(u"folder"_s, QApplication::translate("main", "Upload into this folder of your Nextcloud instead of the Photos upload folder."),
                               QApplication::translate("main", "path"));
     parser.addOption(folder);
+    // packaging: smoke test of a deployed build (release workflow): start, load the window, quit (SPEC §14).
+    QCommandLineOption selfTest(u"self-test"_s, u"Start, load the main window and Settings, then quit."_s);
+    selfTest.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(selfTest);
     parser.addPositionalArgument(u"files"_s, QApplication::translate("main", "Photos or links to open."), u"[files…]"_s);
     parser.process(app);
     // Local files go to the running instance with absolute paths (it has another working directory).
@@ -234,6 +241,12 @@ int main(int argc, char *argv[])
     if (backup.startAtLogin() && !ncp::platform::Autostart::isEnabled())
         ncp::platform::Autostart::setEnabled(true);
 
+    // packaging: updates for MSI and AppImage builds (SPEC §8.10), never installed while transfers run.
+    ncp::core::Updates updates;
+    updates.setTransfersRunning([&uploads, &backup] { return uploads.running() || backup.running() || backup.importRunning(); });
+    if (!parser.isSet(selfTest))
+        updates.start();
+
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(&model));
     engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
@@ -245,6 +258,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Backup", &backup); // D3
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Updates", &updates); // packaging
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
     engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
 
@@ -330,12 +344,39 @@ int main(int argc, char *argv[])
         }
     });
 
+    // packaging: in the smoke test, QML that fails to load (missing modules or plugins in a deployed build) fails it.
+    int selfTestFailures = 0;
+    if (parser.isSet(selfTest)) {
+        QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [&selfTestFailures](const QList<QQmlError> &warnings) {
+            for (const auto &warning : warnings) {
+                const QString text = warning.toString();
+                if (text.contains(u"is not installed"_s) || text.contains(u"is not a type"_s) ||
+                    text.contains(u"Cannot load library"_s) || text.contains(u"plugin cannot be loaded"_s) ||
+                    text.contains(u"No such file or directory"_s) || text.contains(u"Failed to load"_s))
+                    ++selfTestFailures;
+            }
+        });
+    }
+
     model.restore();
     if (uploading)
         uploads.uploadToAlbumNamed(arguments, parser.value(album), parser.value(folder));
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (parser.isSet(selfTest)) { // packaging
+        QTimer::singleShot(1500, &app, [&engine] {
+            if (auto *window = engine.rootObjects().first())
+                QMetaObject::invokeMethod(window, "openSettingsPage", Q_ARG(QVariant, u"about"_s));
+        });
+        QTimer::singleShot(5000, &app, [&selfTestFailures] {
+            const QString line = u"self-test: %1, %2, %3 QML load failure(s)\n"_s.arg(QGuiApplication::platformName(), QQuickStyle::name())
+                                     .arg(selfTestFailures);
+            fputs(line.toUtf8().constData(), stdout);
+            fflush(stdout);
+            QCoreApplication::exit(selfTestFailures == 0 ? 0 : 3);
+        });
+    }
     ncp::platform::Tray trayIcon(&backup, [&engine] {
         for (QObject *root : engine.rootObjects()) {
             if (auto *window = qobject_cast<QQuickWindow *>(root)) {

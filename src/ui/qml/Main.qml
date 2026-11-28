@@ -825,6 +825,15 @@ ApplicationWindow {
         function onMessage(text) { banner.show(text) }
     }
 
+    // packaging: "Update available" for MSI and AppImage builds (SPEC §8.10).
+    UpdatesBanner {
+        z: 20
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 20
+        onDetailsRequested: window.openSettingsPage("about")
+    }
+
     Connections {
         target: App.session
         ignoreUnknownSignals: true

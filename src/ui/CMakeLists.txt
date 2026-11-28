@@ -79,6 +79,8 @@ list(APPEND NCP_QML_FILES
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml)
+# packaging: Settings › About with the update check, the "Update available" banner (SPEC §8.10).
+list(APPEND NCP_QML_FILES qml/UpdatesAboutPage.qml qml/UpdatesBanner.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

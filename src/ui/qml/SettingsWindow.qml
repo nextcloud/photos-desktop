@@ -50,6 +50,7 @@ ApplicationWindow {
                         // core-finish
                         { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
+                     .concat([{ key: "about", title: qsTr("About"), icon: "info" }]) // packaging: version and updates
                     delegate: SidebarRow {
                         required property var modelData
                         required property int index
@@ -320,6 +321,14 @@ ApplicationWindow {
                 // core-finish: diagnostics log and export, managed policies
                 AdvancedSettingsPage {
                     visible: settings.page === "advanced"
+                }
+
+                // packaging: About, with the update check (SPEC §8.10).
+                UpdatesAboutPage {
+                    visible: settings.page === "about"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
                 }
 
                 Item { implicitHeight: 16 }

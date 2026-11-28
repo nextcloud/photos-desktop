@@ -11,6 +11,7 @@
 #include "domain/MapClusters.h"
 
 #include <QRectF>
+#include <QSet>
 
 namespace ncp::store {
 

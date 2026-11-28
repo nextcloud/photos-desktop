@@ -218,7 +218,13 @@ Item {
                 NumberAnimation { property: "y"; from: Theme.isWindows ? Motion.pushDistance / 2 : 0; to: 0; duration: Motion.normal; easing.type: Motion.enterEasing }
             }
             replaceExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 } }
-            onCurrentItemChanged: window.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
+            onCurrentItemChanged: {
+                window.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
+                // d8-quality: the page is a named page for screen readers (Orca said "page tab" without a name).
+                const page = currentItem
+                if (page && page.Accessible && !page.Accessible.name)
+                    page.Accessible.name = page.title || (sidebar.rowSpecs[root.destination] || {}).text || ""
+            }
         }
     }
 

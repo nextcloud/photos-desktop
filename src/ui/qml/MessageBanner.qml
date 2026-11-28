@@ -18,8 +18,11 @@ Rectangle {
         hideTimer.restart()
     }
 
-    width: Math.min(row.implicitWidth + 32, (parent ? parent.width : 600) - 48)
-    height: 44
+    // linux-pass: from the label's own width (row.implicitWidth depends on the width through the label's maximum, a
+    // loop that left the banner a few pixels wide after a long message), and up to three lines.
+    width: Math.min(label.implicitWidth + (actionButton.visible ? actionButton.implicitWidth + 12 : 0) + 32,
+                    (parent ? parent.width : 600) - 48)
+    height: Math.max(44, row.implicitHeight + 20)
     radius: Theme.isGnome ? 22 : Theme.radius + 4
     color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
     opacity: 0
@@ -33,14 +36,30 @@ Rectangle {
         Label {
             id: label
             color: "white"
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
             elide: Text.ElideRight
             Layout.maximumWidth: banner.width - 32 - (actionButton.visible ? actionButton.width + 12 : 0)
         }
-        Button {
+        // linux-pass: drawn here (Breeze's flat Button ignores the palette: dark text on the dark banner).
+        AbstractButton {
             id: actionButton
             visible: text.length > 0
-            flat: true
-            palette.buttonText: "#8fd0ff"
+            hoverEnabled: true
+            implicitWidth: actionLabel.implicitWidth + 16
+            implicitHeight: 30
+            contentItem: Label {
+                id: actionLabel
+                text: actionButton.text
+                color: "#8fd0ff"
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: height / 2
+                color: actionButton.down ? Qt.rgba(1, 1, 1, 0.2) : actionButton.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+            }
             onClicked: {
                 if (banner.actionHandler)
                     banner.actionHandler()

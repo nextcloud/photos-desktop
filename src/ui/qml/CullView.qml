@@ -15,6 +15,29 @@ import Nextcloud.Photos.Core
 FocusScope {
     id: view
 
+    // linux-pass: a text toggle for the dark tool bar in every look (Breeze's ToolButton ignores the palette and drew
+    // dark text on black).
+    component ChromeToggle: AbstractButton {
+        id: toggle
+        checkable: true
+        hoverEnabled: true
+        implicitWidth: toggleLabel.implicitWidth + 20
+        implicitHeight: 30
+        contentItem: Label {
+            id: toggleLabel
+            text: toggle.text
+            color: "white"
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: Theme.isGnome ? height / 2 : Theme.radius
+            color: toggle.checked ? Qt.rgba(1, 1, 1, toggle.hovered ? 0.32 : 0.26)
+                   : toggle.down ? Qt.rgba(1, 1, 1, 0.22) : toggle.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+        }
+    }
+
     property var model
     property int currentIndex: 0
     signal closeRequested(var fileId)
@@ -154,32 +177,29 @@ FocusScope {
                     checked: view.zoom > 1.01
                     onClicked: view.toggleLoupe()
                 }
-                ToolButton {
+                ChromeToggle {
                     text: qsTr("Peaking")
                     checkable: true
                     checked: toggles.peaking
                     onToggled: toggles.peaking = checked
-                    palette.buttonText: "white"
                     focusPolicy: Qt.NoFocus
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Focus peaking (F)")
                 }
-                ToolButton {
+                ChromeToggle {
                     text: qsTr("Clipping")
                     checkable: true
                     checked: toggles.clipping
                     onToggled: toggles.clipping = checked
-                    palette.buttonText: "white"
                     focusPolicy: Qt.NoFocus
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Clipped highlights and shadows (J)")
                 }
-                ToolButton {
+                ChromeToggle {
                     text: qsTr("Histogram")
                     checkable: true
                     checked: toggles.histogram
                     onToggled: toggles.histogram = checked
-                    palette.buttonText: "white"
                     focusPolicy: Qt.NoFocus
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Histogram (H)")

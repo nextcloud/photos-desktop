@@ -119,7 +119,7 @@ QtObject {
         "zoom-out": { win: 0xE71F, gnome: "zoom-out-symbolic", kde: "zoom-out" },
         "check": { win: 0xE73E, gnome: "object-select-symbolic", kde: "dialog-ok" },
         "select": { win: 0xE762, gnome: "selection-mode-symbolic", kde: "edit-select-all" },
-        "video": { win: 0xE714, gnome: "video-x-generic-symbolic", kde: "video-x-generic" },
+        "video": { win: 0xE714, gnome: "video-x-generic-symbolic", kde: "video-symbolic" }, // linux-pass: Breeze mimetype icons are coloured
         "photo": { win: 0xEB9F, gnome: "camera-photo-symbolic", kde: "camera-photo" },
         "filter": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" },
         "account": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user" },
@@ -155,7 +155,7 @@ QtObject {
         "tool-crop": { win: 0xE7A8, gnome: "", kde: "transform-crop" },
         "tool-remove": { win: 0xE75C, gnome: "", kde: "draw-eraser" },
         "tool-presets": { win: 0xE81E, gnome: "", kde: "bookmarks" },
-        "tool-filters": { win: 0xE71C, gnome: "", kde: "color-management" },
+        "tool-filters": { win: 0xE71C, gnome: "", kde: "color-mode-black-white" }, // linux-pass: color-management is coloured
         "tool-curves": { win: 0xE9D9, gnome: "", kde: "adjustcurves" },
         "tool-color": { win: 0xE790, gnome: "", kde: "color-picker" },
         "tool-masks": { win: 0xE77B, gnome: "", kde: "path-mask-edit" },
@@ -168,7 +168,7 @@ QtObject {
         "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
         // photographer: culling, similar photos, Insights (Apple §15.2, §15.5, §16.5)
         "star": { win: 0xE734, gnome: "starred-symbolic", kde: "rating" },
-        "pick": { win: 0xE930, gnome: "emblem-ok-symbolic", kde: "emblem-checked" },
+        "pick": { win: 0xE930, gnome: "emblem-ok-symbolic", kde: "dialog-ok-apply" }, // linux-pass: emblem-checked is a filled badge
         "reject": { win: 0xEA39, gnome: "action-unavailable-symbolic", kde: "dialog-cancel" },
         "culling": { win: 0xE8B9, gnome: "view-paged-symbolic", kde: "view-preview" },
         "similar": { win: 0xE8F4, gnome: "edit-copy-symbolic", kde: "edit-copy" },
@@ -187,7 +187,7 @@ QtObject {
         "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },
         "smart-album": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" },
         // Films: play a memory as a film, its style, its sound.
-        "film": { win: 0xE8B2, gnome: "video-x-generic-symbolic", kde: "video-x-generic" },
+        "film": { win: 0xE8B2, gnome: "video-x-generic-symbolic", kde: "video-symbolic" }, // linux-pass
         "wand": { win: 0xE790, gnome: "applications-graphics-symbolic", kde: "draw-brush" },
         "volume": { win: 0xE767, gnome: "audio-volume-high-symbolic", kde: "audio-volume-high" },
         "mute": { win: 0xE74F, gnome: "audio-volume-muted-symbolic", kde: "audio-volume-muted" },
@@ -195,7 +195,7 @@ QtObject {
         "collage": { win: 0xE8A9, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
         "postcard": { win: 0xE715, gnome: "mail-send-symbolic", kde: "mail-send" },
         "mail": { win: 0xE715, gnome: "mail-unread-symbolic", kde: "mail-message" },
-        "sticker": { win: 0xE76E, gnome: "face-smile-symbolic", kde: "face-smile" },
+        "sticker": { win: 0xE76E, gnome: "face-smile-symbolic", kde: "smiley" }, // linux-pass: the emote is coloured
         "shuffle": { win: 0xE8B1, gnome: "media-playlist-shuffle-symbolic", kde: "media-playlist-shuffle" },
         "globe": { win: 0xE774, gnome: "globe-symbolic", kde: "globe" },
         "thennow": { win: 0xE823, gnome: "document-open-recent-symbolic", kde: "view-history" },

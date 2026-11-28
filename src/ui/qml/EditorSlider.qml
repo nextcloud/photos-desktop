@@ -34,11 +34,14 @@ ColumnLayout {
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
+            // d8-quality: Delete or Backspace on the slider resets it too.
+            property string a11yKeyboardAlternative: qsTr("Delete on the slider")
             TapHandler {
                 onDoubleTapped: row.model.resetValue(row.name, row.label)
             }
         }
         Label {
+            id: valueText
             text: {
                 if (!row.isSet && row.unsetText.length > 0)
                     return row.unsetText
@@ -46,6 +49,9 @@ ColumnLayout {
                     return Math.round(row.current) + " K"
                 if (row.unit === "°")
                     return (row.current > 0 ? "+" : "") + row.current.toFixed(1) + "°"
+                // d8-quality: exposure in stops ("+1.0 EV"), as cameras and RAW developers show it.
+                if (row.unit === "EV")
+                    return Math.abs(row.current) < 0.05 ? "0 EV" : (row.current > 0 ? "+" : "−") + Math.abs(row.current).toFixed(1) + " EV"
                 const v = Math.round((row.current - row.neutral) / row.span * 100)
                 return v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v)
             }
@@ -62,6 +68,10 @@ ColumnLayout {
         from: reversed ? row.to : row.from
         to: reversed ? row.from : row.to
         Accessible.name: row.label
+        // d8-quality: what the label shows (+50, 5600 K) instead of the raw value; Delete resets as a double click does.
+        Accessible.description: valueText.text
+        Keys.onDeletePressed: row.model.resetValue(row.name, row.label)
+        Keys.onPressed: event => { if (event.key === Qt.Key_Backspace) { row.model.resetValue(row.name, row.label); event.accepted = true } }
         onPressedChanged: {
             if (pressed)
                 row.model.beginChange()

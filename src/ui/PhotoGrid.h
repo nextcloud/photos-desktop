@@ -92,6 +92,8 @@ public:
     Q_INVOKABLE void zoomIn();
     Q_INVOKABLE void zoomOut();
     Q_INVOKABLE void scrollToFraction(double fraction);
+    /// d8-quality: the items in view, [first, last) (accessibility).
+    std::pair<int, int> visibleRange() const;
 
 Q_SIGNALS:
     void modelChanged();

@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// warnings (J), histogram (H). Keys: P X U 0–5 with auto-advance, ← → ↑ ↓ Home End, Z or Space toggles 100 %, Esc leaves
 /// 100 %, then the view. Fills the window over everything else.
 FocusScope {
+    // d8-quality: every button and the filmstrip have keys (arrows, P X U, 0–5, Z, Escape; Apple §15.2), so they stay out
+    // of the Tab order on purpose; the accessibility audit takes this as their keyboard way.
+    property string a11yKeyboardAlternative: qsTr("Arrow keys, P, X, U, 0–5, Z, Escape")
     id: view
 
     // linux-pass: a text toggle for the dark tool bar in every look (Breeze's ToolButton ignores the palette and drew

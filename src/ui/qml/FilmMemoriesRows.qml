@@ -40,6 +40,7 @@ ColumnLayout {
         delegate: ItemDelegate {
             id: yearCard
             required property var modelData
+            focusPolicy: Qt.StrongFocus // d8-quality: a Tab stop
             width: 130
             height: 220
             padding: 0
@@ -64,7 +65,8 @@ ColumnLayout {
                     radius: parent.radius
                     gradient: Gradient {
                         GradientStop { position: 0.3; color: "transparent" }
-                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.7) }
+                        GradientStop { position: 0.65; color: Qt.rgba(0, 0, 0, 0.55) } // d8-quality: contrast of the text
+                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
                     }
                 }
                 Rectangle {
@@ -90,7 +92,7 @@ ColumnLayout {
                     }
                     Text {
                         text: qsTr("%n photo(s)", "", yearCard.modelData.photos)
-                        color: Qt.rgba(1, 1, 1, 0.85)
+                        color: Qt.rgba(1, 1, 1, 0.92) // d8-quality: contrast over photos
                         font: Theme.smallFont
                     }
                 }
@@ -122,6 +124,7 @@ ColumnLayout {
             delegate: ItemDelegate {
                 id: person
                 required property var modelData
+                focusPolicy: Qt.StrongFocus // d8-quality: a Tab stop
                 width: 96
                 height: 130
                 padding: 0

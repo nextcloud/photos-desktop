@@ -153,6 +153,8 @@ Popup {
             color: Theme.separator
         }
         ListView {
+            // d8-quality: the search field above moves through the list with Up/Down and runs with Return.
+            property string a11yKeyboardAlternative: qsTr("Up, Down and Return in the search field")
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -194,13 +196,13 @@ Popup {
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? Qt.rgba(1, 1, 1, 0.8) : Theme.secondaryText
+                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText // d8-quality: contrast on the selection
                         font: Theme.smallFont
                         Layout.fillWidth: true
                     }
                     Label {
                         text: entry.kindLabel
-                        color: entry.highlighted && Theme.isMac ? Qt.rgba(1, 1, 1, 0.8) : Theme.tertiaryText
+                        color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
                         font: Theme.smallFont
                     }
                 }
@@ -209,7 +211,7 @@ Popup {
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     radius: Theme.radius
-                    color: entry.highlighted ? (Theme.isMac ? Theme.accent : Theme.selectionFill)
+                    color: entry.highlighted ? (Theme.isMac ? Theme.accentFill : Theme.selectionFill)
                                              : (entry.hovered ? Theme.placeholder : "transparent")
                 }
             }

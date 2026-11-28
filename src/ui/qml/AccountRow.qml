@@ -13,6 +13,11 @@ ItemDelegate {
     implicitHeight: 56
     hoverEnabled: true
     onClicked: menu.popup(row, 8, -menu.implicitHeight - 4)
+    // d8-quality: a menu button named after the account, as the screen reader says it.
+    Accessible.role: Accessible.ButtonMenu
+    focusPolicy: Qt.StrongFocus
+    Accessible.name: App.session ? qsTr("Account: %1 on %2").arg(App.session.displayName).arg(App.session.host)
+                                 : qsTr("Account")
 
     background: Rectangle {
         color: row.hovered || row.down ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent"
@@ -25,7 +30,7 @@ ItemDelegate {
             implicitWidth: 32
             implicitHeight: 32
             radius: 16
-            color: Theme.accent
+            color: Theme.accentFill // d8-quality: contrast of the initials
             Label {
                 anchors.centerIn: parent
                 text: App.session ? App.session.initials : "?"

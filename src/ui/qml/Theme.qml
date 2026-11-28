@@ -28,9 +28,13 @@ QtObject {
 
     /// Nextcloud blue (SPEC §2), a little lighter on dark backgrounds.
     readonly property color accent: dark ? "#3aa8e8" : "#0082c9"
+    /// d8-quality: the accent as a fill behind white text or symbols (selected rows, badges): 5:1 against white in both
+    /// modes (the lighter `accent` is for text and icons on the window's background; white on it is 2.6:1 in dark mode).
+    readonly property color accentFill: dark ? "#1a73b8" : "#0071b0"
     readonly property color text: palette.windowText
     readonly property color secondaryText: Qt.rgba(text.r, text.g, text.b, 0.62)
-    readonly property color tertiaryText: Qt.rgba(text.r, text.g, text.b, 0.42)
+    // d8-quality: 0.55 (was 0.42) so that text in it keeps 4.5:1 in light mode too (it was 3:1).
+    readonly property color tertiaryText: Qt.rgba(text.r, text.g, text.b, 0.55)
     readonly property color separator: Qt.rgba(text.r, text.g, text.b, isGnome ? 0.12 : 0.10)
     readonly property color placeholder: Qt.rgba(text.r, text.g, text.b, 0.07)
     readonly property color sidebarBackground: isGnome ? (dark ? "#2e2e32" : "#ebebed")
@@ -198,7 +202,7 @@ QtObject {
         "sticker": { win: 0xE76E, gnome: "face-smile-symbolic", kde: "smiley" }, // linux-pass: the emote is coloured
         "shuffle": { win: 0xE8B1, gnome: "media-playlist-shuffle-symbolic", kde: "media-playlist-shuffle" },
         "globe": { win: 0xE774, gnome: "globe-symbolic", kde: "globe" },
-        "thennow": { win: 0xE823, gnome: "document-open-recent-symbolic", kde: "view-history" },
+        "thennow": { win: 0xE823, gnome: "camera-switch-symbolic", kde: "view-history" }, // d8-quality: Memories has the clock
         "prompt": { win: 0xE722, gnome: "camera-photo-symbolic", kde: "camera-photo" },
         "family": { win: 0xE716, gnome: "system-users-symbolic", kde: "group" }
     })

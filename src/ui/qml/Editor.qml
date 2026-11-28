@@ -604,6 +604,7 @@ FocusScope {
                             required property string modelData
                             width: historyList.width
                             height: 26
+                            focusPolicy: Qt.StrongFocus // d8-quality: the history is reachable by Tab
                             highlighted: index === editorModel.historyIndex
                             opacity: index > editorModel.historyIndex ? 0.5 : 1
                             text: ({

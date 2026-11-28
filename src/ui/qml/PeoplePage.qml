@@ -158,8 +158,14 @@ Page {
         width: coverSize + 16
         padding: 0
         hoverEnabled: true
-        background: Item {}
+        background: Rectangle {
+            color: "transparent"
+            radius: Theme.cardRadius
+            border.width: tile.visualFocus ? 2 : 0
+            border.color: Theme.accent
+        }
         Accessible.name: isNamed ? name : qsTr("Unnamed person")
+        focusPolicy: Qt.StrongFocus // d8-quality: a Tab stop, with a focus ring below
         onClicked: page.openPerson(name, isNamed)
         Keys.onReturnPressed: page.openPerson(name, isNamed)
 

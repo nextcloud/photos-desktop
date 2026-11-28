@@ -96,6 +96,7 @@ Dialog {
             id: searchField
             Layout.fillWidth: true
             placeholderText: qsTr("Search or create a tag")
+            Accessible.name: placeholderText // d8-quality
             selectByMouse: true
             onAccepted: {
                 const name = text.trim()
@@ -130,6 +131,7 @@ Dialog {
             ScrollBar.vertical: ScrollBar {}
             delegate: CheckDelegate {
                 id: row
+                focusPolicy: Qt.StrongFocus // d8-quality: Tab reaches the tags, Space toggles
                 required property var tagId
                 required property string name
                 required property string tagColor

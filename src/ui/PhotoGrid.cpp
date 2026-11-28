@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "PhotoGrid.h"
+#include "PhotoGridAccessible.h" // d8-quality
 
 #include "core/CullService.h" // photographer
 
@@ -82,6 +83,9 @@ PhotoGrid::PhotoGrid(QQuickItem *parent)
     m_headerFont.setPointSizeF(m_headerFont.pointSizeF() * 1.15);
     m_headerFont.setWeight(QFont::DemiBold);
     connect(&m_blurHashes, &BlurHashCache::ready, this, &QQuickItem::polish);
+    // d8-quality: tiles for screen readers (SPEC §6.5, §11).
+    PhotoGridAccessible::install();
+    connect(this, &PhotoGrid::currentIndexChanged, this, [this] { PhotoGridAccessible::notifyCurrentChanged(this); });
 }
 
 PhotoGrid::~PhotoGrid() = default;
@@ -422,12 +426,14 @@ QImage PhotoGrid::badgeImage(const QString &name)
         p.setBrush(Qt::NoBrush);
         p.drawPath(tick);
     } else if (name == u"live") {
+        // d8-quality: on a dark disc, so the white rings stay visible on bright photos (snow, sky, white walls).
         canvas(18, 18);
         QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 115));
+        p.drawEllipse(QRectF(0.5, 0.5, 17, 17));
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(0, 0, 0, 70), 1.6));
-        p.drawEllipse(QRectF(2.5, 3.2, 13, 13));
         p.setPen(QPen(Qt::white, 1.4, Qt::DotLine));
         p.drawEllipse(QRectF(2.5, 2.5, 13, 13));
         p.setPen(QPen(Qt::white, 1.4));
@@ -850,6 +856,14 @@ qreal PhotoGrid::yForIndex(int index) const
 int PhotoGrid::indexAt(qreal x, qreal y) const
 {
     return m_layout.itemAt(x, y + viewportTop());
+}
+
+std::pair<int, int> PhotoGrid::visibleRange() const
+{
+    if (!m_items || m_items->empty())
+        return {0, 0};
+    const auto range = m_layout.itemsIn(viewportTop(), viewportTop() + height());
+    return {range.lower, range.upper};
 }
 
 QRectF PhotoGrid::itemRect(int index) const

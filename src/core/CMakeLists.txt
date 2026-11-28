@@ -39,3 +39,10 @@ endif()
 # Backup and device import (D3).
 target_sources(ncp_core PRIVATE BackupModel.h BackupModel.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_backup)
+
+# photographer: culling, similar photos, Insights, external editors (SPEC §7.1 rows §15.2, §15.5, §16.5).
+target_sources(ncp_core PRIVATE
+    CullService.h CullService.cpp
+    SimilarService.h SimilarService.cpp
+    InsightsService.h InsightsService.cpp
+    CullEditors.h CullEditors.cpp)

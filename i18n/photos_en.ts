@@ -46,6 +46,16 @@
     </message>
 </context>
 <context>
+    <name>ImportWindow</name>
+    <message numerus="yes">
+        <source>Import %n Selected</source>
+        <translation>
+            <numerusform>Import %n Selected</numerusform>
+            <numerusform>Import %n Selected</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>LibraryPage</name>
     <message numerus="yes">
         <source>%n video(s)</source>
@@ -239,6 +249,93 @@
         <translation>
             <numerusform>Uploaded %n item.</numerusform>
             <numerusform>Uploaded %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::core::BackupModel</name>
+    <message numerus="yes">
+        <source>%n photo(s) imported</source>
+        <translation>
+            <numerusform>%n photo imported</numerusform>
+            <numerusform>%n photos imported</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already on your Nextcloud</source>
+        <translation>
+            <numerusform>%n already on your Nextcloud</numerusform>
+            <numerusform>%n already on your Nextcloud</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n failed</source>
+        <translation>
+            <numerusform>%n failed</numerusform>
+            <numerusform>%n failed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n deleted from the device</source>
+        <translation>
+            <numerusform>%n deleted from the device</numerusform>
+            <numerusform>%n deleted from the device</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) could not be uploaded</source>
+        <translation>
+            <numerusform>%n item could not be uploaded</numerusform>
+            <numerusform>%n items could not be uploaded</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) waiting</source>
+        <translation>
+            <numerusform>%n item waiting</numerusform>
+            <numerusform>%n items waiting</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Backing up · %n left</source>
+        <translation>
+            <numerusform>Backing up · %n left</numerusform>
+            <numerusform>Backing up · %n left</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n not backed up</source>
+        <translation>
+            <numerusform>%n not backed up</numerusform>
+            <numerusform>%n not backed up</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n uploaded</source>
+        <translation>
+            <numerusform>%n uploaded</numerusform>
+            <numerusform>%n uploaded</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already on your server</source>
+        <translation>
+            <numerusform>%n already on your server</numerusform>
+            <numerusform>%n already on your server</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n synced by the desktop client</source>
+        <translation>
+            <numerusform>%n synced by the desktop client</numerusform>
+            <numerusform>%n synced by the desktop client</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n online only</source>
+        <translation>
+            <numerusform>%n online only</numerusform>
+            <numerusform>%n online only</numerusform>
         </translation>
     </message>
 </context>

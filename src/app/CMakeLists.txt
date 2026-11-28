@@ -12,6 +12,7 @@ set_target_properties(nextcloud-photos PROPERTIES
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
 target_link_libraries(nextcloud-photos PRIVATE ncp_ui ncp_uiplugin Qt6::Widgets ncp_settings)
+target_link_libraries(nextcloud-photos PRIVATE ncp_platform) # tray and start at login (D3)
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # Translations (SPEC §11): English source strings; photos_en.ts holds only the English plural forms, the other
@@ -19,7 +20,7 @@ install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAK
 file(GLOB NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_*.ts)
 list(REMOVE_ITEM NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts)
 qt_add_translations(nextcloud-photos
-    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos
+    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos ncp_backup ncp_platform
     TS_FILES ${NCP_TS_FILES}
     PLURALS_TS_FILE ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts
     RESOURCE_PREFIX /i18n

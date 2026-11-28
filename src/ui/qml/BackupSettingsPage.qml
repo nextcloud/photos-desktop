@@ -1,0 +1,300 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// Settings › Backup (SPEC §8.1.1–§8.1.2, §8.3; Apple §7.18.1 Mac setup): turn backup on, the account, the destination
+/// in the timeline folders with its subfolders and names, the watched folders (the platform's folder dialog), what to
+/// back up, when to pause, and running in the background.
+ColumnLayout {
+    id: pane
+    spacing: 14
+
+    Label {
+        text: qsTr("Backup")
+        font: Theme.headingFont
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Label { text: qsTr("Back up photos from this computer"); font: Theme.sectionFont }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                font: Theme.smallFont
+                text: qsTr("New photos and videos in the folders below are uploaded to your Nextcloud. Photos that are already there are skipped. Deleting a photo on this computer never deletes it on your Nextcloud.")
+            }
+        }
+        Switch {
+            checked: Backup.enabled
+            enabled: !!App.session
+            onToggled: Backup.setEnabled(checked)
+            Accessible.name: qsTr("Back up photos from this computer")
+        }
+    }
+
+    Label {
+        Layout.fillWidth: true
+        visible: Backup.enabled && Backup.phase === "confirm"
+        wrapMode: Text.Wrap
+        text: qsTr("Already on your server: %1 · Will upload: %2").arg(Backup.alreadyOnServer).arg(Backup.willUpload)
+        font: Theme.sectionFont
+        color: Theme.accent
+    }
+
+    // Account
+    Group {
+        title: qsTr("Account")
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                text: Backup.accountName.length > 0 ? Backup.accountName : (App.session ? App.session.displayName : "")
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+            }
+            Button {
+                visible: Backup.enabled && !Backup.accountShown
+                text: qsTr("Use This Account")
+                onClicked: Backup.setOption("useShownAccount", true)
+            }
+        }
+    }
+
+    // Destination
+    Group {
+        title: qsTr("Destination on your Nextcloud")
+        GridLayout {
+            columns: 2
+            columnSpacing: 12
+            rowSpacing: 8
+            Layout.fillWidth: true
+
+            Label { text: qsTr("Folder"); color: Theme.secondaryText }
+            ComboBox {
+                id: folderBox
+                Layout.fillWidth: true
+                editable: true
+                model: Backup.timelineFolders
+                Component.onCompleted: editText = Backup.folder
+                Connections {
+                    target: Backup
+                    function onSettingsChanged() { if (!folderBox.activeFocus) folderBox.editText = Backup.folder }
+                }
+                onAccepted: Backup.setOption("folder", editText)
+                onActivated: Backup.setOption("folder", currentText)
+                onActiveFocusChanged: if (!activeFocus && editText !== Backup.folder) Backup.setOption("folder", editText)
+            }
+
+            Item { width: 1; height: 1; visible: !Backup.folderInTimeline }
+            RowLayout {
+                visible: !Backup.folderInTimeline
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: Theme.smallFont
+                    color: Theme.isWindows ? "#9d5d00" : "#c64600"
+                    text: qsTr("This folder is not one of your timeline folders (%1), so backed-up photos would not show up in your library.").arg(Backup.timelineFolders.join(", "))
+                }
+                Button {
+                    text: qsTr("Change Timeline Folders…")
+                    onClicked: Backup.addTimelineFolder()
+                }
+            }
+
+            Label { text: qsTr("Subfolders"); color: Theme.secondaryText }
+            ComboBox {
+                Layout.fillWidth: true
+                textRole: "text"
+                valueRole: "value"
+                model: [
+                    { value: "none", text: qsTr("None") },
+                    { value: "year", text: qsTr("Year") },
+                    { value: "yearMonth", text: qsTr("Year and month") },
+                    { value: "yearMonthDay", text: qsTr("Year, month and day") }
+                ]
+                Component.onCompleted: currentIndex = indexOfValue(Backup.subfolders)
+                onActivated: Backup.setOption("subfolders", currentValue)
+            }
+
+            Label { text: qsTr("File names"); color: Theme.secondaryText }
+            ComboBox {
+                Layout.fillWidth: true
+                textRole: "text"
+                valueRole: "value"
+                model: [
+                    { value: "original", text: qsTr("Original names") },
+                    { value: "filesApp", text: qsTr("Like the Nextcloud Files app") }
+                ]
+                Component.onCompleted: currentIndex = indexOfValue(Backup.naming)
+                onActivated: Backup.setOption("naming", currentValue)
+            }
+
+            Item { width: 1; height: 1; visible: Backup.naming === "filesApp" }
+            CheckBox {
+                visible: Backup.naming === "filesApp"
+                text: qsTr("Start names with “Photo” or “Video”")
+                checked: Backup.typePrefix
+                onToggled: Backup.setOption("typePrefix", checked)
+            }
+
+            Label { text: qsTr("Example"); color: Theme.secondaryText }
+            Label {
+                Layout.fillWidth: true
+                text: Backup.examplePath
+                elide: Text.ElideMiddle
+            }
+        }
+    }
+
+    // Sources
+    Group {
+        title: qsTr("Folders on this computer")
+        Repeater {
+            model: Backup.sources
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 8
+                CheckBox {
+                    checked: modelData.enabled
+                    onToggled: Backup.setSourceOption(modelData.id, "enabled", checked)
+                    Accessible.name: modelData.label
+                }
+                ColumnLayout {
+                    spacing: 0
+                    Layout.fillWidth: true
+                    Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label {
+                        text: modelData.exists ? modelData.path : qsTr("%1 (not found)").arg(modelData.path)
+                        color: modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                        font: Theme.smallFont
+                        Layout.fillWidth: true
+                        elide: Text.ElideMiddle
+                    }
+                    CheckBox {
+                        text: qsTr("Download online-only files to back them up")
+                        checked: modelData.allowOnlineOnly
+                        font: Theme.smallFont
+                        onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
+                    }
+                }
+                Button {
+                    text: qsTr("Remove")
+                    onClicked: Backup.removeSource(modelData.id)
+                }
+            }
+        }
+        Label {
+            visible: Backup.sources.length === 0
+            text: qsTr("No folders yet.")
+            color: Theme.secondaryText
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Button {
+                text: qsTr("Add Folder…")
+                onClicked: folderDialog.open()
+            }
+            Repeater {
+                model: Backup.suggestedFolders.filter(f => !Backup.sources.some(s => s.path === f.path))
+                delegate: Button {
+                    required property var modelData
+                    text: qsTr("Add “%1”").arg(modelData.label)
+                    flat: true
+                    onClicked: Backup.addSource(modelData.url)
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    ToolTip.text: modelData.path
+                }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.secondaryText
+            font: Theme.smallFont
+            text: qsTr("Subfolders are included. Hidden and temporary files, and folders the Nextcloud desktop client syncs, are left out.")
+        }
+    }
+
+    // What
+    Group {
+        title: qsTr("What to back up")
+        CheckBox { text: qsTr("Photos"); checked: Backup.photos; onToggled: Backup.setOption("photos", checked) }
+        CheckBox { text: qsTr("Videos"); checked: Backup.videos; onToggled: Backup.setOption("videos", checked) }
+        CheckBox {
+            text: qsTr("Upload sidecar files (.xmp, .aae) next to their photo")
+            checked: Backup.uploadSidecars
+            onToggled: Backup.setOption("uploadSidecars", checked)
+        }
+        Label {
+            visible: !Backup.hasExiv2
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.secondaryText
+            font: Theme.smallFont
+            text: qsTr("This build reads capture times from file names and modification times only.")
+        }
+    }
+
+    // When
+    Group {
+        title: qsTr("When to pause")
+        CheckBox {
+            text: qsTr("On metered connections")
+            checked: Backup.pauseOnMetered
+            onToggled: Backup.setOption("pauseOnMetered", checked)
+        }
+        CheckBox {
+            text: qsTr("On battery")
+            checked: Backup.pauseOnBattery
+            onToggled: Backup.setOption("pauseOnBattery", checked)
+        }
+    }
+
+    // Background
+    Group {
+        title: qsTr("In the background")
+        CheckBox {
+            text: qsTr("Keep running in the background when the window is closed")
+            checked: Backup.keepRunning
+            onToggled: Backup.setOption("keepRunning", checked)
+        }
+        CheckBox {
+            text: Theme.isWindows ? qsTr("Start when you sign in to Windows") : qsTr("Start at login")
+            checked: Backup.startAtLogin
+            onToggled: Backup.setOption("startAtLogin", checked)
+        }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Choose a Folder to Back Up")
+        onAccepted: Backup.addSource(selectedFolder)
+    }
+
+    component Group: ColumnLayout {
+        property string title
+        Layout.fillWidth: true
+        spacing: 6
+        enabled: Backup.enabled || title === qsTr("Account")
+        opacity: enabled ? 1 : 0.55
+        Label {
+            text: parent.title
+            font: Theme.sectionFont
+            Layout.topMargin: 6
+        }
+    }
+}

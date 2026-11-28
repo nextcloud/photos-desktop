@@ -41,7 +41,9 @@ ApplicationWindow {
                         { key: "storage", title: qsTr("Storage"), icon: "download" },
                         { key: "server", title: qsTr("Server"), icon: "info" },
                         // Discover
-                        { key: "map", title: qsTr("Map"), icon: "map" }
+                        { key: "map", title: qsTr("Map"), icon: "map" },
+                        // D3
+                        { key: "backup", title: qsTr("Backup"), icon: "upload" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
                     delegate: SidebarRow {
                         required property var modelData
@@ -279,6 +281,14 @@ ApplicationWindow {
                               ? qsTr("OpenStreetMap's tiles are free for light use. Tiles are kept on this computer for 30 days and never downloaded in advance.")
                               : qsTr("Tiles are kept on this computer for 30 days and never downloaded in advance.")
                     }
+                }
+
+                // Backup (D3)
+                BackupSettingsPage {
+                    visible: settings.page === "backup"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
                 }
 
                 Item { implicitHeight: 16 }

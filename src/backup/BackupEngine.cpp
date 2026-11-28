@@ -1,0 +1,708 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Ported in spirit from photos-apple: PhotosBackup/BackupEngine.swift, BackupEngine+Scan.swift,
+// BackupEngine+Rounds.swift, BackupEngine+Upload.swift, DeviceFreeUp.swift (verification before deleting).
+
+#include "BackupEngine.h"
+#include "BackupRemote.h"
+#include "BackupUploader.h"
+
+#include "net/PhotosApi.h"
+#include "store/AccountStore.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLoggingCategory>
+#include <QMutexLocker>
+
+#include <algorithm>
+#include <cmath>
+
+Q_LOGGING_CATEGORY(lcBackup, "ncp.backup")
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::backup {
+
+using net::NetworkError;
+
+namespace {
+double now()
+{
+    return double(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
+}
+
+QString deviceSourceId(const QString &deviceId)
+{
+    return deviceId.startsWith(u"device:") ? deviceId : u"device:"_s + deviceId;
+}
+} // namespace
+
+BackupEngine::BackupEngine(QString databasePath, net::ServerConnection connection, ServerFeatures features,
+                           QStringList excludedRoots)
+    : m_databasePath(std::move(databasePath))
+    , m_connection(std::move(connection))
+    , m_features(std::move(features))
+    , m_excludedRoots(std::move(excludedRoots))
+    , m_cancel(std::make_shared<net::CancelToken>())
+{
+    qRegisterMetaType<BackupStatus>();
+    qRegisterMetaType<BackupSettings>();
+    qRegisterMetaType<ImportRequest>();
+    qRegisterMetaType<ImportResult>();
+    qRegisterMetaType<ServerFeatures>();
+}
+
+BackupEngine::~BackupEngine() = default;
+
+void BackupEngine::cancel()
+{
+    m_cancelled.store(true);
+    m_cancel->cancel();
+}
+
+void BackupEngine::setPaused(bool paused, const QString &reason)
+{
+    QMutexLocker lock(&m_mutex);
+    m_paused.store(paused);
+    m_pauseReason = reason;
+}
+
+double BackupEngine::retryDelay(int attempts)
+{
+    return std::min(std::pow(2.0, std::clamp(attempts, 0, 20)) * 60.0, 6.0 * 3600.0);
+}
+
+void BackupEngine::open()
+{
+    if (m_store)
+        return;
+    // This thread's own connection to the account database (SPEC §4.3: readers and the writer have their own).
+    m_store = std::make_unique<store::AccountStore>(m_databasePath);
+    m_ledger = std::make_unique<BackupLedger>(m_store->db());
+    m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
+    m_uploader = std::make_unique<BackupUploader>(net::DavClient(m_connection, m_cancel));
+}
+
+void BackupEngine::updateSettings(const BackupSettings &settings)
+{
+    m_settings = settings;
+}
+
+void BackupEngine::updateFeatures(const ServerFeatures &features)
+{
+    m_features = features;
+    if (m_remote)
+        m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
+}
+
+void BackupEngine::forgetSource(const QString &sourceId)
+{
+    open();
+    m_ledger->removeSource(sourceId);
+    refreshCounts();
+    publish(true);
+    Q_EMIT ledgerChanged();
+}
+
+void BackupEngine::refreshCounts()
+{
+    QStringList ids;
+    for (const auto &source : m_settings.sources)
+        ids.append(source.id);
+    m_status.counts = ids.isEmpty() ? BackupLedger::Counts{} : m_ledger->counts(ids);
+}
+
+void BackupEngine::publish(bool force)
+{
+    const qint64 t = QDateTime::currentMSecsSinceEpoch();
+    if (!force && t - m_lastPublish < 200)
+        return;
+    m_lastPublish = t;
+    Q_EMIT statusChanged(m_status);
+}
+
+std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, const LedgerEntry *row,
+                                                         const BackupSource &source, bool *unstable, bool checkStable)
+{
+    if (row && row->size == file.size && std::abs(row->mtime - file.mtime) < 0.001) {
+        if (row->isDone())
+            return std::nullopt;
+        const bool onlineSkip = row->state == LedgerState::Skipped && row->lastError == SkipReason::onlineOnly;
+        const bool dateSkip = row->state == LedgerState::Skipped && row->lastError == SkipReason::excludedByDate;
+        if (onlineSkip && file.onlineOnly && !source.allowOnlineOnly)
+            return std::nullopt;
+        if (dateSkip && m_settings.since && row->captureTime.value_or(row->mtime) < *m_settings.since)
+            return std::nullopt;
+        if (row->state == LedgerState::Pending || row->state == LedgerState::Failed) {
+            if (m_settings.since && row->captureTime.value_or(row->mtime) < *m_settings.since) {
+                LedgerEntry skipped = *row;
+                skipped.state = LedgerState::Skipped;
+                skipped.lastError = SkipReason::excludedByDate;
+                m_ledger->upsert(skipped);
+                return std::nullopt;
+            }
+            return Work{*row, file.absolutePath, file.sidecars};
+        }
+        if (dateSkip && !row->sha256.isEmpty()) {
+            LedgerEntry pending = *row;
+            pending.state = LedgerState::Pending;
+            pending.lastError.clear();
+            m_ledger->upsert(pending);
+            return Work{pending, file.absolutePath, file.sidecars};
+        }
+        // An online-only file that may now be read: looked at again below.
+    }
+    if (checkStable && !LocalFiles::isStable(file.mtime, now())) {
+        *unstable = true;
+        return std::nullopt;
+    }
+    LedgerEntry entry;
+    entry.sourceId = file.sourceId;
+    entry.relativePath = file.relativePath;
+    entry.size = file.size;
+    entry.mtime = file.mtime;
+    entry.kind = file.kind;
+    entry.updatedAt = now();
+    // Layer 2: the desktop client uploads what lies in its sync folders.
+    if (file.syncedByDesktopClient) {
+        entry.state = LedgerState::Matched;
+        entry.matchedBy = MatchReason::DesktopClient;
+        m_ledger->upsert(entry);
+        return std::nullopt;
+    }
+    if (file.onlineOnly && !source.allowOnlineOnly) {
+        entry.state = LedgerState::Skipped;
+        entry.lastError = SkipReason::onlineOnly;
+        m_ledger->upsert(entry);
+        return std::nullopt;
+    }
+    m_status.currentName = file.name();
+    publish();
+    entry.sha256 = LocalFiles::sha256(file.absolutePath, &m_cancelled);
+    if (entry.sha256.isEmpty()) {
+        if (cancelled())
+            return std::nullopt;
+        entry.state = LedgerState::Failed;
+        entry.attempts = row ? row->attempts + 1 : 1;
+        entry.lastError = tr("The file could not be read.");
+        m_ledger->upsert(entry);
+        return std::nullopt;
+    }
+    const MediaInfo info = MediaInfo::read(file.absolutePath, file.kind, file.mtime);
+    entry.captureTime = info.captureTime;
+    entry.pixelWidth = info.pixelWidth;
+    entry.pixelHeight = info.pixelHeight;
+    if (m_settings.since && info.captureTime < *m_settings.since) {
+        entry.state = LedgerState::Skipped;
+        entry.lastError = SkipReason::excludedByDate;
+        m_ledger->upsert(entry);
+        return std::nullopt;
+    }
+    // Layer 1: the same content was uploaded or matched before (renamed or moved within the sources).
+    if (const auto done = m_ledger->doneBySha(entry.sha256)) {
+        entry.state = LedgerState::Matched;
+        entry.matchedBy = MatchReason::OwnUpload;
+        entry.serverPath = done->serverPath;
+        entry.serverFileId = done->serverFileId;
+        entry.serverEtag = done->serverEtag;
+        m_ledger->upsert(entry);
+        return std::nullopt;
+    }
+    entry.state = LedgerState::Pending;
+    if (row && row->sha256 == entry.sha256)
+        entry.checkedAt = row->checkedAt;
+    m_ledger->upsert(entry);
+    return Work{entry, file.absolutePath, file.sidecars};
+}
+
+void BackupEngine::hashLayer(std::vector<Work> &work)
+{
+    // Layer 3: the companion's content hashes (SERVER-COMPANION §S3).
+    if (!m_remote->hasHashLookup() || work.empty())
+        return;
+    QStringList hashes;
+    for (const auto &w : work)
+        hashes.append(w.entry.sha256);
+    QHash<QString, RemoteCandidate> found;
+    try {
+        found = m_remote->lookupHashes(hashes);
+    } catch (const NetworkError &error) {
+        qCInfo(lcBackup) << "hash lookup failed:" << error.description();
+        return;
+    }
+    for (auto &w : work) {
+        const auto it = found.constFind(w.entry.sha256.toLower());
+        if (it == found.constEnd())
+            continue;
+        w.entry.state = LedgerState::Matched;
+        w.entry.matchedBy = MatchReason::ServerHash;
+        w.entry.serverPath = it->path;
+        w.entry.serverFileId = it->fileId;
+        w.entry.updatedAt = now();
+        m_ledger->upsert(w.entry);
+    }
+    std::erase_if(work, [](const Work &w) { return w.entry.isDone(); });
+}
+
+void BackupEngine::reconcile(std::vector<Work *> &batch, bool force)
+{
+    // Layer 4: one SEARCH for the batch's time span, matched locally with Apple's rules.
+    std::vector<Work *> toCheck;
+    const double t = now();
+    for (Work *w : batch) {
+        if (force || !w->entry.checkedAt || t - *w->entry.checkedAt > recheckSeconds)
+            toCheck.push_back(w);
+    }
+    if (toCheck.empty())
+        return;
+    double start = std::numeric_limits<double>::max(), end = std::numeric_limits<double>::lowest();
+    std::vector<LocalResource> locals;
+    for (Work *w : batch) {
+        const auto r = w->entry.resource();
+        start = std::min(start, r.createdAt);
+        end = std::max(end, r.createdAt);
+        locals.push_back(r);
+    }
+    const auto candidates = m_remote->candidates(start - 2, end + 2);
+    BackupMatcher::Index index(candidates, locals);
+    for (Work *w : toCheck) {
+        if (const auto match = index.match(w->entry.resource())) {
+            w->entry.state = LedgerState::Matched;
+            w->entry.matchedBy = match->reason;
+            w->entry.serverPath = match->candidate.path;
+            w->entry.serverFileId = match->candidate.fileId;
+        } else {
+            w->entry.checkedAt = t;
+        }
+        w->entry.updatedAt = t;
+        m_ledger->upsert(w->entry);
+    }
+}
+
+void BackupEngine::runPass(bool force)
+{
+    if (cancelled())
+        return;
+    open();
+    m_status.uploadedThisPass = 0;
+    m_status.retryIn = 0;
+    m_status.blocker.clear();
+    m_status.message.clear();
+    if (!m_settings.enabled || m_settings.sources.isEmpty()) {
+        m_status.phase = BackupStatus::Phase::Off;
+        refreshCounts();
+        publish(true);
+        return;
+    }
+    m_status.phase = BackupStatus::Phase::Scanning;
+    m_status.done = m_status.total = 0;
+    m_status.currentName.clear();
+    publish(true);
+
+    const QStringList syncFolders = DesktopClient::syncFolders();
+    std::vector<Work> work;
+    bool unstable = false;
+    for (const auto &source : m_settings.sources) {
+        if (!source.enabled)
+            continue;
+        LocalFiles::WalkOptions options;
+        options.sourceId = source.id;
+        options.root = source.path;
+        options.excludedRoots = m_excludedRoots;
+        options.syncFolders = syncFolders;
+        options.photos = m_settings.photos;
+        options.videos = m_settings.videos;
+        options.cancel = &m_cancelled;
+        if (!QFileInfo(source.path).isDir())
+            continue; // An unplugged drive: its rows stay as they are.
+        const auto files = LocalFiles::walk(options);
+        if (cancelled())
+            return;
+        const auto rows = m_ledger->entries(source.id);
+        QSet<QString> present;
+        for (const auto &file : files) {
+            present.insert(file.relativePath);
+            const auto it = rows.constFind(file.relativePath);
+            if (auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable))
+                work.push_back(std::move(*w));
+            if (cancelled())
+                return;
+        }
+        m_ledger->removeMissing(source.id, present);
+    }
+    Q_EMIT ledgerChanged();
+
+    // Failed files wait for their back-off unless the user asked.
+    const double t = now();
+    std::erase_if(work, [&](const Work &w) {
+        return !force && w.entry.state == LedgerState::Failed && t - w.entry.updatedAt < retryDelay(w.entry.attempts);
+    });
+
+    try {
+        hashLayer(work);
+        std::sort(work.begin(), work.end(), [](const Work &a, const Work &b) {
+            return a.entry.captureTime.value_or(a.entry.mtime) < b.entry.captureTime.value_or(b.entry.mtime);
+        });
+        const bool firstRun = !m_settings.firstRunConfirmed;
+        m_status.total = int(work.size());
+        m_status.done = 0;
+        m_reservedNames.clear();
+        for (size_t from = 0; from < work.size(); from += batchSize) {
+            std::vector<Work *> batch;
+            for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)
+                batch.push_back(&work[i]);
+            m_status.phase = BackupStatus::Phase::Reconciling;
+            m_status.done = int(from);
+            publish(true);
+            reconcile(batch, force);
+            if (cancelled())
+                return;
+            refreshCounts();
+            Q_EMIT ledgerChanged();
+            if (firstRun)
+                continue;
+            for (Work *w : batch) {
+                if (w->entry.isDone()) {
+                    ++m_status.done;
+                    continue;
+                }
+                if (upload(*w, m_settings.folder) == Outcome::Stop) {
+                    refreshCounts();
+                    publish(true);
+                    Q_EMIT ledgerChanged();
+                    return;
+                }
+                ++m_status.done;
+            }
+        }
+        refreshCounts();
+        if (firstRun) {
+            m_status.phase = BackupStatus::Phase::AwaitingConfirmation;
+            m_status.alreadyOnServer = m_status.counts.matched - m_status.counts.desktopClient + m_status.counts.uploaded;
+            m_status.willUpload = m_status.counts.pending + m_status.counts.failed;
+            if (m_status.willUpload == 0) {
+                // Nothing to confirm.
+                m_status.phase = BackupStatus::Phase::UpToDate;
+            }
+            publish(true);
+            Q_EMIT ledgerChanged();
+            return;
+        }
+    } catch (const NetworkError &error) {
+        Work none;
+        handleError(none, error);
+        refreshCounts();
+        publish(true);
+        return;
+    } catch (const store::SqlError &error) {
+        qCWarning(lcBackup) << "ledger error:" << error.message();
+        m_status.phase = BackupStatus::Phase::Failed;
+        m_status.message = tr("The backup database could not be written.");
+        publish(true);
+        return;
+    }
+    finishPass();
+    if (unstable) {
+        // Files still being written: the model starts another pass after the stability time.
+        m_status.message = tr("Waiting for files that are still being copied.");
+        m_status.retryIn = int(LocalFiles::stableSeconds) + 2;
+        publish(true);
+    }
+}
+
+void BackupEngine::finishPass()
+{
+    refreshCounts();
+    m_status.lastRun = now();
+    m_status.currentName.clear();
+    m_status.currentPath.clear();
+    const int waiting = m_status.counts.pending + m_status.counts.failed;
+    m_status.phase = m_status.counts.failed > 0 ? BackupStatus::Phase::Incomplete
+                     : waiting > 0              ? BackupStatus::Phase::Idle
+                                                : BackupStatus::Phase::UpToDate;
+    publish(true);
+    Q_EMIT ledgerChanged();
+}
+
+BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase)
+{
+    if (m_paused.load()) {
+        QMutexLocker lock(&m_mutex);
+        m_status.phase = BackupStatus::Phase::Paused;
+        m_status.message = m_pauseReason;
+        return Outcome::Stop;
+    }
+    if (cancelled())
+        return Outcome::Stop;
+    LedgerEntry &entry = work.entry;
+    // The file must still be the one that was hashed.
+    const QFileInfo info(work.absolutePath);
+    if (!info.exists() || info.size() != entry.size ||
+        std::abs(double(info.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()) / 1000.0 - entry.mtime) > 0.001)
+        return Outcome::Continue;
+
+    const double captured = entry.captureTime.value_or(entry.mtime);
+    const QString folder = BackupNaming::folder(folderBase, m_settings.subfolders, captured);
+    const QString ext = BackupMatcher::extension(entry.name());
+    const QString name = BackupNaming::fileName(entry.name(), ext.isEmpty() ? u"bin"_s : ext, entry.kind == MediaKind::Video,
+                                                captured, m_settings.naming, m_status.done);
+    m_status.phase = BackupStatus::Phase::Uploading;
+    m_status.currentName = entry.name();
+    m_status.currentPath = work.absolutePath;
+    m_status.currentSent = 0;
+    m_status.currentSize = entry.size;
+    publish(true);
+
+    BackupUploader::Job job;
+    job.localPath = work.absolutePath;
+    job.folder = folder;
+    job.fileName = name;
+    job.size = entry.size;
+    job.captureTime = captured;
+    job.sha256 = entry.sha256;
+    job.reserved = m_reservedNames.value(folder);
+    try {
+        const auto result = m_uploader->upload(job, [this](qint64 sent, qint64 total) {
+            m_status.currentSent = sent;
+            m_status.currentSize = total;
+            publish();
+        }, &m_cancelled);
+        m_reservedNames[folder].insert(result.path.section(u'/', -1));
+        entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
+        entry.matchedBy = result.alreadyThere ? std::optional(MatchReason::ServerDestination) : std::nullopt;
+        entry.serverPath = result.path;
+        entry.serverFileId = result.fileId > 0 ? std::optional(result.fileId) : std::nullopt;
+        entry.serverEtag = result.etag;
+        entry.attempts = 0;
+        entry.lastError.clear();
+        entry.updatedAt = now();
+        m_ledger->upsert(entry);
+        if (!result.alreadyThere) {
+            ++m_status.uploadedThisPass;
+            if (result.fileId > 0) {
+                indexUploaded(result.fileId);
+                Q_EMIT uploaded(result.fileId, result.path);
+            }
+        }
+        // Sidecars next to the photo, named like it (SPEC §8.1.1, "Upload sidecar files").
+        if (m_settings.uploadSidecars) {
+            const QString uploadedBase = BackupMatcher::baseName(result.path.section(u'/', -1));
+            for (const auto &sidecar : work.sidecars) {
+                const QFileInfo sidecarInfo(sidecar);
+                BackupUploader::Job side;
+                side.localPath = sidecar;
+                side.folder = folder;
+                side.fileName = uploadedBase + u'.' + sidecarInfo.suffix().toLower();
+                side.size = sidecarInfo.size();
+                side.captureTime = captured;
+                side.sha256 = LocalFiles::sha256(sidecar, &m_cancelled);
+                try {
+                    m_uploader->upload(side);
+                } catch (const NetworkError &error) {
+                    qCInfo(lcBackup) << "sidecar upload failed:" << error.description();
+                }
+            }
+        }
+        refreshCounts();
+        publish();
+        return Outcome::Continue;
+    } catch (const NetworkError &error) {
+        return handleError(work, error);
+    }
+}
+
+BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception &exception)
+{
+    const auto *error = dynamic_cast<const NetworkError *>(&exception);
+    const auto kind = error ? error->kind() : NetworkError::Kind::Transport;
+    const QString description = error ? error->description() : QString::fromUtf8(exception.what());
+    auto stopWith = [&](const QString &blocker) {
+        m_status.phase = BackupStatus::Phase::Failed;
+        m_status.blocker = blocker;
+        m_status.message = description;
+        return Outcome::Stop;
+    };
+    switch (kind) {
+    case NetworkError::Kind::Cancelled:
+        m_status.phase = BackupStatus::Phase::Idle;
+        return Outcome::Stop;
+    case NetworkError::Kind::Unauthorized:
+        Q_EMIT unauthorized();
+        return stopWith(u"unauthorized"_s);
+    case NetworkError::Kind::InsufficientStorage: return stopWith(u"insufficientStorage"_s);
+    case NetworkError::Kind::Forbidden: return stopWith(u"forbidden"_s);
+    case NetworkError::Kind::UntrustedCertificate:
+    case NetworkError::Kind::ClientCertificateRequired: return stopWith(u"serverTrust"_s);
+    case NetworkError::Kind::Offline:
+    case NetworkError::Kind::TimedOut:
+    case NetworkError::Kind::Transport:
+    case NetworkError::Kind::Maintenance:
+        // The whole pass waits; the model starts the next one on a network change or after a while.
+        m_status.phase = BackupStatus::Phase::Paused;
+        m_status.message = tr("Waiting for the server: %1").arg(description);
+        m_status.retryIn = 120;
+        return Outcome::Stop;
+    default:
+        break;
+    }
+    // A problem with this file: try it again after its back-off.
+    if (!work.entry.relativePath.isEmpty()) {
+        work.entry.state = LedgerState::Failed;
+        ++work.entry.attempts;
+        work.entry.lastError = description;
+        work.entry.updatedAt = now();
+        m_ledger->upsert(work.entry);
+    }
+    qCInfo(lcBackup) << "upload failed:" << description;
+    return Outcome::Continue;
+}
+
+void BackupEngine::indexUploaded(FileId fileId)
+{
+    // The new file appears in the timeline before the next sync (Apple §7.18.6), when it lies in the timeline folders.
+    try {
+        const auto items = m_remote->api().items({fileId}, dav::prop::mediaIndex());
+        std::vector<MediaItem> visible;
+        for (const auto &item : items) {
+            const auto &folders = m_features.userConfig.photosSourceFolders;
+            if (std::any_of(folders.begin(), folders.end(), [&](const QString &f) {
+                    return f == u"/" || item.path.startsWith(f.endsWith(u'/') ? f : f + u'/');
+                }))
+                visible.push_back(item);
+        }
+        if (!visible.empty())
+            m_store->upsert(visible);
+    } catch (const std::exception &) {
+        // The next sync picks it up.
+    }
+}
+
+void BackupEngine::importFiles(const ImportRequest &request)
+{
+    open();
+    ImportResult result;
+    result.deviceId = request.deviceId;
+    const QString sourceId = deviceSourceId(request.deviceId);
+    BackupSource source;
+    source.id = sourceId;
+    source.path = request.root;
+    source.allowOnlineOnly = true;
+    std::vector<Work> work;
+    const auto rows = m_ledger->entries(sourceId);
+    int index = 0;
+    for (const auto &relative : request.relativePaths) {
+        if (cancelled())
+            return;
+        const QString absolute = QDir(request.root).filePath(relative);
+        const QFileInfo info(absolute);
+        const auto kind = LocalFiles::kindOf(info.fileName());
+        if (!info.isFile() || !kind)
+            continue;
+        Q_EMIT importProgress(request.deviceId, index++, int(request.relativePaths.size()), info.fileName());
+        LocalFile file;
+        file.sourceId = sourceId;
+        file.relativePath = relative;
+        file.absolutePath = absolute;
+        file.size = info.size();
+        // Cards are written once; the stability check is not needed for them.
+        file.mtime = double(info.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()) / 1000.0;
+        file.kind = *kind;
+        const auto it = rows.constFind(relative);
+        bool unstable = false;
+        const BackupSettings saved = m_settings;
+        m_settings.since.reset();
+        // Cards are written once (and camera clocks put times in the future): no stability wait.
+        auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
+        m_settings = saved;
+        if (w)
+            work.push_back(std::move(*w));
+        else if (auto row = m_ledger->entry(sourceId, relative); row && row->isDone())
+            ++result.alreadyThere;
+    }
+    try {
+        hashLayer(work);
+        for (size_t from = 0; from < work.size(); from += batchSize) {
+            std::vector<Work *> batch;
+            for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)
+                batch.push_back(&work[i]);
+            reconcile(batch, true);
+        }
+    } catch (const NetworkError &error) {
+        result.error = error.description();
+        Q_EMIT importFinished(result);
+        return;
+    }
+    // Album (optional), created when missing.
+    std::optional<Album> album;
+    if (!request.albumName.trimmed().isEmpty()) {
+        try {
+            const auto albums = m_remote->api().listAlbums(AlbumKind::Own, false);
+            for (const auto &a : albums) {
+                if (a.name == request.albumName.trimmed() || a.title == request.albumName.trimmed())
+                    album = a;
+            }
+            if (!album) {
+                m_remote->api().createAlbum(request.albumName.trimmed());
+                Album created;
+                created.kind = AlbumKind::Own;
+                created.name = request.albumName.trimmed();
+                created.title = created.name;
+                album = created;
+            }
+        } catch (const NetworkError &error) {
+            qCInfo(lcBackup) << "album not available:" << error.description();
+        }
+    }
+    const QString folder = request.folder.isEmpty() ? m_settings.folder : request.folder;
+    m_reservedNames.clear();
+    int done = 0;
+    for (auto &w : work) {
+        Q_EMIT importProgress(request.deviceId, done++, int(work.size()), w.entry.name());
+        if (!w.entry.isDone()) {
+            const bool wasPaused = m_paused.exchange(false); // The user started this import.
+            const auto outcome = upload(w, folder);
+            m_paused.store(wasPaused);
+            if (outcome == Outcome::Stop) {
+                result.error = m_status.message;
+                break;
+            }
+        }
+        if (w.entry.state == LedgerState::Uploaded)
+            ++result.uploaded;
+        else if (w.entry.isDone())
+            ++result.alreadyThere;
+        else
+            ++result.failed;
+        if (album && w.entry.isDone() && !w.entry.serverPath.isEmpty()) {
+            try {
+                m_remote->api().addToAlbum(*album, w.entry.serverPath);
+            } catch (const NetworkError &) {
+            }
+        }
+        // Delete from the device only after a verified upload: the server lists the file with exactly this size (and
+        // file id when known); name-only and converted matches never qualify (SPEC §8.1.6, Apple §7.18.8).
+        const bool verifiable = w.entry.state == LedgerState::Uploaded ||
+                                (w.entry.state == LedgerState::Matched &&
+                                 (w.entry.matchedBy == MatchReason::OwnUpload || w.entry.matchedBy == MatchReason::ServerHash ||
+                                  w.entry.matchedBy == MatchReason::ServerDestination));
+        if (request.deleteAfterUpload && verifiable && !w.entry.serverPath.isEmpty()) {
+            try {
+                const auto server = m_uploader->existingFile(w.entry.serverPath, w.entry.size);
+                if (server && (!w.entry.serverFileId || server->fileId == *w.entry.serverFileId)) {
+                    if (QFile::moveToTrash(w.absolutePath) || QFile::remove(w.absolutePath))
+                        ++result.deleted;
+                }
+            } catch (const NetworkError &) {
+            }
+        }
+    }
+    refreshCounts();
+    Q_EMIT ledgerChanged();
+    Q_EMIT importFinished(result);
+}
+
+} // namespace ncp::backup

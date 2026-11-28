@@ -6,6 +6,9 @@
 #include "core/AppModel.h"
 #include "core/ShellIntegration.h"
 #include "core/Uploads.h"
+#include "core/BackupModel.h"
+#include "platform/Autostart.h"
+#include "platform/Tray.h"
 #include "ui/PreviewProvider.h"
 
 #include <QApplication>
@@ -192,6 +195,18 @@ int main(int argc, char *argv[])
                          [](Qt::ColorScheme scheme) { QApplication::setPalette(adwaitaPalette(scheme == Qt::ColorScheme::Dark)); });
     }
 
+    // Backup, device import, tray and start at login (D3, SPEC §8.1–§8.3). Closing the window keeps the app running
+    // while backup is on and "Keep running in the background" is set.
+    ncp::core::BackupModel backup(&model);
+    ncp::platform::Tray *tray = nullptr;
+    const auto applyBackground = [&app, &backup] { app.setQuitOnLastWindowClosed(!backup.keepRunningInBackground()); };
+    QObject::connect(&backup, &ncp::core::BackupModel::settingsChanged, &app, applyBackground);
+    applyBackground();
+    QObject::connect(&backup, &ncp::core::BackupModel::startAtLoginChanged, &app,
+                     [](bool on) { ncp::platform::Autostart::setEnabled(on); });
+    if (backup.startAtLogin() && !ncp::platform::Autostart::isEnabled())
+        ncp::platform::Autostart::setEnabled(true);
+
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(&model));
     engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
@@ -200,12 +215,13 @@ int main(int argc, char *argv[])
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Backup", &backup); // D3
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
     engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploads, socket] {
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploads, &tray, socket] {
                 auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
                 // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
                 if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
@@ -229,7 +245,19 @@ int main(int argc, char *argv[])
                     }
                     const QString name = command.section(u' ', 0, 0);
                     const QString argument = command.section(u' ', 1);
-                    if (name == u"screenshot") {
+                    if (name == u"tray") { // D3: the tray menu cannot be screenshotted; its entries as text.
+                        socket->write("ok " + (tray ? tray->menuEntries().join(u" | "_s) + (tray->isVisible() ? u" [visible]"_s : u" [hidden]"_s)
+                                                    : u"no tray"_s).toUtf8() + "\n");
+                    } else if (name == u"screenshot-window") { // D3: other windows (Settings, Import) by title.
+                        const QString title = argument.section(u'|', 0, 0);
+                        const QString path = argument.section(u'|', 1);
+                        QQuickWindow *found = nullptr;
+                        for (QWindow *w : QGuiApplication::topLevelWindows()) {
+                            if (auto *q = qobject_cast<QQuickWindow *>(w); q && q->isVisible() && q->title().contains(title))
+                                found = q;
+                        }
+                        socket->write(found && found->grabWindow().save(path) ? "ok\n" : "error: no such window\n");
+                    } else if (name == u"screenshot") {
                         const QImage image = window->grabWindow();
                         socket->write(image.save(argument) ? "ok\n" : "error: could not save\n");
                     } else {
@@ -263,5 +291,15 @@ int main(int argc, char *argv[])
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;
+    ncp::platform::Tray trayIcon(&backup, [&engine] {
+        for (QObject *root : engine.rootObjects()) {
+            if (auto *window = qobject_cast<QQuickWindow *>(root)) {
+                window->show();
+                window->raise();
+                window->requestActivate();
+            }
+        }
+    });
+    tray = &trayIcon;
     return QApplication::exec();
 }

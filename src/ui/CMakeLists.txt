@@ -42,7 +42,11 @@ set(NCP_QML_FILES
     qml/FaceCover.qml
     qml/TagsPage.qml
     qml/TagsDialog.qml
-    qml/FoldersPage.qml)
+    qml/FoldersPage.qml
+    # Backup and device import (D3)
+    qml/BackupPage.qml
+    qml/BackupSettingsPage.qml
+    qml/ImportWindow.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

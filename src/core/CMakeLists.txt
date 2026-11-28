@@ -27,3 +27,7 @@ if(EXIV2_FOUND)
     target_link_libraries(ncp_core PRIVATE PkgConfig::EXIV2)
     target_compile_definitions(ncp_core PRIVATE NCP_HAVE_EXIV2)
 endif()
+
+# Backup and device import (D3).
+target_sources(ncp_core PRIVATE BackupModel.h BackupModel.cpp)
+target_link_libraries(ncp_core PUBLIC ncp_backup)

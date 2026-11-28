@@ -534,6 +534,19 @@ ApplicationWindow {
         case "edit-restore": App.session.edits.restoreOriginal(parseInt(argument)); return "ok"
         case "edit-state": return editorLoader.item ? JSON.stringify({ ready: editorLoader.item.model.ready, history: editorLoader.item.model.history,
                                                                        modified: editorLoader.item.model.modified }) : "no editor"
+        // core-finish: sync, viewer video state, diagnostics export
+        case "sync": if (App.session) App.session.syncNow(); return "syncing"
+        case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
+        case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
+        case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
+        case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
+        case "adjust-date": adjustDate(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"
+        case "adjust-location": adjustLocation(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"
+        case "metadata": return String(metadataDialogs.automation(argument, activeGrid ? activeGrid.selectedFileIds() : []))
+        case "page": {
+            const current = mainView && mainView.stack.currentItem
+            return current && current.automation ? String(current.automation(argument)) : "no page automation"
+        }
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -811,4 +824,8 @@ ApplicationWindow {
         id: linkHandler
         anchors.fill: parent
     }
+    // core-finish: Adjust Date & Time… / Adjust Location…
+    MetadataDialogs { id: metadataDialogs }
+    function adjustDate(fileIds) { metadataDialogs.openDate(fileIds) }
+    function adjustLocation(fileIds) { metadataDialogs.openLocation(fileIds) }
 }

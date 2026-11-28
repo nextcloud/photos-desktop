@@ -11,6 +11,7 @@
 #include "platform/Tray.h"
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
+#include "ui/TrashModel.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -238,6 +239,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
+    engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
@@ -295,6 +297,14 @@ int main(int argc, char *argv[])
                                 other = q;
                         }
                         socket->write(other && other->grabWindow().save(argument) ? "ok\n" : "error: no window\n");
+                    } else if (name == u"screenshot-secondary") {
+                        // The other visible window (Settings), for screenshots of secondary windows.
+                        QQuickWindow *other = nullptr;
+                        for (QWindow *candidate : QGuiApplication::topLevelWindows()) {
+                            if (auto *quick = qobject_cast<QQuickWindow *>(candidate); quick && quick != window && quick->isVisible())
+                                other = quick;
+                        }
+                        socket->write(other && other->grabWindow().save(argument) ? "ok\n" : "error: no other window\n");
                     } else {
                         QVariant result;
                         QMetaObject::invokeMethod(window, "automation", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, name),

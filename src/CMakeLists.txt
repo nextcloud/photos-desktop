@@ -12,6 +12,9 @@ add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp
     domain/MapClusters.h domain/MapClusters.cpp)
 # share-offline: deep links (SPEC §4.8), album sharing rules (§7.6).
 target_sources(ncp_domain PRIVATE domain/DeepLink.h domain/DeepLink.cpp domain/Sharing.h domain/Sharing.cpp)
+# core-finish: log redaction, metadata edits, clean-up rules
+target_sources(ncp_domain PRIVATE domain/Redaction.h domain/Redaction.cpp domain/MetadataEdit.h domain/MetadataEdit.cpp
+    domain/Cleanup.h domain/Cleanup.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -26,6 +29,8 @@ add_library(ncp_net STATIC
     net/LabelsApi.h net/LabelsApi.cpp)
 # share-offline: sharee search and public albums (SPEC §7.6).
 target_sources(ncp_net PRIVATE net/Sharing.h net/Sharing.cpp)
+# core-finish: trash bin
+target_sources(ncp_net PRIVATE net/Trashbin.h net/Trashbin.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -38,6 +43,8 @@ add_library(ncp_store STATIC
     store/LabelSync.h store/LabelSync.cpp)
 # share-offline: offline files (SPEC §7.19) and the desktop client's journals (§5.6).
 target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp store/DesktopClient.h store/DesktopClient.cpp)
+# core-finish: outbox parallelism
+target_sources(ncp_store PRIVATE store/OutboxScheduler.h store/OutboxScheduler.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

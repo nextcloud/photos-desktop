@@ -23,3 +23,9 @@ ncp_add_test(test_deeplink ncp_domain)
 ncp_add_test(test_offline ncp_store)
 # Editing (D5)
 ncp_add_test(test_edit ncp_edit)
+ncp_add_test(test_media ncp_media) # core-finish
+ncp_add_test(test_outbox ncp_store) # core-finish
+ncp_add_test(test_diagnostics ncp_core) # core-finish
+ncp_add_test(test_trashbin ncp_net) # core-finish
+ncp_add_test(test_metadata ncp_domain) # core-finish
+ncp_add_test(test_cleanup ncp_domain) # core-finish

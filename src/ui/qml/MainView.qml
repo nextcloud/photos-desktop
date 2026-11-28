@@ -69,6 +69,11 @@ Item {
             return tagsPage.createObject(pages)
         case "folders":
             return foldersPage.createObject(pages)
+        // core-finish: Utilities › Recently deleted
+        case "trash":
+            return trashPage.createObject(pages)
+        case "cleanup":
+            return cleanupPage.createObject(pages)
         }
         return libraryPage.createObject(pages)
     }
@@ -87,6 +92,8 @@ Item {
     Component { id: tagsPage; TagsPage {} }
     Component { id: foldersPage; FoldersPage {} }
     Component { id: backupPage; BackupPage {} } // D3
+    Component { id: trashPage; TrashPage {} } // core-finish
+    Component { id: cleanupPage; CleanupPage {} } // core-finish
 
     SplitView {
         anchors.fill: parent

@@ -3,6 +3,7 @@
 
 #include "ImagePipeline.h"
 #include "Decoders.h"
+#include "PreviewStorage.h"
 #include "net/PhotosApi.h"
 
 #include <QCryptographicHash>
@@ -157,6 +158,16 @@ private:
         quint64 sequence;
     };
 
+    static void writeFile(const QString &path, const QByteArray &bytes)
+    {
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QSaveFile file(path);
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(bytes);
+            file.commit();
+        }
+    }
+
     static void touch(const QString &path)
     {
         QFile file(path);
@@ -219,27 +230,35 @@ private:
         }
     }
 
-    void decodeAndDeliver(const ImageKey &key, const QString &path, int maxPixels, bool fromOriginal)
+    /// Decodes on the pool and delivers. With `serverData`, first stores those bytes at `path` (as WebP, SPEC §4.6).
+    void decodeAndDeliver(const ImageKey &key, const QString &path, int maxPixels, bool fromOriginal,
+                          const QByteArray &serverData = {})
     {
         ++m_running;
         QPointer<ImagePipeline> pipeline = m_pipeline;
         const QString root = m_directory;
         // Edit renditions (D5): an edited key is delivered edited.
         const auto hook = key.edit.isEmpty() || !m_pipeline ? nullptr : m_pipeline->renditionHook();
-        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root, hook] {
+        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root, hook, serverData] {
+#ifndef NDEBUG
+            // Debug builds: NCP_DEBUG_PREVIEW_DELAY_MS slows previews down to look at the loading state (BlurHash).
+            static const int debugDelay = qEnvironmentVariableIntValue("NCP_DEBUG_PREVIEW_DELAY_MS");
+            if (debugDelay > 0 && !serverData.isEmpty())
+                QThread::msleep(debugDelay);
+#endif
+            if (!serverData.isEmpty())
+                writeFile(path, PreviewStorage::encodeForDisk(serverData));
             QImage image = hook ? hook->cachedRendition(key) : QImage();
             const bool rendered = !image.isNull();
             if (!rendered)
                 image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
             if (!rendered && !image.isNull() && fromOriginal) {
                 // Keep the locally made thumbnail like a server preview.
-                const QString target = CachePaths::preview(root, key);
-                QDir().mkpath(QFileInfo(target).absolutePath());
-                image.save(target, "JPEG", 85);
+                writeFile(CachePaths::preview(root, key), PreviewStorage::encodeImage(image));
             }
             if (!rendered && hook && !image.isNull())
                 image = hook->render(key, image);
-            if (!fromOriginal)
+            if (!fromOriginal && serverData.isEmpty())
                 touch(path);
             QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
                 --m_running;
@@ -290,13 +309,7 @@ private:
                 return;
             }
             if (status >= 200 && status < 300 && !data.isEmpty()) {
-                QDir().mkpath(QFileInfo(path).absolutePath());
-                QSaveFile file(path);
-                if (file.open(QIODevice::WriteOnly)) {
-                    file.write(data);
-                    file.commit();
-                }
-                decodeAndDeliver(key, path, key.bucket, false);
+                decodeAndDeliver(key, path, key.bucket, false, data);
             } else if ((status == 404 || status == 415 || status == 500) && key.publicToken.isEmpty()) {
                 // No preview on the server (e.g. HEIC without a provider): make one from the original.
                 startOriginal(key);

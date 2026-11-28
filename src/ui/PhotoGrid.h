@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "BlurHashCache.h"
 #include "Models.h"
 #include "domain/Timeline.h"
 
@@ -200,6 +201,8 @@ private:
     QMetaObject::Connection m_pipelineConnection;
     QMetaObject::Connection m_offlineConnection; // share-offline
     QPointer<QObject> m_pipelineObject;
+    // core-finish: BlurHash placeholders while previews load.
+    BlurHashCache m_blurHashes;
 };
 
 } // namespace ncp::ui

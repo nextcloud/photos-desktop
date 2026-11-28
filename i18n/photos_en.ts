@@ -19,6 +19,65 @@
     </message>
 </context>
 <context>
+    <name>CleanupPage</name>
+    <message numerus="yes">
+        <source>%n set(s) of identical copies</source>
+        <translation>
+            <numerusform>%n set of identical copies</numerusform>
+            <numerusform>%n sets of identical copies</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n copies</source>
+        <translation>
+            <numerusform>%n copies</numerusform>
+            <numerusform>%n copies</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Copies…</source>
+        <translation>
+            <numerusform>Delete %n Copies…</numerusform>
+            <numerusform>Delete %n Copies…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n video(s) over 100 MB</source>
+        <translation>
+            <numerusform>%n video over 100 MB</numerusform>
+            <numerusform>%n videos over 100 MB</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n item(s)?</source>
+        <translation>
+            <numerusform>Delete %n item?</numerusform>
+            <numerusform>Delete %n items?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n item(s).</source>
+        <translation>
+            <numerusform>Deleted %n item.</numerusform>
+            <numerusform>Deleted %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Item(s)…</source>
+        <translation>
+            <numerusform>Delete %n Item…</numerusform>
+            <numerusform>Delete %n Items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>CollectionPage</name>
     <message numerus="yes">
         <source>%n item(s)</source>
@@ -117,6 +176,30 @@
         <translation>
             <numerusform>%n photo</numerusform>
             <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>MetadataDialogs</name>
+    <message numerus="yes">
+        <source>%n photo(s) selected.</source>
+        <translation>
+            <numerusform>%n photo selected.</numerusform>
+            <numerusform>%n photos selected.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) selected</source>
+        <translation>
+            <numerusform>%n photo selected</numerusform>
+            <numerusform>%n photos selected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n with a location</source>
+        <translation>
+            <numerusform>%n with a location</numerusform>
+            <numerusform>%n with a location</numerusform>
         </translation>
     </message>
 </context>
@@ -266,6 +349,30 @@
         <translation>
             <numerusform>%n photo</numerusform>
             <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TrashPage</name>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Restore %n Items</source>
+        <translation>
+            <numerusform>Restore %n Item</numerusform>
+            <numerusform>Restore %n Items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n item(s) permanently?</source>
+        <translation>
+            <numerusform>Delete %n item permanently?</numerusform>
+            <numerusform>Delete %n items permanently?</numerusform>
         </translation>
     </message>
 </context>
@@ -442,12 +549,53 @@
     </message>
 </context>
 <context>
+    <name>ncp::ui::MetadataEditor</name>
+    <message numerus="yes">
+        <source>Changed the date of %n item(s).</source>
+        <translation>
+            <numerusform>Changed the date of %n item.</numerusform>
+            <numerusform>Changed the date of %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changed the location of %n item(s).</source>
+        <translation>
+            <numerusform>Changed the location of %n item.</numerusform>
+            <numerusform>Changed the location of %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed the location of %n item(s).</source>
+        <translation>
+            <numerusform>Removed the location of %n item.</numerusform>
+            <numerusform>Removed the location of %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ncp::ui::PhotoDrag</name>
     <message numerus="yes">
         <source>Drag at most %n photos that are not on this computer yet, or use Export….</source>
         <translation>
             <numerusform>Drag at most %n photo that is not on this computer yet, or use Export….</numerusform>
             <numerusform>Drag at most %n photos that are not on this computer yet, or use Export….</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::TrashModel</name>
+    <message numerus="yes">
+        <source>Restored %n item(s).</source>
+        <translation>
+            <numerusform>Restored %n item.</numerusform>
+            <numerusform>Restored %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n item(s) permanently.</source>
+        <translation>
+            <numerusform>Deleted %n item permanently.</numerusform>
+            <numerusform>Deleted %n items permanently.</numerusform>
         </translation>
     </message>
 </context>

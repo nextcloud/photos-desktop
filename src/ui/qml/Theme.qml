@@ -143,7 +143,11 @@ QtObject {
         "rotate-left": { win: 0xE80C, gnome: "object-rotate-left-symbolic", kde: "object-rotate-left" },
         "flip": { win: 0xE8AB, gnome: "object-flip-horizontal-symbolic", kde: "object-flip-horizontal" },
         "compare": { win: 0xE7B3, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
-        "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "image-auto-adjust" }
+        "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "image-auto-adjust" },
+        // core-finish: Recently deleted, Clean up, date and location
+        "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
+        "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
+        "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

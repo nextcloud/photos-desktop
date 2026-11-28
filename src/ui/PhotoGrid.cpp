@@ -79,6 +79,7 @@ PhotoGrid::PhotoGrid(QQuickItem *parent)
     m_headerFont = QGuiApplication::font();
     m_headerFont.setPointSizeF(m_headerFont.pointSizeF() * 1.15);
     m_headerFont.setWeight(QFont::DemiBold);
+    connect(&m_blurHashes, &BlurHashCache::ready, this, &QQuickItem::polish);
 }
 
 PhotoGrid::~PhotoGrid() = default;
@@ -481,6 +482,7 @@ void PhotoGrid::updatePolish()
     const auto prefetch = m_layout.itemsIn(top - height(), bottom + height());
 
     QSet<QString> keep;
+    QHash<FileId, QSize> blurHashesWanted;
     const auto keyFor = [&](const store::GridItem &item) {
         media::ImageKey key;
         key.fileId = item.fileId;
@@ -503,8 +505,16 @@ void PhotoGrid::updatePolish()
         tile.exact = !tile.image.isNull();
         if (tile.image.isNull()) {
             tile.image = pipeline->bestCached(item.fileId, item.etag, b);
-            if (!tile.image.isNull())
+            if (!tile.image.isNull()) {
                 tile.key = u"best:"_s + QString::number(item.fileId) + u'/' + QString::number(tile.image.width());
+            } else {
+                // The BlurHash while the preview loads.
+                tile.image = m_blurHashes.image(item.fileId);
+                if (!tile.image.isNull())
+                    tile.key = u"blur:"_s + QString::number(item.fileId);
+                else if (m_blurHashes.shouldFetch(item.fileId))
+                    blurHashesWanted.insert(item.fileId, QSize(item.width, item.height));
+            }
             pipeline->request(key, 1);
         }
         keep.insert(key.cacheKey());
@@ -532,6 +542,7 @@ void PhotoGrid::updatePolish()
         keep.insert(key.cacheKey());
         pipeline->request(key, 0);
     }
+    m_blurHashes.fetch(m_model->session()->databasePath(), blurHashesWanted);
     if (visible.lower != m_lastFirstVisible) {
         m_lastFirstVisible = visible.lower;
         pipeline->retainOnly(keep);

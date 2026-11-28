@@ -280,6 +280,18 @@ Item {
                 window.showMessage(qsTr("%n item(s) will be kept on this computer.", "", contextMenu.selected))
             }
         }
+        // core-finish: date and location
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Adjust Date & Time…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.adjustDate(grid.selectedFileIds())
+        }
+        MenuItem {
+            text: qsTr("Adjust Location…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.adjustLocation(grid.selectedFileIds())
+        }
         MenuSeparator {}
         MenuItem { action: window.commands.exportSelection }
         MenuItem {

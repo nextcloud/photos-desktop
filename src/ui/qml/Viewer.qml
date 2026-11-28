@@ -46,6 +46,12 @@ FocusScope {
         // The model drops the item; stay at the same position (the next photo) or close when none is left.
         deleteTimer.restart()
     }
+    /// For the automation hook: how the video is played.
+    function videoState() {
+        return JSON.stringify({ status: video.status, message: video.message, mediaStatus: player.mediaStatus,
+                                playing: player.playbackState === MediaPlayer.PlayingState, position: player.position,
+                                duration: player.duration, streamed: video.bytesStreamed(), error: player.errorString })
+    }
     function showChrome() {
         chromeVisible = true
         hideTimer.restart()
@@ -61,18 +67,12 @@ FocusScope {
         livePath = ""
         if (currentFileId) {
             App.session.noteViewed(currentFileId)
-            // share-offline: a kept offline file or the desktop client's copy first (SPEC §7.19, §5.6).
+            // share-offline: a kept offline file or the desktop client's copy first (SPEC §7.19, §5.6). Videos play
+            // through the VideoController (core-finish), which asks the same local copies first.
             if (!isVideo) {
                 const local = App.session.localCopy(currentFileId) || App.session.offline.displayFile(currentFileId)
                 if (local.length > 0)
                     originalPath = local
-            }
-            if (isVideo) {
-                const cached = App.session.cachedOriginal(currentFileId)
-                if (cached.length > 0)
-                    originalPath = cached
-                else
-                    App.session.requestOriginal(currentFileId)
             }
         }
     }
@@ -210,7 +210,7 @@ FocusScope {
                 }
             }
 
-            // A video plays from the downloaded original.
+            // A video: streamed in byte ranges, from a cached original, or as the server's rendition (VideoController).
             Item {
                 anchors.fill: parent
                 visible: viewer.isVideo
@@ -223,8 +223,12 @@ FocusScope {
                     id: player
                     videoOutput: videoOutput
                     audioOutput: AudioOutput {}
-                    source: viewer.isVideo && viewer.originalPath.length > 0 ? App.fileUrl(viewer.originalPath) : ""
-                    onSourceChanged: if (source.toString().length > 0) play()
+                }
+                VideoController {
+                    id: video
+                    session: App.session
+                    player: player
+                    fileId: viewer.isVideo ? viewer.currentFileId : 0
                 }
                 Image {
                     anchors.fill: parent
@@ -235,14 +239,31 @@ FocusScope {
                 }
                 ColumnLayout {
                     anchors.centerIn: parent
-                    visible: viewer.isVideo && viewer.originalPath.length === 0
+                    readonly property bool waiting: video.status === "loading" || video.status === "preparing"
+                        || (video.status === "streaming" && (player.mediaStatus === MediaPlayer.LoadingMedia
+                                                             || player.mediaStatus === MediaPlayer.StalledMedia
+                                                             || player.mediaStatus === MediaPlayer.BufferingMedia))
+                    readonly property bool problem: video.status === "unsupported" || video.status === "failed"
+                    visible: viewer.isVideo && (waiting || problem)
+                    width: Math.min(parent.width - 48, 420)
                     spacing: 10
-                    BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
+                    BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible && parent.waiting; visible: running }
                     Label {
-                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
                         color: "white"
-                        text: viewer.originalProgress > 0 ? qsTr("Loading video… %1 %").arg(Math.round(viewer.originalProgress * 100))
-                                                          : qsTr("Loading video…")
+                        text: video.status === "loading"
+                              ? (video.progress > 0 ? qsTr("Loading video… %1 %").arg(Math.round(video.progress * 100)) : qsTr("Loading video…"))
+                              : video.message.length > 0 ? video.message : qsTr("Loading video…")
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: parent.problem
+                        spacing: 8
+                        Button { text: qsTr("Try Again"); visible: video.status === "failed"; onClicked: video.retry() }
+                        Button { text: qsTr("Download…"); onClicked: window.commands.exportSelection.trigger() }
+                        Button { text: qsTr("Open in Browser"); onClicked: App.session.openInBrowser(viewer.currentFileId) }
                     }
                 }
                 MouseArea {
@@ -258,7 +279,7 @@ FocusScope {
                     height: 48
                     radius: 24
                     color: Qt.rgba(0.1, 0.1, 0.1, 0.78)
-                    visible: viewer.isVideo && viewer.originalPath.length > 0 && viewer.chromeVisible
+                    visible: viewer.isVideo && video.ready && viewer.chromeVisible
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
@@ -439,6 +460,10 @@ FocusScope {
                                 enabled: !viewer.isVideo && viewer.originalPath.length === 0
                                 onTriggered: App.session.requestOriginal(viewer.currentFileId)
                             }
+                            // core-finish: date and location
+                            MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
+                            MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
+                            MenuSeparator {}
                             MenuItem { text: qsTr("Open in Browser"); onTriggered: App.session.openInBrowser(viewer.currentFileId) }
                             MenuItem { text: qsTr("Copy Link"); onTriggered: App.copyText(App.session.webUrl(viewer.currentFileId)) }
                             MenuSeparator {}

@@ -58,7 +58,13 @@ list(APPEND NCP_QML_FILES
     qml/Editor.qml
     qml/EditorSlider.qml
     qml/CropOverlay.qml
-    qml/CurvesView.qml)
+    qml/CurvesView.qml
+    # core-finish
+    qml/AdvancedSettingsPage.qml
+    qml/SelectableTile.qml
+    qml/TrashPage.qml
+    qml/MetadataDialogs.qml
+    qml/CleanupPage.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -95,6 +101,13 @@ qt_add_qml_module(ncp_ui
         PublicAlbum.h PublicAlbum.cpp
         LinkRouter.h LinkRouter.cpp
         EditorModel.h EditorModel.cpp
+        # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
+        VideoController.h VideoController.cpp
+        BlurHashCache.h BlurHashCache.cpp
+        DiagnosticsController.h DiagnosticsController.cpp
+        TrashModel.h TrashModel.cpp
+        MetadataEditor.h MetadataEditor.cpp
+        CleanupModel.h CleanupModel.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

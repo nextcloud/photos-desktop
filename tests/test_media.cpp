@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "media/PreviewStorage.h"
+#include "media/VideoStream.h"
+
+#include <QBuffer>
+#include <QImage>
+#include <QPainter>
+#include <QTest>
+
+using namespace ncp::media;
+using namespace Qt::StringLiterals;
+
+class TestMedia : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void rangeHeader()
+    {
+        QCOMPARE(RangePlan::rangeHeader(0, 1), QByteArray("bytes=0-0"));
+        QCOMPARE(RangePlan::rangeHeader(1048576, 1048576), QByteArray("bytes=1048576-2097151"));
+        QCOMPARE(RangePlan::rangeHeader(10, 0), QByteArray("bytes=10-10"));
+    }
+
+    void totalLength()
+    {
+        QCOMPARE(RangePlan::totalLength("bytes 0-1/12345"), std::optional<qint64>(12345));
+        QCOMPARE(RangePlan::totalLength("bytes 0-1/*"), std::nullopt);
+        QCOMPARE(RangePlan::totalLength("garbage"), std::nullopt);
+        QCOMPARE(RangePlan::blockCount(0), 0);
+        QCOMPARE(RangePlan::blockCount(1), 1);
+        QCOMPARE(RangePlan::blockCount(RangePlan::blockSize), 1);
+        QCOMPARE(RangePlan::blockCount(RangePlan::blockSize + 1), 2);
+    }
+
+    void nextFetch()
+    {
+        // A waiting reader gets its block alone, at once.
+        auto f = RangePlan::next(7, 7, 30, {}, {});
+        QCOMPARE(f.firstBlock, 7);
+        QCOMPARE(f.count, 1);
+        // Otherwise the read-ahead window behind the head, up to four blocks per request.
+        f = RangePlan::next(-1, 0, 30, {}, {});
+        QCOMPARE(f.firstBlock, 0);
+        QCOMPARE(f.count, RangePlan::maxRunBlocks);
+        f = RangePlan::next(-1, 0, 30, {0, 1}, {2});
+        QCOMPARE(f.firstBlock, 3);
+        QCOMPARE(f.count, 4); // a run starts in the window [0, 4] and goes on, so requests stay 4 MiB
+        // A demand block that is already on its way is not fetched twice.
+        f = RangePlan::next(2, 2, 30, {}, {2});
+        QCOMPARE(f.firstBlock, 3);
+        // Nothing to do when the window is complete; nothing past the end.
+        QVERIFY(!RangePlan::next(-1, 0, 30, {0, 1, 2, 3, 4}, {}).isValid());
+        f = RangePlan::next(-1, 28, 30, {}, {});
+        QCOMPARE(f.firstBlock, 28);
+        QCOMPARE(f.count, 2);
+        QVERIFY(!RangePlan::next(40, 40, 30, {}, {}).isValid());
+    }
+
+    void evictions()
+    {
+        QList<qint64> lru;
+        for (qint64 i = 0; i < RangePlan::cacheBlocks; ++i)
+            lru.append(i);
+        QVERIFY(RangePlan::evictions(lru, 0).isEmpty());
+        lru.append(100);
+        lru.append(101);
+        // Least recently used first, but never the window at the head (blocks 0…4 here).
+        QCOMPARE(RangePlan::evictions(lru, 0), (QList<qint64>{5, 6}));
+        QCOMPARE(RangePlan::evictions(lru, 50), (QList<qint64>{0, 1}));
+    }
+
+    void webpStorage()
+    {
+        if (!PreviewStorage::canEncodeWebP())
+            QSKIP("Qt's WebP image plugin is not installed");
+        QImage image(256, 192, QImage::Format_RGB32);
+        QPainter painter(&image);
+        QLinearGradient gradient(0, 0, 256, 192);
+        gradient.setColorAt(0, Qt::red);
+        gradient.setColorAt(1, Qt::blue);
+        painter.fillRect(image.rect(), gradient);
+        painter.end();
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "JPEG", 95);
+        const QByteArray stored = PreviewStorage::encodeForDisk(jpeg);
+        QVERIFY(stored.startsWith("RIFF"));
+        QVERIFY(stored.size() < jpeg.size());
+        const QImage back = QImage::fromData(stored);
+        QCOMPARE(back.size(), image.size());
+        // Bytes that are not an image are stored as they came.
+        QCOMPARE(PreviewStorage::encodeForDisk("not an image"), QByteArray("not an image"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestMedia)
+#include "test_media.moc"

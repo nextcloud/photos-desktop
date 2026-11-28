@@ -180,6 +180,21 @@ Rectangle {
                     selected: sidebar.highlight === "archive"
                     onClicked: sidebar.go("archive", {})
                 }
+                // core-finish: Clean up, Recently deleted
+                SidebarRow {
+                    text: qsTr("Clean Up")
+                    iconId: "cleanup"
+                    visible: sidebar.utilitiesOpen
+                    selected: sidebar.highlight === "cleanup"
+                    onClicked: sidebar.go("cleanup", {})
+                }
+                SidebarRow {
+                    text: qsTr("Recently Deleted")
+                    iconId: "trash"
+                    visible: sidebar.utilitiesOpen && !!App.session && !!App.session.features.trashbin
+                    selected: sidebar.highlight === "trash"
+                    onClicked: sidebar.go("trash", {})
+                }
                 // Backup and connected devices (D3, SPEC §8.1.5, §8.2).
                 SidebarRow {
                     text: qsTr("Backup")

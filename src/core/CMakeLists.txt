@@ -10,10 +10,11 @@ add_library(ncp_core STATIC
     ShellIntegration.h ShellIntegration.cpp
     Uploads.h Uploads.cpp
     # Discover (people, tags)
-    Discover.h Discover.cpp
-    AppModel.h AppModel.cpp)
+    Discover.h Discover.cpp)
 # share-offline: offline albums, places and selections (SPEC §7.19).
 target_sources(ncp_core PRIVATE OfflineFiles.h OfflineFiles.cpp)
+# core-finish: diagnostics log, policies
+target_sources(ncp_core PRIVATE Diagnostics.h Diagnostics.cpp Policy.h Policy.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)

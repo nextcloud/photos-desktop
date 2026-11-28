@@ -43,7 +43,9 @@ ApplicationWindow {
                         // Discover
                         { key: "map", title: qsTr("Map"), icon: "map" },
                         // D3
-                        { key: "backup", title: qsTr("Backup"), icon: "upload" }
+                        { key: "backup", title: qsTr("Backup"), icon: "upload" },
+                        // core-finish
+                        { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
                     delegate: SidebarRow {
                         required property var modelData
@@ -291,6 +293,11 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
+                }
+
+                // core-finish: diagnostics log and export, managed policies
+                AdvancedSettingsPage {
+                    visible: settings.page === "advanced"
                 }
 
                 Item { implicitHeight: 16 }

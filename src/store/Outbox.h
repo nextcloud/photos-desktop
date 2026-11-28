@@ -13,6 +13,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QThreadPool>
 #include <QTimer>
 
 namespace ncp::store {
@@ -34,7 +35,9 @@ struct PendingOperation
         TagUnassign,
         // share-offline: the collaborators and public link of an own album (SPEC §7.6).
         AlbumCollaborators,
-        Last_ = AlbumCollaborators
+        // core-finish: capture time and place (payload capturedAt | resetDate, latitude + longitude | removeLocation)
+        Metadata,
+        Last_ = Metadata
     };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
@@ -62,6 +65,7 @@ class Outbox : public QObject
     Q_OBJECT
 public:
     Outbox(QString databasePath, net::ServerConnection connection);
+    ~Outbox() override;
     void cancel() { m_cancel->cancel(); }
 
 public Q_SLOTS:
@@ -88,7 +92,11 @@ private:
         int lockedAttempts;
     };
     AccountStore &store();
+    /// Sends one operation (on a thread of `m_pool`); throws `NetworkError`.
     void execute(const PendingOperation &operation);
+    void executeMetadata(const net::PhotosApi &api, const PendingOperation &operation);
+    /// Records the outcome of a sent operation (on the outbox thread).
+    void completed(const Row &row, const std::optional<net::NetworkError> &error, const QString &otherError);
     void undo(const PendingOperation &operation);
     void finish(qint64 id);
     void report();
@@ -99,8 +107,9 @@ private:
     std::unique_ptr<AccountStore> m_store;
     net::CancelTokenPtr m_cancel;
     QTimer *m_timer = nullptr;
-    bool m_running = false;
-    bool m_again = false;
+    /// Up to 5 operations at the same time (SPEC §5.4.5), each on a thread of its own.
+    QThreadPool m_pool;
+    QSet<qint64> m_inFlight;
     double m_backoffUntil = 0;
     int m_backoffStep = 0;
 };

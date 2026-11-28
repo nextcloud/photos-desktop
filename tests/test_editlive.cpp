@@ -18,11 +18,9 @@ class TestEditLive : public QObject
 private Q_SLOTS:
     void longExposureAveragesTheMotion()
     {
-#ifdef Q_OS_MACOS
         // Qt's Darwin media backend hands no frames to a QVideoSink without a video output on screen (checked with
-        // Qt 6.12); the FFmpeg backend of Windows and Linux does.
-        QSKIP("The Darwin media backend gives a bare QVideoSink no frames.");
-#endif
+        // Qt 6.12), so the Mac reads the motion with AVFoundation (testdata); the FFmpeg backend of Windows and Linux
+        // plays it into the sink.
         const QString clip = QFINDTESTDATA("fixtures/edit-live-motion.mp4");
         QVERIFY(!clip.isEmpty());
         EditLiveFrames frames(clip, 160);
@@ -41,6 +39,28 @@ private Q_SLOTS:
         QVERIFY(grey(80, 60) < 200);
         // The streak is even along the path (every sample time counted once).
         QVERIFY(std::abs(grey(50, 60) - grey(90, 60)) < 40);
+    }
+
+    // testdata: the sample times are spread over the motion; frames between them do not count, a frame reached by
+    // several (a short clip) counts for each.
+    void sampleWeights()
+    {
+        // 90 frames at 30 fps over 3 s, 48 sample times every 62.5 ms.
+        std::vector<double> times;
+        for (int i = 0; i < 90; ++i)
+            times.push_back(i * 1000.0 / 30);
+        const auto weights = EditLiveFrames::sampleWeights(times, 3000);
+        QCOMPARE(weights.size(), size_t(90));
+        int total = 0;
+        for (const int w : weights)
+            total += w;
+        QCOMPARE(total, 48);
+        QCOMPARE(weights[0], 1); // the first sample at 0
+        QCOMPARE(weights[1], 0); // 33 ms: before the second sample (62.5 ms)
+        QCOMPARE(weights[2], 1); // 67 ms
+        // Three frames over one second: each counts for the sample times it reaches.
+        const auto few = EditLiveFrames::sampleWeights({0, 500, 1000}, 1500, 6);
+        QCOMPARE(few, (std::vector<int>{1, 2, 2}));
     }
 };
 

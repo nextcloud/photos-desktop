@@ -64,6 +64,7 @@ QQuickImageResponse *PreviewProvider::requestImageResponse(const QString &id, co
     key.mimeType = query.queryItemValue(u"mime"_s, QUrl::FullyDecoded);
     key.path = query.queryItemValue(u"path"_s, QUrl::FullyDecoded);
     key.hasPreview = query.queryItemValue(u"nopreview"_s) != u"1";
+    key.edit = query.queryItemValue(u"edit"_s); // Editing (D5)
     if (key.bucket <= 0)
         key.bucket = 256;
     // The provider is called on a loader thread; the pipeline lives on the GUI thread's session.

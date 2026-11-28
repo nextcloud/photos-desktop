@@ -24,6 +24,9 @@
 namespace ncp::store {
 class Outbox;
 }
+namespace ncp::edit {
+class EditLibrary;
+}
 
 namespace ncp::core {
 
@@ -46,6 +49,8 @@ class Session : public QObject
     Q_PROPERTY(QVariantMap features READ featuresMap NOTIFY featuresChanged)
     Q_PROPERTY(QVariantMap summary READ summary NOTIFY summaryChanged)
     Q_PROPERTY(bool signedOut READ signedOut NOTIFY accountChanged)
+    // Editing (D5): the account's edit recipes.
+    Q_PROPERTY(QObject *edits READ editsObject CONSTANT)
 
 public:
     Session(Account account, QString appPassword, QString dataDirectory, QString cacheDirectory,
@@ -73,6 +78,9 @@ public:
     const ServerFeatures &features() const { return m_features; }
     const net::ServerConnection &connection() const { return m_connection; }
     media::ImagePipeline *pipeline() const { return m_pipeline; }
+    // Editing (D5)
+    edit::EditLibrary *edits() const { return m_edits; }
+    QObject *editsObject() const;
     /// The GUI thread's connection to the account database.
     store::AccountStore &store() { return *m_store; }
     QString databasePath() const { return m_databasePath; }
@@ -162,6 +170,7 @@ private:
     store::SyncEngine *m_sync = nullptr;
     store::Outbox *m_outbox = nullptr;
     media::ImagePipeline *m_pipeline = nullptr;
+    edit::EditLibrary *m_edits = nullptr; // Editing (D5)
     store::SyncStatus m_status;
     int m_pending = 0;
     int m_failed = 0;

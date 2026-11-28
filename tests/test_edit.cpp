@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "edit/EditRecipe.h"
+#include "edit/EditFiles.h"
 #include "edit/EditRenderer.h"
+#include "edit/RecipeSync.h"
+#include "store/AccountStore.h"
+
+#include <QBuffer>
+#include <QTemporaryDir>
 
 #include <QFile>
 #include <QJsonDocument>
@@ -653,6 +659,79 @@ private Q_SLOTS:
         // People cannot be found here: that mask changes nothing (SPEC §7.3).
         QCOMPARE(at(out, 50, 110), at(photo, 50, 110));
         QVERIFY(!DefaultMaskProvider().canFind(MaskTarget::People));
+    }
+
+    // MARK: Storage (EDIT-FORMAT §2)
+
+    void storeKeepsPendingChanges()
+    {
+        QTemporaryDir dir;
+        ncp::store::AccountStore store(dir.filePath(u"library.sqlite"_s));
+        store.migrate();
+        QCOMPARE(store.db().userVersion(), ncp::store::AccountStore::schemaVersion);
+        RecipeStore recipes(store.db());
+        recipes.putLocal(7, "{}", 100);
+        auto row = recipes.get(7);
+        QVERIFY(row);
+        QCOMPARE(row->pending, int(StoredRecipe::Upload));
+        QVERIFY(row->etag.isEmpty());
+        QCOMPARE(recipes.pending().size(), size_t(1));
+        // Never on the server: a revert just forgets it.
+        recipes.revertLocal(7, 101);
+        QVERIFY(!recipes.get(7));
+        recipes.storeServer(8, "{\"a\":1}", u"etag1"_s, 50, false);
+        row = recipes.get(8);
+        QCOMPARE(row->pending, int(StoredRecipe::Synced));
+        QCOMPARE(row->etag, u"etag1"_s);
+        // On the server: the revert waits for a DELETE with If-Match.
+        recipes.revertLocal(8, 60);
+        row = recipes.get(8);
+        QCOMPARE(row->pending, int(StoredRecipe::Delete));
+        QVERIFY(row->json.isEmpty());
+        QCOMPARE(row->etag, u"etag1"_s);
+        // A local edit keeps the ETag it is based on (for If-Match).
+        recipes.putLocal(8, "{\"b\":2}", 70);
+        row = recipes.get(8);
+        QCOMPARE(row->pending, int(StoredRecipe::Upload));
+        QCOMPARE(row->etag, u"etag1"_s);
+        QCOMPARE(RecipeSync::recipePath(8), u"/.nextcloud-photos/edits/8.json"_s);
+    }
+
+    void laterEditWins()
+    {
+        QCOMPARE(resolveConflict(200, 100), ConflictWinner::Local);
+        QCOMPARE(resolveConflict(100, 200), ConflictWinner::Server);
+        QCOMPARE(resolveConflict(100, 100), ConflictWinner::Server);
+    }
+
+    // MARK: Edits written into files (EDIT-FORMAT §6)
+
+    void exifIsKeptAndTurnedUpright()
+    {
+        // A JPEG with an APP1 Exif segment: big-endian TIFF, IFD0 with the orientation (6) and a link to IFD1.
+        QByteArray tiff = QByteArray::fromHex("4d4d002a00000008" "0001" "011200030000000100060000" "0000001a");
+        QByteArray payload = QByteArray("Exif\0\0", 6) + tiff;
+        QByteArray app1 = QByteArray::fromHex("ffe1");
+        app1.append(char((payload.size() + 2) >> 8));
+        app1.append(char((payload.size() + 2) & 0xff));
+        app1 += payload;
+        QByteArray encoded;
+        {
+            QBuffer buffer(&encoded);
+            buffer.open(QIODevice::WriteOnly);
+            solid(8, 8, Qt::red).save(&buffer, "JPEG");
+        }
+        const QByteArray original = encoded.left(2) + app1 + encoded.mid(2);
+        const QByteArray segment = files::exifSegment(original);
+        QCOMPARE(segment.size(), app1.size());
+        // Orientation 1, the thumbnail link gone.
+        QCOMPARE(segment.mid(4 + 6 + 8 + 2 + 8, 2), QByteArray::fromHex("0001"));
+        QCOMPARE(segment.right(4), QByteArray::fromHex("00000000"));
+        const QByteArray written = files::encode(solid(16, 16, Qt::blue), u"jpg"_s, original);
+        QVERIFY(written.contains(segment));
+        QVERIFY(!QImage::fromData(written).isNull());
+        QVERIFY(files::canRewrite(u"a.JPG"_s));
+        QVERIFY(!files::canRewrite(u"a.heic"_s));
     }
 
     void renderKeepsIdentityPictures()

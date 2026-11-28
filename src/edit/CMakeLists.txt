@@ -5,6 +5,9 @@
 # database, and the per-account library that gives the grid and the viewer their edited renditions.
 add_library(ncp_edit STATIC
     EditRecipe.h EditRecipe.cpp
-    EditRenderer.h EditRenderer.cpp)
+    EditRenderer.h EditRenderer.cpp
+    RecipeSync.h RecipeSync.cpp
+    EditFiles.h EditFiles.cpp
+    EditLibrary.h EditLibrary.cpp)
 target_include_directories(ncp_edit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(ncp_edit PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)

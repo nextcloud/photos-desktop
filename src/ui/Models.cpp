@@ -20,7 +20,7 @@ using namespace Qt::StringLiterals;
 namespace ncp::ui {
 
 QString previewUrl(FileId fileId, const QString &etag, int bucket, const QString &mimeType, const QString &collectionPath,
-                   bool hasPreview)
+                   bool hasPreview, const QString &edit)
 {
     QUrlQuery query;
     query.addQueryItem(u"etag"_s, etag);
@@ -30,6 +30,8 @@ QString previewUrl(FileId fileId, const QString &etag, int bucket, const QString
         query.addQueryItem(u"path"_s, collectionPath);
     if (!hasPreview)
         query.addQueryItem(u"nopreview"_s, u"1"_s);
+    if (!edit.isEmpty()) // Editing (D5): the edited rendition
+        query.addQueryItem(u"edit"_s, edit);
     return u"image://photos/"_s + QString::number(fileId) + u'/' + QString::number(bucket) + u'?' +
            query.toString(QUrl::FullyEncoded);
 }
@@ -276,7 +278,8 @@ QString MediaModel::previewSource(int index, int bucket) const
     if (index < 0 || index >= count())
         return {};
     const auto &item = (*m_items)[size_t(index)];
-    return previewUrl(item.fileId, item.etag, bucket, item.mimeType, item.collectionPath, item.hasPreview);
+    return previewUrl(item.fileId, item.etag, bucket, item.mimeType, item.collectionPath, item.hasPreview,
+                      m_session ? m_session->pipeline()->renditionTag(item.fileId) : QString());
 }
 
 // MARK: - AlbumModel

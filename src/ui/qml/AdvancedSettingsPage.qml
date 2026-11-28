@@ -73,7 +73,8 @@ ColumnLayout {
             [qsTr("App lock required"), App.policy.enforcePasscodeLock ? qsTr("Yes") : ""],
             [qsTr("Diagnostics log"), App.policy.disableLog ? qsTr("Off") : ""],
             [qsTr("Backup"), App.policy.disableBackup ? qsTr("Off") : ""],
-            [qsTr("Map tiles"), App.policy.mapTileUrl]
+            [qsTr("Map tiles"), App.policy.mapTileUrl],
+            [qsTr("Updates"), App.policy.disableUpdateCheck ? qsTr("Off") : App.policy.updateUrl] // packaging
         ].filter(row => row[1] && row[1].length > 0) : []
         delegate: RowLayout {
             required property var modelData

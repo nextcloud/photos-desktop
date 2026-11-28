@@ -39,7 +39,7 @@ bool isHeif(const QString &mimeType, const QString &name)
     return suffix == u"heic" || suffix == u"heif" || suffix == u"avif" || suffix == u"hif";
 }
 
-static bool isRaw(const QString &mimeType, const QString &name)
+[[maybe_unused]] static bool isRaw(const QString &mimeType, const QString &name)
 {
     if (mimeType == u"image/x-dcraw" || mimeType == u"image/x-adobe-dng")
         return true;
@@ -153,6 +153,7 @@ static QImage decodeRaw(LibRaw &raw, int maxPixels)
 
 QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
 {
+    Q_UNUSED(mimeType) // only the HEIF and RAW decoders look at it
 #ifdef NCP_HAVE_LIBHEIF
     if (isHeif(mimeType, path)) {
         heif_context *context = heif_context_alloc();
@@ -183,6 +184,7 @@ QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
 
 QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType)
 {
+    Q_UNUSED(mimeType) // only the HEIF and RAW decoders look at it
 #ifdef NCP_HAVE_LIBHEIF
     if (isHeif(mimeType) || (data.size() > 12 && data.mid(4, 4) == "ftyp" &&
                              (data.mid(8, 4) == "heic" || data.mid(8, 4) == "mif1" || data.mid(8, 4) == "avif"))) {
@@ -199,7 +201,8 @@ QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType
 #ifdef NCP_HAVE_LIBRAW
     if (isRaw(mimeType, {})) {
         auto raw = std::make_unique<LibRaw>();
-        if (raw->open_buffer(data.constData(), size_t(data.size())) == LIBRAW_SUCCESS) {
+        // const_cast: LibRaw 0.20 (Ubuntu 22.04) takes void *, 0.21 const void *.
+        if (raw->open_buffer(const_cast<char *>(data.constData()), size_t(data.size())) == LIBRAW_SUCCESS) {
             QImage image = decodeRaw(*raw, maxPixels);
             if (!image.isNull())
                 return image;

@@ -76,6 +76,21 @@ modules:
       - type: archive
         url: https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/0.15.0.tar.gz
         sha256: f4254dc8f0933b06d90672d683eab08ef770acd8336e44dfa030ce041dc2ca22
+  # Cameras and phones over PTP/MTP (SPEC §8.2; feat/qt-capture links libgphoto2 when pkg-config finds it).
+  - name: libexif
+    config-opts: [--disable-static, --disable-docs, --disable-nls]
+    sources:
+      - type: archive
+        url: https://github.com/libexif/libexif/releases/download/v0.6.25/libexif-0.6.25.tar.xz
+        sha256: 62f74cf3bf673a6e24d2de68f6741643718541f83aca5947e76e3978c25dce83
+  - name: libgphoto2
+    config-opts: [--disable-static, --disable-nls, --disable-rpath, --without-libcurl, --without-gdlib, --without-libxml-2.0,
+                  --with-udev=no, '--with-camlibs=standard']
+    cleanup: [/bin, /share/doc, /lib/udev]
+    sources:
+      - type: archive
+        url: https://github.com/gphoto/libgphoto2/releases/download/v2.5.31/libgphoto2-2.5.31.tar.xz
+        sha256: 8fc7bf40f979459509b87dd4ff1aae9b6c1c2b4724d37db576081eec15406ace
   - name: nextcloud-photos
     buildsystem: cmake-ninja
     config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF]

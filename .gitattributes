@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Signed test data must stay byte for byte as signed (no CRLF conversion on Windows checkouts).
+tests/fixtures/update-feed.json -text
+tests/fixtures/update-feed.json.sig -text

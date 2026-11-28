@@ -123,6 +123,8 @@ list(APPEND NCP_QML_FILES
     qml/BatchPlaceDialog.qml
     qml/GpxGeotagDialog.qml
     qml/FolderRulesSettings.qml)
+# packaging: Settings › About with the update check, the "Update available" banner (SPEC §8.10).
+list(APPEND NCP_QML_FILES qml/UpdatesAboutPage.qml qml/UpdatesBanner.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

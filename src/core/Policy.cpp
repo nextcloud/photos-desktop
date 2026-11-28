@@ -28,7 +28,7 @@ static bool flag(const QVariant &value)
 bool Policy::isEmpty() const
 {
     return serverUrl.isEmpty() && username.isEmpty() && !disableMultiaccount && !enforcePasscodeLock && !disableLog &&
-           !disableBackup && mapTileUrl.isEmpty();
+           !disableBackup && mapTileUrl.isEmpty() && updateUrl.isEmpty() && !disableUpdateCheck; // packaging: updates
 }
 
 static QString comparable(const QUrl &url)
@@ -60,6 +60,8 @@ QVariantMap Policy::toMap() const
             {u"disableLog"_s, disableLog},
             {u"disableBackup"_s, disableBackup},
             {u"mapTileUrl"_s, mapTileUrl},
+            {u"updateUrl"_s, updateUrl}, // packaging: updates
+            {u"disableUpdateCheck"_s, disableUpdateCheck},
             {u"managed"_s, !isEmpty()}};
 }
 
@@ -73,6 +75,9 @@ Policy Policy::fromMap(const QVariantMap &values)
     policy.disableLog = flag(values.value(u"disable_log"_s));
     policy.disableBackup = flag(values.value(u"disable_backup"_s));
     policy.mapTileUrl = values.value(u"map_tile_url"_s).toString().trimmed();
+    // packaging: updates (SPEC §8.10)
+    policy.updateUrl = values.value(u"update_url"_s).toString().trimmed();
+    policy.disableUpdateCheck = flag(values.value(u"disable_update_check"_s));
     return policy;
 }
 

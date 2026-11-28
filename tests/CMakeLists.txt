@@ -54,3 +54,5 @@ ncp_add_test(test_ambient ncp_net ncp_domain)
 ncp_add_test(test_organize ncp_domain)
 ncp_add_test(test_organize_store ncp_store) # organize
 ncp_add_test(test_library_import ncp_backup) # organize: Import Library…
+# packaging: updater (version comparison, package detection, feed parsing, Ed25519)
+ncp_add_test(test_updates ncp_core)

@@ -50,3 +50,10 @@ target_sources(ncp_core PRIVATE
 target_sources(ncp_core PRIVATE CaptureUploadRouter.h CaptureUploadRouter.cpp)
 # capture: photos not backed up yet in the Library (SPEC §8.1.5).
 target_sources(ncp_core PRIVATE CaptureLocalLayer.h CaptureLocalLayer.cpp)
+# packaging: updater for MSI and AppImage builds (SPEC §8.10). The feed URL and its Ed25519 public key (base64) are
+# brand settings; without a feed URL the app reads GitHub's latest release.
+set(NCP_UPDATE_FEED_URL "" CACHE STRING "Signed update feed (empty: GitHub releases of nextcloud/photos-desktop)")
+set(NCP_UPDATE_PUBLIC_KEY "" CACHE STRING "Base64 Ed25519 public key the update feed is signed with")
+target_sources(ncp_core PRIVATE UpdateLogic.h UpdateLogic.cpp UpdateSignature.h UpdateSignature.cpp Updates.h Updates.cpp)
+target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FEED_URL}" NCP_UPDATE_PUBLIC_KEY="${NCP_UPDATE_PUBLIC_KEY}")
+target_link_libraries(ncp_core PUBLIC Qt6::Network)

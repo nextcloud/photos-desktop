@@ -26,7 +26,7 @@ namespace ncp::ui {
 namespace {
 constexpr int pollInterval = 5 * 60 * 1000;
 /// With the socket up, a slow poll still catches what the socket missed.
-constexpr int pushPollInterval = 30 * 60 * 1000;
+[[maybe_unused]] constexpr int pushPollInterval = 30 * 60 * 1000;
 constexpr int backoff[] = {5, 30, 120, 600};
 
 struct FetchResult

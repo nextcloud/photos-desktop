@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "date": "2026-12-15",
+  "page": "https://github.com/nextcloud/photos-desktop/releases/tag/v0.2.0",
+  "packages": {
+    "msi-x64": {
+      "url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.2.0/NextcloudPhotos-0.2.0-x64.msi",
+      "sha256": "3F2A9C0E8B7D6A5F4E3D2C1B0A99887766554433221100FFEEDDCCBBAA998877",
+      "size": 73400320
+    },
+    "msi-arm64": {
+      "url": "http://example.com/NextcloudPhotos-0.2.0-arm64.msi",
+      "sha256": "3f2a9c0e8b7d6a5f4e3d2c1b0a99887766554433221100ffeeddccbbaa998877"
+    },
+    "appimage-x86_64": {
+      "url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.2.0/Nextcloud_Photos-0.2.0-x86_64.AppImage",
+      "sha256": "not-a-checksum"
+    }
+  }
+}

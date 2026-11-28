@@ -5,10 +5,10 @@
 
 namespace ncp::store::OutboxScheduler {
 
-QList<qint64> pick(const QList<Entry> &pending, const QSet<qint64> &running, int maxConcurrent)
+QList<qint64> pick(const QList<Entry> &pending, const QSet<qint64> &running, int limit)
 {
     QList<qint64> result;
-    int capacity = maxConcurrent - int(running.size());
+    int capacity = limit - int(running.size());
     QSet<FileId> filesSeen;
     QSet<QString> albumsSeen;
     QSet<QString> albumsChanged; // structural operations seen

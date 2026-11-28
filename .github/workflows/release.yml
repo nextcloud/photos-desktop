@@ -126,7 +126,9 @@ jobs:
         run: |
           $deploy = "build/deploy"
           New-Item -ItemType Directory -Force $deploy | Out-Null
-          Copy-Item build/src/app/nextcloud-photos.exe $deploy/
+          # Qt puts executables into the build folder's root on Windows; look them up wherever they are.
+          $exe = Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1
+          Copy-Item $exe.FullName $deploy/
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
           # SQLite, libheif/libde265, LibRaw, Exiv2 and their dependencies; QtKeychain.
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" $deploy/
@@ -210,7 +212,7 @@ jobs:
           Copy-Item -Recurse build/deploy $root
           Remove-Item "$root/nextcloud-photos.ico"
           New-Item -ItemType Directory -Force "$root/Assets" | Out-Null
-          $render = "build/packaging/ncp-render-icon.exe"
+          $render = (Get-ChildItem build -Recurse -Filter ncp-render-icon.exe | Select-Object -First 1).FullName
           foreach ($logo in @(@("StoreLogo", 50), @("Square150x150Logo", 150), @("Square44x44Logo", 44))) {
             & $render resources/icons/app-icon.svg "$root/Assets/$($logo[0]).png" $logo[1]
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -358,6 +360,6 @@ jobs:
           ls flatpak_app/files/share/icons/hicolor/*/apps/
       - name: Smoke test
         run: |
-          flatpak-builder --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --version | tee version.txt
+          flatpak-builder --disable-rofiles-fuse --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --version | tee version.txt
           grep -F "$VERSION" version.txt
-          QT_QPA_PLATFORM=offscreen NCP_PROFILE=smoke timeout 90 flatpak-builder --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --self-test
+          QT_QPA_PLATFORM=offscreen NCP_PROFILE=smoke timeout 90 flatpak-builder --disable-rofiles-fuse --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --self-test

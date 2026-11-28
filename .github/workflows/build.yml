@@ -68,9 +68,10 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = "offscreen"
-          foreach ($exe in Get-ChildItem -Recurse -Path build/tests -Filter "test_*.exe") {
+          foreach ($exe in Get-ChildItem -Recurse -Path build -Filter "test_*.exe") {
             $out = Join-Path $env:RUNNER_TEMP "$($exe.BaseName).txt"
-            $p = Start-Process -FilePath $exe.FullName -ArgumentList "-o", "$out,txt" -NoNewWindow -Wait -PassThru
+            try { $p = Start-Process -FilePath $exe.FullName -ArgumentList "-o", "$out,txt" -NoNewWindow -Wait -PassThru }
+            catch { Write-Host "$($exe.Name): cannot start: $_"; continue }
             Write-Host ("{0}: exit code {1} (0x{1:X8})" -f $exe.Name, $p.ExitCode)
             if ($p.ExitCode -ne 0 -and (Test-Path $out)) { Get-Content $out | Select-Object -Last 25 }
           }
@@ -78,7 +79,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build/deploy | Out-Null
-          Copy-Item build/src/app/nextcloud-photos.exe build/deploy/
+          Copy-Item (Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Select-Object -First 1).FullName build/deploy/
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/sqlite3.dll" build/deploy/
           windeployqt --release --qmldir src/ui/qml --no-translations build/deploy/nextcloud-photos.exe
       - name: Upload test build

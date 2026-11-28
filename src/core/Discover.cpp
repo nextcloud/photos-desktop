@@ -276,7 +276,9 @@ void Discover::refreshPerson(const QString &name)
             std::vector<store::PersonMember> members;
             std::vector<MediaItem> extra;
             for (const auto &photo : photos) {
-                members.push_back({photo.detectionId, photo.childName, photo.item.fileId});
+                // create-finish: with the face box (it was dropped here, so opening a person lost the boxes that
+                // sticker packs and "Through the Years" need).
+                members.push_back({photo.detectionId, photo.childName, photo.item.fileId, photo.box});
                 if (!indexed.contains(photo.item.fileId))
                     extra.push_back(photo.item);
             }

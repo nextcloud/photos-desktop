@@ -201,7 +201,8 @@ QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType
 #ifdef NCP_HAVE_LIBRAW
     if (isRaw(mimeType, {})) {
         auto raw = std::make_unique<LibRaw>();
-        if (raw->open_buffer(const_cast<char *>(data.constData()), size_t(data.size())) // LibRaw 0.20 takes void* == LIBRAW_SUCCESS) {
+        // const_cast: LibRaw 0.20 (Ubuntu 22.04) takes void *, 0.21 const void *.
+        if (raw->open_buffer(const_cast<char *>(data.constData()), size_t(data.size())) == LIBRAW_SUCCESS) {
             QImage image = decodeRaw(*raw, maxPixels);
             if (!image.isNull())
                 return image;

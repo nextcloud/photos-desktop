@@ -28,7 +28,7 @@ const QList<std::pair<Type, QString>> &typeNames()
         {Type::DateRange, u"dateRange"_s}, {Type::WithinLastDays, u"withinLastDays"_s},
         {Type::OlderThanDays, u"olderThanDays"_s}, {Type::Folder, u"folder"_s},
         {Type::Name, u"name"_s},           {Type::Text, u"text"_s},
-        {Type::Camera, u"camera"_s},
+        {Type::Camera, u"camera"_s},       {Type::Lens, u"lens"_s},
     };
     return names;
 }
@@ -44,6 +44,7 @@ bool isTextType(Type type)
     case Type::Name:
     case Type::Text:
     case Type::Camera:
+    case Type::Lens:
     case Type::MediaType: return true;
     default: return false;
     }
@@ -137,7 +138,7 @@ bool SmartCondition::isIncomplete() const
 
 bool SmartCondition::needsCamera() const
 {
-    if (type == Type::Camera)
+    if (type == Type::Camera || type == Type::Lens)
         return true;
     for (const auto &child : children) {
         if (child.needsCamera())
@@ -168,6 +169,7 @@ QString SmartCondition::label() const
     case Type::Name: return (no ? QCoreApplication::translate("SmartRule", "Name does not contain “%1”") : QCoreApplication::translate("SmartRule", "Name contains “%1”")).arg(value);
     case Type::Text: return (no ? QCoreApplication::translate("SmartRule", "Does not mention “%1”") : QCoreApplication::translate("SmartRule", "Mentions “%1”")).arg(value);
     case Type::Camera: return (no ? QCoreApplication::translate("SmartRule", "Camera is not %1") : QCoreApplication::translate("SmartRule", "Camera is %1")).arg(value);
+    case Type::Lens: return (no ? QCoreApplication::translate("SmartRule", "Lens is not %1") : QCoreApplication::translate("SmartRule", "Lens is %1")).arg(value);
     case Type::Group: {
         QStringList parts;
         for (const auto &child : children)

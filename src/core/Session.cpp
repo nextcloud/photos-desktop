@@ -3,6 +3,8 @@
 
 #include "Session.h"
 
+#include "SmartAlbumSync.h" // create-finish
+
 #include "edit/EditLibrary.h"
 #include "net/Login.h"
 #include "net/PhotosApi.h"
@@ -142,6 +144,8 @@ void Session::start()
             Q_EMIT desktopClientChanged();
         });
     m_edits->start(); // Editing (D5)
+    // create-finish: smart albums shared with the user's other devices (SPEC §16.4).
+    SmartAlbumSync::of(this);
 }
 
 void Session::shutdown()

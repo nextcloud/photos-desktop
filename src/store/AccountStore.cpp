@@ -7,6 +7,7 @@
 #include "CullStore.h" // photographer
 #include "OrganizeStore.h" // organize
 #include "FamilyStore.h" // delight-b
+#include "SmartAlbumStore.h" // create-finish
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -342,6 +343,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // delight-b: the family library's decisions (SPEC §16.7.2).
         if (version < 8)
             FamilyStore::createTables(m_db);
+        // create-finish: the camera's make and model for smart album rules.
+        if (version < 10)
+            SmartAlbums::migrate10(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }

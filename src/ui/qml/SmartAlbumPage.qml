@@ -7,7 +7,8 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// A smart album kept on this device (Apple SR-5): its saved search, live.
+/// A smart album (Apple SR-5, §16.4): its saved search or rule, live. create-finish: shared with the user's other
+/// devices through `/.nextcloud-photos/smart-albums.json`.
 Page {
     id: page
 
@@ -39,7 +40,7 @@ Page {
 
     header: PageHeader {
         title: page.info.name || qsTr("Smart Album")
-        subtitle: [page.info.summary || "", qsTr("On this device"), media.loaded ? qsTr("%n item(s)", "", media.count) : ""]
+        subtitle: [page.info.summary || "", media.loaded ? qsTr("%n item(s)", "", media.count) : ""]
                   .filter(s => s.length > 0).join(" · ")
         // organize: the rule builder (SPEC §16.4.1)
         HeaderButton {

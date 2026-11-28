@@ -33,6 +33,8 @@ int ruleCount(Database &db, const domain::SmartRule &rule, QList<FileId> *first 
 QSet<QString> ruleTables();
 /// Whether some camera details are cached (`exifCache`): without them the builder leaves camera conditions out.
 bool hasCameraDetails(Database &db);
+/// create-finish: the cameras (or lenses) of the library, most used first, for the builder's suggestions.
+QStringList cameraNames(Database &db, bool lenses);
 
 /// A smart album's rule: its saved rule, else the rule of its saved search chips. Nothing when there is no such album.
 std::optional<std::pair<QString, domain::SmartRule>> smartAlbumRule(Database &db, const QString &id);

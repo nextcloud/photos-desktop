@@ -246,7 +246,7 @@ private Q_SLOTS:
     void keepsUnknownConditions()
     {
         const QString text = u"{\"version\":1,\"rule\":{\"any\":[{\"type\":\"rating\",\"min\":4},"
-                             u"{\"not\":{\"type\":\"lens\",\"value\":\"50\"}},{\"type\":\"favorite\"}]}}"_s;
+                             u"{\"not\":{\"type\":\"flag\",\"value\":\"rejected\"}},{\"type\":\"favorite\"}]}}"_s; // create-finish: lens is known now
         const auto rule = SmartRule::fromJsonString(text);
         QCOMPARE(rule.match, SmartRule::Match::Any);
         QCOMPARE(rule.conditions.size(), 3);
@@ -256,7 +256,7 @@ private Q_SLOTS:
         // Written back as it came.
         const auto array = rule.ruleJson().value(u"any").toArray();
         QCOMPARE(array[0].toObject().value(u"min").toInt(), 4);
-        QCOMPARE(array[1].toObject().value(u"not").toObject().value(u"type").toString(), u"lens"_s);
+        QCOMPARE(array[1].toObject().value(u"not").toObject().value(u"type").toString(), u"flag"_s);
     }
 
     void incompleteConditionsAreLeftOut()

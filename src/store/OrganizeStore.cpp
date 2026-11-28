@@ -143,11 +143,17 @@ QString conditionSql(const SmartCondition &c, QList<SqlValue> &args, double now)
         break;
     }
     case T::Camera: {
-        // Camera details cached by the info panel or a later EXIF reader (`exifCache."values"`, JSON).
+        // create-finish: the EXIF Insights reads from the server (`insightsExif`): make, model or the camera's name
+        // contains the text, as the Apple app matches it.
         const QString pattern = u'%' + likeEscaped(value) + u'%';
-        sql = u"m.fileId IN (SELECT fileId FROM exifCache WHERE json_extract(\"values\", '$.Make') LIKE ? ESCAPE '\\' "
-              u"OR json_extract(\"values\", '$.Model') LIKE ? ESCAPE '\\')"_s;
-        args << pattern << pattern;
+        sql = u"m.fileId IN (SELECT fileId FROM insightsExif WHERE camera LIKE ? ESCAPE '\\' OR make LIKE ? ESCAPE '\\' "
+              u"OR model LIKE ? ESCAPE '\\')"_s;
+        args << pattern << pattern << pattern;
+        break;
+    }
+    case T::Lens: {
+        sql = u"m.fileId IN (SELECT fileId FROM insightsExif WHERE lens LIKE ? ESCAPE '\\')"_s;
+        args << u'%' + likeEscaped(value) + u'%';
         break;
     }
     case T::Group: {
@@ -237,7 +243,7 @@ QString ruleCondition(const SmartRule &rule, QList<SqlValue> &args, double now)
 
 QSet<QString> ruleTables()
 {
-    return {u"media"_s, u"albumItem"_s, u"album"_s, u"placeItem"_s, u"personItem"_s, u"tagItem"_s, u"tag"_s, u"exifCache"_s};
+    return {u"media"_s, u"albumItem"_s, u"album"_s, u"placeItem"_s, u"personItem"_s, u"tagItem"_s, u"tag"_s, u"insightsExif"_s};
 }
 
 std::vector<GridItem> ruleItems(Database &db, const SmartRule &rule)
@@ -277,7 +283,20 @@ int ruleCount(Database &db, const SmartRule &rule, QList<FileId> *first, int fir
 
 bool hasCameraDetails(Database &db)
 {
-    return db.scalar(u"SELECT EXISTS (SELECT 1 FROM exifCache LIMIT 1)"_s).value_or(0).toBool();
+    // create-finish: Insights' EXIF facts.
+    return db.scalar(u"SELECT EXISTS (SELECT 1 FROM insightsExif WHERE camera IS NOT NULL OR lens IS NOT NULL LIMIT 1)"_s)
+        .value_or(0)
+        .toBool();
+}
+
+QStringList cameraNames(Database &db, bool lenses)
+{
+    QStringList result;
+    auto s = db.prepare(lenses ? u"SELECT lens FROM insightsExif WHERE lens IS NOT NULL GROUP BY lens ORDER BY count(*) DESC LIMIT 200"_s
+                               : u"SELECT camera FROM insightsExif WHERE camera IS NOT NULL GROUP BY camera ORDER BY count(*) DESC LIMIT 200"_s);
+    while (s.step())
+        result.append(s.text(0));
+    return result;
 }
 
 std::optional<std::pair<QString, SmartRule>> smartAlbumRule(Database &db, const QString &id)

@@ -850,7 +850,8 @@ QVariantList BackupModel::devices() const
     for (const auto &device : m_devices->devices()) {
         list.append(QVariantMap{{u"id"_s, device.id},
                                 {u"label"_s, device.label},
-                                {u"root"_s, QDir::toNativeSeparators(device.rootPath)},
+                                {u"isPhone"_s, device.isMtp()}, // capture: MTP/PTP
+                                {u"root"_s, device.isMtp() ? tr("Camera or phone (MTP/PTP)") : QDir::toNativeSeparators(device.rootPath)},
                                 {u"choice"_s, deviceChoice(device.id)}});
     }
     return list;
@@ -952,7 +953,12 @@ QVariantList BackupModel::importDays() const
         items.append(QVariantMap{
             {u"relativePath"_s, item.relativePath},
             {u"name"_s, item.name},
-            {u"url"_s, u"image://local/"_s + QString::fromLatin1(QUrl::toPercentEncoding(item.absolutePath, "/")) + u"?max=256"_s},
+            {u"url"_s, m_importDevice.isMtp()
+                           // capture: thumbnails of a camera or phone come from the device (MtpImageProvider)
+                           ? u"image://mtp/"_s + QString::fromLatin1(QUrl::toPercentEncoding(m_importDevice.id)) + u'/' +
+                                 QString::fromLatin1(QUrl::toPercentEncoding(item.relativePath, "/")) + u"?max=256&object="_s +
+                                 QString::fromLatin1(QUrl::toPercentEncoding(item.objectId)) + u"&size="_s + QString::number(item.size)
+                           : u"image://local/"_s + QString::fromLatin1(QUrl::toPercentEncoding(item.absolutePath, "/")) + u"?max=256"_s},
             {u"isVideo"_s, item.kind == MediaKind::Video},
             {u"mark"_s, backup::toString(item.mark)},
             {u"selected"_s, m_importSelection.contains(item.relativePath)},
@@ -988,8 +994,9 @@ void BackupModel::selectImport(const QString &which)
     Q_EMIT importChanged();
 }
 
-void BackupModel::startImport(const QString &folder, const QString &album, bool deleteAfterUpload, const QString &remember)
+void BackupModel::startImport(const QString &folder, const QString &album, bool deleteAfterUploadWanted, const QString &remember)
 {
+    bool deleteAfterUpload = deleteAfterUploadWanted;
     if (!m_engine || m_importDevice.id.isEmpty() || m_importSelection.isEmpty())
         return;
     backup::ImportRequest request;
@@ -998,6 +1005,16 @@ void BackupModel::startImport(const QString &folder, const QString &album, bool 
     for (const auto &item : m_importItems) {
         if (m_importSelection.contains(item.relativePath))
             request.relativePaths.append(item.relativePath);
+    }
+    if (m_importDevice.isMtp()) {
+        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §8.2).
+        request.root = backup::MtpBackend::stagingPath(AppModel::cacheRoot() + u"/device-staging"_s, m_importDevice.id, {});
+        request.mtpDevice = backup::DeviceWatcher::mtpDevice(m_importDevice);
+        for (const auto &item : m_importItems) {
+            if (m_importSelection.contains(item.relativePath))
+                request.mtpFiles.push_back({item.relativePath, item.size, item.mtime, item.objectId});
+        }
+        deleteAfterUpload = false;
     }
     request.folder = folder.trimmed().isEmpty() ? m_settings.folder : folder.trimmed();
     request.albumName = album;

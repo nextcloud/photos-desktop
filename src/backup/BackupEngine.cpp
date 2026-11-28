@@ -630,6 +630,46 @@ void BackupEngine::importFiles(const ImportRequest &request)
     open();
     ImportResult result;
     result.deviceId = request.deviceId;
+    if (request.mtpFiles.empty()) {
+        importBatch(request, result);
+    } else {
+        // capture: a camera or phone over MTP/PTP (SPEC §8.2): files are copied to the staging folder a batch at a
+        // time, uploaded from there and removed again, so the cache never holds more than one batch.
+        auto *mtp = MtpBackend::instance();
+        constexpr size_t batch = 25;
+        for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
+            ImportRequest part = request;
+            part.relativePaths.clear();
+            part.mtpFiles.clear();
+            part.deleteAfterUpload = false; // deleting on the device is not offered for MTP/PTP
+            QStringList staged;
+            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch); ++i) {
+                const auto &file = request.mtpFiles[i];
+                Q_EMIT importProgress(request.deviceId, int(i), int(request.mtpFiles.size()), file.path.section(u'/', -1));
+                const QString local = QDir(request.root).filePath(file.path);
+                QDir().mkpath(QFileInfo(local).absolutePath());
+                if (!mtp || !mtp->download(request.mtpDevice, file, local)) {
+                    ++result.failed;
+                    continue;
+                }
+                staged.append(local);
+                part.relativePaths.append(file.path);
+            }
+            const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
+            for (const auto &local : staged)
+                QFile::remove(local);
+            if (!go)
+                break;
+        }
+        QDir(request.root).removeRecursively();
+    }
+    refreshCounts();
+    Q_EMIT ledgerChanged();
+    Q_EMIT importFinished(result);
+}
+
+bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &result)
+{
     const QString sourceId = deviceSourceId(request.deviceId);
     BackupSource source;
     source.id = sourceId;
@@ -640,7 +680,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
     int index = 0;
     for (const auto &relative : request.relativePaths) {
         if (cancelled())
-            return;
+            return false;
         const QString absolute = QDir(request.root).filePath(relative);
         const QFileInfo info(absolute);
         const auto kind = LocalFiles::kindOf(info.fileName());
@@ -677,8 +717,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
         }
     } catch (const NetworkError &error) {
         result.error = error.description();
-        Q_EMIT importFinished(result);
-        return;
+        return false;
     }
     // Album (optional), created when missing.
     std::optional<Album> album;
@@ -713,7 +752,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
             m_paused.store(wasPaused);
             if (outcome == Outcome::Stop) {
                 result.error = m_status.message;
-                break;
+                return false;
             }
         }
         if (w.entry.state == LedgerState::Uploaded)
@@ -745,9 +784,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
             }
         }
     }
-    refreshCounts();
-    Q_EMIT ledgerChanged();
-    Q_EMIT importFinished(result);
+    return true;
 }
 
 } // namespace ncp::backup

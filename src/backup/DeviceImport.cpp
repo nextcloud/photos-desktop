@@ -7,6 +7,7 @@
 #include "BackupLedger.h"
 #include "BackupRemote.h"
 #include "LocalFiles.h"
+#include "WatchDevices.h"
 
 #include "store/AccountStore.h"
 
@@ -41,6 +42,10 @@ DeviceWatcher::DeviceWatcher(QObject *parent)
 {
     qRegisterMetaType<Device>();
     connect(&m_timer, &QTimer::timeout, this, &DeviceWatcher::poll);
+    // capture: woken by the system (UDisks2, Windows device notifications); polling stays as the fallback.
+    m_notifier = WatchDevices::create(this);
+    if (m_notifier)
+        connect(m_notifier, &WatchDevices::changed, this, &DeviceWatcher::wake);
     connect(&m_watcher, &QFutureWatcher<std::vector<Device>>::finished, this, [this] {
         const auto found = m_watcher.result();
         bool changed = false;
@@ -67,13 +72,27 @@ DeviceWatcher::DeviceWatcher(QObject *parent)
 
 void DeviceWatcher::start(int intervalMs)
 {
-    m_timer.start(intervalMs);
+    // With system notifications the poll is only a safety net (phones over MTP on Linux are found by it).
+    m_timer.start(m_notifier ? std::max(intervalMs, 10'000) : intervalMs);
     poll();
 }
 
 void DeviceWatcher::stop()
 {
     m_timer.stop();
+}
+
+void DeviceWatcher::wake()
+{
+    // A volume is mounted a moment after the device appears.
+    poll();
+    QTimer::singleShot(2000, this, &DeviceWatcher::poll);
+    QTimer::singleShot(6000, this, &DeviceWatcher::poll);
+}
+
+MtpDevice DeviceWatcher::mtpDevice(const Device &device)
+{
+    return MtpDevice{device.id, device.label, device.mtpModel, device.mtpPort};
 }
 
 void DeviceWatcher::poll()
@@ -128,6 +147,13 @@ std::vector<Device> DeviceWatcher::scan()
         result.push_back({deviceId(volume.name(), QString::fromLatin1(volume.fileSystemType()), volume.bytesTotal(), root), label,
                           root, dcim});
     }
+    // capture: cameras and phones over MTP/PTP.
+    if (auto *mtp = MtpBackend::instance()) {
+        const auto cameras = mtp->devices();
+        MtpBackend::remember(cameras);
+        for (const auto &camera : cameras)
+            result.push_back(Device{camera.id, camera.label, {}, {}, camera.model, camera.port});
+    }
     return result;
 }
 
@@ -137,11 +163,19 @@ std::vector<DeviceItem> scan(const Device &device, const QString &databasePath, 
                              const ServerFeatures &features, const std::atomic<bool> *cancel)
 {
     std::vector<DeviceItem> items;
-    LocalFiles::WalkOptions options;
-    options.sourceId = device.id;
-    options.root = device.dcimPath;
-    options.cancel = cancel;
-    const auto files = LocalFiles::walk(options);
+    std::vector<LocalFile> files;
+    std::vector<MtpFile> mtpFiles;
+    if (device.isMtp()) {
+        // capture: a camera or phone: its listing instead of a folder walk.
+        if (auto *mtp = MtpBackend::instance())
+            mtpFiles = mtp->list(DeviceWatcher::mtpDevice(device), cancel);
+    } else {
+        LocalFiles::WalkOptions options;
+        options.sourceId = device.id;
+        options.root = device.dcimPath;
+        options.cancel = cancel;
+        files = LocalFiles::walk(options);
+    }
     const QDir root(device.rootPath);
     std::unique_ptr<store::AccountStore> store;
     std::unique_ptr<BackupLedger> ledger;
@@ -170,6 +204,29 @@ std::vector<DeviceItem> scan(const Device &device, const QString &databasePath, 
                                 : DeviceItem::Mark::OnServer;
         } else {
             item.captureTime = MediaInfo::read(file.absolutePath, file.kind, file.mtime).captureTime;
+        }
+        item.day = QDateTime::fromSecsSinceEpoch(qint64(item.captureTime)).date().toString(Qt::ISODate);
+        items.push_back(item);
+    }
+    for (const auto &file : mtpFiles) {
+        if (cancel && cancel->load())
+            return {};
+        DeviceItem item;
+        item.relativePath = file.path;
+        item.name = file.path.section(u'/', -1);
+        item.size = file.size;
+        item.mtime = file.mtime;
+        item.kind = LocalFiles::kindOf(item.name).value_or(MediaKind::Image);
+        item.objectId = file.objectId;
+        // Cameras put the capture time in the file's time; the ledger knows the EXIF time after an import.
+        item.captureTime = file.mtime;
+        const auto row = rows.constFind(item.relativePath);
+        if (row != rows.constEnd() && row->size == file.size) {
+            item.captureTime = row->captureTime.value_or(file.mtime);
+            if (row->isDone())
+                item.mark = row->matchedBy == MatchReason::OwnUpload || row->state == LedgerState::Uploaded
+                                ? DeviceItem::Mark::ImportedBefore
+                                : DeviceItem::Mark::OnServer;
         }
         item.day = QDateTime::fromSecsSinceEpoch(qint64(item.captureTime)).date().toString(Qt::ISODate);
         items.push_back(item);

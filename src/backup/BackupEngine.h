@@ -11,6 +11,7 @@
 #include "BackupLedger.h"
 #include "BackupSettings.h"
 #include "LocalFiles.h"
+#include "MtpBackend.h"
 #include "model/Model.h"
 #include "net/Client.h"
 #include "net/Uploader.h"
@@ -85,6 +86,9 @@ struct ImportRequest
     /// Optional album to add the imported photos to (created when missing).
     QString albumName;
     bool deleteAfterUpload = false;
+    /// capture: a camera or phone over MTP/PTP: its files, copied to `root` (a staging folder) before their upload.
+    MtpDevice mtpDevice;
+    std::vector<MtpFile> mtpFiles;
 };
 
 struct ImportResult
@@ -162,6 +166,8 @@ private:
     void hashLayer(std::vector<Work> &work);
     void reconcile(std::vector<Work *> &batch, bool force);
     Outcome upload(Work &work, const QString &folderBase);
+    /// One import of files below `request.root`; false when it stopped (cancel, server, error in `result`).
+    bool importBatch(const ImportRequest &request, ImportResult &result);
     Outcome handleError(Work &work, const std::exception &error);
     /// Layer 5 and the upload of one file through the app's one uploader (`net::Uploader`).
     net::UploadedFile uploadFile(const QString &localPath, const QString &folder, const QString &fileName, qint64 size,

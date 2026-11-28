@@ -28,3 +28,29 @@ endif()
 if(APPLE)
     target_link_libraries(ncp_backup PRIVATE "-framework IOKit" "-framework CoreFoundation")
 endif()
+
+# capture: cameras and phones over MTP/PTP (SPEC §8.2): libgphoto2 where available (Linux, the Mac development
+# build), Windows Portable Devices on Windows.
+target_sources(ncp_backup PRIVATE MtpBackend.h MtpBackend.cpp MtpGphoto.h MtpGphoto.cpp MtpWpd.h MtpWpd.cpp)
+if(PkgConfig_FOUND AND NOT WIN32)
+    pkg_check_modules(GPHOTO2 IMPORTED_TARGET libgphoto2)
+endif()
+if(GPHOTO2_FOUND)
+    target_link_libraries(ncp_backup PRIVATE PkgConfig::GPHOTO2)
+    target_compile_definitions(ncp_backup PUBLIC NCP_HAVE_GPHOTO2)
+endif()
+if(WIN32)
+    target_link_libraries(ncp_backup PRIVATE PortableDeviceGuids ole32 oleaut32 propsys)
+endif()
+
+# capture: device notifications (SPEC §8.2): UDisks2 over D-Bus on Linux (NCP_COMPILE_LINUX_DBUS: compile check
+# elsewhere), CM_Register_Notification on Windows.
+target_sources(ncp_backup PRIVATE WatchDevices.h WatchDevices.cpp WatchWinDevices.h WatchWinDevices.cpp)
+if(TARGET Qt6::DBus AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NCP_COMPILE_LINUX_DBUS))
+    target_sources(ncp_backup PRIVATE WatchUdisks2.h WatchUdisks2.cpp)
+    target_link_libraries(ncp_backup PRIVATE Qt6::DBus)
+    target_compile_definitions(ncp_backup PRIVATE NCP_HAVE_UDISKS2)
+endif()
+if(WIN32)
+    target_link_libraries(ncp_backup PRIVATE cfgmgr32)
+endif()

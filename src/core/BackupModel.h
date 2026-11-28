@@ -97,6 +97,8 @@ class BackupModel : public QObject
     Q_PROPERTY(QVariantMap freeUpPlan READ freeUpPlan NOTIFY freeUpChanged)
     Q_PROPERTY(bool freeUpBusy READ freeUpBusy NOTIFY freeUpChanged)
     Q_PROPERTY(bool canFreeUp READ canFreeUp NOTIFY settingsChanged)
+    // capture: the device of the Import window is a camera or phone over MTP/PTP (no "delete after upload")
+    Q_PROPERTY(bool importIsPhone READ importIsPhone NOTIFY importChanged)
 
 public:
     explicit BackupModel(AppModel *app, QObject *parent = nullptr);
@@ -171,6 +173,7 @@ public:
     bool freeUpBusy() const { return m_freeUpBusy; }
     /// A watched folder may be cleaned up, or a device is plugged in.
     bool canFreeUp() const;
+    bool importIsPhone() const { return m_importDevice.isMtp(); }
     /// Works out what may go (`freeUpPlan`: count, bytes, recentCount, recentBytes, olderCount, olderBytes, sources).
     Q_INVOKABLE void prepareFreeUp();
     /// Verifies on the server and moves the files to the trash; `freeUpFinished` with what happened.

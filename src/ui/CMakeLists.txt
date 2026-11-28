@@ -133,6 +133,8 @@ qt_add_qml_module(ncp_ui
         DesktopSearchProvider.h DesktopSearchProvider.cpp
         # capture: the server folder browser (SPEC §8.4)
         CaptureFolderModel.h CaptureFolderModel.cpp
+        # capture: thumbnails of cameras and phones over MTP/PTP (SPEC §8.2)
+        MtpImageProvider.h MtpImageProvider.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

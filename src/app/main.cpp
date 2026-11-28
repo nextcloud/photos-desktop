@@ -10,6 +10,7 @@
 #include "core/BackupModel.h"
 #include "platform/Autostart.h"
 #include "platform/Tray.h"
+#include "ui/MtpImageProvider.h" // capture
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
@@ -243,6 +244,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
+    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §8.2)
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);

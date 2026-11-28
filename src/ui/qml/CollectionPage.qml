@@ -59,6 +59,9 @@ Page {
     }
 
     header: PageHeader {
+        // delight-a: the album's cover colour as a wash (SPEC §16.8).
+        wash: page.albumId.length > 0 && page.album.cover ? AmbientLook.headerWash(AmbientLook.blurhash(page.album.cover), Theme.dark)
+                                                            : "transparent"
         title: page.album.title || page.title
         showBack: StackView.view && StackView.view.depth > 1
         onBackClicked: StackView.view.pop()
@@ -84,6 +87,13 @@ Page {
             iconId: "upload"
             visible: page.albumId.length > 0 && !page.album.isShared
             onClicked: window.uploadController.chooseFiles(page.albumId)
+        }
+        // delight-a: Add from Phone (SPEC §8.9)
+        HeaderButton {
+            text: qsTr("Add from Phone…")
+            iconId: "phone"
+            visible: page.albumId.length > 0 && !page.album.isShared && window.commands.addFromPhone.enabled
+            onClicked: window.commands.addFromPhone.trigger()
         }
         // share-offline
         HeaderButton {

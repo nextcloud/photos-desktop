@@ -33,6 +33,14 @@ target_sources(ncp_domain PRIVATE
     domain/Insights.h domain/Insights.cpp)
 # linux-polish: the GNOME header bar's window buttons.
 target_sources(ncp_domain PRIVATE domain/HeaderBarLayout.h domain/HeaderBarLayout.cpp)
+# delight-a: photo of the day, colour from the photo, rotation and key photos, the QR code of "Add from Phone" (SPEC §8.8,
+# §8.9, §16.8).
+target_sources(ncp_domain PRIVATE
+    domain/PhotoOfDay.h domain/PhotoOfDay.cpp
+    domain/AmbientPalette.h domain/AmbientPalette.cpp
+    domain/AmbientRotation.h domain/AmbientRotation.cpp
+    domain/AmbientKeyPhoto.h domain/AmbientKeyPhoto.cpp
+    domain/PhoneUploadQr.h domain/PhoneUploadQr.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -53,6 +61,8 @@ target_sources(ncp_net PRIVATE net/Trashbin.h net/Trashbin.cpp)
 target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
 # photographer: EXIF for Insights (SPEC §7.1 row §16.5).
 target_sources(ncp_net PRIVATE net/InsightsApi.h net/InsightsApi.cpp)
+# delight-a: the upload-only link of "Add from Phone" (SPEC §8.9).
+target_sources(ncp_net PRIVATE net/PhoneUploadShare.h net/PhoneUploadShare.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -94,6 +104,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/platform/CMakeLists.txt)
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ui/CMakeLists.txt)
     add_subdirectory(ui)
+endif()
+# delight-a: the Windows screen saver (SPEC §8.8); NCP_COMPILE_SCREENSAVER builds it elsewhere as a compile check.
+option(NCP_COMPILE_SCREENSAVER "Build the Windows screen saver on other systems too (compile check)" OFF)
+if(WIN32 OR NCP_COMPILE_SCREENSAVER)
+    add_subdirectory(screensaver)
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/app/CMakeLists.txt)
     add_subdirectory(app)

@@ -1,0 +1,147 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// "Add from Phone…" (SPEC §8.9): a QR code of a temporary upload-only link. Photos sent from the phone's browser land
+/// in "From phone/<date>" of the upload folder and, from an album, in the album. Closing deletes the link.
+Dialog {
+    id: dialog
+
+    property string albumId: ""
+    property string albumTitle: ""
+    readonly property alias controller: controller
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    modal: true
+    width: Math.min(520, parent ? parent.width - 48 : 520)
+    title: qsTr("Add from Phone")
+    standardButtons: Dialog.Close
+
+    PhoneUploadController {
+        id: controller
+        session: App.session
+        albumId: dialog.albumId
+    }
+
+    onOpened: controller.start()
+    onClosed: controller.stop()
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 12
+
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: dialog.albumId.length > 0
+                  ? qsTr("Scan the code with your phone's camera and choose photos in the page that opens. They are added to “%1”.").arg(dialog.albumTitle)
+                  : qsTr("Scan the code with your phone's camera and choose photos in the page that opens. They are added to your library.")
+        }
+
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 240
+            Layout.preferredHeight: 240
+            radius: Theme.cardRadius
+            color: "white"
+            border.width: 1
+            border.color: Theme.separator
+            Image {
+                anchors.fill: parent
+                anchors.margins: 4
+                visible: controller.state === "ready"
+                source: controller.qrSource
+                fillMode: Image.PreserveAspectFit
+                smooth: false
+                Accessible.name: qsTr("QR code of the upload link")
+            }
+            BusyIndicator {
+                anchors.centerIn: parent
+                running: controller.state === "creating"
+                visible: running
+            }
+            Icon {
+                anchors.centerIn: parent
+                visible: controller.state === "failed"
+                iconId: "offline"
+                size: 48
+                color: Theme.tertiaryText
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: controller.state === "failed"
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            text: controller.error
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: controller.state === "ready"
+            spacing: 8
+            TextField {
+                Layout.fillWidth: true
+                readOnly: true
+                selectByMouse: true
+                text: controller.url
+            }
+            Button {
+                text: qsTr("Copy Link")
+                onClicked: {
+                    App.copyText(controller.url)
+                    window.showMessage(qsTr("Link copied"))
+                }
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: controller.state === "ready"
+            wrapMode: Text.Wrap
+            color: Theme.secondaryText
+            font: Theme.smallFont
+            text: controller.expiresText + " " + qsTr("Anyone with the link can upload, nobody can see or download what is there.")
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: controller.state === "ready"
+            spacing: 8
+            BusyIndicator {
+                implicitWidth: 20
+                implicitHeight: 20
+                running: controller.arrivals === 0
+                visible: running
+            }
+            Icon {
+                visible: controller.arrivals > 0
+                iconId: "check"
+                size: 18
+                color: Theme.accent
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: controller.arrivals === 0 ? qsTr("Waiting for photos…")
+                                                : qsTr("%n photo(s) arrived", "", controller.arrivals)
+                                                  + (controller.lastArrival.length > 0 ? " · " + controller.lastArrival : "")
+            }
+        }
+
+        Button {
+            Layout.alignment: Qt.AlignHCenter
+            visible: controller.state === "failed"
+            text: qsTr("Try Again")
+            onClicked: controller.start()
+        }
+    }
+}

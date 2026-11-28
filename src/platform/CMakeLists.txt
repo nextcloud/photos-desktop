@@ -10,6 +10,8 @@ add_library(ncp_platform STATIC
     Autostart.h Autostart.cpp
     PlatformAuth.h PlatformAuth.cpp
     DesktopNotifier.h DesktopNotifier.cpp)
+# delight-a: wallpaper and lock screen, keeping the display awake, reduce motion (SPEC §8.8, §16.8).
+target_sources(ncp_platform PRIVATE AmbientDesktop.h AmbientDesktop.cpp)
 target_include_directories(ncp_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_platform PUBLIC ncp_core Qt6::Widgets PRIVATE ncp_settings)
 
@@ -18,6 +20,10 @@ if(APPLE)
     target_sources(ncp_platform PRIVATE macos/PlatformAuthMac.mm)
     set_source_files_properties(macos/PlatformAuthMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(ncp_platform PRIVATE "-framework Foundation" "-framework LocalAuthentication")
+    # delight-a: desktop picture, display assertion, reduce motion
+    target_sources(ncp_platform PRIVATE macos/AmbientDesktopMac.mm)
+    set_source_files_properties(macos/AmbientDesktopMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(ncp_platform PRIVATE "-framework AppKit" "-framework IOKit")
 endif()
 
 if(WIN32)
@@ -33,7 +39,9 @@ option(NCP_COMPILE_LINUX_DBUS "Build the Linux D-Bus integration on other system
 if(TARGET Qt6::DBus AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NCP_COMPILE_LINUX_DBUS))
     target_sources(ncp_platform PRIVATE
         linux/LinuxScreenLock.h linux/LinuxScreenLock.cpp
-        linux/DesktopSearch.h linux/DesktopSearch.cpp)
+        linux/DesktopSearch.h linux/DesktopSearch.cpp
+        # delight-a: Wallpaper, Inhibit and Settings portals
+        linux/AmbientPortal.h linux/AmbientPortal.cpp)
     target_link_libraries(ncp_platform PUBLIC Qt6::DBus)
     target_compile_definitions(ncp_platform PUBLIC NCP_HAVE_LINUX_DBUS)
 endif()

@@ -29,6 +29,9 @@ Tray::Tray(core::BackupModel *backup, std::function<void()> showWindow, QObject 
     m_pauseTomorrow = m_menu->addAction(tr("Pause Until Tomorrow"), m_backup, &core::BackupModel::pauseUntilTomorrow);
     m_resume = m_menu->addAction(tr("Resume"), m_backup, &core::BackupModel::resume);
     m_devicesSeparator = m_menu->addSeparator();
+    // delight-a: the wallpaper shuffle (SPEC §8.8)
+    m_nextWallpaper = m_menu->addAction(tr("Next Wallpaper"));
+    m_nextWallpaper->setVisible(false);
     m_menu->addSeparator();
     m_menu->addAction(tr("Quit Nextcloud Photos"), qApp, &QCoreApplication::quit);
 
@@ -95,8 +98,17 @@ void Tray::update()
     m_pauseHour->setVisible(on && !userPaused);
     m_pauseTomorrow->setVisible(on && !userPaused);
     m_resume->setVisible(on && userPaused);
-    // The tray is there while the app works in the background: backup on, or a device can be imported.
-    const bool wanted = isAvailable() && (m_backup->keepRunningInBackground() || !m_deviceActions.isEmpty());
+    // delight-a: Guest Mode leaves Open and Quit only.
+    m_nextWallpaper->setVisible(m_wallpaperShuffle && !m_restricted);
+    if (m_restricted) {
+        for (QAction *action : {m_state, m_backUpNow, m_pauseHour, m_pauseTomorrow, m_resume})
+            action->setVisible(false);
+    }
+    for (QAction *action : std::as_const(m_deviceActions))
+        action->setVisible(!m_restricted);
+    // The tray is there while the app works in the background: backup on, the wallpaper shuffle, or a device can be
+    // imported.
+    const bool wanted = isAvailable() && (m_backup->keepRunningInBackground() || m_wallpaperShuffle || !m_deviceActions.isEmpty());
     if (m_icon->isVisible() != wanted)
         m_icon->setVisible(wanted);
 }
@@ -124,6 +136,21 @@ void Tray::rebuildDevices()
         m_menu->insertAction(before, action);
         m_deviceActions.append(action);
     }
+    update();
+}
+
+void Tray::setWallpaperShuffle(bool on, std::function<void()> next)
+{
+    m_wallpaperShuffle = on;
+    m_nextWallpaper->disconnect(this);
+    if (next)
+        connect(m_nextWallpaper, &QAction::triggered, this, [next] { next(); });
+    update();
+}
+
+void Tray::setRestricted(bool restricted)
+{
+    m_restricted = restricted;
     update();
 }
 

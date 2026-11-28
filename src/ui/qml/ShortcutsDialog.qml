@@ -14,7 +14,7 @@ Dialog {
 
     readonly property var groups: [
         { title: qsTr("General"), rows: [
-            [qsTr("Search"), "Ctrl+F"], [qsTr("Settings"), "Ctrl+,"], [qsTr("Sync now"), "F5"],
+            [qsTr("Search"), "Ctrl+F"], [qsTr("Settings"), "Ctrl+,"], [qsTr("Sync now"), "Ctrl+Shift+R"], [qsTr("Photo frame"), "F5"],
             [qsTr("Show or hide the sidebar"), "F9"], [qsTr("Full screen"), "F11"], [qsTr("Quit"), "Ctrl+Q"]] },
         { title: qsTr("Library"), rows: [
             [qsTr("Open"), "Enter"], [qsTr("Quick look"), "Space"], [qsTr("Select all"), "Ctrl+A"],

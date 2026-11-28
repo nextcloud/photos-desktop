@@ -16,7 +16,7 @@ ApplicationWindow {
     height: 820
     minimumWidth: 720
     minimumHeight: 480
-    visible: !startMinimized
+    visible: !startMinimized && !GuestMode.active // delight-a: Guest Mode shows its own window
     title: viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
     color: windowChrome.radius > 0 ? "transparent" : Theme.contentBackground
     // linux-polish: GNOME draws its title bar in the app (client-side decorations, SPEC §6.2): the page headers are
@@ -145,7 +145,8 @@ ApplicationWindow {
             text: qsTr("Sync Now")
             icon.name: Theme.iconName("sync")
             icon.source: Theme.iconSource("sync")
-            shortcut: Theme.isMac ? "Shift+Ctrl+R" : "F5"
+            // delight-a: F5 is the photo frame (SPEC §8.8); Sync Now takes Ctrl+Shift+R as on the Mac.
+            shortcut: Theme.isMac ? "Shift+Ctrl+R" : "Ctrl+Shift+R"
             enabled: !!App.session
             onTriggered: App.session.syncNow()
         }
@@ -293,6 +294,33 @@ ApplicationWindow {
             shortcut: "Ctrl+K"
             enabled: !!App.session && !AppLock.locked
             onTriggered: discover.commandPalette.openWith("")
+        }
+        // delight-a: photo frame, Add from Phone, Guest Mode (SPEC §8.8, §8.9, §16.8).
+        readonly property Action photoFrame: Action {
+            text: qsTr("Photo Frame")
+            icon.name: Theme.iconName("slideshow")
+            icon.source: Theme.iconSource("slideshow")
+            shortcut: "F5"
+            enabled: !!App.session && !AppLock.locked
+            onTriggered: ambient.openFrameForPage(window.mainView ? window.mainView.stack.currentItem : null)
+        }
+        readonly property Action addFromPhone: Action {
+            text: qsTr("Add from Phone…")
+            icon.name: Theme.iconName("phone")
+            icon.source: Theme.iconSource("phone")
+            enabled: !!App.session && !App.session.signedOut && !!App.session.features.publicLinks
+            onTriggered: {
+                const page = window.mainView ? window.mainView.stack.currentItem : null
+                const own = page && page.albumId && page.albumId.length > 0 && page.album && !page.album.isShared
+                ambient.openPhoneUpload(own ? page.albumId : "", own ? (page.album.title || "") : "")
+            }
+        }
+        readonly property Action guestMode: Action {
+            text: qsTr("Guest Mode…")
+            icon.name: Theme.iconName("guest")
+            icon.source: Theme.iconSource("guest")
+            enabled: !!App.session && !AppLock.locked && !GuestMode.active
+            onTriggered: ambient.startGuestFor(window.mainView ? window.mainView.stack.currentItem : null)
         }
         readonly property Action lockNow: Action {
             text: qsTr("Lock Now")
@@ -661,6 +689,64 @@ ApplicationWindow {
                                     archive: AppLock.archiveUnlocked, message: AppLock.message })
         case "notifications-fetch": discover.notifications.fetchNow(); return discover.notifications.mode
         case "desktop-search": return discover.desktopSearch.searchTitles(argument).join(" | ")
+        // delight-a: photo of the day, wallpaper, photo frame, add from phone, look, guest mode.
+        case "frame": ambient.openFrame(argument.split(" ")[0] || "favorites", argument.split(" ").slice(1).join(" "), ""); return "opened"
+        case "frame-page": commands.photoFrame.trigger(); return ambient.frameOpen ? "opened" : "closed"
+        case "frame-state": return ambient.frameWindow ? ambient.frameWindow.automationState() : "no frame"
+        case "frame-close": ambient.closeFrame(); return "closed"
+        case "frame-screenshot":
+            if (!ambient.frameWindow)
+                return "no frame"
+            ambient.frameWindow.contentItem.grabToImage(result => result.saveToFile(argument))
+            return "grabbing"
+        case "wallpaper": {
+            const parts = argument.split(" ")
+            if (parts[0] === "on") AmbientWallpaper.enabled = true
+            else if (parts[0] === "off") AmbientWallpaper.enabled = false
+            else if (parts[0] === "next") AmbientWallpaper.nextPicture()
+            else if (parts[0] === "source") AmbientWallpaper.setSource(parts[1], parts.slice(2).join(" "), parts.slice(2).join(" ") || parts[1])
+            else if (parts[0] === "interval") AmbientWallpaper.interval = parts[1]
+            else if (parts[0] === "targets") AmbientWallpaper.targets = parseInt(parts[1])
+            else if (parts[0] === "use") AmbientWallpaper.useNow(parseInt(parts[1]))
+            return JSON.stringify({ enabled: AmbientWallpaper.enabled, source: AmbientWallpaper.source, key: AmbientWallpaper.sourceKey,
+                                    interval: AmbientWallpaper.interval, targets: AmbientWallpaper.targets, busy: AmbientWallpaper.busy,
+                                    status: AmbientWallpaper.statusText, file: AmbientWallpaper.currentFile,
+                                    fileId: AmbientWallpaper.currentFileId, note: AmbientWallpaper.systemNote })
+        }
+        case "phone": commands.addFromPhone.trigger(); return "opened"
+        case "phone-state": {
+            const c = ambient.phoneDialog.controller
+            return JSON.stringify({ state: c.state, error: c.error, url: c.url, token: c.token, folder: c.folder, shareId: c.shareId(),
+                                    arrivals: c.arrivals, last: c.lastArrival, album: c.albumId })
+        }
+        case "phone-close": ambient.phoneDialog.close(); return "closed"
+        case "look": {
+            const parts = argument.split(" ")
+            if (parts[0] === "viewer") AmbientLook.viewerBackground = parts[1]
+            else if (parts[0] === "headers") AmbientLook.tintHeaders = parts[1] === "on"
+            else if (parts[0] === "covers") AmbientLook.livingCovers = parts[1] === "on"
+            return JSON.stringify({ viewer: AmbientLook.viewerBackground, headers: AmbientLook.tintHeaders, covers: AmbientLook.livingCovers,
+                                    reduceMotion: AmbientLook.reduceMotion, increaseContrast: AmbientLook.increaseContrast,
+                                    revision: AmbientLook.coverRevision })
+        }
+        case "guest": {
+            const parts = argument.split("|")
+            GuestMode.start(parts, parts.map(p => App.session.album(p).title || p), App.session.accountId)
+            return String(GuestMode.active)
+        }
+        case "guest-dialog":
+            if (argument === "close") { ambient.guestStartDialog.close(); return "closed" }
+            commands.guestMode.trigger()
+            return "opened"
+        case "guest-end": GuestMode.requestEnd(); return String(GuestMode.active)
+        case "guest-pin": GuestMode.endWithPin(argument); return "checking"
+        case "guest-state": return ambient.guestWindow ? ambient.guestWindow.automationState() : JSON.stringify({ active: GuestMode.active })
+        case "guest-viewer": if (ambient.guestWindow) ambient.guestWindow.openViewer(parseInt(argument) || 0); return "opened"
+        case "guest-screenshot":
+            if (!ambient.guestWindow)
+                return "no guest window"
+            ambient.guestWindow.contentItem.grabToImage(result => result.saveToFile(argument))
+            return "grabbing"
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -735,6 +821,8 @@ ApplicationWindow {
 
     /// Files or links handed over by a second launch or the command line.
     function openArguments(args) {
+        if (GuestMode.active) // delight-a: links from outside open nothing in Guest Mode
+            return
         const local = []
         for (let i = 0; i < args.length; ++i) {
             const text = args[i]
@@ -882,6 +970,30 @@ ApplicationWindow {
         anchors.fill: parent
         z: 12
     }
+
+    // delight-a: wallpaper, photo frame, add from phone, look, guest mode (SPEC §8.8, §8.9, §16.8).
+    AmbientServices {
+        id: ambient
+    }
+    function hideForGuest() {
+        settingsWindow.active = false
+        importWindow.active = false
+        closeViewer()
+        window.hide()
+    }
+    function showAfterGuest() {
+        window.show()
+        window.raise()
+        window.requestActivate()
+    }
+    function showGuestWindow() {
+        if (ambient.guestWindow) {
+            ambient.guestWindow.showFullScreen()
+            ambient.guestWindow.raise()
+            ambient.guestWindow.requestActivate()
+        }
+    }
+    onClosing: close => { if (GuestMode.active) close.accepted = false }
 
     MessageBanner {
         id: banner

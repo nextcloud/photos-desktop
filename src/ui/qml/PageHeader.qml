@@ -22,6 +22,8 @@ ToolBar {
     default property alias actions: trailing.data
     /// Items before the title (filter menus).
     property alias leading: leadingRow.data
+    /// delight-a: a wash of the cover's colour behind the header (SPEC §16.8); transparent for none.
+    property color wash: "transparent"
 
     // linux-polish: the header bar's parts that belong to the window, not to the page.
     readonly property var hostWindow: Window.window
@@ -44,6 +46,13 @@ ToolBar {
         color: Theme.isGnome ? Theme.headerBarBackground : Theme.contentBackground
         topLeftRadius: header.cornerRadius
         topRightRadius: header.cornerRadius
+        Rectangle { // delight-a
+            anchors.fill: parent
+            color: header.wash
+            topLeftRadius: header.cornerRadius
+            topRightRadius: header.cornerRadius
+            Behavior on color { ColorAnimation { duration: 300 } }
+        }
         Rectangle {
             visible: !Theme.isWindows
             anchors.bottom: parent.bottom

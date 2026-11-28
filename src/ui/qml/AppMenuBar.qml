@@ -17,6 +17,7 @@ MenuBar {
         MenuItem { action: bar.commands.upload }
         MenuItem { action: bar.commands.uploadFolder }
         MenuItem { action: bar.commands.openPublicLink }
+        MenuItem { action: bar.commands.addFromPhone } // delight-a
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
         MenuItem { action: bar.commands.importFromDevice } // D3
@@ -69,6 +70,9 @@ MenuBar {
         MenuSeparator {}
         MenuItem { action: bar.commands.toggleSidebar }
         MenuItem { action: bar.commands.fullScreen }
+        // delight-a: photo frame and Guest Mode (SPEC §8.8, §16.8)
+        MenuItem { action: bar.commands.photoFrame }
+        MenuItem { action: bar.commands.guestMode }
         MenuSeparator {}
         MenuItem { action: bar.commands.syncNow }
     }

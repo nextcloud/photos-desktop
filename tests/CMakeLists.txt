@@ -48,3 +48,5 @@ ncp_add_test(test_capture ncp_core)
 ncp_add_test(test_capture_mtp ncp_backup) # capture: MTP/PTP through gphoto2's Directory Browse camera
 # linux-polish: GNOME header bar button layout.
 ncp_add_test(test_headerbar ncp_domain)
+# delight-a: photo of the day, colour from the photo, rotation, key photos, QR codes, the phone upload share.
+ncp_add_test(test_ambient ncp_net ncp_domain)

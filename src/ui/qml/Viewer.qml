@@ -106,9 +106,11 @@ FocusScope {
         }
     }
 
+    // delight-a: the photo's deep colour behind it (SPEC §16.8; black with Settings › Look or increased contrast).
     Rectangle {
         anchors.fill: parent
-        color: "black"
+        color: AmbientLook.backdrop(viewer.details.blurhash || "")
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
     RowLayout {

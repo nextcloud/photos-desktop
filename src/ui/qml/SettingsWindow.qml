@@ -57,6 +57,8 @@ ApplicationWindow {
                         { key: "backup", title: qsTr("Backup"), icon: "upload" },
                         // capture: the Upload dialog (SPEC §8.4)
                         { key: "uploads", title: qsTr("Uploads"), icon: "transfers" },
+                        // delight-a: wallpaper, photo frame, screen saver, photo colours
+                        { key: "wallpaper", title: qsTr("Wallpaper & Look"), icon: "photo" },
                         // core-finish
                         { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
@@ -330,6 +332,14 @@ ApplicationWindow {
                 // Discover: Privacy (SPEC §10).
                 PrivacySettings {
                     visible: settings.page === "privacy"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // delight-a: Settings › Wallpaper & Look (SPEC §8.8, §16.8)
+                AmbientSettingsPage {
+                    visible: settings.page === "wallpaper"
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin

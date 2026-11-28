@@ -167,7 +167,10 @@ QtObject {
         "window-close": { win: 0xE8BB, gnome: "window-close-symbolic", kde: "window-close-symbolic" },
         "window-minimize": { win: 0xE921, gnome: "window-minimize-symbolic", kde: "window-minimize-symbolic" },
         "window-maximize": { win: 0xE922, gnome: "window-maximize-symbolic", kde: "window-maximize-symbolic" },
-        "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" }
+        "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" },
+        // delight-a: Add from Phone, Guest Mode (SPEC §8.9, §16.8).
+        "phone": { win: 0xE8EA, gnome: "phone-symbolic", kde: "smartphone" },
+        "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

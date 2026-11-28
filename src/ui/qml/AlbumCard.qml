@@ -18,6 +18,8 @@ ItemDelegate {
     property string placeholderIcon: "album"
     /// share-offline: kept on this computer (SPEC §7.19).
     property bool offline: false
+    /// delight-a: the album whose key photos the living cover shows (empty: a still cover).
+    property string livingAlbumId
     signal opened()
 
     hoverEnabled: true
@@ -45,15 +47,12 @@ ItemDelegate {
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1
             }
-            Image {
+            // delight-a: a living cover (SPEC §16.8) that cross-fades between a few key photos of the album.
+            AmbientCover {
                 anchors.fill: parent
-                visible: card.coverFileId > 0
-                source: card.coverFileId > 0 ? "image://photos/" + card.coverFileId + "/256?etag=" + encodeURIComponent(card.coverEtagValue) : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize: Qt.size(256, 256)
-                opacity: status === Image.Ready ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                coverFileId: card.coverFileId
+                coverEtag: card.coverEtagValue
+                albumId: card.livingAlbumId
             }
             Icon {
                 anchors.centerIn: parent

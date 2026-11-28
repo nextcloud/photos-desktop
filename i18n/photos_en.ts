@@ -78,7 +78,7 @@
     <message numerus="yes">
         <source>%n copies</source>
         <translation>
-            <numerusform>%n copies</numerusform>
+            <numerusform>%n copy</numerusform>
             <numerusform>%n copies</numerusform>
         </translation>
     </message>
@@ -238,6 +238,16 @@
     </message>
 </context>
 <context>
+    <name>GuestStartDialog</name>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ImportWindow</name>
     <message numerus="yes">
         <source>Import %n Selected</source>
@@ -359,7 +369,7 @@
         <source>%n memory(s)</source>
         <translation>
             <numerusform>%n memory</numerusform>
-            <numerusform>%n memorys</numerusform>
+            <numerusform>%n memories</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -466,6 +476,16 @@
     </message>
 </context>
 <context>
+    <name>PhoneUploadDialog</name>
+    <message numerus="yes">
+        <source>%n photo(s) arrived</source>
+        <translation>
+            <numerusform>%n photo arrived</numerusform>
+            <numerusform>%n photos arrived</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>PhotoGridView</name>
     <message numerus="yes">
         <source>Backing up %n photo(s) first.</source>
@@ -486,6 +506,23 @@
         <translation>
             <numerusform>%n item will be kept on this computer.</numerusform>
             <numerusform>%n items will be kept on this computer.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PhotoOfDay</name>
+    <message numerus="yes">
+        <source>On this day %n year(s) ago</source>
+        <translation>
+            <numerusform>On this day %n year ago</numerusform>
+            <numerusform>On this day %n years ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>This week %n year(s) ago</source>
+        <translation>
+            <numerusform>This week %n year ago</numerusform>
+            <numerusform>This week %n years ago</numerusform>
         </translation>
     </message>
 </context>

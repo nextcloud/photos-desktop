@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/Anna/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/Anna/77-IMG_0001.jpg</d:href><d:propstat><d:prop><d:resourcetype/><oc:fileid>4711</oc:fileid><d:getcontenttype>image/jpeg</d:getcontenttype><d:getetag>"abc"</d:getetag><nc:realpath>/alice/files/Photos/2024/IMG_0001.jpg</nc:realpath><nc:file-name>IMG_0001.jpg</nc:file-name><d:getlastmodified>Tue, 05 Mar 2024 10:00:00 GMT</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/Anna/notanumber.jpg</d:href><d:propstat><d:prop><d:resourcetype/><oc:fileid>4712</oc:fileid><d:getcontenttype>image/jpeg</d:getcontenttype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>

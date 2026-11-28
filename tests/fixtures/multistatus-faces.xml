@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/Anna%20Maria/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><nc:nbItems>12</nc:nbItems><nc:face-preview-image>{"fileid":4711,"detection":{"id":9,"userId":"alice","fileId":4711,"x":0.25,"y":0.1,"height":0.2,"width":0.15,"clusterId":3,"threshold":0.4}}</nc:face-preview-image></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/recognize/alice/faces/42/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><nc:nbItems>3</nc:nbItems><nc:face-preview-image>{"fileid":"815","detection":null}</nc:face-preview-image></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>

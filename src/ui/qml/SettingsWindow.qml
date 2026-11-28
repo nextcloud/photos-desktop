@@ -19,7 +19,7 @@ ApplicationWindow {
     color: Theme.contentBackground
     flags: Qt.Dialog
 
-    property int page: 0
+    property string page: "account"
 
     RowLayout {
         anchors.fill: parent
@@ -34,19 +34,22 @@ ApplicationWindow {
                 anchors.topMargin: 12
                 spacing: 1
                 Repeater {
+                    // Pages by key, so features can add pages without renumbering (Map, File Manager, Backup…).
                     model: [
-                        { title: qsTr("Account"), icon: "account" },
-                        { title: qsTr("Library"), icon: "library" },
-                        { title: qsTr("Storage"), icon: "download" },
-                        { title: qsTr("Server"), icon: "info" }
-                    ].concat(ShellIntegration.available ? [{ title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
+                        { key: "account", title: qsTr("Account"), icon: "account" },
+                        { key: "library", title: qsTr("Library"), icon: "library" },
+                        { key: "storage", title: qsTr("Storage"), icon: "download" },
+                        { key: "server", title: qsTr("Server"), icon: "info" },
+                        // Discover
+                        { key: "map", title: qsTr("Map"), icon: "map" }
+                    ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
                     delegate: SidebarRow {
                         required property var modelData
                         required property int index
                         text: modelData.title
                         iconId: modelData.icon
-                        selected: settings.page === index
-                        onClicked: settings.page = index
+                        selected: settings.page === modelData.key
+                        onClicked: settings.page = modelData.key
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -67,7 +70,7 @@ ApplicationWindow {
 
                 // Account
                 SettingsGroup {
-                    visible: settings.page === 0
+                    visible: settings.page === "account"
                     title: qsTr("Account")
                     SettingsRow { label: qsTr("Name"); value: App.session ? App.session.displayName : "" }
                     SettingsRow { label: qsTr("User"); value: App.session ? App.session.userId : "" }
@@ -90,7 +93,7 @@ ApplicationWindow {
 
                 // Library
                 SettingsGroup {
-                    visible: settings.page === 1
+                    visible: settings.page === "library"
                     title: qsTr("Library")
                     SettingsRow {
                         label: qsTr("Timeline folders")
@@ -120,7 +123,7 @@ ApplicationWindow {
 
                 // Storage
                 SettingsGroup {
-                    visible: settings.page === 2
+                    visible: settings.page === "storage"
                     title: qsTr("Storage")
                     Label {
                         Layout.fillWidth: true
@@ -135,7 +138,7 @@ ApplicationWindow {
 
                 // Server features
                 SettingsGroup {
-                    visible: settings.page === 3
+                    visible: settings.page === "server"
                     title: qsTr("Server")
                     SettingsRow { label: qsTr("Nextcloud"); value: App.session ? App.session.features.serverVersion || "" : "" }
                     SettingsRow { label: qsTr("Photos app"); value: App.session ? App.session.features.photosAppVersion || qsTr("Unknown") : "" }
@@ -174,7 +177,7 @@ ApplicationWindow {
 
                 // File manager (Linux; SPEC §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
                 SettingsGroup {
-                    visible: settings.page === 4
+                    visible: settings.page === "fileManager"
                     title: qsTr("File Manager")
                     Label {
                         Layout.fillWidth: true
@@ -224,6 +227,57 @@ ApplicationWindow {
                             onClicked: ShellIntegration.dolphinInstalled ? ShellIntegration.removeDolphinServiceMenu()
                                                                          : ShellIntegration.installDolphinServiceMenu()
                         }
+                    }
+                }
+
+                // Map (discover, SPEC §6.6): the tile server.
+                SettingsGroup {
+                    visible: settings.page === "map"
+                    title: qsTr("Map")
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The map in Places shows map tiles from this server. Use {z}, {x} and {y} for the zoom level and the tile.")
+                    }
+                    TextField {
+                        id: tileField
+                        Layout.fillWidth: true
+                        text: MapSettings.tileUrl
+                        placeholderText: MapSettings.defaultTileUrl
+                        selectByMouse: true
+                        onAccepted: if (MapSettings.isValidTileUrl(text)) MapSettings.tileUrl = text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: tileField.text.length > 0 && !MapSettings.isValidTileUrl(tileField.text)
+                        text: qsTr("Enter an http or https address with {z}, {x} and {y}.")
+                        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                        font: Theme.smallFont
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Button {
+                            text: qsTr("Apply")
+                            enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
+                            onClicked: MapSettings.tileUrl = tileField.text
+                        }
+                        Button {
+                            text: qsTr("Use OpenStreetMap")
+                            enabled: MapSettings.tileUrl !== MapSettings.defaultTileUrl
+                            onClicked: {
+                                MapSettings.tileUrl = MapSettings.defaultTileUrl
+                                tileField.text = MapSettings.defaultTileUrl
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: Theme.secondaryText
+                        font: Theme.smallFont
+                        text: MapSettings.usesOpenStreetMap
+                              ? qsTr("OpenStreetMap's tiles are free for light use. Tiles are kept on this computer for 30 days and never downloaded in advance.")
+                              : qsTr("Tiles are kept on this computer for 30 days and never downloaded in advance.")
                     }
                 }
 

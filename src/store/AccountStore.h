@@ -36,12 +36,24 @@ struct GridItem
 /// Which items a grid shows.
 struct MediaFilter
 {
-    enum class Source { Timeline, Album, Place, Person, Tag, Folder, Archive, Search, Ids };
+    enum class Source {
+        Timeline,
+        Album,
+        Place,
+        Person,
+        Tag,
+        Folder,
+        Archive,
+        Search,
+        Ids,
+        // Map (discover): geotagged items in a rectangle, key `minLat,minLon,maxLat,maxLon` (DiscoverStore::regionKey).
+        Region
+    };
     enum class Kind { All, Photos, Videos };
     Source source = Source::Timeline;
     Kind kind = Kind::All;
     bool favoritesOnly = false;
-    /// Album id, place name, person name, tag id, folder path or search text.
+    /// Album id, place name, person name, tag id, folder path, search text or region.
     QString key;
     QList<FileId> ids;
     bool operator==(const MediaFilter &) const = default;

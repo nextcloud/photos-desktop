@@ -116,7 +116,9 @@ store::MediaFilter MediaModel::filter() const
     static const QHash<QString, S> sources{{u"timeline"_s, S::Timeline}, {u"album"_s, S::Album},
                                            {u"place"_s, S::Place},       {u"person"_s, S::Person},
                                            {u"tag"_s, S::Tag},           {u"folder"_s, S::Folder},
-                                           {u"archive"_s, S::Archive},   {u"search"_s, S::Search}};
+                                           {u"archive"_s, S::Archive},   {u"search"_s, S::Search},
+                                           // Map (discover)
+                                           {u"region"_s, S::Region}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
     filter.kind = m_kind == u"photos" ? store::MediaFilter::Kind::Photos

@@ -541,9 +541,9 @@ QSet<QString> AccountStore::tablesFor(const MediaFilter &filter)
     case MediaFilter::Source::Place:
         return {u"media"_s, u"placeItem"_s, u"collectionMedia"_s};
     case MediaFilter::Source::Person:
-        return {u"media"_s, u"personItem"_s};
+        return {u"media"_s, u"personItem"_s, u"collectionMedia"_s};
     case MediaFilter::Source::Tag:
-        return {u"media"_s, u"tagItem"_s};
+        return {u"media"_s, u"tagItem"_s, u"collectionMedia"_s};
     default:
         return {u"media"_s};
     }
@@ -590,16 +590,30 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
     std::vector<GridItem> result;
     // Collections may hold items that are not in the timeline index (someone else's shared album): those come from
     // `collectionMedia` and are appended in collection order.
-    if (filter.source == MediaFilter::Source::Album || filter.source == MediaFilter::Source::Place) {
+    // Tags and people (discover) may hold files outside the timeline folders too: those come from `collectionMedia`.
+    const bool label = filter.source == MediaFilter::Source::Person || filter.source == MediaFilter::Source::Tag;
+    if (filter.source == MediaFilter::Source::Album || filter.source == MediaFilter::Source::Place || label) {
         const bool album = filter.source == MediaFilter::Source::Album;
-        const QString join = album ? u"albumItem ci"_s : u"placeItem ci"_s;
-        const QString keyColumn = album ? u"ci.albumId"_s : u"ci.place"_s;
+        QString join = album ? u"albumItem ci"_s : u"placeItem ci"_s;
+        QString keyColumn = album ? u"ci.albumId"_s : u"ci.place"_s;
+        if (filter.source == MediaFilter::Source::Person) {
+            join = u"(SELECT DISTINCT person, fileId FROM personItem) ci"_s;
+            keyColumn = u"ci.person"_s;
+        } else if (filter.source == MediaFilter::Source::Tag) {
+            join = u"tagItem ci"_s;
+            keyColumn = u"ci.tagId"_s;
+        }
         QString where = keyColumn + u" = ?"_s;
+        if (label)
+            where += u" AND (m.fileId IS NULL OR m.isLivePhotoVideo = 0)"_s;
         auto statement = m_db.prepare(
             u"SELECT ci.fileId, m.fileId IS NOT NULL, "_s + gridColumns.mid(gridColumns.indexOf(u',') + 2) +
             u", c.item FROM "_s + join + u" LEFT JOIN media m ON m.fileId = ci.fileId "
             u"LEFT JOIN collectionMedia c ON c.fileId = ci.fileId WHERE "_s + where);
-        statement.bind(1, filter.key);
+        if (filter.source == MediaFilter::Source::Tag)
+            statement.bind(1, filter.key.toLongLong());
+        else
+            statement.bind(1, filter.key);
         while (statement.step()) {
             GridItem item;
             if (statement.boolean(1)) {
@@ -664,16 +678,6 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
         args << escaped + u'%' << escaped + u"%/%"_s;
         break;
     }
-    case MediaFilter::Source::Person:
-        from += u" JOIN personItem pi ON pi.fileId = m.fileId AND pi.person = ?"_s;
-        args.prepend(filter.key);
-        conditions << u"m.isLivePhotoVideo = 0"_s;
-        break;
-    case MediaFilter::Source::Tag:
-        from += u" JOIN tagItem ti ON ti.fileId = m.fileId AND ti.tagId = ?"_s;
-        args.prepend(filter.key.toLongLong());
-        conditions << u"m.isLivePhotoVideo = 0"_s;
-        break;
     case MediaFilter::Source::Search: {
         conditions << u"m.isLivePhotoVideo = 0"_s << u"m.isArchived = 0"_s;
         const auto terms = filter.key.simplified().split(u' ', Qt::SkipEmptyParts);
@@ -700,6 +704,26 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
     case MediaFilter::Source::Ids:
         conditions << u"m.fileId IN ("_s + idList(filter.ids) + u')';
         break;
+    case MediaFilter::Source::Region: {
+        // Map (discover): the geotagged timeline items in a rectangle (uses `media_map`).
+        conditions << u"m.isLivePhotoVideo = 0"_s << u"m.isArchived = 0"_s << u"m.latitude IS NOT NULL"_s
+                   << u"m.longitude IS NOT NULL"_s << u"NOT (m.latitude = 0 AND m.longitude = 0)"_s;
+        const auto parts = filter.key.split(u',');
+        bool ok = parts.size() == 4;
+        double v[4] = {0, 0, 0, 0};
+        for (int i = 0; ok && i < 4; ++i)
+            v[i] = parts[i].toDouble(&ok);
+        if (!ok)
+            return result;
+        conditions << u"m.latitude >= ? AND m.latitude <= ?"_s;
+        args << v[0] << v[2];
+        if (v[1] > v[3]) // across the antimeridian
+            conditions << u"(m.longitude >= ? OR m.longitude <= ?)"_s;
+        else
+            conditions << u"m.longitude >= ? AND m.longitude <= ?"_s;
+        args << v[1] << v[3];
+        break;
+    }
     default:
         break;
     }

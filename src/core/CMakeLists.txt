@@ -8,7 +8,9 @@ add_library(ncp_core STATIC
     # Manual upload, local files (feat/qt-upload)
     LocalFiles.h LocalFiles.cpp
     ShellIntegration.h ShellIntegration.cpp
-    Uploads.h Uploads.cpp)
+    Uploads.h Uploads.cpp
+    # Discover (people, tags)
+    Discover.h Discover.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)

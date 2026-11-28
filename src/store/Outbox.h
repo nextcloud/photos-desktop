@@ -18,7 +18,21 @@ namespace ncp::store {
 
 struct PendingOperation
 {
-    enum class Kind { Favorite, Delete, Move, AlbumAdd, AlbumRemove, AlbumCreate, AlbumDelete, AlbumRename, AlbumUpdate };
+    enum class Kind {
+        Favorite,
+        Delete,
+        Move,
+        AlbumAdd,
+        AlbumRemove,
+        AlbumCreate,
+        AlbumDelete,
+        AlbumRename,
+        AlbumUpdate,
+        // Tags (discover): payload `tagId`, `tagName`, `userVisible`, `userAssignable`, `canAssign`.
+        TagAssign,
+        TagUnassign,
+        Last_ = TagUnassign
+    };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
     QString path;

@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+ <d:response><d:href>/remote.php/dav/systemtags-assigned/image/</d:href><d:propstat><d:prop><oc:id/><oc:display-name/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/systemtags-assigned/image/11/</d:href><d:propstat><d:prop><oc:id>11</oc:id><oc:display-name>Architecture</oc:display-name><oc:user-visible>true</oc:user-visible><oc:user-assignable>true</oc:user-assignable><oc:can-assign>true</oc:can-assign><nc:files-assigned>10</nc:files-assigned><nc:reference-fileid>3137</nc:reference-fileid><nc:color></nc:color></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/systemtags-assigned/image/12/</d:href><d:propstat><d:prop><oc:id>12</oc:id><oc:display-name>Hidden &amp; fixed</oc:display-name><oc:user-visible>false</oc:user-visible><oc:user-assignable>false</oc:user-assignable><oc:can-assign>false</oc:can-assign><nc:files-assigned>2</nc:files-assigned><nc:color>ff0000</nc:color></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>

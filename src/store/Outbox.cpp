@@ -3,6 +3,9 @@
 
 #include "Outbox.h"
 
+#include "DiscoverStore.h"
+#include "net/LabelsApi.h"
+
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QLoggingCategory>
@@ -43,13 +46,18 @@ QString PendingOperation::kindName(Kind kind)
         return u"albumRename"_s;
     case Kind::AlbumUpdate:
         return u"albumUpdate"_s;
+    // Tags (discover)
+    case Kind::TagAssign:
+        return u"tagAssign"_s;
+    case Kind::TagUnassign:
+        return u"tagUnassign"_s;
     }
     return {};
 }
 
 std::optional<PendingOperation::Kind> PendingOperation::kindFromName(const QString &name)
 {
-    for (int k = 0; k <= int(Kind::AlbumUpdate); ++k) {
+    for (int k = 0; k <= int(Kind::Last_); ++k) {
         if (kindName(Kind(k)) == name)
             return Kind(k);
     }
@@ -117,6 +125,13 @@ void enqueue(AccountStore &store, const PendingOperation &op)
             if (op.payload.contains(u"cover"))
                 db.run(u"UPDATE album SET coverFileId = ? WHERE id = ?"_s,
                        {qint64(op.payload.value(u"cover").toInteger()), albumId});
+            break;
+        // Tags (discover): the membership changes at once, so tag pages and search follow.
+        case K::TagAssign:
+            DiscoverStore(store).addTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
+            break;
+        case K::TagUnassign:
+            DiscoverStore(store).removeTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
             break;
         }
         QJsonObject payload = op.payload;
@@ -372,6 +387,22 @@ void Outbox::execute(const PendingOperation &op)
         Q_EMIT albumsChanged();
         break;
     }
+    // Tags (discover)
+    case K::TagAssign:
+    case K::TagUnassign: {
+        const net::LabelsApi labels(m_connection, m_cancel);
+        net::TagInfo tag;
+        tag.id = op.payload.value(u"tagId").toInteger();
+        tag.name = op.payload.value(u"tagName").toString();
+        tag.isUserVisible = op.payload.value(u"userVisible").toBool(true);
+        tag.isUserAssignable = op.payload.value(u"userAssignable").toBool(true);
+        tag.canAssign = op.payload.value(u"canAssign").toBool(true);
+        if (op.kind == K::TagAssign)
+            labels.assignTag(tag, op.fileId);
+        else
+            labels.unassignTag(tag.id, op.fileId);
+        break;
+    }
     }
 }
 
@@ -389,6 +420,13 @@ void Outbox::undo(const PendingOperation &op)
     case K::AlbumAdd:
     case K::AlbumRemove:
         Q_EMIT albumChanged(op.payload.value(u"albumId").toString());
+        break;
+    // Tags (discover): the membership goes back to what it was.
+    case K::TagAssign:
+        DiscoverStore(store()).removeTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
+        break;
+    case K::TagUnassign:
+        DiscoverStore(store()).addTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
         break;
     default:
         Q_EMIT albumsChanged();

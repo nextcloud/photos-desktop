@@ -196,8 +196,12 @@ jobs:
         run: |
           dotnet tool install --global wix --version 5.0.2
           $msi = "NextcloudPhotos-$env:VERSION-x64.msi"
-          wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=build/deploy -d Version=$env:NUMERIC -o "build/$msi"
+          # DeployDir must be absolute: WiX resolves relative paths against the .wxs file's folder.
+          $deploy = (Resolve-Path build/deploy).Path
+          wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=$deploy -d Version=$env:NUMERIC -o "build/$msi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $size = (Get-Item "build/$msi").Length
+          if ($size -lt 20MB) { Write-Host "::error::the MSI is only $size bytes: the deployed files are missing"; exit 1 }
           "MSI_NAME=$msi" >> $env:GITHUB_ENV
       - name: MSI install, start and uninstall
         shell: pwsh

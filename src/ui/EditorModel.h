@@ -242,6 +242,7 @@ private:
     void startGpuSource();
     void findMasks();
     void startLongExposure();
+    void dropLongExposure(); // testdata
     QPointF sourcePoint(QPointF shown) const;
 
     QPointer<core::Session> m_session;

@@ -1095,6 +1095,23 @@ void EditorModel::setLiveEffect(const QString &effect)
     }
 }
 
+void EditorModel::dropLongExposure()
+{
+    // testdata: an effect that cannot be shown is not left selected over the unchanged still (the Mac's media backend
+    // gives no frames of the motion). Its own step goes again; after later steps the motion plays as taken.
+    if (liveEffect() != u"longExposure")
+        return;
+    const bool lastStep = m_index > 0 && m_index == int(m_states.size()) - 1 && m_states[size_t(m_index - 1)].live != m_current.live;
+    if (!lastStep) {
+        setLiveEffect(u"live"_s);
+        return;
+    }
+    undo();
+    m_states.resize(size_t(m_index) + 1);
+    m_labels = m_labels.mid(0, m_index + 1);
+    Q_EMIT historyChanged();
+}
+
 void EditorModel::startLongExposure()
 {
     if (!m_session || !m_item.livePhotoPeer || m_liveFrames)
@@ -1122,6 +1139,7 @@ void EditorModel::startLongExposure()
             frames->deleteLater();
             if (m_session)
                 Q_EMIT m_session->edits()->message(tr("The long exposure could not be made from this Live Photo's motion."));
+            dropLongExposure();
         });
         frames->start();
     };

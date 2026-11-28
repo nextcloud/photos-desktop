@@ -10,6 +10,7 @@
 #include "AccountStore.h"
 #include "net/PhotosApi.h"
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QTimer>
@@ -18,7 +19,19 @@ namespace ncp::store {
 
 struct PendingOperation
 {
-    enum class Kind { Favorite, Delete, Move, AlbumAdd, AlbumRemove, AlbumCreate, AlbumDelete, AlbumRename, AlbumUpdate };
+    enum class Kind {
+        Favorite,
+        Delete,
+        Move,
+        AlbumAdd,
+        AlbumRemove,
+        AlbumCreate,
+        AlbumDelete,
+        AlbumRename,
+        AlbumUpdate,
+        // share-offline: the collaborators and public link of an own album (SPEC §7.6).
+        AlbumCollaborators
+    };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
     QString path;
@@ -28,6 +41,10 @@ struct PendingOperation
     static QString kindName(Kind kind);
     static std::optional<Kind> kindFromName(const QString &name);
 };
+
+/// share-offline: collaborators in an `AlbumCollaborators` payload (`base`, `desired`).
+QList<Collaborator> collaboratorsFromJson(const QJsonArray &array);
+QJsonArray collaboratorsToJson(const QList<Collaborator> &collaborators);
 
 /// Queues operations from any thread (each call opens its own short-lived connection on the caller's store).
 namespace OutboxQueue {

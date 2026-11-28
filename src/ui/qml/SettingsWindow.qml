@@ -131,6 +131,8 @@ ApplicationWindow {
                         text: qsTr("Clear Cache")
                         onClicked: clearDialog.open()
                     }
+                    // share-offline: offline files and desktop-client copies (SPEC §7.19, §5.6).
+                    OfflineSettings {}
                 }
 
                 // Server features

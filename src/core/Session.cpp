@@ -5,6 +5,7 @@
 
 #include "net/Login.h"
 #include "net/PhotosApi.h"
+#include "store/OfflineStore.h"
 #include "store/Outbox.h"
 #include "store/Sqlite.h"
 
@@ -48,6 +49,10 @@ Session::Session(Account account, QString appPassword, QString dataDirectory, QS
     connect(m_pipeline, &media::ImagePipeline::originalProgress, this, [this](FileId id, qint64 received, qint64 total) {
         Q_EMIT originalProgress(id, total > 0 ? double(received) / double(total) : 0);
     });
+    // share-offline: offline files in the account's data folder (SPEC §7.19).
+    m_offline = new OfflineFiles(*m_store, m_databasePath, m_dataDirectory + u"/Offline"_s, m_connection, this);
+    connect(m_offline, &OfflineFiles::message, this, &Session::message);
+    connect(m_offline, &OfflineFiles::unauthorized, this, &Session::unauthorized);
     // Counts in the sidebar follow the index, but not on every row written during a sync.
     m_summaryTimer.setSingleShot(true);
     m_summaryTimer.setInterval(800);
@@ -113,10 +118,22 @@ void Session::start()
     Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::Opened));
     Q_EMIT outboxRunRequested();
     detectFeatures();
+
+    // share-offline: offline downloads, and the desktop client's sync folders of this account (read off the GUI thread).
+    m_offline->start();
+    const QString server = m_account.serverUrl;
+    const QString user = m_account.userId;
+    QtConcurrent::run([server, user] { return store::DesktopClient::Copies::forAccount(server, user); })
+        .then(this, [this](const store::DesktopClient::Copies &copies) {
+            m_desktopCopies = copies;
+            Q_EMIT desktopClientChanged();
+        });
 }
 
 void Session::shutdown()
 {
+    if (m_offline)
+        m_offline->shutdown();
     if (m_sync)
         m_sync->cancel();
     if (m_outbox)
@@ -270,6 +287,7 @@ void Session::syncNow()
     Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::Now));
     Q_EMIT outboxRunRequested();
     refreshAlbums(true);
+    m_offline->refresh();
 }
 
 void Session::refresh()
@@ -454,15 +472,30 @@ void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUr
     }
     const auto connection = m_connection;
     const QString cache = m_cacheDirectory;
-    auto future = QtConcurrent::run([items, connection, folder, cache]() -> std::pair<int, QString> {
+    const QString databasePath = m_databasePath;
+    const QString offlineDirectory = m_offline->directory();
+    const auto desktopCopies = m_desktopCopies;
+    auto future = QtConcurrent::run([items, connection, folder, cache, databasePath, offlineDirectory,
+                                     desktopCopies]() -> std::pair<int, QString> {
         int count = 0;
         const net::DavClient dav(connection);
+        // share-offline: kept offline originals and the desktop client's copies first.
+        std::unique_ptr<store::AccountStore> reader;
+        try {
+            reader = std::make_unique<store::AccountStore>(databasePath, store::Database::Mode::ReadOnly);
+        } catch (const store::SqlError &) {
+        }
         for (const auto &item : items) {
             QString target = QDir(folder).filePath(item.name);
             const QFileInfo info(target);
             for (int n = 2; QFileInfo::exists(target); ++n)
                 target = QDir(folder).filePath(info.completeBaseName() + u" (%1)."_s.arg(n) + info.suffix());
-            const QString cached = media::CachePaths::original(cache, item.fileId, item.etag, item.name);
+            QString cached = reader ? OfflineFiles::localFile(*reader, offlineDirectory, item.fileId, item.etag, true)
+                                    : QString();
+            if (cached.isEmpty())
+                cached = desktopCopies.localCopy(item);
+            if (cached.isEmpty())
+                cached = media::CachePaths::original(cache, item.fileId, item.etag, item.name);
             try {
                 if (QFileInfo::exists(cached))
                     QFile::copy(cached, target);
@@ -486,12 +519,19 @@ void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUr
 
 void Session::requestOriginal(qint64 fileId)
 {
+    // share-offline: a local copy needs no download.
+    if (const QString local = localCopy(fileId); !local.isEmpty()) {
+        QTimer::singleShot(0, this, [this, fileId, local] { Q_EMIT originalReady(fileId, local); });
+        return;
+    }
     if (const auto found = m_store->anyItem(fileId))
         m_pipeline->fetchOriginal(*found);
 }
 
 QString Session::cachedOriginal(qint64 fileId)
 {
+    if (const QString local = localCopy(fileId); !local.isEmpty())
+        return local;
     if (const auto found = m_store->anyItem(fileId))
         return m_pipeline->cachedOriginal(found->fileId, found->etag);
     return {};
@@ -573,6 +613,7 @@ void Session::renameAlbum(const QString &albumId, const QString &newName)
     op.payload[u"albumId"_s] = albumId;
     op.payload[u"newName"_s] = clean;
     enqueue(*m_store, op);
+    m_offline->albumRenamed(albumId, u"own:"_s + clean);
     Q_EMIT outboxRunRequested();
 }
 
@@ -639,6 +680,57 @@ QVariantList Session::recentAlbums(int count)
     return result;
 }
 
+// MARK: - share-offline
+
+QStringList Session::desktopClientFolders() const
+{
+    QStringList folders;
+    for (const auto &folder : m_desktopCopies.folders())
+        folders << QDir::toNativeSeparators(folder.localPath);
+    return folders;
+}
+
+QString Session::localCopy(qint64 fileId)
+{
+    try {
+        const auto found = m_store->anyItem(fileId);
+        if (!found)
+            return {};
+        const QString offline = OfflineFiles::localFile(*m_store, m_offline->directory(), fileId, found->etag, true);
+        if (!offline.isEmpty())
+            return offline;
+        return m_desktopCopies.localCopy(*found);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << error.message();
+        return {};
+    }
+}
+
+void Session::setAlbumCollaborators(const QString &albumId, const QVariantList &collaborators)
+{
+    const auto album = m_store->album(albumId);
+    if (!album || album->kind != AlbumKind::Own)
+        return;
+    QList<Collaborator> desired;
+    for (const auto &value : collaborators) {
+        const auto map = value.toMap();
+        desired.append({map.value(u"id"_s).toString(), map.value(u"label"_s).toString(),
+                        Collaborator::Kind(map.value(u"type"_s).toInt())});
+    }
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::AlbumCollaborators;
+    op.payload[u"albumId"_s] = albumId;
+    op.payload[u"base"_s] = store::collaboratorsToJson(album->collaborators);
+    op.payload[u"desired"_s] = store::collaboratorsToJson(desired);
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+        return;
+    }
+    Q_EMIT outboxRunRequested();
+}
+
 void Session::markSignedOut()
 {
     m_account.signedOut = true;
@@ -648,6 +740,7 @@ void Session::markSignedOut()
 void Session::updateCredentials(const QString &appPassword)
 {
     m_connection.appPassword = appPassword;
+    m_offline->setConnection(m_connection);
     m_account.signedOut = false;
     Q_EMIT accountChanged();
 }

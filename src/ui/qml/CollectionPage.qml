@@ -22,6 +22,23 @@ Page {
     property alias grid: gridView.grid
 
     readonly property var album: albumId.length > 0 && App.session ? App.session.album(albumId) : ({})
+    // share-offline: the album or place kept offline (SPEC §7.19).
+    readonly property string offlinePinId: !App.session ? ""
+                                           : albumId.length > 0 ? App.session.offline.albumPinId(albumId)
+                                           : placeName.length > 0 ? App.session.offline.placePinId(placeName) : ""
+    readonly property bool isOffline: offlinePinId.length > 0 && App.session.offline.pinned.indexOf(offlinePinId) >= 0
+    function openShareDialog() {
+        if (albumId.length > 0 && !album.isShared)
+            shareDialog.open()
+    }
+    function toggleOffline() {
+        if (isOffline)
+            App.session.offline.unpin(offlinePinId)
+        else if (albumId.length > 0)
+            App.session.offline.pinAlbum(albumId, album.title || title)
+        else
+            App.session.offline.pinPlace(placeName)
+    }
 
     background: Rectangle { color: Theme.contentBackground }
 
@@ -51,11 +68,31 @@ Page {
                 parts.push(qsTr("Shared by %1").arg(page.album.ownerDisplayName))
             if (page.album.location)
                 parts.push(page.album.location)
+            if (page.album.collaborators && page.album.collaborators.length > 0)
+                parts.push(qsTr("Shared"))
+            if (page.isOffline)
+                parts.push(qsTr("Available offline"))
             if (media.loaded)
                 parts.push(qsTr("%n item(s)", "", media.count))
             return parts.join(" · ")
         }
 
+        // share-offline
+        HeaderButton {
+            text: qsTr("Share…")
+            iconId: "share"
+            primary: true
+            visible: page.albumId.length > 0 && !page.album.isShared && !!App.session && !!App.session.features.photosDAV
+            onClicked: shareDialog.open()
+        }
+        HeaderButton {
+            text: page.isOffline ? qsTr("Remove Offline Copy") : qsTr("Make Available Offline")
+            iconId: "available-offline"
+            checkable: true
+            checked: page.isOffline
+            visible: page.offlinePinId.length > 0
+            onClicked: page.toggleOffline()
+        }
         HeaderButton {
             text: qsTr("Rename Album…")
             iconId: "edit"
@@ -99,6 +136,13 @@ Page {
                 App.session.refreshPlace(placeName)
         }
         gridView.grid.forceActiveFocus()
+    }
+
+    AlbumShareDialog {
+        id: shareDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        albumId: page.albumId
     }
 
     Dialog {

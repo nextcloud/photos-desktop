@@ -16,6 +16,8 @@ ItemDelegate {
     property var coverFileId: 0
     property string coverEtagValue
     property string placeholderIcon: "album"
+    /// share-offline: kept on this computer (SPEC §7.19).
+    property bool offline: false
     signal opened()
 
     hoverEnabled: true
@@ -70,6 +72,24 @@ ItemDelegate {
             Rectangle {
                 anchors.fill: parent
                 color: card.hovered ? Qt.rgba(0, 0, 0, 0.06) : "transparent"
+            }
+            // share-offline: offline badge.
+            Rectangle {
+                visible: card.offline
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 6
+                width: 24
+                height: 24
+                radius: 12
+                color: Qt.rgba(0, 0, 0, 0.45)
+                Icon {
+                    anchors.centerIn: parent
+                    iconId: "available-offline"
+                    size: 16
+                    color: "white"
+                }
+                Accessible.name: qsTr("Available offline")
             }
         }
         Rectangle {

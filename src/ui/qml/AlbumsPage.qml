@@ -67,6 +67,7 @@ Page {
             coverFileId: cover
             coverEtagValue: coverEtag
             placeholderIcon: isShared ? "shared" : "album"
+            offline: !!App.session && App.session.offline.pinned.indexOf("album:" + albumId) >= 0 // share-offline
             onOpened: window.navigate("album", { albumId: albumId, title: title })
         }
     }

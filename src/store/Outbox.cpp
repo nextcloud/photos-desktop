@@ -3,7 +3,10 @@
 
 #include "Outbox.h"
 
+#include "domain/Sharing.h"
+
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLoggingCategory>
 
@@ -43,17 +46,38 @@ QString PendingOperation::kindName(Kind kind)
         return u"albumRename"_s;
     case Kind::AlbumUpdate:
         return u"albumUpdate"_s;
+    case Kind::AlbumCollaborators:
+        return u"albumCollaborators"_s;
     }
     return {};
 }
 
 std::optional<PendingOperation::Kind> PendingOperation::kindFromName(const QString &name)
 {
-    for (int k = 0; k <= int(Kind::AlbumUpdate); ++k) {
+    for (int k = 0; k <= int(Kind::AlbumCollaborators); ++k) {
         if (kindName(Kind(k)) == name)
             return Kind(k);
     }
     return std::nullopt;
+}
+
+/// share-offline: collaborators as stored in an operation's payload (`[{id, label, type}]`).
+QList<Collaborator> collaboratorsFromJson(const QJsonArray &array)
+{
+    QList<Collaborator> result;
+    for (const auto &value : array) {
+        const auto o = value.toObject();
+        result.append({o.value(u"id").toString(), o.value(u"label").toString(), Collaborator::Kind(o.value(u"type").toInt())});
+    }
+    return result;
+}
+
+QJsonArray collaboratorsToJson(const QList<Collaborator> &collaborators)
+{
+    QJsonArray array;
+    for (const auto &c : collaborators)
+        array.append(QJsonObject{{u"id"_s, c.id}, {u"label"_s, c.label}, {u"type"_s, int(c.type)}});
+    return array;
 }
 
 namespace OutboxQueue {
@@ -117,6 +141,12 @@ void enqueue(AccountStore &store, const PendingOperation &op)
             if (op.payload.contains(u"cover"))
                 db.run(u"UPDATE album SET coverFileId = ? WHERE id = ?"_s,
                        {qint64(op.payload.value(u"cover").toInteger()), albumId});
+            break;
+        case K::AlbumCollaborators:
+            // share-offline: the list the user wants, until the server's list (with the link token) is read back.
+            db.run(u"UPDATE album SET collaborators = ? WHERE id = ?"_s,
+                   {QString::fromUtf8(QJsonDocument(op.payload.value(u"desired").toArray()).toJson(QJsonDocument::Compact)),
+                    albumId});
             break;
         }
         QJsonObject payload = op.payload;
@@ -363,6 +393,21 @@ void Outbox::execute(const PendingOperation &op)
         if (op.payload.contains(u"cover"))
             cover = op.payload.value(u"cover").toInteger();
         api.updateAlbum(albumFor(albumId), location, description, cover);
+        Q_EMIT albumsChanged();
+        break;
+    }
+    case K::AlbumCollaborators: {
+        // share-offline: only what the user added or removed is applied to the list the server has now, so a
+        // collaborator someone added elsewhere in the meantime is not dropped (Apple SH-1).
+        const Album album = albumFor(albumId);
+        QList<Collaborator> current;
+        for (const auto &listed : api.listAlbums(AlbumKind::Own, false)) {
+            if (listed.name == album.name)
+                current = listed.collaborators;
+        }
+        const auto merged = domain::Sharing::merge(collaboratorsFromJson(op.payload.value(u"base").toArray()),
+                                                   collaboratorsFromJson(op.payload.value(u"desired").toArray()), current);
+        api.setCollaborators(album, merged);
         Q_EMIT albumsChanged();
         break;
     }

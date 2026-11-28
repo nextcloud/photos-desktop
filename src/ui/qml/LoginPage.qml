@@ -118,6 +118,16 @@ Pane {
                     }
                 }
             }
+
+            // share-offline: a public album needs no account (SPEC §7.6).
+            Button {
+                Layout.topMargin: 8
+                flat: true
+                text: qsTr("Open a Public Album Link…")
+                icon.name: Theme.iconName("link")
+                icon.source: Theme.iconSource("link")
+                onClicked: window.commands.openPublicLink.trigger()
+            }
         }
 
         // Waiting for the browser

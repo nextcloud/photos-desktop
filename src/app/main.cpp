@@ -5,10 +5,12 @@
 
 #include "core/AppModel.h"
 #include "ui/PreviewProvider.h"
+#include "ui/PublicAlbum.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFileOpenEvent>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocalServer>
@@ -25,6 +27,8 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QTranslator>
+
+#include <functional>
 
 using namespace Qt::StringLiterals;
 
@@ -68,6 +72,26 @@ QPalette adwaitaPalette(bool dark)
     return p;
 }
 
+/// share-offline: links and files the system hands to the running app (the `nextcloudphotos://` scheme and opened
+/// files on the Mac arrive as QFileOpenEvent, not as arguments; SPEC §4.8). Kept until the window exists.
+class OpenEventFilter : public QObject
+{
+public:
+    std::function<bool(const QStringList &)> deliver;
+    QStringList pending;
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::FileOpen)
+            return QObject::eventFilter(watched, event);
+        const auto *open = static_cast<QFileOpenEvent *>(event);
+        const QString text = open->url().isLocalFile() ? open->file() : open->url().toString();
+        if (!deliver || !deliver({text}))
+            pending << text;
+        return true;
+    }
+};
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -89,6 +113,8 @@ int main(int argc, char *argv[])
     if (!profile.isEmpty())
         QApplication::setApplicationName(QApplication::applicationName() + u'-' + profile);
     QApplication app(argc, argv);
+    OpenEventFilter openEvents; // share-offline
+    app.installEventFilter(&openEvents);
     QApplication::setWindowIcon(QIcon(u":/qt/qml/Nextcloud/Photos/icons/app-icon.svg"_s));
 
     QCommandLineParser parser;
@@ -170,6 +196,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(&model));
     engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
+    engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
@@ -197,6 +224,14 @@ int main(int argc, char *argv[])
                     if (name == u"screenshot") {
                         const QImage image = window->grabWindow();
                         socket->write(image.save(argument) ? "ok\n" : "error: could not save\n");
+                    } else if (name == u"screenshot-other") {
+                        // share-offline: the newest other top-level window (a public album window).
+                        QQuickWindow *other = nullptr;
+                        for (auto *w : QGuiApplication::topLevelWindows()) {
+                            if (auto *q = qobject_cast<QQuickWindow *>(w); q && q != window && q->isVisible())
+                                other = q;
+                        }
+                        socket->write(other && other->grabWindow().save(argument) ? "ok\n" : "error: no window\n");
                     } else {
                         QVariant result;
                         QMetaObject::invokeMethod(window, "automation", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, name),
@@ -226,5 +261,17 @@ int main(int argc, char *argv[])
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;
+    // share-offline: links given on the command line or by the system (SPEC §4.8).
+    openEvents.deliver = [&engine](const QStringList &items) {
+        auto *window = engine.rootObjects().isEmpty() ? nullptr : engine.rootObjects().first();
+        if (!window)
+            return false;
+        QMetaObject::invokeMethod(window, "openArguments", Qt::QueuedConnection, Q_ARG(QVariant, items));
+        return true;
+    };
+    const QStringList startItems = parser.positionalArguments() + openEvents.pending;
+    openEvents.pending.clear();
+    if (!startItems.isEmpty())
+        openEvents.deliver(startItems);
     return QApplication::exec();
 }

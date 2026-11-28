@@ -8,6 +8,9 @@ set_target_properties(nextcloud-photos PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Nextcloud Photos (Qt)"
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+# share-offline: the nextcloudphotos:// scheme (SPEC §4.8) in the Mac bundle. On Linux the scheme is in the desktop
+# entry of feat/qt-upload (shell/linux/com.nextcloud.photos.desktop).
+set_target_properties(nextcloud-photos PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 target_link_libraries(nextcloud-photos PRIVATE ncp_ui ncp_uiplugin Qt6::Widgets ncp_settings)
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 

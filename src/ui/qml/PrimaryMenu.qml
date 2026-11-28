@@ -8,6 +8,7 @@ import QtQuick.Controls
 Menu {
     MenuItem { action: window.commands.newAlbum }
     MenuItem { action: window.commands.exportSelection }
+    MenuItem { action: window.commands.openPublicLink }
     MenuSeparator {}
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }

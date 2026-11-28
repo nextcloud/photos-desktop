@@ -57,6 +57,12 @@ FocusScope {
         livePath = ""
         if (currentFileId) {
             App.session.noteViewed(currentFileId)
+            // share-offline: a kept offline file or the desktop client's copy first (SPEC §7.19, §5.6).
+            if (!isVideo) {
+                const local = App.session.localCopy(currentFileId) || App.session.offline.displayFile(currentFileId)
+                if (local.length > 0)
+                    originalPath = local
+            }
             if (isVideo) {
                 const cached = App.session.cachedOriginal(currentFileId)
                 if (cached.length > 0)

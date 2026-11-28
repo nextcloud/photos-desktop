@@ -13,6 +13,7 @@ MenuBar {
     Menu {
         title: qsTr("&File")
         MenuItem { action: bar.commands.newAlbum }
+        MenuItem { action: bar.commands.openPublicLink }
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
         MenuSeparator { visible: !Theme.isMac }

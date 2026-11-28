@@ -239,6 +239,15 @@ ApplicationWindow {
         banner.show(text)
     }
 
+    // Discover: "Tags…" for a selection.
+    function openTags(fileIds) {
+        if (fileIds.length > 0)
+            tagsDialog.openFor(fileIds)
+    }
+    TagsDialog {
+        id: tagsDialog
+    }
+
     function confirmDelete(fileIds) {
         deleteDialog.fileIds = fileIds
         deleteDialog.open()
@@ -281,6 +290,55 @@ ApplicationWindow {
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
                                     summary: App.session ? App.session.summary : {} })
+        // Discover: open a tag, person or folder; what the map shows.
+        case "open-tag":
+        case "open-person":
+        case "open-folder": {
+            const target = name === "open-tag" ? "tags" : name === "open-person" ? "people" : "folders"
+            navigate(target)
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page)
+                return "no page"
+            if (name === "open-tag")
+                page.openTag(parseInt(argument.split(" ")[0]), argument.split(" ").slice(1).join(" "))
+            else if (name === "open-person")
+                page.openPerson(argument, true)
+            else
+                page.open(argument)
+            return "opened"
+        }
+        case "tags-dialog":
+            if (!activeGrid || activeGrid.selectionCount === 0)
+                return "no selection"
+            openTags(activeGrid.selectedFileIds())
+            return "opened"
+        case "close-dialog": tagsDialog.close(); return "closed"
+        case "tags-toggle": {
+            const id = parseInt(argument)
+            tagsDialog.setState(id, tagsDialog.stateOf(id) === Qt.Checked ? Qt.Unchecked : Qt.Checked)
+            return String(tagsDialog.stateOf(id))
+        }
+        case "tags-create": tagsDialog.create(argument); return "creating"
+        case "tags-ok": tagsDialog.accept(); return "applied"
+        case "map-open": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.clusterModel)
+                return "no map"
+            const c = page.clusterModel.get(parseInt(argument) || 0)
+            page.openCluster(c.regionKey, c.cover, c.count)
+            return "opened " + c.count
+        }
+        case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
+        case "places-mode": MapSettings.placesMode = argument; navigate("places"); return MapSettings.placesMode
+        case "settings-page": openSettings(); if (settingsWindow.item) settingsWindow.item.page = parseInt(argument); return "shown"
+        case "map-state": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.clusterModel)
+                return "no map"
+            const m = page.clusterModel
+            return JSON.stringify({ points: m.pointCount, markers: m.count, clusterMs: m.lastClusterMs, bounds: m.bounds,
+                                    tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
+        }
         }
         return "unknown command"
     }

@@ -7,14 +7,16 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The slim sidebar of the Apple Mac app (SPEC §6.3, Apple §19.1): Library, Favorites, Places; Albums (top albums,
-/// All Albums, Shared); Utilities; the account at the bottom.
+/// The slim sidebar of the Apple Mac app (SPEC §6.3, Apple §19.1): Library, Favorites, People, Places; Albums (top
+/// albums, All Albums, Shared); Utilities; the account at the bottom.
 Rectangle {
     id: sidebar
 
     signal navigateRequested(string target, var args)
     property string highlight: "library"
     property bool utilitiesOpen: false
+    // Discover: a utility opened elsewhere (menu, link) shows its row.
+    onHighlightChanged: if (["folders", "tags", "archive"].indexOf(highlight) >= 0) utilitiesOpen = true
 
     color: Theme.sidebarBackground
 
@@ -97,10 +99,19 @@ Rectangle {
                     count: App.session && App.session.summary.favorites ? App.session.summary.favorites.toLocaleString(Qt.locale(), "f", 0) : ""
                     onClicked: sidebar.go("favorites", {})
                 }
+                // Discover: People when the server has Recognize.
+                SidebarRow {
+                    text: qsTr("People")
+                    iconId: "people"
+                    visible: !!App.session && !!App.session.features.recognize
+                    selected: sidebar.highlight === "people"
+                    onClicked: sidebar.go("people", {})
+                }
+                // Places needs no server feature: the map comes from the photos' GPS data (Apple §19.1).
                 SidebarRow {
                     text: qsTr("Places")
                     iconId: "place"
-                    visible: !!App.session && !!App.session.features.places
+                    visible: !!App.session
                     selected: sidebar.highlight === "places"
                     onClicked: sidebar.go("places", {})
                 }
@@ -137,6 +148,21 @@ Rectangle {
                     collapsible: true
                     open: sidebar.utilitiesOpen
                     onToggled: sidebar.utilitiesOpen = !sidebar.utilitiesOpen
+                }
+                // Discover: Folders and Tags.
+                SidebarRow {
+                    text: qsTr("Folders")
+                    iconId: "folder"
+                    visible: sidebar.utilitiesOpen
+                    selected: sidebar.highlight === "folders"
+                    onClicked: sidebar.go("folders", {})
+                }
+                SidebarRow {
+                    text: qsTr("Tags")
+                    iconId: "tag"
+                    visible: sidebar.utilitiesOpen && !!App.session && !!App.session.features.systemtags
+                    selected: sidebar.highlight === "tags"
+                    onClicked: sidebar.go("tags", {})
                 }
                 SidebarRow {
                     text: qsTr("Archive")

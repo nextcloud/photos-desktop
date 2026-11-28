@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The places the server found (Apple §7.8); the map comes with D4.
+/// The places the server found (Apple §7.8): the Grid mode of Places (the map is MapPage).
 Page {
     id: page
     readonly property var grid: null
@@ -22,6 +22,7 @@ Page {
     header: PageHeader {
         title: qsTr("Places")
         subtitle: qsTr("%n place(s)", "", places.count)
+        leading: PlacesModeSwitch { mode: "grid" }
         HeaderButton {
             text: qsTr("Refresh")
             iconId: "refresh"

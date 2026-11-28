@@ -28,7 +28,7 @@ Item {
         if (drill)
             sidebar.highlight = target === "album" && args.albumId ? args.albumId : (target === "place" ? "places" : target)
         else
-            sidebar.highlight = target === "library" && args.kind ? "library" : target
+            sidebar.highlight = target === "library" && args.kind ? "library" : target === "map" ? "places" : target
     }
 
     function pageFor(target, args) {
@@ -47,7 +47,10 @@ Item {
                                                         albumId: args.albumId, sectionHeaders: false,
                                                         emptyText: qsTr("This album is empty. Select photos in your library and add them with “Add to Album”.") })
         case "places":
-            return placesPage.createObject(pages)
+            // Discover: the map, or the server's places as a grid when chosen (Apple §19.1).
+            if (App.session && App.session.features.places && MapSettings.placesMode === "grid")
+                return placesPage.createObject(pages)
+            return mapPage.createObject(pages)
         case "place":
             return collectionPage.createObject(pages, { title: args.name, source: "place", key: args.name, placeName: args.name })
         case "archive":
@@ -55,6 +58,15 @@ Item {
                                                         emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.") })
         case "search":
             return collectionPage.createObject(pages, { title: qsTr("Search"), source: "search", key: args.text || "", isSearch: true })
+        // Discover: map, people, tags, folders.
+        case "map":
+            return mapPage.createObject(pages)
+        case "people":
+            return peoplePage.createObject(pages)
+        case "tags":
+            return tagsPage.createObject(pages)
+        case "folders":
+            return foldersPage.createObject(pages)
         }
         return libraryPage.createObject(pages)
     }
@@ -67,6 +79,11 @@ Item {
     Component { id: collectionPage; CollectionPage {} }
     Component { id: albumsPage; AlbumsPage {} }
     Component { id: placesPage; PlacesPage {} }
+    // Discover
+    Component { id: mapPage; MapPage {} }
+    Component { id: peoplePage; PeoplePage {} }
+    Component { id: tagsPage; TagsPage {} }
+    Component { id: foldersPage; FoldersPage {} }
 
     SplitView {
         anchors.fill: parent

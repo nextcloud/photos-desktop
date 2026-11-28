@@ -38,7 +38,9 @@ ApplicationWindow {
                         { title: qsTr("Account"), icon: "account" },
                         { title: qsTr("Library"), icon: "library" },
                         { title: qsTr("Storage"), icon: "download" },
-                        { title: qsTr("Server"), icon: "info" }
+                        { title: qsTr("Server"), icon: "info" },
+                        // Discover
+                        { title: qsTr("Map"), icon: "map" }
                     ]
                     delegate: SidebarRow {
                         required property var modelData
@@ -169,6 +171,57 @@ ApplicationWindow {
                         Layout.topMargin: 8
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
+                    }
+                }
+
+                // Map (discover, SPEC §6.6): the tile server.
+                SettingsGroup {
+                    visible: settings.page === 4
+                    title: qsTr("Map")
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("The map in Places shows map tiles from this server. Use {z}, {x} and {y} for the zoom level and the tile.")
+                    }
+                    TextField {
+                        id: tileField
+                        Layout.fillWidth: true
+                        text: MapSettings.tileUrl
+                        placeholderText: MapSettings.defaultTileUrl
+                        selectByMouse: true
+                        onAccepted: if (MapSettings.isValidTileUrl(text)) MapSettings.tileUrl = text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: tileField.text.length > 0 && !MapSettings.isValidTileUrl(tileField.text)
+                        text: qsTr("Enter an http or https address with {z}, {x} and {y}.")
+                        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                        font: Theme.smallFont
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Button {
+                            text: qsTr("Apply")
+                            enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
+                            onClicked: MapSettings.tileUrl = tileField.text
+                        }
+                        Button {
+                            text: qsTr("Use OpenStreetMap")
+                            enabled: MapSettings.tileUrl !== MapSettings.defaultTileUrl
+                            onClicked: {
+                                MapSettings.tileUrl = MapSettings.defaultTileUrl
+                                tileField.text = MapSettings.defaultTileUrl
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: Theme.secondaryText
+                        font: Theme.smallFont
+                        text: MapSettings.usesOpenStreetMap
+                              ? qsTr("OpenStreetMap's tiles are free for light use. Tiles are kept on this computer for 30 days and never downloaded in advance.")
+                              : qsTr("Tiles are kept on this computer for 30 days and never downloaded in advance.")
                     }
                 }
 

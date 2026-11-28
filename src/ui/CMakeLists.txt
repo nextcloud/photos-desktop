@@ -27,7 +27,16 @@ set(NCP_QML_FILES
     qml/NewAlbumDialog.qml
     qml/AboutDialog.qml
     qml/ShortcutsDialog.qml
-    qml/SettingsWindow.qml)
+    qml/SettingsWindow.qml
+    # Discover (map, people, tags, folders)
+    qml/MapPage.qml
+    qml/PlacesModeSwitch.qml
+    qml/PeoplePage.qml
+    qml/PersonPage.qml
+    qml/FaceCover.qml
+    qml/TagsPage.qml
+    qml/TagsDialog.qml
+    qml/FoldersPage.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -54,7 +63,11 @@ qt_add_qml_module(ncp_ui
         Models.h Models.cpp
         PhotoGrid.h PhotoGrid.cpp
         PreviewProvider.h PreviewProvider.cpp
+        # Discover (map, people, tags, folders)
+        DiscoverModels.h DiscoverModels.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
+# Discover (map): Qt Location's Map with the OSM plugin.
+target_link_libraries(ncp_ui PUBLIC Qt6::Location Qt6::Positioning)

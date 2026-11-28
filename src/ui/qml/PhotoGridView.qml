@@ -220,6 +220,14 @@ Item {
                 }
             }
         }
+        // Discover: tags on the selection.
+        MenuItem {
+            text: qsTr("Tags…")
+            visible: !!App.session && !!App.session.features.systemtags
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.selected > 0
+            onTriggered: window.openTags(grid.selectedFileIds())
+        }
         MenuItem {
             text: qsTr("Remove from Album")
             visible: view.albumId.length > 0

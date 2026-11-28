@@ -298,6 +298,11 @@ void AccountStore::migrate()
             }
             m_db.exec(QString::fromUtf16(schemaV1));
         }
+        // share-offline (SPEC §7.19): the photos of an offline selection; album and place pins use their collection.
+        if (version < 2) {
+            m_db.exec(u"CREATE TABLE IF NOT EXISTS offlinePinItem (pinId TEXT NOT NULL, fileId INTEGER NOT NULL, "
+                      u"PRIMARY KEY (pinId, fileId))"_s);
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }

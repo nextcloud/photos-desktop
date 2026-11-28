@@ -1,0 +1,29 @@
+{
+  "ocs": {
+    "meta": {"status": "ok", "statuscode": 200, "message": "OK"},
+    "data": {
+      "exact": {
+        "users": [
+          {"label": "Anna Example", "subline": "", "icon": "icon-user",
+           "value": {"shareType": 0, "shareWith": "anna"}, "shareWithDisplayNameUnique": "anna@example.com", "status": []}
+        ],
+        "groups": [], "remotes": [], "remote_groups": [], "emails": [], "circles": [], "rooms": []
+      },
+      "users": [
+        {"label": "Anna Example", "subline": "", "icon": "icon-user",
+         "value": {"shareType": 0, "shareWith": "anna"}, "shareWithDisplayNameUnique": "anna@example.com", "status": []},
+        {"label": "Admin", "subline": "", "icon": "icon-user",
+         "value": {"shareType": 0, "shareWith": "admin"}, "shareWithDisplayNameUnique": "admin", "status": []},
+        {"label": "Qt Share Test", "subline": "", "icon": "icon-user",
+         "value": {"shareType": 0, "shareWith": "qt-share-test"}, "shareWithDisplayNameUnique": "qt-share-test", "status": []}
+      ],
+      "groups": [
+        {"label": "Family", "value": {"shareType": 1, "shareWith": "family"}}
+      ],
+      "remotes": [
+        {"label": "bob@other.example", "value": {"shareType": 6, "shareWith": "bob@other.example", "server": "other.example"}}
+      ],
+      "remote_groups": [], "emails": [], "lookup": [], "circles": [], "rooms": [], "lookupEnabled": false
+    }
+  }
+}

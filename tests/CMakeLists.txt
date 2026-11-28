@@ -12,3 +12,6 @@ ncp_add_test(test_model ncp_net)
 ncp_add_test(test_dav ncp_net)
 ncp_add_test(test_timeline ncp_domain)
 ncp_add_test(test_store ncp_store)
+# share-offline: deep links and sharing rules, sharee parsing, offline store and desktop-client journals.
+ncp_add_test(test_deeplink ncp_domain)
+ncp_add_test(test_offline ncp_store)

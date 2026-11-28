@@ -8,6 +8,8 @@ target_include_directories(ncp_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ncp_model PUBLIC Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp)
+# share-offline: deep links (SPEC §4.8), album sharing rules (§7.6).
+target_sources(ncp_domain PRIVATE domain/DeepLink.h domain/DeepLink.cpp domain/Sharing.h domain/Sharing.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -16,6 +18,8 @@ add_library(ncp_net STATIC
     net/Client.h net/Client.cpp
     net/PhotosApi.h net/PhotosApi.cpp
     net/Login.h net/Login.cpp)
+# share-offline: sharee search and public albums (SPEC §7.6).
+target_sources(ncp_net PRIVATE net/Sharing.h net/Sharing.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -23,6 +27,8 @@ add_library(ncp_store STATIC
     store/AccountStore.h store/AccountStore.cpp
     store/SyncEngine.h store/SyncEngine.cpp
     store/Outbox.h store/Outbox.cpp)
+# share-offline: offline files (SPEC §7.19) and the desktop client's journals (§5.6).
+target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp store/DesktopClient.h store/DesktopClient.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

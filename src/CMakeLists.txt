@@ -28,6 +28,10 @@ target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVA
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)
     add_subdirectory(media)
 endif()
+# Editing (D5): recipes, renderer, recipe sync.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/edit/CMakeLists.txt)
+    add_subdirectory(edit)
+endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/core/CMakeLists.txt)
     add_subdirectory(core)
 endif()

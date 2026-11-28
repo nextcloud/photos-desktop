@@ -1,0 +1,12 @@
+{
+  "format": "nextcloud-photos-edit",
+  "version": 1,
+  "updatedAt": "2026-11-26T10:00:00.250Z",
+  "geometry": { "rotation": 5, "straighten": 90, "flipped": "yes", "aspect": "5:4",
+                "crop": { "x": -0.2, "y": 0.99, "width": 0.01, "height": 0.5 } },
+  "adjustments": { "exposure": 5, "contrast": "high", "saturation": null, "vibrance": -3, "sharpness": 1.5 },
+  "filter": "sepia",
+  "curves": { "rgb": [[0.5, 0.5]], "red": [[1, 1], [0, 0], [0.5, 0.6], [0.505, 0.7], ["x", 1]] },
+  "colorMixer": { "red": { "hue": 4, "saturation": "x" } },
+  "live": { "effect": "spin", "keyFrameTime": -1 }
+}

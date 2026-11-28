@@ -93,6 +93,10 @@ class BackupModel : public QObject
     // capture: backup you can see (SPEC §8.1.5)
     Q_PROPERTY(bool showInLibrary READ showInLibrary NOTIFY settingsChanged)
     Q_PROPERTY(QObject *library READ library CONSTANT)
+    // capture: free up space (SPEC §8.1.6)
+    Q_PROPERTY(QVariantMap freeUpPlan READ freeUpPlan NOTIFY freeUpChanged)
+    Q_PROPERTY(bool freeUpBusy READ freeUpBusy NOTIFY freeUpChanged)
+    Q_PROPERTY(bool canFreeUp READ canFreeUp NOTIFY settingsChanged)
 
 public:
     explicit BackupModel(AppModel *app, QObject *parent = nullptr);
@@ -162,6 +166,16 @@ public:
     /// "Back Up Now" on a selection of the Library: its local photos go first, failed ones at once.
     Q_INVOKABLE int backUpSelection(const QVariantList &fileIds);
 
+    // capture: free up space (SPEC §8.1.6)
+    QVariantMap freeUpPlan() const { return m_freeUpPlan; }
+    bool freeUpBusy() const { return m_freeUpBusy; }
+    /// A watched folder may be cleaned up, or a device is plugged in.
+    bool canFreeUp() const;
+    /// Works out what may go (`freeUpPlan`: count, bytes, recentCount, recentBytes, olderCount, olderBytes, sources).
+    Q_INVOKABLE void prepareFreeUp();
+    /// Verifies on the server and moves the files to the trash; `freeUpFinished` with what happened.
+    Q_INVOKABLE void freeUp(bool includeRecent);
+
     // Setup and options
     Q_INVOKABLE void setEnabled(bool on);
     Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
@@ -198,6 +212,8 @@ Q_SIGNALS:
     /// For the tray and the window.
     void startAtLoginChanged(bool on);
     void showImportRequested();
+    void freeUpChanged(); // capture
+    void freeUpFinished(const QString &text); // capture
     // To the engine
     void engineSettings(const ncp::backup::BackupSettings &settings);
     void engineFeatures(const ncp::ServerFeatures &features);
@@ -250,6 +266,10 @@ private:
     std::shared_ptr<std::atomic<bool>> m_importCancel;
     QSet<QString> m_autoImporting;
     CaptureLocalLayer *m_layer = nullptr; // capture
+    // capture: free up space
+    QVariantMap m_freeUpPlan;
+    bool m_freeUpBusy = false;
+    std::shared_ptr<const void> m_freeUpData;
     void configureLayer(); // capture
 };
 

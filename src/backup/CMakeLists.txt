@@ -12,7 +12,9 @@ add_library(ncp_backup STATIC
     BackupEngine.h BackupEngine.cpp
     FolderWatcher.h FolderWatcher.cpp
     SystemConditions.h SystemConditions.cpp
-    DeviceImport.h DeviceImport.cpp)
+    DeviceImport.h DeviceImport.cpp
+    # capture: free up space (SPEC §8.1.6)
+    CaptureFreeUp.h CaptureFreeUp.cpp)
 target_include_directories(ncp_backup PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_backup PUBLIC ncp_media Qt6::Core Qt6::Gui Qt6::Network Qt6::Concurrent PRIVATE ncp_settings)
 if(EXIV2_FOUND)

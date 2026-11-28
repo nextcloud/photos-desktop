@@ -7,6 +7,7 @@
 #include "CaptureLocalLayer.h"
 #include "Session.h"
 #include "backup/BackupLedger.h"
+#include "backup/CaptureFreeUp.h"
 #include "backup/FolderWatcher.h"
 #include "backup/LocalFiles.h"
 #include "backup/SystemConditions.h"
@@ -214,6 +215,82 @@ void BackupModel::apply()
     }
     m_watcher->setRoots(roots, {AppModel::dataRoot(), AppModel::cacheRoot()});
     configureLayer();
+}
+
+// MARK: - Free up space (capture, SPEC §8.1.6)
+
+bool BackupModel::canFreeUp() const
+{
+    return std::any_of(m_settings.sources.begin(), m_settings.sources.end(), [](const auto &s) { return s.mayCleanUp; }) ||
+           !m_devices->devices().empty();
+}
+
+void BackupModel::prepareFreeUp()
+{
+    if (!m_session || m_freeUpBusy)
+        return;
+    QHash<QString, QString> roots;
+    QVariantList sources;
+    for (const auto &source : m_settings.sources) {
+        if (source.mayCleanUp) {
+            roots.insert(source.id, source.path);
+            sources.append(source.label.isEmpty() ? QDir::toNativeSeparators(source.path) : source.label);
+        }
+    }
+    // Devices (SPEC §8.2) that are plugged in: their imports went through the same ledger.
+    for (const auto &device : m_devices->devices()) {
+        roots.insert(device.id, device.rootPath);
+        sources.append(device.label);
+    }
+    m_freeUpBusy = true;
+    m_freeUpPlan = {{u"loading"_s, true}, {u"sources"_s, sources}};
+    Q_EMIT freeUpChanged();
+    const QString databasePath = m_session->databasePath();
+    QtConcurrent::run([databasePath, roots] {
+        return std::make_shared<const backup::CaptureFreeUp::Plan>(
+            backup::CaptureFreeUp::plan(backup::CaptureFreeUp::doneRows(databasePath, roots.keys()), roots, now()));
+    }).then(this, [this, sources](std::shared_ptr<const backup::CaptureFreeUp::Plan> plan) {
+        m_freeUpBusy = false;
+        m_freeUpData = plan;
+        m_freeUpPlan = {{u"loading"_s, false},
+                        {u"sources"_s, sources},
+                        {u"count"_s, plan->count},
+                        {u"bytes"_s, double(plan->bytes)},
+                        {u"recentCount"_s, plan->recentCount},
+                        {u"recentBytes"_s, double(plan->recentBytes)},
+                        {u"olderCount"_s, plan->count - plan->recentCount},
+                        {u"olderBytes"_s, double(plan->bytes - plan->recentBytes)}};
+        Q_EMIT freeUpChanged();
+    });
+}
+
+void BackupModel::freeUp(bool includeRecent)
+{
+    const auto plan = std::static_pointer_cast<const backup::CaptureFreeUp::Plan>(m_freeUpData);
+    if (!m_session || m_freeUpBusy || !plan)
+        return;
+    m_freeUpBusy = true;
+    Q_EMIT freeUpChanged();
+    const auto connection = m_session->connection();
+    QtConcurrent::run([plan, includeRecent, connection] {
+        return backup::CaptureFreeUp::run(*plan, includeRecent, connection);
+    }).then(this, [this](const backup::CaptureFreeUp::Result &result) {
+        m_freeUpBusy = false;
+        m_freeUpData.reset();
+        m_freeUpPlan.clear();
+        QStringList parts;
+        parts << tr("%n photo(s) moved to the trash", "", result.removed) +
+                     (result.removed > 0 ? u" ("_s + QLocale().formattedDataSize(result.bytes) + u')' : QString());
+        if (result.notVerified > 0)
+            parts << tr("%n kept because the server copy could not be verified", "", result.notVerified);
+        if (result.failed > 0)
+            parts << tr("%n could not be moved to the trash", "", result.failed);
+        if (!result.error.isEmpty())
+            parts << result.error;
+        Q_EMIT freeUpChanged();
+        Q_EMIT freeUpFinished(parts.join(u" · "_s));
+        Q_EMIT message(parts.join(u" · "_s));
+    });
 }
 
 // MARK: - Backup you can see (capture, SPEC §8.1.5)

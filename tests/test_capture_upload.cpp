@@ -6,9 +6,12 @@
 // backup's destination check (SPEC §8.1.4 layer 5) on top of it.
 
 #include "backup/BackupEngine.h"
+#include "backup/CaptureFreeUp.h"
 #include "net/Uploader.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QMap>
 #include <QTcpServer>
@@ -375,6 +378,91 @@ private Q_SLOTS:
         const QString three = writeFile(dir, u"IMG_3.JPG"_s, "abc");
         const auto third = backup::BackupEngine::uploadChecked(uploader, three, u"/Photos"_s, u"IMG_3.JPG"_s, 3, 0, {}, reserved);
         QCOMPARE(third.path, u"/Photos/IMG_3 (2).JPG"_s);
+    }
+
+    // MARK: Free up space (SPEC §8.1.6)
+
+    void freeUpOnlyVerifiedUploads()
+    {
+        using namespace backup;
+        LedgerEntry e;
+        e.serverPath = u"/Photos/a.jpg"_s;
+        e.state = LedgerState::Uploaded;
+        QVERIFY(CaptureFreeUp::isVerifiable(e));
+        e.state = LedgerState::Matched;
+        for (auto reason : {MatchReason::OwnUpload, MatchReason::ServerHash, MatchReason::ServerDestination, MatchReason::ServerTimeSize}) {
+            e.matchedBy = reason;
+            QVERIFY(CaptureFreeUp::isVerifiable(e));
+        }
+        for (auto reason : {MatchReason::ServerTimeName, MatchReason::DesktopClient, MatchReason::User}) {
+            e.matchedBy = reason;
+            QVERIFY(!CaptureFreeUp::isVerifiable(e));
+        }
+        e.state = LedgerState::Pending;
+        QVERIFY(!CaptureFreeUp::isVerifiable(e));
+        e.state = LedgerState::Uploaded;
+        e.serverPath.clear();
+        QVERIFY(!CaptureFreeUp::isVerifiable(e));
+    }
+
+    void freeUpPlanAndRun()
+    {
+        using namespace backup;
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        const double now = 2'000'000'000;
+        auto row = [&](const QString &name, const QByteArray &data, double age, bool onServer, qint64 serverExtra = 0) {
+            const QString path = writeFile(dir, name, data);
+            const double mtime = now - age;
+            QFile file(path);
+            if (!file.open(QIODevice::ReadWrite))
+                qFatal("test file");
+            file.setFileTime(QDateTime::fromMSecsSinceEpoch(qint64(mtime * 1000), QTimeZone::UTC), QFileDevice::FileModificationTime);
+            file.close();
+            if (onServer)
+                dav.addFile(u"files/alice/Photos/"_s + name, data + QByteArray(serverExtra, 'x'));
+            LedgerEntry e;
+            e.sourceId = u"folder:a"_s;
+            e.relativePath = name;
+            e.size = data.size();
+            e.mtime = mtime;
+            e.captureTime = mtime;
+            e.state = LedgerState::Uploaded;
+            e.serverPath = u"/Photos/"_s + name;
+            if (onServer)
+                e.serverFileId = dav.entries.value(u"files/alice/Photos/"_s + name).fileId;
+            return e;
+        };
+        const double day = 24 * 3600;
+        std::vector<LedgerEntry> rows{row(u"old.jpg"_s, "old!", 90 * day, true),
+                                      row(u"recent.jpg"_s, "new!", 3 * day, true),
+                                      row(u"gone.jpg"_s, "gone", 90 * day, false),          // not on the server any more
+                                      row(u"other.jpg"_s, "othr", 90 * day, true, 2)};      // another size there
+        LedgerEntry changed = row(u"changed.jpg"_s, "chg!", 90 * day, true);
+        changed.size = 99; // the local file is not the one that was uploaded
+        rows.push_back(changed);
+        LedgerEntry nameOnly = row(u"name.jpg"_s, "name", 90 * day, true);
+        nameOnly.state = LedgerState::Matched;
+        nameOnly.matchedBy = MatchReason::ServerTimeName;
+        rows.push_back(nameOnly);
+
+        const auto plan = CaptureFreeUp::plan(rows, {{u"folder:a"_s, dir.path()}}, now);
+        QCOMPARE(plan.count, 4); // old, recent, gone, other
+        QCOMPARE(plan.recentCount, 1);
+        QCOMPARE(plan.bytes, 16);
+
+        QStringList trashed;
+        const auto trash = [&](const QString &path) { trashed.append(QFileInfo(path).fileName()); return true; };
+        auto result = CaptureFreeUp::run(plan, false, connectionTo(dav), nullptr, trash);
+        QCOMPARE(trashed, QStringList{u"old.jpg"_s});
+        QCOMPARE(result.removed, 1);
+        QCOMPARE(result.notVerified, 2);
+        QCOMPARE(result.bytes, 4);
+
+        trashed.clear();
+        result = CaptureFreeUp::run(plan, true, connectionTo(dav), nullptr, trash);
+        QCOMPARE(trashed, (QStringList{u"old.jpg"_s, u"recent.jpg"_s}));
     }
 };
 

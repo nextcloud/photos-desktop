@@ -193,6 +193,13 @@ ColumnLayout {
                         font: Theme.smallFont
                         onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
                     }
+                    // capture: free up space (SPEC §8.1.6)
+                    CheckBox {
+                        text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
+                        checked: modelData.mayCleanUp
+                        font: Theme.smallFont
+                        onToggled: Backup.setSourceOption(modelData.id, "mayCleanUp", checked)
+                    }
                 }
                 Button {
                     text: qsTr("Remove")

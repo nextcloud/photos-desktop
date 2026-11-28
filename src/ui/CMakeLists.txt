@@ -82,7 +82,8 @@ list(APPEND NCP_QML_FILES
     # capture: upload dialog, server folder browser, backup in the Library, free up space, phones (SPEC §8.1–§8.4)
     qml/CaptureFolderPicker.qml
     qml/CaptureUploadDialog.qml
-    qml/CaptureUploadSettings.qml)
+    qml/CaptureUploadSettings.qml
+    qml/CaptureFreeUpDialog.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

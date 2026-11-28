@@ -137,6 +137,13 @@ Item {
         id: uploadDialog
         parent: Overlay.overlay
     }
+    // capture: free up space (SPEC §8.1.6).
+    CaptureFreeUpDialog {
+        id: freeUpDialog
+        parent: Overlay.overlay
+    }
+    function showFreeUp() { freeUpDialog.open() }
+
     Connections {
         target: UploadRouter
         function onDialogRequested() { uploadDialog.openNext() }
@@ -154,6 +161,14 @@ Item {
         case "picker-new": uploadDialog.picker.startNewFolder(rest); return "ok"
         case "picker-create": uploadDialog.picker.createNow(); return "ok"
         case "picker-choose": uploadDialog.picker.chooseCurrent(); return uploadDialog.folder
+        case "source-option": { const p = rest.split(" "); Backup.setSourceOption(p[0], p[1], p[2] === "true"); return "ok" }
+        case "freeup": freeUpDialog.open(); return "ok"
+        case "freeup-plan": return JSON.stringify(Backup.freeUpPlan)
+        case "freeup-recent": freeUpDialog.includeRecentChecked = rest !== "off"; return "ok"
+        case "freeup-accept": freeUpDialog.accept(); return "ok"
+        case "freeup-cancel": freeUpDialog.reject(); return "ok"
+        case "local-count": return String(Backup.library.count)
+        case "backup-selection": return String(Backup.backUpSelection(window.activeGrid ? window.activeGrid.selectedFileIds() : []))
         case "dialog-accept": uploadDialog.accept(); return "ok"
         case "dialog-cancel": uploadDialog.reject(); return "ok"
         }

@@ -359,7 +359,10 @@ double EditorModel::value(const QString &name) const
         return m_current.edits.masks[size_t(index)].adjustments.value(parts[2]);
     }
     if (name.startsWith(u"raw.")) {
-        const edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+        // Not value_or(): GCC 13 at -O3 warns (maybe-uninitialized) about the temporary's optional members.
+        edit::RawAdjustments raw;
+        if (m_current.raw)
+            raw = *m_current.raw;
         const QStringView key = QStringView(name).mid(4);
         if (key == u"exposure")
             return raw.exposure;
@@ -407,7 +410,10 @@ void EditorModel::setValue(const QString &name, double v)
             m_current.edits.masks[size_t(index)].adjustments.setValue(parts[2], v);
     } else if (name.startsWith(u"raw.")) {
         // edit2: ranges of EDIT-FORMAT §3.2.
-        edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+        // Not value_or(): GCC 13 at -O3 warns (maybe-uninitialized) about the temporary's optional members.
+        edit::RawAdjustments raw;
+        if (m_current.raw)
+            raw = *m_current.raw;
         const QStringView key = QStringView(name).mid(4);
         if (key == u"exposure")
             raw.exposure = std::clamp(v, -4.0, 4.0);
@@ -1062,7 +1068,10 @@ void EditorModel::setRawHighlightRecovery(bool value)
 {
     if (rawHighlightRecovery() == value)
         return;
-    edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+    // Not value_or(): GCC 13 at -O3 warns (maybe-uninitialized) about the temporary's optional members.
+    edit::RawAdjustments raw;
+    if (m_current.raw)
+        raw = *m_current.raw;
     raw.highlightRecovery = value;
     m_current.raw = raw;
     if (m_current.raw->isIdentity())

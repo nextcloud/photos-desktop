@@ -947,6 +947,18 @@ ApplicationWindow {
             return "playing"
         }
         case "film-years": playThroughTheYears(argument); return "playing"
+        // testdata: the memories of the Memories page in front, "index: title · subtitle (n items)".
+        case "memories-list": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (!page || !page.memoryModel)
+                return "no memories page"
+            const rows = []
+            for (let i = 0; i < page.memoryModel.count; ++i) {
+                const m = page.memoryModel.get(i)
+                rows.push(i + ": " + m.title + " · " + m.subtitle + " (" + m.fileIds.length + ")")
+            }
+            return rows.join("\n")
+        }
         // testdata: silent variants (never play sound on a Mac in use): no music and muted before anything loads.
         case "film-quiet":
         case "film-years-quiet": {
@@ -965,7 +977,7 @@ ApplicationWindow {
             const list = []
             for (let i = 0; i < f.segmentCount; ++i) {
                 const s = f.segment(i)
-                list.push(s.kind + "@" + s.start.toFixed(1))
+                list.push(s.kind + (s.shotKind && s.shotKind !== "photo" ? ":" + s.shotKind : "") + "@" + s.start.toFixed(1)) // testdata: video/live
             }
             return list.join(" ")
         }

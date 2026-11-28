@@ -20,7 +20,7 @@ CullPixels::CullPixels(int w, int h, QByteArray data)
 
 CullPixels CullPixels::filled(int w, int h, uint8_t r, uint8_t g, uint8_t b)
 {
-    QByteArray data(qsizetype(w) * h * 4, char(255));
+    QByteArray data(qsizetype(w) * h * 4, char(-1)); // 0xff
     auto *p = reinterpret_cast<uint8_t *>(data.data());
     for (qsizetype i = 0; i < data.size(); i += 4) {
         p[i] = r;

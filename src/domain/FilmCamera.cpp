@@ -87,9 +87,9 @@ Motion motion(double imageAspect, double viewportAspect, const std::optional<Fil
     }
 }
 
-FilmCrop window(const FilmCrop &base, double zoom, const std::optional<FilmCrop> &focus)
+FilmCrop window(const FilmCrop &base, double zoomFactor, const std::optional<FilmCrop> &focus)
 {
-    double factor = zoom;
+    double factor = zoomFactor;
     if (focus && focus->width > 0 && focus->height > 0)
         factor = std::min({factor, base.width / focus->width, base.height / focus->height});
     factor = std::max(1.0, factor);

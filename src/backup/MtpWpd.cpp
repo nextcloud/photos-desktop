@@ -15,8 +15,12 @@
 #include <QMutexLocker>
 
 #include <windows.h>
-#include <PortableDevice.h>
+// WIN32_LEAN_AND_MEAN leaves out OLE; PortableDevice.h needs PROPERTYKEY and PROPVARIANT first.
+#include <ole2.h>
+#include <propidl.h>
+#include <propkeydef.h>
 #include <PortableDeviceApi.h>
+#include <PortableDevice.h>
 #include <wrl/client.h>
 
 #include <algorithm>

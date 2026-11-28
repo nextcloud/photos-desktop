@@ -13,6 +13,8 @@ using namespace Qt::StringLiterals;
 
 namespace ncp::domain {
 
+bool SmartCondition::operator==(const SmartCondition &) const = default;
+
 namespace {
 
 using Type = SmartCondition::Type;

@@ -65,7 +65,8 @@ struct SmartCondition
 
     QJsonObject toJson() const;
     static SmartCondition fromJson(const QJsonObject &json);
-    bool operator==(const SmartCondition &) const = default;
+    // Defaulted in the .cpp: `children` holds this type, and GCC checks QList's == before the type is complete.
+    bool operator==(const SmartCondition &other) const;
 };
 
 struct SmartRule

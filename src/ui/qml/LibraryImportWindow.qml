@@ -1,0 +1,528 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// File › Import Library… (SPEC §7.1 row §15.7, Apple §15.7 "Bring everything home"): pick Google Takeout or iCloud
+/// Photos exports (folders or ZIP parts) or any folder, see what they hold, choose where it goes, import without
+/// duplicates (pause and resume), and end with "Welcome home".
+ApplicationWindow {
+    id: win
+    width: 860
+    height: 680
+    minimumWidth: 620
+    minimumHeight: 480
+    title: qsTr("Import Library")
+    color: Theme.contentBackground
+
+    readonly property alias importer: importer
+    readonly property var plan: importer.plan
+    readonly property var result: importer.result
+
+    LibraryImportModel {
+        id: importer
+        session: App.session
+    }
+
+    function formatBytes(bytes) {
+        if (bytes >= 1e9) return qsTr("%1 GB").arg((bytes / 1e9).toFixed(1))
+        if (bytes >= 1e6) return qsTr("%1 MB").arg((bytes / 1e6).toFixed(1))
+        return qsTr("%1 KB").arg(Math.max(1, Math.round(bytes / 1e3)))
+    }
+    function yearsText(map) {
+        if (!map.firstYear)
+            return ""
+        return map.firstYear === map.lastYear ? qsTr("from %1").arg(map.firstYear)
+                                              : qsTr("from %1 to %2").arg(map.firstYear).arg(map.lastYear)
+    }
+
+    header: PageHeader {
+        title: win.title
+        subtitle: importer.phase === "ready" ? qsTr("%n photo(s) and video(s) found", "", win.plan.total || 0)
+                  : importer.phase === "running" ? qsTr("Importing…")
+                  : importer.phase === "paused" ? qsTr("Paused")
+                  : importer.phase === "done" ? qsTr("Finished") : ""
+        HeaderButton {
+            text: qsTr("Add Folder…")
+            iconId: "folder"
+            visible: importer.phase === "start" || importer.phase === "ready"
+            onClicked: folderDialog.open()
+        }
+        HeaderButton {
+            text: qsTr("Add ZIP Files…")
+            iconId: "add"
+            visible: importer.zipAvailable && (importer.phase === "start" || importer.phase === "ready")
+            onClicked: zipDialog.open()
+        }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Choose an Export or Folder")
+        onAccepted: importer.addSources([selectedFolder])
+    }
+    FileDialog {
+        id: zipDialog
+        title: qsTr("Choose ZIP Files")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("ZIP archives (*.zip)")]
+        onAccepted: importer.addSources(selectedFiles)
+    }
+
+    // MARK: Start
+    ScrollView {
+        anchors.fill: parent
+        visible: importer.phase === "start"
+        contentWidth: availableWidth
+        ColumnLayout {
+            width: parent.width
+            spacing: 14
+            Item { implicitHeight: 8 }
+            Label {
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                text: qsTr("Bring everything home")
+                font: Theme.titleFont
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: qsTr("Import your photos from other services into your Nextcloud. Photos that are there already are not uploaded again; dates, places, captions, favourites and albums come along.")
+            }
+            Frame {
+                visible: !!importer.unfinished.key
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 10
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("An import did not finish: %1").arg((importer.unfinished.sources || []).join(", "))
+                    }
+                    Button { text: qsTr("Discard"); onClicked: importer.discardUnfinished() }
+                    Button { text: qsTr("Resume Import"); highlighted: true; onClicked: importer.resumeUnfinished() }
+                }
+            }
+            Repeater {
+                model: [
+                    { title: qsTr("Google Photos"), text: qsTr("At takeout.google.com choose Google Photos and export. Pick the ZIP parts as they are, or the unpacked Takeout folder."), link: "https://takeout.google.com" },
+                    { title: qsTr("iCloud Photos"), text: qsTr("At privacy.apple.com choose “Request a copy of your data” › iCloud Photos. Pick the “iCloud Photos Part … of …” ZIP files or folders."), link: "https://privacy.apple.com" },
+                    { title: qsTr("Any other folder"), text: qsTr("Photos and videos in any folder are imported as they are, with the dates they carry."), link: "" }
+                ]
+                delegate: ColumnLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                    spacing: 2
+                    Label { text: modelData.title; font: Theme.sectionFont }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
+                    Label {
+                        visible: modelData.link.length > 0
+                        text: "<a href=\"" + modelData.link + "\">" + modelData.link + "</a>"
+                        linkColor: Theme.accent
+                        onLinkActivated: link => Qt.openUrlExternally(link)
+                    }
+                }
+            }
+            Label {
+                visible: !importer.zipAvailable
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: qsTr("This build cannot read ZIP files: unpack the export first.")
+            }
+            RowLayout {
+                Layout.leftMargin: Theme.margin
+                spacing: 8
+                Button { text: qsTr("Choose Folder…"); highlighted: true; onClicked: folderDialog.open() }
+                Button { text: qsTr("Choose ZIP Files…"); visible: importer.zipAvailable; onClicked: zipDialog.open() }
+            }
+        }
+    }
+
+    // MARK: Reading
+    ColumnLayout {
+        anchors.centerIn: parent
+        visible: importer.phase === "scanning"
+        spacing: 12
+        BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
+        Label { Layout.alignment: Qt.AlignHCenter; text: qsTr("Reading the exports…"); color: Theme.secondaryText }
+    }
+
+    // MARK: Ready
+    ScrollView {
+        anchors.fill: parent
+        anchors.bottomMargin: footerBar.height
+        visible: importer.phase === "ready"
+        contentWidth: availableWidth
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+            Item { implicitHeight: 6 }
+            Label {
+                Layout.leftMargin: Theme.margin
+                text: qsTr("%n photo(s)", "", win.plan.photos || 0) + " · " + qsTr("%n video(s)", "", win.plan.videos || 0)
+                      + " · " + win.formatBytes(win.plan.bytes || 0)
+                font: Theme.titleFont
+            }
+            Label {
+                Layout.leftMargin: Theme.margin
+                visible: text.length > 0
+                color: Theme.secondaryText
+                text: [win.yearsText(win.plan),
+                       (win.plan.albums || []).length > 0 ? qsTr("%n album(s)", "", win.plan.albums.length) : ""].filter(s => s.length > 0).join(" · ")
+            }
+            Flow {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                spacing: 6
+                Repeater {
+                    model: win.plan.sources || []
+                    delegate: Rectangle {
+                        required property var modelData
+                        radius: height / 2
+                        color: Theme.placeholder
+                        implicitHeight: chip.implicitHeight + 8
+                        implicitWidth: chip.implicitWidth + 20
+                        Label { id: chip; anchors.centerIn: parent; text: modelData.name + "  " + modelData.count }
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                visible: (win.plan.duplicatesInExport || 0) + (win.plan.duplicatesAcrossSources || 0) > 0
+                text: qsTr("%n copy(ies) in album folders or in two exports will be imported once.", "",
+                           (win.plan.duplicatesInExport || 0) + (win.plan.duplicatesAcrossSources || 0))
+            }
+            Label {
+                Layout.leftMargin: Theme.margin
+                text: qsTr("Albums")
+                font: Theme.sectionFont
+                visible: (win.plan.albums || []).length > 0
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                wrapMode: Text.Wrap
+                visible: (win.plan.albums || []).length > 0
+                text: (win.plan.albums || []).join(", ")
+            }
+            Label { Layout.leftMargin: Theme.margin; text: qsTr("Where"); font: Theme.sectionFont }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                spacing: 8
+                Label { text: qsTr("Folder:") }
+                TextField {
+                    id: destinationField
+                    Layout.fillWidth: true
+                    text: importer.destination
+                    onEditingFinished: importer.destination = text
+                }
+            }
+            CheckBox {
+                Layout.leftMargin: Theme.margin
+                text: qsTr("A folder per service and year (“Google Photos/2024”)")
+                checked: importer.byYear
+                onToggled: importer.byYear = checked
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+                visible: importer.outsideTimeline
+                wrapMode: Text.Wrap
+                color: "#c9302c"
+                text: qsTr("This folder is not one of your timeline folders: the photos will not show in the library.")
+            }
+            Label {
+                Layout.leftMargin: Theme.margin
+                text: qsTr("Not imported")
+                font: Theme.sectionFont
+                visible: (win.plan.skipped || []).length > 0
+            }
+            Repeater {
+                model: win.plan.skipped || []
+                delegate: Label {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                    wrapMode: Text.Wrap
+                    color: Theme.secondaryText
+                    text: importer.reasonText(modelData.reason) + ": " + modelData.count
+                          + (modelData.examples.length > 0 ? " (" + modelData.examples.join(", ") + ")" : "")
+                }
+            }
+            Label { Layout.leftMargin: Theme.margin; text: qsTr("Chosen"); font: Theme.sectionFont }
+            Repeater {
+                model: importer.sources
+                delegate: RowLayout {
+                    required property string modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                    Label { Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
+                    ToolButton {
+                        icon.name: Theme.iconName("close")
+                        icon.source: Theme.iconSource("close")
+                        ToolTip.text: qsTr("Remove")
+                        ToolTip.visible: hovered
+                        onClicked: importer.removeSource(index)
+                    }
+                }
+            }
+            Item { implicitHeight: 8 }
+        }
+    }
+
+    // MARK: Running
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 2 * Theme.margin, 520)
+        visible: importer.phase === "running" || importer.phase === "paused"
+        spacing: 12
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: importer.phase === "paused" ? qsTr("Import paused") : qsTr("Bringing your photos home…")
+            font: Theme.titleFont
+        }
+        ProgressBar {
+            Layout.fillWidth: true
+            from: 0
+            to: Math.max(1, importer.progress.total || 0)
+            value: importer.progress.done || 0
+            indeterminate: importer.phase === "running" && !importer.progress.total
+        }
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("%1 of %2").arg(importer.progress.done || 0).arg(importer.progress.total || 0)
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideMiddle
+            color: Theme.secondaryText
+            visible: importer.phase === "running" && !!importer.progress.current
+            text: importer.progress.current || ""
+        }
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            color: Theme.secondaryText
+            text: qsTr("%1 uploaded · %2 already there · %3 failed").arg(importer.progress.uploaded || 0)
+                      .arg(importer.progress.matched || 0).arg(importer.progress.failed || 0)
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: importer.error.length > 0
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            color: "#c9302c"
+            text: importer.error
+        }
+    }
+
+    // MARK: Welcome home
+    ScrollView {
+        anchors.fill: parent
+        anchors.bottomMargin: footerBar.height
+        visible: importer.phase === "done"
+        contentWidth: availableWidth
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+            Item { implicitHeight: 20 }
+            // The imported photos fan out like prints.
+            Item {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 260
+                implicitHeight: 120
+                Repeater {
+                    model: 3
+                    delegate: Rectangle {
+                        required property int index
+                        width: 110
+                        height: 90
+                        x: 75 + (index - 1) * 60
+                        y: 15 + Math.abs(index - 1) * 6
+                        rotation: (index - 1) * 9
+                        radius: 4
+                        color: "white"
+                        border.color: Theme.separator
+                        readonly property var sample: (win.result.samples || [])[index]
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            source: parent.sample ? "image://photos/" + parent.sample + "/256"
+                                                  : "qrc:/qt/qml/Nextcloud/Photos/icons/" + ["photo", "place", "album"][index] + ".svg"
+                            sourceSize: parent.sample ? Qt.size(256, 256) : Qt.size(64, 64)
+                            opacity: parent.sample ? 1 : 0.35
+                        }
+                    }
+                }
+            }
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Welcome home")
+                font.pixelSize: Theme.titleFont.pixelSize * 1.6
+                font.weight: Font.DemiBold
+            }
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("%n photo(s) and video(s)", "", (win.result.uploaded || 0) + (win.result.matched || 0))
+                font: Theme.titleFont
+            }
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                color: Theme.secondaryText
+                text: [(win.result.albums || []).length > 0 ? qsTr("%n album(s)", "", win.result.albums.length) : "",
+                       win.yearsText(win.result)].filter(s => s.length > 0).join(" · ")
+            }
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                font: Theme.sectionFont
+                color: (win.result.notImported || 0) > 0 ? "#c9302c" : Theme.accent
+                text: (win.result.notImported || 0) > 0 ? qsTr("%n not imported — see below", "", win.result.notImported)
+                                                        : qsTr("Nothing lost")
+            }
+            GridLayout {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 8
+                columns: 2
+                columnSpacing: 24
+                rowSpacing: 4
+                Repeater {
+                    model: [
+                        [qsTr("Uploaded"), win.result.uploaded || 0],
+                        [qsTr("Already on your Nextcloud"), win.result.matched || 0],
+                        [qsTr("Copies imported once"), (win.result.duplicatesInExport || 0) + (win.result.duplicatesAcrossSources || 0)],
+                        [qsTr("Favourites"), win.result.favorites || 0],
+                        [qsTr("Captions"), win.result.captions || 0],
+                        [qsTr("Places given back"), win.result.locations || 0],
+                        [qsTr("Archived"), win.result.archived || 0],
+                        [qsTr("Failed"), win.result.failed || 0]
+                    ]
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.columnSpan: 1
+                        spacing: 8
+                        Label { text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
+                        Label { text: String(modelData[1]); font.weight: Font.DemiBold }
+                    }
+                }
+            }
+            Label {
+                Layout.leftMargin: Theme.margin
+                Layout.topMargin: 8
+                text: qsTr("Left out")
+                font: Theme.sectionFont
+                visible: (win.result.skipped || []).length > 0 || (win.result.failures || []).length > 0
+            }
+            Repeater {
+                model: win.result.skipped || []
+                delegate: Label {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                    wrapMode: Text.Wrap
+                    color: Theme.secondaryText
+                    text: importer.reasonText(modelData.reason) + ": " + modelData.count
+                          + (modelData.examples.length > 0 ? " (" + modelData.examples.join(", ") + ")" : "")
+                }
+            }
+            Repeater {
+                model: win.result.failures || []
+                delegate: Label {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                    wrapMode: Text.Wrap
+                    color: "#c9302c"
+                    text: modelData
+                }
+            }
+            Item { implicitHeight: 8 }
+        }
+    }
+
+    // MARK: Buttons
+    Rectangle {
+        id: footerBar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: buttons.implicitHeight + 2 * 12
+        color: Theme.contentBackground
+        visible: importer.phase !== "start" && importer.phase !== "scanning"
+        Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Theme.separator }
+        RowLayout {
+            id: buttons
+            anchors.fill: parent
+            anchors.margins: 12
+            anchors.leftMargin: Theme.margin
+            anchors.rightMargin: Theme.margin
+            spacing: 8
+            Button {
+                text: qsTr("Show Report")
+                visible: importer.phase === "done"
+                onClicked: importer.openReport()
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+                text: qsTr("Start Over")
+                visible: importer.phase === "ready" || importer.phase === "done" || importer.phase === "paused"
+                onClicked: importer.reset()
+            }
+            Button {
+                text: qsTr("Pause")
+                visible: importer.phase === "running"
+                onClicked: importer.pause()
+            }
+            Button {
+                text: qsTr("Resume")
+                highlighted: true
+                visible: importer.phase === "paused"
+                onClicked: importer.resume()
+            }
+            Button {
+                text: qsTr("Import %n Item(s)", "", win.plan.total || 0)
+                highlighted: true
+                visible: importer.phase === "ready"
+                enabled: (win.plan.total || 0) > 0
+                onClicked: { importer.destination = destinationField.text; importer.start() }
+            }
+            Button {
+                text: qsTr("Done")
+                highlighted: true
+                visible: importer.phase === "done"
+                onClicked: win.close()
+            }
+        }
+    }
+}

@@ -382,6 +382,21 @@ private Q_SLOTS:
         json[u"action"_s] = u"teleport"_s;
         QVERIFY(!FolderRule::fromJson(json).isRunnable());
     }
+
+    void leaseOneDeviceAtATime()
+    {
+        using namespace FolderRuleLease;
+        const double now = 1'800'000'000;
+        const QByteArray mine = make(u"me"_s, u"Desk"_s, now);
+        // Foundation's reference date, as the Apple app writes it.
+        QCOMPARE(QJsonDocument::fromJson(mine).object().value(u"expiresAt").toDouble(), now + 600 - 978'307'200);
+        QVERIFY(canAcquire({}, u"other"_s, now));
+        QVERIFY(canAcquire(mine, u"me"_s, now + 10));
+        QString heldBy;
+        QVERIFY(!canAcquire(mine, u"other"_s, now + 10, &heldBy));
+        QCOMPARE(heldBy, u"Desk"_s);
+        QVERIFY(canAcquire(mine, u"other"_s, now + 601));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestOrganize)

@@ -47,6 +47,8 @@ ApplicationWindow {
                         { key: "map", title: qsTr("Map"), icon: "map" },
                         // D3
                         { key: "backup", title: qsTr("Backup"), icon: "upload" },
+                        // organize: folder rules (SPEC §16.4.4)
+                        { key: "organize", title: qsTr("Organize"), icon: "folder" },
                         // core-finish
                         { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
@@ -312,6 +314,14 @@ ApplicationWindow {
                 // Discover: Privacy (SPEC §10).
                 PrivacySettings {
                     visible: settings.page === "privacy"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // organize: folder rules (SPEC §16.4.4)
+                FolderRulesSettings {
+                    visible: settings.page === "organize"
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin

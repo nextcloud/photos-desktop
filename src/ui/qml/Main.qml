@@ -274,6 +274,40 @@ ApplicationWindow {
             enabled: !!App.session && !AppLock.locked
             onTriggered: discover.commandPalette.openWith("")
         }
+        // organize: Import Library…, smart album builder, batch fixes, GPX geotagging (SPEC §15.7, §16.4).
+        readonly property Action importLibrary: Action {
+            text: qsTr("Import Library…")
+            icon.name: Theme.iconName("import-library")
+            icon.source: Theme.iconSource("import-library")
+            enabled: !!App.session
+            onTriggered: organize.openImport()
+        }
+        readonly property Action newSmartAlbum: Action {
+            text: qsTr("New Smart Album…")
+            icon.name: Theme.iconName("smart-album")
+            icon.source: Theme.iconSource("smart-album")
+            enabled: !!App.session
+            onTriggered: organize.newSmartAlbum()
+        }
+        readonly property Action renameSelection: Action {
+            text: qsTr("Rename…")
+            icon.name: Theme.iconName("rename")
+            icon.source: Theme.iconSource("rename")
+            enabled: !!App.session && window.selectionCount > 0 && !viewer.active
+            onTriggered: organize.rename(window.activeGrid.selectedFileIds())
+        }
+        readonly property Action locationFromPhoto: Action {
+            text: qsTr("Set Location from Photo…")
+            enabled: !!App.session && window.selectionCount > 0 && !viewer.active
+            onTriggered: organize.placeFromPhoto(window.activeGrid.selectedFileIds())
+        }
+        readonly property Action geotagFromTrack: Action {
+            text: qsTr("Geotag from GPS Track…")
+            icon.name: Theme.iconName("route")
+            icon.source: Theme.iconSource("route")
+            enabled: !!App.session
+            onTriggered: organize.geotag(window.activeGrid && !viewer.active ? window.activeGrid.selectedFileIds() : [])
+        }
         readonly property Action lockNow: Action {
             text: qsTr("Lock Now")
             icon.name: Theme.iconName("lock")
@@ -667,6 +701,12 @@ ApplicationWindow {
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
         }
         }
+        // organize: Import Library…, smart album builder, Rename…, place from photo, GPX, folder rules.
+        if (organize) {
+            const handled = organize.automation(name, argument, activeGrid ? activeGrid.selectedFileIds() : [])
+            if (handled !== "unknown")
+                return handled
+        }
         return "unknown command"
     }
 
@@ -898,6 +938,9 @@ ApplicationWindow {
     }
     // core-finish: Adjust Date & Time… / Adjust Location…
     MetadataDialogs { id: metadataDialogs }
+    // organize: Import Library…, smart album builder, batch fixes, GPX, folder rules (SPEC §15.7, §16.4).
+    readonly property alias organize: organizeServices
+    OrganizeServices { id: organizeServices; anchors.fill: parent }
     function adjustDate(fileIds) { metadataDialogs.openDate(fileIds) }
     function adjustLocation(fileIds) { metadataDialogs.openLocation(fileIds) }
 }

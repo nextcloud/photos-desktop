@@ -149,7 +149,12 @@ QtObject {
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
         // Discover: app lock and the Archive (SPEC §10).
-        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
+        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (SPEC §15.7, §16.4).
+        "import-library": { win: 0xE896, gnome: "document-import-symbolic", kde: "document-import" },
+        "route": { win: 0xE816, gnome: "mark-location-symbolic", kde: "routeplanning" },
+        "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },
+        "smart-album": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

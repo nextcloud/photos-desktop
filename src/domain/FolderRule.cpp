@@ -4,6 +4,7 @@
 #include "FolderRule.h"
 
 #include <QDateTime>
+#include <QJsonDocument>
 #include <QTimeZone>
 
 using namespace Qt::StringLiterals;
@@ -176,5 +177,31 @@ QList<Step> plan(const QList<FolderRule> &rules, const QList<Photo> &photos, con
 }
 
 } // namespace FolderRulePlanner
+
+namespace FolderRuleLease {
+
+/// Foundation's reference date in Unix seconds.
+static constexpr double referenceDate = 978'307'200;
+
+bool canAcquire(const QByteArray &json, const QString &holder, double now, QString *heldBy)
+{
+    const QJsonObject object = QJsonDocument::fromJson(json).object();
+    if (object.isEmpty())
+        return true;
+    const double expiresAt = object.value(u"expiresAt").toDouble() + referenceDate;
+    if (object.value(u"holder").toString() == holder || expiresAt <= now)
+        return true;
+    if (heldBy)
+        *heldBy = object.value(u"device").toString();
+    return false;
+}
+
+QByteArray make(const QString &holder, const QString &device, double now)
+{
+    return QJsonDocument(QJsonObject{{u"holder"_s, holder}, {u"device"_s, device}, {u"expiresAt"_s, now + duration - referenceDate}})
+        .toJson(QJsonDocument::Compact);
+}
+
+} // namespace FolderRuleLease
 
 } // namespace ncp::domain

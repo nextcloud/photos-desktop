@@ -132,6 +132,8 @@ struct LibraryImportJob::Counters
     int albumsCreated = 0;
     qint64 bytes = 0;
     QStringList failures;
+    /// A few photos of the import, for the summary's prints.
+    QVariantList samples;
 };
 
 LibraryImportJob::LibraryImportJob(QObject *parent)
@@ -381,6 +383,8 @@ void LibraryImportJob::run()
                 store::Organize::setImportItem(db, m_plan.key, item.id,
                                                {u"matched"_s, found->first.path, found->first.fileId, LibraryImportMatcher::toString(found->second)});
                 ++counters.matched;
+                if (item.kind == MediaKind::Image && counters.samples.size() < 3)
+                    counters.samples.append(found->first.fileId);
             } else {
                 if (localPath.isEmpty()) {
                     localPath = m_files->materialize(file, m_options.scratchDirectory, &temporary, &m_stop, &error);
@@ -393,6 +397,8 @@ void LibraryImportJob::run()
                     modified = qint64(time);
                 const auto uploaded = uploader.upload(localPath, folder, item.name, modified);
                 ++counters.uploaded;
+                if (item.kind == MediaKind::Image && !item.metadata.hidden && counters.samples.size() < 3)
+                    counters.samples.append(uploaded.fileId);
                 (item.kind == MediaKind::Video ? counters.uploadedVideos : counters.uploadedPhotos) += 1;
                 if (item.metadata.hidden)
                     ++counters.archived;
@@ -497,6 +503,7 @@ QVariantMap LibraryImportJob::summary(const Counters &counters) const
     map.insert(u"archived"_s, counters.archived);
     map.insert(u"albumsCreated"_s, counters.albumsCreated);
     map.insert(u"done"_s, counters.done);
+    map.insert(u"samples"_s, counters.samples);
     // "Nothing lost": every photo the exports hold arrived, apart from what is left out on purpose.
     const int notImported = counters.failed + m_plan.skipped.value(int(LibraryImportSkip::UnsupportedType)) +
                             m_plan.skipped.value(int(LibraryImportSkip::UnreadableArchive)) +

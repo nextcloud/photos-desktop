@@ -78,7 +78,15 @@ list(APPEND NCP_QML_FILES
     qml/PinDialog.qml
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
-    qml/DiscoverServices.qml)
+    qml/DiscoverServices.qml
+    # organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (SPEC §15.7, §16.4).
+    qml/OrganizeServices.qml
+    qml/LibraryImportWindow.qml
+    qml/SmartAlbumBuilderDialog.qml
+    qml/BatchRenameDialog.qml
+    qml/BatchPlaceDialog.qml
+    qml/GpxGeotagDialog.qml
+    qml/FolderRulesSettings.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -126,6 +134,12 @@ qt_add_qml_module(ncp_ui
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
+        # organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (SPEC §15.7, §16.4)
+        LibraryImportModel.h LibraryImportModel.cpp
+        SmartAlbumBuilder.h SmartAlbumBuilder.cpp
+        BatchFixes.h BatchFixes.cpp
+        GpxGeotagModel.h GpxGeotagModel.cpp
+        FolderRuleModel.h FolderRuleModel.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

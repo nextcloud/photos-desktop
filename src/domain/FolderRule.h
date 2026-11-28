@@ -103,4 +103,14 @@ QString dateFolder(const QString &folder, const QString &pattern, double time, s
 
 } // namespace FolderRulePlanner
 
+/// One device at a time (Apple §16.4.4): the lease `/.nextcloud-photos/folder-rules.lock` in the user's files, the
+/// Apple app's format (`holder`, `device`, `expiresAt` in Foundation's default date: seconds since 2001-01-01 UTC).
+namespace FolderRuleLease {
+inline constexpr double duration = 10 * 60;
+inline const QString path = QStringLiteral("/.nextcloud-photos/folder-rules.lock");
+/// Whether `holder` may take the lease described by `json` (none, its own, or expired); `heldBy` names the device.
+bool canAcquire(const QByteArray &json, const QString &holder, double now, QString *heldBy = nullptr);
+QByteArray make(const QString &holder, const QString &device, double now);
+} // namespace FolderRuleLease
+
 } // namespace ncp::domain

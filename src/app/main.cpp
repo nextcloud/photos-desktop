@@ -8,6 +8,7 @@
 #include "core/Uploads.h"
 #include "core/BackupModel.h"
 #include "platform/Autostart.h"
+#include "platform/DesktopNotifier.h"
 #include "platform/Tray.h"
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
@@ -278,7 +279,12 @@ int main(int argc, char *argv[])
                     const QString argument = command.section(u' ', 1);
                     if (name == u"tray") { // D3: the tray menu cannot be screenshotted; its entries as text.
                         socket->write("ok " + (tray ? tray->menuEntries().join(u" | "_s) + (tray->isVisible() ? u" [visible]"_s : u" [hidden]"_s)
+                                                    + (tray->isAvailable() ? u" [tray available]"_s : u" [no system tray]"_s) // linux-polish
                                                     : u"no tray"_s).toUtf8() + "\n");
+                    } else if (name == u"notify-test") { // linux-polish: a desktop notification, to watch it on the bus
+                        static auto *notifier = new ncp::platform::DesktopNotifier(QCoreApplication::instance());
+                        notifier->show(u"Nextcloud Photos"_s, argument.isEmpty() ? u"Test notification"_s : argument, u"test"_s);
+                        socket->write("ok sent\n");
                     } else if (name == u"screenshot-window") { // D3: other windows (Settings, Import) by title.
                         const QString title = argument.section(u'|', 0, 0);
                         const QString path = argument.section(u'|', 1);

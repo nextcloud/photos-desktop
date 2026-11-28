@@ -159,6 +159,15 @@ set(NCP_DELIGHT_B_SOURCES
     GlobeModel.h GlobeModel.cpp
     PromptModel.h PromptModel.cpp
     FamilyModel.h FamilyModel.cpp)
+# edit2: editor tools (masks, remove, RAW, Live, presets) and batch application of a preset (SPEC §7.3).
+list(APPEND NCP_QML_FILES
+    qml/EditMasksPanel.qml
+    qml/EditRemovePanel.qml
+    qml/EditRemoveOverlay.qml
+    qml/EditRawPanel.qml
+    qml/EditLivePanel.qml
+    qml/EditPresetsPanel.qml
+    qml/EditBatchDialog.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -195,6 +204,8 @@ qt_add_qml_module(ncp_ui
         PublicAlbum.h PublicAlbum.cpp
         LinkRouter.h LinkRouter.cpp
         EditorModel.h EditorModel.cpp
+        # edit2: the long exposure of Live Photos, presets' thumbnails
+        EditLiveFrames.h EditLiveFrames.cpp
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
         VideoController.h VideoController.cpp
         BlurHashCache.h BlurHashCache.cpp
@@ -245,6 +256,11 @@ target_link_libraries(ncp_ui PUBLIC ncp_platform)
 if(TARGET Qt6::WebSockets)
     target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
+endif()
+
+# edit2: the GPU renderer of the editor's live preview (when Qt Shader Tools is there).
+if(TARGET ncp_editgpu)
+    target_link_libraries(ncp_ui PRIVATE ncp_editgpu)
 endif()
 
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).

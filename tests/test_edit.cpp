@@ -385,12 +385,14 @@ private Q_SLOTS:
 
     void colorControlsFormula()
     {
+        // CIColorControls works on linear light (measured against the Apple app, golden renders).
         const EditRenderer::Pixel in{0.6f, 0.4f, 0.2f};
-        const double luma = 0.2125 * 0.6 + 0.7154 * 0.4 + 0.0721 * 0.2;
+        const double r = srgbToLinearRef(0.6), g = srgbToLinearRef(0.4), b = srgbToLinearRef(0.2);
+        const double luma = 0.2125 * r + 0.7154 * g + 0.0721 * b;
         const auto out = EditRenderer::colorControls(in, 1.2, 0.1, 0.5);
-        const auto expected = [&](double v) { return ((luma + (v - luma) * 0.5) - 0.5) * 1.2 + 0.5 + 0.1; };
-        QVERIFY(std::abs(out.r - expected(0.6)) < 1e-6);
-        QVERIFY(std::abs(out.b - expected(0.2)) < 1e-6);
+        const auto expected = [&](double v) { return linearToSrgbRef(((luma + (v - luma) * 0.5) - 0.5) * 1.2 + 0.5 + 0.1); };
+        QVERIFY(std::abs(out.r - expected(r)) < 2e-4);
+        QVERIFY(std::abs(out.b - expected(b)) < 2e-4);
         const auto same = EditRenderer::colorControls(in, 1, 0, 1);
         QVERIFY(std::abs(same.r - in.r) < 1e-6 && std::abs(same.g - in.g) < 1e-6);
     }
@@ -400,13 +402,12 @@ private Q_SLOTS:
         const EditRenderer::Pixel dark{0.15f, 0.15f, 0.15f}, bright{0.92f, 0.92f, 0.92f};
         QVERIFY(EditRenderer::highlightShadow(dark, 1, 0.8).r > dark.r + 0.05f);
         QVERIFY(EditRenderer::highlightShadow(dark, 1, -0.8).r < dark.r);
-        // Shadows barely touch the highlights and the other way round.
-        QVERIFY(std::abs(EditRenderer::highlightShadow(bright, 1, 0.8).r - bright.r) < 0.01f);
+        // Shadows touch the highlights less, and highlights leave the shadows alone (fitted tables, golden renders).
+        QVERIFY(EditRenderer::highlightShadow(bright, 1, 0.8).r - bright.r < EditRenderer::highlightShadow(dark, 1, 0.8).r - dark.r);
         QVERIFY(EditRenderer::highlightShadow(bright, 0, 0).r < bright.r - 0.05f);
         QVERIFY(std::abs(EditRenderer::highlightShadow(dark, 0, 0).r - dark.r) < 0.01f);
-        // The formula: y' = (1 − w) y + w y^γ, w = (1 − y)², γ = 1 / (1 + 0.8 s).
-        const double y = 0.15, w = (1 - y) * (1 - y), expected = (1 - w) * y + w * std::pow(y, 1 / 1.4);
-        QVERIFY(std::abs(EditRenderer::highlightShadow(dark, 1, 0.5).r - expected) < 1e-5);
+        // Unchanged values change nothing.
+        QVERIFY(std::abs(EditRenderer::highlightShadow(dark, 1, 0).r - dark.r) < 1e-6f);
         // Monotone.
         float previous = -1;
         for (int i = 0; i <= 100; ++i) {
@@ -438,10 +439,11 @@ private Q_SLOTS:
         QVERIFY(warm.r > grey.r + 0.02f && warm.b < grey.b - 0.02f);
         const auto cool = EditRenderer::temperatureTint(grey, 6500, 0, 6500 + 2000, 0);
         QVERIFY(cool.r < grey.r && cool.b > grey.b);
-        const auto magenta = EditRenderer::temperatureTint(grey, 6500, 0, 6500, 50);
-        QVERIFY(magenta.g < magenta.r && magenta.g < magenta.b);
-        const auto green = EditRenderer::temperatureTint(grey, 6500, 0, 6500, -50);
+        // As CITemperatureAndTint: a positive target tint renders greener, a negative one magenta.
+        const auto green = EditRenderer::temperatureTint(grey, 6500, 0, 6500, 50);
         QVERIFY(green.g > green.r && green.g > green.b);
+        const auto magenta = EditRenderer::temperatureTint(grey, 6500, 0, 6500, -50);
+        QVERIFY(magenta.g < magenta.r && magenta.g < magenta.b);
     }
 
     void filtersAndVignette()
@@ -454,10 +456,11 @@ private Q_SLOTS:
         }
         const auto vivid = EditRenderer::filter(colour, Filter::Vivid);
         QVERIFY(vivid.r - vivid.b > colour.r - colour.b);
-        const auto faded = EditRenderer::filter({0, 0, 0}, Filter::Dramatic);
-        QVERIFY(faded.r > 0.05f);
+        const auto faded = EditRenderer::filter({0.5f, 0.2f, 0.1f}, Filter::Dramatic);
+        QVERIFY(faded.r - faded.b < 0.4f);
         QCOMPARE(EditRenderer::vignetteFactor(0, 1), 1.0);
-        QVERIFY(std::abs(EditRenderer::vignetteFactor(1, 1) - 0.5) < 1e-12);
+        QCOMPARE(EditRenderer::vignetteFactor(2, 1), 0.0);
+        QVERIFY(EditRenderer::vignetteFactor(1, 1) > 0.5 && EditRenderer::vignetteFactor(1, 1) < 0.62);
         QVERIFY(EditRenderer::vignetteFactor(0.5, 2) < EditRenderer::vignetteFactor(0.5, 1));
     }
 
@@ -473,10 +476,13 @@ private Q_SLOTS:
                 p[1] = 0.5f;
                 p[2] = odd ? 0.4f : 0.6f;
             }
-        const auto lum = [](const float *p) { return 0.3f * p[0] + 0.59f * p[1] + 0.11f * p[2]; };
+        // The luminosity (W3C weights) of linear light stays.
+        const auto lum = [](const float *p) {
+            return 0.3f * srgbToLinear(p[0]) + 0.59f * srgbToLinear(p[1]) + 0.11f * srgbToLinear(p[2]);
+        };
         const float before = lum(image.pixel(10, 11));
         EditRenderer::applyNoiseReduction(image, 0, 1);
-        QVERIFY(std::abs(lum(image.pixel(10, 11)) - before) < 1e-4f);
+        QVERIFY(std::abs(lum(image.pixel(10, 11)) - before) < 2e-4f);
         // The colour blotches are gone: red and blue agree.
         QVERIFY(std::abs(image.pixel(10, 11)[0] - image.pixel(10, 11)[2]) < 0.05f);
     }

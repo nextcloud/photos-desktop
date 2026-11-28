@@ -150,6 +150,16 @@ QtObject {
         "flip": { win: 0xE8AB, gnome: "object-flip-horizontal-symbolic", kde: "object-flip-horizontal" },
         "compare": { win: 0xE7B3, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
         "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "tools-wizard" },
+        // edit2: the editor's tools (Apple EditorView.Tool); GNOME draws the bundled ones.
+        "tool-adjust": { win: 0xE9E9, gnome: "", kde: "adjustlevels" },
+        "tool-crop": { win: 0xE7A8, gnome: "", kde: "transform-crop" },
+        "tool-remove": { win: 0xE75C, gnome: "", kde: "draw-eraser" },
+        "tool-presets": { win: 0xE81E, gnome: "", kde: "bookmarks" },
+        "tool-filters": { win: 0xE71C, gnome: "", kde: "color-management" },
+        "tool-curves": { win: 0xE9D9, gnome: "", kde: "adjustcurves" },
+        "tool-color": { win: 0xE790, gnome: "", kde: "color-picker" },
+        "tool-masks": { win: 0xE77B, gnome: "", kde: "path-mask-edit" },
+        "tool-raw": { win: 0xE722, gnome: "", kde: "camera-photo" },
         // core-finish: Recently deleted, Clean up, date and location
         "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },

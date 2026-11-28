@@ -297,6 +297,15 @@ struct PhotoEdits
 
 /// Of a picture of `size` after straighten, turns and mirror: the area the edits keep; nothing for all of it.
 std::optional<CropRect> cropArea(const PhotoEdits &edits, QSizeF size);
+/// Where a straightened picture lies, as Core Image computes it (y up, origin at the picture's bottom left): turned
+/// around the origin, the turned bounds rounded out to whole pixels, the largest rectangle of the picture's aspect
+/// centred in them (`left` … `top`), and the whole pixels it touches (`x0`, `y0`, `width`, `height`).
+struct StraightenFrame
+{
+    double left = 0, right = 0, bottom = 0, top = 0;
+    int x0 = 0, y0 = 0, width = 0, height = 0;
+};
+StraightenFrame straightenFrame(QSize size, double degrees);
 /// The size of a picture of `size` after the edits' geometry (crop included when `crops`).
 QSize editedSize(const PhotoEdits &edits, QSize size, bool crops = true);
 

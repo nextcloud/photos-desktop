@@ -3,14 +3,23 @@
 
 #include "EditorModel.h"
 
+#include "EditLiveFrames.h"
 #include "edit/EditLibrary.h"
+#include "edit/EditPresets.h"
 #include "media/ImagePipeline.h"
 
+#include <QPainter>
+#include <QPainterPath>
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <cmath>
+#include <map>
+
+#ifdef NCP_HAVE_EDIT_GPU
+#include "edit/EditGpuNode.h"
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -24,6 +33,25 @@ namespace {
 /// Long edge of the preview while a slider moves.
 constexpr int draftEdge = 640;
 constexpr int thumbnailEdge = 200;
+
+/// Masks found once per photo on the editor's picture (the picture before any edit): moving sliders never looks again.
+class EditorMaskCache : public edit::MaskProvider
+{
+public:
+    std::optional<edit::GrayImage> mask(edit::MaskTarget target, const FloatImage &source) override
+    {
+        const int key = int(target);
+        if (const auto it = m_found.find(key); it != m_found.end())
+            return it->second;
+        auto found = edit::DefaultMaskProvider::shared()->mask(target, source);
+        m_found.emplace(key, found);
+        return found;
+    }
+    bool canFind(edit::MaskTarget target) const override { return edit::DefaultMaskProvider::shared()->canFind(target); }
+
+private:
+    std::map<int, std::optional<edit::GrayImage>> m_found;
+};
 
 std::shared_ptr<const FloatImage> scaledTo(const FloatImage &image, int edge)
 {
@@ -73,6 +101,10 @@ void EditorModel::load()
     m_base = {};
     m_baseBucket = 0;
     m_full.reset();
+    m_gpuSource = {};
+    m_gpuPlan.reset();
+    if (m_gpuActive)
+        m_gpuMasks = std::make_shared<EditorMaskCache>();
     m_draft.reset();
     m_thumbBase.reset();
     m_original = {};
@@ -143,7 +175,8 @@ void EditorModel::rebuildProxies()
     if (m_base.isNull())
         return;
     const int edge = std::clamp(std::max(m_viewport.width(), m_viewport.height()), 800, 2560);
-    const QImage base = m_base;
+    // edit2: a Live Photo's long exposure replaces the still (EDIT-FORMAT §4.1 step 1).
+    const QImage base = liveEffect() == u"longExposure" && !m_longExposure.isNull() ? m_longExposure : m_base;
     const auto retouch = m_current.retouch;
     const quint64 generation = ++m_proxyGeneration;
     struct Proxies
@@ -172,12 +205,19 @@ void EditorModel::rebuildProxies()
         const bool wasReady = ready();
         m_full = proxies.full;
         m_draft = proxies.draft;
+        // edit2: a new picture for the GPU preview, its masks found again.
+        m_gpuSource = {};
+        if (m_gpuActive)
+            m_gpuMasks = std::make_shared<EditorMaskCache>();
         m_thumbBase = proxies.thumb;
         m_original = proxies.original;
         if (!wasReady)
             Q_EMIT readyChanged();
         startRender(false);
         m_thumbTimer.start(0);
+        // edit2: masks are found on the new picture again.
+        m_maskStatus.clear();
+        findMasks();
     });
 }
 
@@ -310,6 +350,33 @@ double EditorModel::value(const QString &name) const
 {
     if (name == u"straighten")
         return m_current.edits.straighten;
+    // edit2: a mask's adjustments and the RAW settings.
+    if (name.startsWith(u"mask.")) {
+        const auto parts = name.split(u'.');
+        const int index = parts.size() == 3 ? parts[1].toInt() : -1;
+        if (index < 0 || index >= int(m_current.edits.masks.size()))
+            return 0;
+        return m_current.edits.masks[size_t(index)].adjustments.value(parts[2]);
+    }
+    if (name.startsWith(u"raw.")) {
+        const edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+        const QStringView key = QStringView(name).mid(4);
+        if (key == u"exposure")
+            return raw.exposure;
+        if (key == u"temperature")
+            return raw.temperature.value_or(5500);
+        if (key == u"tint")
+            return raw.tint.value_or(0);
+        if (key == u"shadowBoost")
+            return raw.shadowBoost;
+        if (key == u"noiseReduction")
+            return raw.noiseReduction.value_or(0);
+        if (key == u"colorNoiseReduction")
+            return raw.colorNoiseReduction.value_or(0);
+        if (key == u"detail")
+            return raw.detail.value_or(0);
+        return 0;
+    }
     if (name.startsWith(u"mixer.")) {
         const auto parts = name.split(u'.');
         for (int band = 0; band < edit::ColorMixer::BandCount && parts.size() == 3; ++band) {
@@ -332,6 +399,31 @@ void EditorModel::setValue(const QString &name, double v)
         m_atBegin = m_current;
     if (name == u"straighten") {
         m_current.edits.straighten = std::clamp(v, -45.0, 45.0);
+    } else if (name.startsWith(u"mask.")) {
+        // edit2
+        const auto parts = name.split(u'.');
+        const int index = parts.size() == 3 ? parts[1].toInt() : -1;
+        if (index >= 0 && index < int(m_current.edits.masks.size()))
+            m_current.edits.masks[size_t(index)].adjustments.setValue(parts[2], v);
+    } else if (name.startsWith(u"raw.")) {
+        // edit2: ranges of EDIT-FORMAT §3.2.
+        edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+        const QStringView key = QStringView(name).mid(4);
+        if (key == u"exposure")
+            raw.exposure = std::clamp(v, -4.0, 4.0);
+        else if (key == u"temperature")
+            raw.temperature = std::clamp(v, 2000.0, 12000.0);
+        else if (key == u"tint")
+            raw.tint = std::clamp(v, -150.0, 150.0);
+        else if (key == u"shadowBoost")
+            raw.shadowBoost = std::clamp(v, 0.0, 1.0);
+        else if (key == u"noiseReduction")
+            raw.noiseReduction = std::clamp(v, 0.0, 1.0);
+        else if (key == u"colorNoiseReduction")
+            raw.colorNoiseReduction = std::clamp(v, 0.0, 1.0);
+        else if (key == u"detail")
+            raw.detail = std::clamp(v, 0.0, 1.0);
+        m_current.raw = raw;
     } else if (name.startsWith(u"mixer.")) {
         const auto parts = name.split(u'.');
         for (int band = 0; band < edit::ColorMixer::BandCount && parts.size() == 3; ++band) {
@@ -372,6 +464,32 @@ void EditorModel::resetValue(const QString &name, const QString &label)
 {
     if (name == u"straighten") {
         m_current.edits.straighten = 0;
+    } else if (name.startsWith(u"mask.")) {
+        // edit2
+        const auto parts = name.split(u'.');
+        const int index = parts.size() == 3 ? parts[1].toInt() : -1;
+        if (const auto *spec = edit::Adjustments::spec(parts.value(2)); spec && index >= 0 && index < int(m_current.edits.masks.size()))
+            m_current.edits.masks[size_t(index)].adjustments.*spec->member = spec->neutral;
+    } else if (name.startsWith(u"raw.") && m_current.raw) {
+        // edit2: back to the camera's own.
+        auto &raw = *m_current.raw;
+        const QStringView key = QStringView(name).mid(4);
+        if (key == u"exposure")
+            raw.exposure = 0;
+        else if (key == u"temperature")
+            raw.temperature.reset();
+        else if (key == u"tint")
+            raw.tint.reset();
+        else if (key == u"shadowBoost")
+            raw.shadowBoost = 0;
+        else if (key == u"noiseReduction")
+            raw.noiseReduction.reset();
+        else if (key == u"colorNoiseReduction")
+            raw.colorNoiseReduction.reset();
+        else if (key == u"detail")
+            raw.detail.reset();
+        if (raw.isIdentity())
+            m_current.raw.reset();
     } else if (const auto *spec = edit::Adjustments::spec(name)) {
         m_current.edits.adjustments.*spec->member = spec->neutral;
     } else if (name.startsWith(u"mixer.")) {
@@ -578,8 +696,17 @@ void EditorModel::jumpTo(int index)
     if (index < 0 || index >= int(m_states.size()) || index == m_index)
         return;
     m_index = index;
+    const EditRecipe before = m_current;
     m_current = m_states[size_t(index)];
     ++m_revision;
+    // edit2: removed objects are filled in the proxies; the long exposure is their picture.
+    if (!(before.retouch == m_current.retouch) || (before.live != m_current.live && (liveEffect() == u"longExposure" ||
+                                                                                     (before.live && before.live->effect == u"longExposure")))) {
+        if (liveEffect() == u"longExposure" && m_longExposure.isNull())
+            startLongExposure();
+        rebuildProxies();
+    }
+    findMasks();
     Q_EMIT recipeChanged();
     Q_EMIT historyChanged();
     startRender(false);
@@ -651,6 +778,10 @@ void EditorModel::startRender(bool draft)
 {
     if (!m_full)
         return;
+    if (m_gpuActive && edit::EditGpuPlan::supports(m_current)) {
+        updateGpu();
+        return;
+    }
     if (m_running) {
         m_pending = true;
         m_pendingDraft = draft;
@@ -703,6 +834,418 @@ void EditorModel::renderThumbnails()
     });
 }
 
+// MARK: Masks, removed objects, RAW, Live Photo, presets (edit2)
+
+namespace {
+QString targetName(edit::MaskTarget target)
+{
+    return edit::maskTargetName(target);
+}
+} // namespace
+
+QVariantList EditorModel::masks() const
+{
+    QVariantList list;
+    for (const auto &mask : m_current.edits.masks) {
+        const QString target = targetName(mask.target);
+        QString status = m_maskStatus.value(mask.target == edit::MaskTarget::Background ? u"subject"_s : target, u"finding"_s);
+        // Without a subject the background is the whole picture.
+        if (mask.target == edit::MaskTarget::Background && status == u"none")
+            status = u"found"_s;
+        list.append(QVariantMap{{u"target"_s, target}, {u"inverted"_s, mask.inverted}, {u"status"_s, status}});
+    }
+    return list;
+}
+
+bool EditorModel::canFindMask(const QString &target) const
+{
+    const auto parsed = edit::maskTargetFromName(target);
+    if (!parsed)
+        return false;
+    const auto kind = *parsed == edit::MaskTarget::Background ? edit::MaskTarget::Subject : *parsed;
+    return edit::DefaultMaskProvider::shared()->canFind(kind);
+}
+
+void EditorModel::findMasks()
+{
+    if (!m_full)
+        return;
+    QStringList wanted;
+    for (const auto &mask : m_current.edits.masks) {
+        const QString key = mask.target == edit::MaskTarget::Background ? u"subject"_s : targetName(mask.target);
+        if (!m_maskStatus.contains(key) && !wanted.contains(key))
+            wanted.append(key);
+    }
+    if (wanted.isEmpty()) {
+        Q_EMIT masksChanged();
+        return;
+    }
+    const auto input = m_full;
+    const quint64 generation = ++m_maskGeneration;
+    for (const QString &key : wanted) {
+        if (!canFindMask(key)) {
+            m_maskStatus.insert(key, u"unavailable"_s);
+            continue;
+        }
+        m_maskStatus.insert(key, u"finding"_s);
+        const auto target = *edit::maskTargetFromName(key);
+        QtConcurrent::run([input, target]() { return edit::DefaultMaskProvider::shared()->mask(target, *input).has_value(); })
+            .then(this, [this, key, generation](bool found) {
+                if (generation <= m_maskGeneration && m_maskStatus.value(key) == u"finding")
+                    m_maskStatus.insert(key, found ? u"found"_s : u"none"_s);
+                Q_EMIT masksChanged();
+            });
+    }
+    Q_EMIT masksChanged();
+}
+
+void EditorModel::addMask(const QString &target)
+{
+    const auto parsed = edit::maskTargetFromName(target);
+    if (!parsed || int(m_current.edits.masks.size()) >= EditRecipe::maximumMasks)
+        return;
+    // A new mask starts with a visible change, so the user sees at once what it covers (Apple MasksPanel.started).
+    edit::MaskAdjustment mask;
+    mask.target = *parsed;
+    switch (*parsed) {
+    case edit::MaskTarget::Subject:
+    case edit::MaskTarget::People: mask.adjustments.exposure = 0.2; break;
+    case edit::MaskTarget::Background: mask.adjustments.exposure = -0.2; break;
+    case edit::MaskTarget::Sky: mask.adjustments.saturation = 1.15; break;
+    }
+    m_current.edits.masks.push_back(mask);
+    changed();
+    commit(tr("Add Mask"));
+    findMasks();
+}
+
+void EditorModel::removeMask(int index)
+{
+    if (index < 0 || index >= int(m_current.edits.masks.size()))
+        return;
+    m_current.edits.masks.erase(m_current.edits.masks.begin() + index);
+    changed();
+    commit(tr("Remove Mask"));
+    Q_EMIT masksChanged();
+}
+
+void EditorModel::setMaskInverted(int index, bool inverted)
+{
+    if (index < 0 || index >= int(m_current.edits.masks.size()) || m_current.edits.masks[size_t(index)].inverted == inverted)
+        return;
+    m_current.edits.masks[size_t(index)].inverted = inverted;
+    changed();
+    commit(tr("Invert Mask"));
+    Q_EMIT masksChanged();
+}
+
+QPointF EditorModel::sourcePoint(QPointF shown) const
+{
+    if (!m_full)
+        return shown;
+    const edit::EditGpuPlan plan(m_current, QSize(m_full->width, m_full->height), !m_cropMode);
+    return plan.geometry().map(shown);
+}
+
+void EditorModel::beginRemoval(QPointF point, double radius)
+{
+    if (!m_full)
+        return;
+    m_removalPoints.clear();
+    // The radius as a fraction of the shown picture's shorter side, converted to the source's.
+    const QSize source(m_full->width, m_full->height);
+    const QSize shown = edit::editedSize(m_current.edits, source, !m_cropMode);
+    m_removalRadius = radius * std::min(shown.width(), shown.height()) / std::max(1, std::min(source.width(), source.height()));
+    extendRemoval(point);
+}
+
+void EditorModel::extendRemoval(QPointF point)
+{
+    const QPointF s = sourcePoint(point);
+    m_removalPoints.push_back({std::clamp(s.x(), 0.0, 1.0), std::clamp(s.y(), 0.0, 1.0)});
+}
+
+void EditorModel::endRemoval()
+{
+    if (!m_full || m_removalPoints.empty())
+        return;
+    // The painted mask as a bitmap over the whole picture (at most 192 cells on the long side), stored as an
+    // "area" stroke (EDIT-FORMAT §4.9) and filled with the push–pull fill.
+    const int w = m_full->width, h = m_full->height;
+    const int side = edit::RetouchStroke::maxAreaSide;
+    const int cw = w >= h ? side : std::max(1, int(std::lround(double(side) * w / h)));
+    const int ch = h >= w ? side : std::max(1, int(std::lround(double(side) * h / w)));
+    QImage grid(cw, ch, QImage::Format_Grayscale8);
+    grid.fill(0);
+    {
+        QPainter painter(&grid);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const double radius = std::max(0.5, m_removalRadius * std::min(cw, ch));
+        if (m_removalPoints.size() == 1) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(Qt::white);
+            painter.drawEllipse(QPointF(m_removalPoints[0].x * cw, m_removalPoints[0].y * ch), radius, radius);
+        } else {
+            painter.setPen(QPen(Qt::white, radius * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QPainterPath path(QPointF(m_removalPoints[0].x * cw, m_removalPoints[0].y * ch));
+            for (size_t i = 1; i < m_removalPoints.size(); ++i)
+                path.lineTo(m_removalPoints[i].x * cw, m_removalPoints[i].y * ch);
+            painter.drawPath(path);
+        }
+    }
+    edit::RetouchStroke stroke;
+    stroke.kind = edit::RetouchStroke::Kind::Area;
+    stroke.width = cw;
+    stroke.height = ch;
+    stroke.grow = 0.004;
+    bool removed = false;
+    int run = 0;
+    bool any = false;
+    for (int y = 0; y < ch; ++y) {
+        const uchar *line = grid.constScanLine(y);
+        for (int x = 0; x < cw; ++x) {
+            const bool cell = line[x] >= 128;
+            if (cell != removed) {
+                stroke.runs.push_back(run);
+                run = 0;
+                removed = cell;
+            }
+            any = any || cell;
+            ++run;
+        }
+    }
+    stroke.runs.push_back(run);
+    m_removalPoints.clear();
+    if (!any)
+        return;
+    m_current.retouch.push_back(stroke);
+    changed();
+    commit(tr("Remove"));
+    rebuildProxies();
+}
+
+void EditorModel::clearRemovals()
+{
+    if (m_current.retouch.empty())
+        return;
+    m_current.retouch.clear();
+    changed();
+    commit(tr("Clear Removed Objects"));
+    rebuildProxies();
+}
+
+bool EditorModel::isRaw() const
+{
+    return MimeTypes::isRaw(m_item.mimeType, m_item.name);
+}
+
+bool EditorModel::rawValueSet(const QString &name) const
+{
+    if (!m_current.raw)
+        return false;
+    const auto &raw = *m_current.raw;
+    const QStringView key = QStringView(name).mid(4);
+    if (key == u"temperature")
+        return raw.temperature.has_value();
+    if (key == u"tint")
+        return raw.tint.has_value();
+    if (key == u"noiseReduction")
+        return raw.noiseReduction.has_value();
+    if (key == u"colorNoiseReduction")
+        return raw.colorNoiseReduction.has_value();
+    if (key == u"detail")
+        return raw.detail.has_value();
+    return key == u"exposure" ? raw.exposure != 0 : key == u"shadowBoost" ? raw.shadowBoost != 0 : false;
+}
+
+void EditorModel::setRawHighlightRecovery(bool value)
+{
+    if (rawHighlightRecovery() == value)
+        return;
+    edit::RawAdjustments raw = m_current.raw.value_or(edit::RawAdjustments());
+    raw.highlightRecovery = value;
+    m_current.raw = raw;
+    if (m_current.raw->isIdentity())
+        m_current.raw.reset();
+    changed();
+    commit(tr("Recover Highlights"));
+}
+
+void EditorModel::setLiveEffect(const QString &effect)
+{
+    static const QStringList effects{u"live"_s, u"loop"_s, u"bounce"_s, u"longExposure"_s};
+    if (!effects.contains(effect) || effect == liveEffect())
+        return;
+    const bool wasLong = liveEffect() == u"longExposure";
+    edit::LiveEffect live = m_current.live.value_or(edit::LiveEffect());
+    live.effect = effect;
+    if (live.isIdentity())
+        m_current.live.reset();
+    else
+        m_current.live = live;
+    changed();
+    commit(tr("Live Photo"));
+    if (effect == u"longExposure") {
+        if (m_longExposure.isNull())
+            startLongExposure();
+        else
+            rebuildProxies();
+    } else if (wasLong) {
+        rebuildProxies();
+    }
+}
+
+void EditorModel::startLongExposure()
+{
+    if (!m_session || !m_item.livePhotoPeer || m_liveFrames)
+        return;
+    const qint64 peer = *m_item.livePhotoPeer;
+    const auto compute = [this](const QString &path) {
+        const int edge = m_base.isNull() ? 2048 : std::max(m_base.width(), m_base.height());
+        auto *frames = new EditLiveFrames(path, edge, this);
+        m_liveFrames = frames;
+        connect(frames, &EditLiveFrames::progress, this, [this](double fraction) {
+            m_liveProgress = fraction;
+            Q_EMIT liveProgressChanged();
+        });
+        connect(frames, &EditLiveFrames::finished, this, [this, frames](const QImage &image) {
+            m_longExposure = image;
+            m_liveProgress = 0;
+            Q_EMIT liveProgressChanged();
+            frames->deleteLater();
+            if (liveEffect() == u"longExposure")
+                rebuildProxies();
+        });
+        connect(frames, &EditLiveFrames::failed, this, [this, frames] {
+            m_liveProgress = 0;
+            Q_EMIT liveProgressChanged();
+            frames->deleteLater();
+            if (m_session)
+                Q_EMIT m_session->edits()->message(tr("The long exposure could not be made from this Live Photo's motion."));
+        });
+        frames->start();
+    };
+    const QString cached = m_session->cachedOriginal(peer);
+    if (!cached.isEmpty()) {
+        compute(cached);
+        return;
+    }
+    m_liveProgress = 0.01;
+    Q_EMIT liveProgressChanged();
+    disconnect(m_originalConnection);
+    m_originalConnection = connect(m_session, &core::Session::originalReady, this, [this, peer, compute](qint64 fileId, const QString &path) {
+        if (fileId != peer)
+            return;
+        disconnect(m_originalConnection);
+        compute(path);
+    });
+    m_session->requestOriginal(peer);
+}
+
+void EditorModel::applyPreset(const QString &id)
+{
+    if (!m_session || !m_session->edits())
+        return;
+    const auto preset = m_session->edits()->presets()->preset(id);
+    if (!preset)
+        return;
+    m_current.applyLook(preset->recipe, isRaw());
+    changed();
+    commit(m_session->edits()->presets()->displayName(id));
+    findMasks();
+}
+
+QString EditorModel::saveLookAsPreset(const QString &name)
+{
+    if (!m_session || !m_session->edits())
+        return {};
+    const QString id = m_session->edits()->presets()->save(name, m_current.look());
+    renderPresetThumbnails();
+    return id;
+}
+
+void EditorModel::renderPresetThumbnails()
+{
+    if (!m_thumbBase || !m_session || !m_session->edits())
+        return;
+    const auto input = m_thumbBase;
+    const EditRecipe current = m_current;
+    const bool raw = isRaw();
+    std::vector<std::pair<QString, EditRecipe>> looks;
+    for (const auto &entry : m_session->edits()->presets()->presetList()) {
+        const QString id = entry.toMap().value(u"id"_s).toString();
+        if (const auto preset = m_session->edits()->presets()->preset(id))
+            looks.emplace_back(id, preset->recipe);
+    }
+    QtConcurrent::run([input, current, raw, looks]() {
+        QHash<QString, QImage> result;
+        edit::RenderOptions options;
+        options.skipRetouch = true;
+        for (const auto &[id, look] : looks) {
+            EditRecipe recipe = current;
+            recipe.applyLook(look, raw);
+            result.insert(id, EditRenderer::renderFloat(*input, recipe, options).toImage());
+        }
+        return result;
+    }).then(this, [this](const QHash<QString, QImage> &result) {
+        m_presetThumbnails = result;
+        Q_EMIT presetThumbnailsChanged();
+    });
+}
+
+// MARK: GPU preview (edit2)
+
+
+void EditorModel::setGpuActive(bool active)
+{
+    if (m_gpuActive == active)
+        return;
+    m_gpuActive = active;
+    if (active && !m_gpuMasks)
+        m_gpuMasks = std::make_shared<EditorMaskCache>();
+    startRender(false);
+}
+
+bool EditorModel::gpuShowing() const
+{
+    return m_gpuActive && !m_showOriginal && !m_gpuSource.isNull() && m_gpuPlan && edit::EditGpuPlan::supports(m_current);
+}
+
+void EditorModel::updateGpu()
+{
+    if (!m_full)
+        return;
+    if (m_gpuSource.isNull() || !edit::EditGpuPlan::sameSourceStage(m_gpuSourceRecipe, m_current))
+        startGpuSource();
+    // Plans are cheap (tables and uniforms); masks come from the cache.
+    m_gpuPlan = std::make_shared<const edit::EditGpuPlan>(m_current, QSize(m_full->width, m_full->height), !m_cropMode, *m_full,
+                                                          m_gpuMasks.get());
+    Q_EMIT gpuChanged();
+}
+
+void EditorModel::startGpuSource()
+{
+    if (m_gpuSourceRunning) {
+        m_gpuSourcePending = true;
+        return;
+    }
+    m_gpuSourceRunning = true;
+    const auto input = m_full;
+    const EditRecipe recipe = m_current;
+    QtConcurrent::run([input, recipe]() { return edit::EditGpuPlan::textureImage(edit::EditGpuPlan::sourceStage(*input, recipe)); })
+        .then(this, [this, recipe](const QImage &image) {
+            m_gpuSourceRunning = false;
+            m_gpuSource = image;
+            m_gpuSourceRecipe = recipe;
+            ++m_gpuSourceVersion;
+            Q_EMIT gpuChanged();
+            if (m_gpuSourcePending || !edit::EditGpuPlan::sameSourceStage(m_gpuSourceRecipe, m_current)) {
+                m_gpuSourcePending = false;
+                startGpuSource();
+            }
+        });
+}
+
 // MARK: - EditorCanvas
 
 EditorCanvas::EditorCanvas(QQuickItem *parent)
@@ -721,6 +1264,14 @@ void EditorCanvas::setModel(EditorModel *model)
     if (m_model) {
         connect(m_model, &EditorModel::imageChanged, this, &EditorCanvas::refresh);
         connect(m_model, &EditorModel::thumbnailsChanged, this, &EditorCanvas::refresh);
+        connect(m_model, &EditorModel::gpuChanged, this, &EditorCanvas::refresh);
+        connect(m_model, &EditorModel::presetThumbnailsChanged, this, &EditorCanvas::refresh);
+        connect(m_model, &EditorModel::showOriginalChanged, this, &EditorCanvas::refresh);
+#ifdef NCP_HAVE_EDIT_GPU
+        // edit2: the main canvas draws with the GPU when the scene graph can (Metal, Direct3D, Vulkan, OpenGL).
+        if (m_variant.isEmpty() && edit::EditGpuNode::available(window()))
+            m_model->setGpuActive(true);
+#endif
     }
     refresh();
     Q_EMIT modelChanged();
@@ -747,6 +1298,15 @@ void EditorCanvas::setFill(bool fill)
 
 void EditorCanvas::refresh()
 {
+    const bool gpu = m_variant.isEmpty() && m_model && m_model->gpuShowing();
+    if (gpu != m_gpu || gpu) {
+        m_gpu = gpu;
+        m_dirty = true;
+        updatePainted();
+        update();
+        if (gpu)
+            return;
+    }
     const QImage next = !m_model ? QImage() : m_variant.isEmpty() ? m_model->displayImage() : m_model->thumbnail(m_variant);
     if (next.cacheKey() == m_image.cacheKey() && !next.isNull())
         return;
@@ -766,10 +1326,11 @@ void EditorCanvas::geometryChange(const QRectF &newGeometry, const QRectF &oldGe
 void EditorCanvas::updatePainted()
 {
     QRectF rect;
-    if (!m_image.isNull() && width() > 0 && height() > 0) {
-        const double scale = m_fill ? std::max(width() / m_image.width(), height() / m_image.height())
-                                    : std::min(width() / m_image.width(), height() / m_image.height());
-        const QSizeF size(m_image.width() * scale, m_image.height() * scale);
+    const QSize content = m_gpu && m_model && m_model->gpuPlan() ? m_model->gpuPlan()->outputSize() : m_image.size();
+    if (!content.isEmpty() && width() > 0 && height() > 0) {
+        const double scale = m_fill ? std::max(width() / content.width(), height() / content.height())
+                                    : std::min(width() / content.width(), height() / content.height());
+        const QSizeF size(content.width() * scale, content.height() * scale);
         rect = QRectF(QPointF((width() - size.width()) / 2, (height() - size.height()) / 2), size);
     }
     if (rect != m_painted) {
@@ -780,6 +1341,32 @@ void EditorCanvas::updatePainted()
 
 QSGNode *EditorCanvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
+#ifdef NCP_HAVE_EDIT_GPU
+    // edit2: the GPU preview. The item's node is a plain container whose one child is the GPU or the image node.
+    if (m_gpu && m_model && m_model->gpuPlan() && window()) {
+        auto *gpuNode = old && old->type() == QSGNode::GeometryNodeType ? dynamic_cast<edit::EditGpuNode *>(old) : nullptr;
+        if (!gpuNode) {
+            delete old;
+            gpuNode = new edit::EditGpuNode;
+            m_gpuSourceVersion = 0;
+            m_gpuPlanShown.reset();
+        }
+        if (m_gpuSourceVersion != m_model->gpuSourceVersion()) {
+            gpuNode->setSource(window(), m_model->gpuSource());
+            m_gpuSourceVersion = m_model->gpuSourceVersion();
+        }
+        if (m_gpuPlanShown != m_model->gpuPlan()) {
+            m_gpuPlanShown = m_model->gpuPlan();
+            gpuNode->setPlan(window(), *m_gpuPlanShown);
+        }
+        gpuNode->setRect(m_painted);
+        return gpuNode;
+    }
+    if (old && old->type() == QSGNode::GeometryNodeType && dynamic_cast<edit::EditGpuNode *>(old)) {
+        delete old;
+        old = nullptr;
+    }
+#endif
     auto *node = static_cast<QSGImageNode *>(old);
     if (m_image.isNull() || !window()) {
         delete node;

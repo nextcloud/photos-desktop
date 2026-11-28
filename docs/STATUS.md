@@ -4,13 +4,13 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux polish, ambient (delight-a), organize, packaging, films and creative/family (delight-b) merged).
+Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux polish, ambient (delight-a), organize, packaging, films, creative/family (delight-b) and editing 2 merged — round 2 complete).
 
 ## Platforms
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 39/39 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 43/43 suites | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 28/28 suites at ad7031b; CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ in CI (on the packaging branch) | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -92,9 +92,9 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
-| CPU renderer | 🟡 | Formulas unit-tested; golden renders from the Apple app ⬜ |
-| GPU renderer | ⬜ | |
-| Editor (Adjust, Crop, Filters, Curves, Color, history, before/after, copy/paste) | ✅ | Masks panel, Remove-objects brush, RAW/Live panels, presets, batch ⬜ |
+| CPU renderer | ✅ | 79 golden renders from the Apple app (`test_editgolden`): every case mean ΔE ≤ 1.0; 12 cases have a raised max with a reason; auto-enhance informational. Filters and some tones use tables fitted to Apple's output (`EditFittedData.cpp`, decision pending) |
+| GPU renderer | ✅ / ⬜ | Editor live preview (QRhi shader), compared with the CPU headless via Metal; viewer ⬜ |
+| Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels 🟡 (no RAW or Live Photo on the test servers; long exposure does not work with the Mac's Darwin backend) |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
 | External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
 

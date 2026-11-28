@@ -18,7 +18,16 @@ FocusScope {
     /// What to do once the recipe is saved: "", "copy" (Save as Copy) or "apply" (Apply Edits to the File).
     property string pendingAction: ""
     readonly property alias model: editorModel
+    /// The tool shown: an index into `tools` (automation's "edit-tab").
     property int tab: 0
+    // edit2: the editor's tools as the Apple app orders them; RAW and Live only for such photos.
+    readonly property var allTools: ["adjust", "crop", "remove", "presets", "filters", "curves", "color", "masks", "raw", "live"]
+    readonly property var tools: allTools.filter(t => (t !== "raw" || editorModel.isRaw) && (t !== "live" || editorModel.isLivePhoto))
+    readonly property string tool: tools[Math.max(0, Math.min(tab, tools.length - 1))]
+    readonly property var toolTitles: ({
+        adjust: qsTr("Adjust"), crop: qsTr("Crop"), remove: qsTr("Remove"), presets: qsTr("Presets"), filters: qsTr("Filters"),
+        curves: qsTr("Curves"), color: qsTr("Color"), masks: qsTr("Masks"), raw: qsTr("RAW"), live: qsTr("Live")
+    })
     signal closed(bool saved, string action)
 
     focus: true
@@ -40,7 +49,7 @@ FocusScope {
         id: editorModel
         session: App.session
         fileId: editor.fileId
-        cropMode: editor.tab === 1
+        cropMode: editor.tool === "crop"
         onSaved: editor.closed(true, editor.pendingAction)
     }
 
@@ -158,9 +167,17 @@ FocusScope {
                 }
                 CropOverlay {
                     anchors.fill: canvas
-                    visible: editor.tab === 1 && editorModel.ready && !editorModel.showOriginal
+                    visible: editor.tool === "crop" && editorModel.ready && !editorModel.showOriginal
                     model: editorModel
                     canvas: canvas
+                }
+                // edit2: painting what to remove.
+                EditRemoveOverlay {
+                    anchors.fill: canvas
+                    visible: editor.tool === "remove" && editorModel.ready && !editorModel.showOriginal
+                    model: editorModel
+                    canvas: canvas
+                    radius: removePanel.radius
                 }
                 BusyIndicator {
                     anchors.centerIn: parent
@@ -213,21 +230,42 @@ FocusScope {
                     anchors.fill: parent
                     spacing: 0
 
-                    TabBar {
+                    // edit2: the tools as a row of icon buttons (all of them fit the panel on every look; the
+                    // chosen tool's name is the heading below), as the Apple app's tool bar.
+                    Flow {
                         id: tabs
                         Layout.fillWidth: true
-                        // linux-polish: GNOME's toggle group sits inset in the panel.
-                        Layout.margins: Theme.isGnome ? 8 : 0
-                        // linux-polish: the five tabs share the panel's width (Breeze's wide tabs ran past the panel and
-                        // over the photo, "Color" was out of reach).
-                        clip: true
-                        currentIndex: editor.tab
-                        onCurrentIndexChanged: editor.tab = currentIndex
-                        EditorTab { text: qsTr("Adjust") }
-                        EditorTab { text: qsTr("Crop") }
-                        EditorTab { text: qsTr("Filters") }
-                        EditorTab { text: qsTr("Curves") }
-                        EditorTab { text: qsTr("Color") }
+                        Layout.leftMargin: Theme.margin - 6
+                        Layout.rightMargin: Theme.margin - 6
+                        Layout.topMargin: 6
+                        spacing: 0
+                        Accessible.role: Accessible.PageTabList
+                        Repeater {
+                            model: editor.tools
+                            ToolButton {
+                                required property string modelData
+                                required property int index
+                                width: Math.floor(tabs.width / Math.max(editor.tools.length, 8))
+                                icon.name: Theme.iconName(modelData === "live" ? "live" : "tool-" + modelData)
+                                icon.source: Theme.iconSource(modelData === "live" ? "live" : "tool-" + modelData)
+                                display: AbstractButton.IconOnly
+                                text: editor.toolTitles[modelData]
+                                checkable: true
+                                checked: editor.tool === modelData
+                                onClicked: editor.tab = index
+                                Accessible.role: Accessible.PageTab
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: text
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.leftMargin: Theme.margin
+                        Layout.topMargin: 2
+                        Layout.bottomMargin: 4
+                        text: editor.toolTitles[editor.tool]
+                        font: Theme.sectionFont
                     }
 
                     StackLayout {
@@ -235,7 +273,7 @@ FocusScope {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         Layout.preferredHeight: 0
-                        currentIndex: tabs.currentIndex
+                        currentIndex: editor.allTools.indexOf(editor.tool)
 
                         // Adjust: the Apple editor's sliders, in its order.
                         ScrollView {
@@ -369,6 +407,18 @@ FocusScope {
                                 onClicked: editorModel.resetGeometry()
                             }
                             Item { Layout.fillHeight: true }
+                        }
+
+                        // edit2: Remove — paint over what should go.
+                        EditRemovePanel {
+                            id: removePanel
+                            model: editorModel
+                        }
+
+                        // edit2: Presets — built-in and the user's looks (shared with the Apple app).
+                        EditPresetsPanel {
+                            model: editorModel
+                            active: editor.tool === "presets"
                         }
 
                         // Filters (looks), each shown on the photo.
@@ -524,6 +574,11 @@ FocusScope {
                             }
                             Item { Layout.fillHeight: true }
                         }
+
+                        // edit2: Masks, RAW, Live.
+                        EditMasksPanel { model: editorModel }
+                        EditRawPanel { model: editorModel }
+                        EditLivePanel { model: editorModel }
                     }
 
                     // History: every step, the current one marked; click to go back to it.
@@ -557,7 +612,9 @@ FocusScope {
                                 vibrance: qsTr("Vibrance"), warmth: qsTr("Warmth"), tint: qsTr("Tint"), sharpness: qsTr("Sharpness"),
                                 vignette: qsTr("Vignette"), noiseReduction: qsTr("Noise Reduction"),
                                 colorNoiseReduction: qsTr("Color Noise"), straighten: qsTr("Straighten")
-                            })[modelData] || (modelData.startsWith("mixer.") ? qsTr("Color") : modelData)
+                            })[modelData] || (modelData.startsWith("mixer.") ? qsTr("Color")
+                                              : modelData.startsWith("mask.") ? qsTr("Mask")
+                                              : modelData.startsWith("raw.") ? qsTr("RAW") : modelData)
                             font: Theme.smallFont
                             onClicked: editorModel.jumpTo(index)
                         }
@@ -641,11 +698,4 @@ FocusScope {
     }
 
     Component.onCompleted: forceActiveFocus()
-
-    // linux-polish: a tab of the editor's panel, a fifth of its width.
-    component EditorTab: TabButton {
-        width: Math.floor((tabs.availableWidth - 4 * Math.max(0, tabs.spacing)) / 5)
-        leftPadding: 2
-        rightPadding: 2
-    }
 }

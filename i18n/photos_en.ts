@@ -272,6 +272,33 @@
     </message>
 </context>
 <context>
+    <name>EditBatchDialog</name>
+    <message numerus="yes">
+        <source>The look of the preset replaces the look of %n photo(s). Their crop and turns stay.</source>
+        <translation>
+            <numerusform>The look of the preset replaces the look of %n photo. Their crop and turns stay.</numerusform>
+            <numerusform>The look of the preset replaces the look of %n photos. Their crop and turns stay.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Preset applied to %n photo(s).</source>
+        <translation>
+            <numerusform>Preset applied to %n photo.</numerusform>
+            <numerusform>Preset applied to %n photos.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>EditRemovePanel</name>
+    <message numerus="yes">
+        <source>%n object(s) removed</source>
+        <translation>
+            <numerusform>%n object removed</numerusform>
+            <numerusform>%n objects removed</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FamilyPage</name>
     <message numerus="yes">
         <source>Moved %n photo(s) to “%1”.</source>

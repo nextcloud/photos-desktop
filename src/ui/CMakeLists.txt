@@ -87,7 +87,9 @@ list(APPEND NCP_QML_FILES
     qml/StickerBookPage.qml
     qml/ThenNowPage.qml
     qml/GlobePage.qml
-    qml/GlobeFlatMap.qml)
+    qml/GlobeFlatMap.qml
+    qml/PromptPage.qml
+    qml/FamilyPage.qml)
 # The 3D globe only when Qt Quick 3D is there (an optional component); the flat map otherwise.
 if(TARGET Qt6::Quick3D)
     list(APPEND NCP_QML_FILES qml/GlobeView3D.qml)
@@ -101,7 +103,9 @@ set(NCP_DELIGHT_B_SOURCES
     PostcardModel.h PostcardModel.cpp
     StickerBookModel.h StickerBookModel.cpp
     ThenNowModel.h ThenNowModel.cpp
-    GlobeModel.h GlobeModel.cpp)
+    GlobeModel.h GlobeModel.cpp
+    PromptModel.h PromptModel.cpp
+    FamilyModel.h FamilyModel.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

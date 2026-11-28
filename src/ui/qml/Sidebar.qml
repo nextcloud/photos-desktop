@@ -145,7 +145,14 @@ Rectangle {
                     selected: sidebar.highlight === "archive"
                     onClicked: sidebar.go("archive", {})
                 }
-                // core-finish: Recently deleted
+                // core-finish: Clean up, Recently deleted
+                SidebarRow {
+                    text: qsTr("Clean Up")
+                    iconId: "cleanup"
+                    visible: sidebar.utilitiesOpen
+                    selected: sidebar.highlight === "cleanup"
+                    onClicked: sidebar.go("cleanup", {})
+                }
                 SidebarRow {
                     text: qsTr("Recently Deleted")
                     iconId: "trash"

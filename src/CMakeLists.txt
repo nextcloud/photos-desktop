@@ -10,7 +10,8 @@ target_link_libraries(ncp_model PUBLIC Qt6::Core PRIVATE ncp_settings)
 add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp
     # core-finish: log redaction, clean-up rules
     domain/Redaction.h domain/Redaction.cpp
-    domain/MetadataEdit.h domain/MetadataEdit.cpp)
+    domain/MetadataEdit.h domain/MetadataEdit.cpp
+    domain/Cleanup.h domain/Cleanup.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

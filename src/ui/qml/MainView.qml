@@ -58,6 +58,8 @@ Item {
         // core-finish: Utilities › Recently deleted
         case "trash":
             return trashPage.createObject(pages)
+        case "cleanup":
+            return cleanupPage.createObject(pages)
         }
         return libraryPage.createObject(pages)
     }
@@ -71,6 +73,7 @@ Item {
     Component { id: albumsPage; AlbumsPage {} }
     Component { id: placesPage; PlacesPage {} }
     Component { id: trashPage; TrashPage {} } // core-finish
+    Component { id: cleanupPage; CleanupPage {} } // core-finish
 
     SplitView {
         anchors.fill: parent

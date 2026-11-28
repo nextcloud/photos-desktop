@@ -3,6 +3,7 @@
 
 #include "Session.h"
 
+#include "edit/EditLibrary.h"
 #include "net/Login.h"
 #include "net/PhotosApi.h"
 #include "store/OfflineStore.h"
@@ -53,6 +54,16 @@ Session::Session(Account account, QString appPassword, QString dataDirectory, QS
     m_offline = new OfflineFiles(*m_store, m_databasePath, m_dataDirectory + u"/Offline"_s, m_connection, this);
     connect(m_offline, &OfflineFiles::message, this, &Session::message);
     connect(m_offline, &OfflineFiles::unauthorized, this, &Session::unauthorized);
+    // Editing (D5): edit recipes; the pipeline delivers edited renditions through them.
+    m_edits = new edit::EditLibrary(m_databasePath, m_connection, m_cacheDirectory, m_pipeline, this);
+    connect(m_edits, &edit::EditLibrary::message, this, &Session::message);
+    connect(m_edits, &edit::EditLibrary::filesChanged, this, [this] {
+        QTimer::singleShot(1500, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
+    });
+    connect(this, &Session::syncChanged, m_edits, [this] {
+        if (m_status.state == store::SyncStatus::State::Idle && m_status.lastSync > 0)
+            m_edits->syncFinished();
+    });
     // Counts in the sidebar follow the index, but not on every row written during a sync.
     m_summaryTimer.setSingleShot(true);
     m_summaryTimer.setInterval(800);
@@ -128,6 +139,7 @@ void Session::start()
             m_desktopCopies = copies;
             Q_EMIT desktopClientChanged();
         });
+    m_edits->start(); // Editing (D5)
 }
 
 void Session::shutdown()
@@ -147,6 +159,13 @@ void Session::shutdown()
     }
     m_sync = nullptr;
     m_outbox = nullptr;
+    if (m_edits) // Editing (D5)
+        m_edits->shutdown();
+}
+
+QObject *Session::editsObject() const
+{
+    return m_edits;
 }
 
 QString Session::initials() const
@@ -450,6 +469,7 @@ void Session::noteViewed(qint64 fileId)
         m_store->noteViewed(fileId);
     } catch (const store::SqlError &) {
     }
+    m_edits->noteViewed(fileId); // Editing (D5): pick up recipes made elsewhere
 }
 
 QString Session::webUrl(qint64 fileId) const

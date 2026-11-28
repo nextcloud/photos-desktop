@@ -489,6 +489,7 @@ void PhotoGrid::updatePolish()
         key.mimeType = item.mimeType;
         key.hasPreview = item.hasPreview;
         key.path = item.collectionPath;
+        key.edit = pipeline->renditionTag(item.fileId); // Editing (D5): edited renditions
         return key;
     };
 

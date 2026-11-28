@@ -21,6 +21,7 @@
 #include <QThread>
 
 #include <deque>
+#include <memory>
 
 class QNetworkReply;
 class QTimer;
@@ -38,8 +39,24 @@ struct ImageKey
     bool hasPreview = true;
     /// Public album token: previews via publicPreview, no credentials.
     QString publicToken;
+    /// Edit renditions (D5): the rendering digest of the photo's edit recipe; the preview is delivered edited.
+    QString edit;
 
     QString cacheKey() const;
+};
+
+/// Edit renditions (D5, SPEC §7.3): turns a decoded preview into the edited picture the grid and the viewer show.
+/// Implemented by the edit library; called on the decoding threads.
+class RenditionHook
+{
+public:
+    virtual ~RenditionHook() = default;
+    /// The current tag (rendering digest) of a file's edit; empty when it shows the original.
+    virtual QString tag(FileId fileId) const = 0;
+    /// A rendition made before (disk cache), or a null image.
+    virtual QImage cachedRendition(const ImageKey &key) const = 0;
+    /// The edited version of `preview` (and keeps it in the disk cache); `preview` itself when it cannot be edited.
+    virtual QImage render(const ImageKey &key, const QImage &preview) const = 0;
 };
 
 class PipelineWorker;
@@ -65,6 +82,14 @@ public:
     QString cachedOriginal(FileId fileId, const QString &etag) const;
     /// Downloads an original (signals `originalReady` / `originalFailed`).
     void fetchOriginal(const MediaItem &item);
+
+    // Edit renditions (D5)
+    void setRenditionHook(std::shared_ptr<RenditionHook> hook);
+    std::shared_ptr<RenditionHook> renditionHook() const;
+    /// The edit tag to put in an `ImageKey` of this file (empty: the original).
+    QString renditionTag(FileId fileId) const;
+    /// The edits of these files changed: views reload them (`loaded` with an empty cache key).
+    void renditionsChanged(const QList<FileId> &fileIds);
 
     void setDiskLimit(qint64 bytes);
     qint64 diskUsage() const;
@@ -96,6 +121,7 @@ private:
     QHash<FileId, QList<int>> m_bucketsByFile;
     QSet<QString> m_requested;
     std::atomic<qint64> m_diskLimit;
+    std::shared_ptr<RenditionHook> m_renditionHook; // guarded by m_mutex
 };
 
 /// Disk paths of the caches (shared with the worker and tests).

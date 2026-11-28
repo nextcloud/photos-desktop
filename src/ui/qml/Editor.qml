@@ -1,0 +1,639 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// The photo editor (SPEC §7.3, Apple §7.16): the photo on a dark stage, a side panel with Adjust, Crop, Filters,
+/// Curves and Color, undo and redo with a history, before/after (hold \ or the button), Copy/Paste Edits, Revert to
+/// Original, Save as Copy and Apply Edits to the File. Done saves the edit recipe; the original is never changed.
+FocusScope {
+    id: editor
+
+    property var fileId: 0
+    property string title: ""
+    /// What to do once the recipe is saved: "", "copy" (Save as Copy) or "apply" (Apply Edits to the File).
+    property string pendingAction: ""
+    readonly property alias model: editorModel
+    property int tab: 0
+    signal closed(bool saved, string action)
+
+    focus: true
+
+    function done() {
+        if (editorModel.newerFormat && editorModel.modified)
+            newerDialog.open()
+        else
+            editorModel.save()
+    }
+    function cancel() {
+        if (editorModel.modified)
+            discardDialog.open()
+        else
+            editor.closed(false, "")
+    }
+
+    EditorModel {
+        id: editorModel
+        session: App.session
+        fileId: editor.fileId
+        cropMode: editor.tab === 1
+        onSaved: editor.closed(true, editor.pendingAction)
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.contentBackground
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        PageHeader {
+            id: header
+            Layout.fillWidth: true
+            title: qsTr("Edit")
+            subtitle: editor.title
+            leading: [
+                Button {
+                    text: qsTr("Cancel")
+                    flat: Theme.isWindows
+                    onClicked: editor.cancel()
+                }
+            ]
+
+            HeaderButton {
+                iconId: "undo"
+                text: qsTr("Undo")
+                enabled: editorModel.canUndo
+                onClicked: editorModel.undo()
+            }
+            HeaderButton {
+                iconId: "redo"
+                text: qsTr("Redo")
+                enabled: editorModel.canRedo
+                onClicked: editorModel.redo()
+            }
+            HeaderButton {
+                id: compareButton
+                iconId: "compare"
+                text: qsTr("Show Original (hold \\)")
+                checked: editorModel.showOriginal
+                onPressedChanged: editorModel.showOriginal = pressed
+            }
+            HeaderButton {
+                iconId: "auto"
+                text: qsTr("Auto-enhance")
+                checkable: true
+                checked: editorModel.autoEnhance
+                onClicked: editorModel.autoEnhance = !editorModel.autoEnhance
+            }
+            HeaderButton {
+                id: moreButton
+                iconId: "more"
+                text: qsTr("More")
+                onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+                Menu {
+                    id: moreMenu
+                    MenuItem { action: window.commands.copyEdits }
+                    MenuItem { action: window.commands.pasteEdits }
+                    MenuSeparator {}
+                    MenuItem {
+                        text: qsTr("Save as Copy")
+                        enabled: !editorModel.isOriginal
+                        onTriggered: {
+                            editor.pendingAction = "copy"
+                            editorModel.save()
+                        }
+                    }
+                    MenuItem {
+                        text: qsTr("Apply Edits to the File…")
+                        enabled: !editorModel.isOriginal
+                        onTriggered: applyDialog.open()
+                    }
+                    MenuItem {
+                        text: qsTr("Restore Original…")
+                        onTriggered: restoreDialog.open()
+                    }
+                    MenuSeparator {}
+                    MenuItem {
+                        text: qsTr("Revert to Original")
+                        enabled: !editorModel.isOriginal
+                        onTriggered: editorModel.revertToOriginal()
+                    }
+                }
+            }
+            Button {
+                text: qsTr("Done")
+                highlighted: true
+                enabled: editorModel.ready
+                onClicked: editor.done()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // The stage: always dark, as photo editors are.
+            Rectangle {
+                id: stage
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: "#1e1e1e"
+                clip: true
+
+                EditorCanvas {
+                    id: canvas
+                    anchors.fill: parent
+                    anchors.margins: 28
+                    model: editorModel
+                    onWidthChanged: editorModel.viewportSize = Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                    onHeightChanged: editorModel.viewportSize = Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                }
+                CropOverlay {
+                    anchors.fill: canvas
+                    visible: editor.tab === 1 && editorModel.ready && !editorModel.showOriginal
+                    model: editorModel
+                    canvas: canvas
+                }
+                BusyIndicator {
+                    anchors.centerIn: parent
+                    running: !editorModel.ready
+                    visible: running
+                }
+                Label {
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.topMargin: 6
+                    visible: editorModel.showOriginal
+                    text: qsTr("Original")
+                    color: "white"
+                    font: Theme.smallFont
+                    padding: 4
+                    leftPadding: 10
+                    rightPadding: 10
+                    background: Rectangle { radius: height / 2; color: "#99000000" }
+                }
+                // Written by a newer version: editing here replaces that edit.
+                Label {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottomMargin: 8
+                    width: Math.min(implicitWidth, parent.width - 32)
+                    visible: editorModel.newerFormat
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("This photo was edited with a newer version of Nextcloud Photos. You are editing the original; saving replaces that edit.")
+                    color: "white"
+                    padding: 8
+                    background: Rectangle { radius: Theme.radius; color: "#cc000000" }
+                }
+            }
+
+            Rectangle {
+                Layout.fillHeight: true
+                width: 1
+                color: Theme.separator
+            }
+
+            Pane {
+                id: panel
+                Layout.fillHeight: true
+                Layout.preferredWidth: Theme.isWindows ? 340 : 312
+                padding: 0
+                background: Rectangle { color: Theme.palette.window }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 0
+
+                    TabBar {
+                        id: tabs
+                        Layout.fillWidth: true
+                        currentIndex: editor.tab
+                        onCurrentIndexChanged: editor.tab = currentIndex
+                        TabButton { text: qsTr("Adjust") }
+                        TabButton { text: qsTr("Crop") }
+                        TabButton { text: qsTr("Filters") }
+                        TabButton { text: qsTr("Curves") }
+                        TabButton { text: qsTr("Color") }
+                    }
+
+                    StackLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 0
+                        Layout.preferredHeight: 0
+                        currentIndex: tabs.currentIndex
+
+                        // Adjust: the Apple editor's sliders, in its order.
+                        ScrollView {
+                            id: adjustScroll
+                            contentWidth: availableWidth
+                            clip: true
+                            ColumnLayout {
+                                width: adjustScroll.availableWidth - 2 * Theme.margin
+                                x: Theme.margin
+                                spacing: 6
+                                Item { implicitHeight: 4 }
+                                Switch {
+                                    text: qsTr("Auto-enhance")
+                                    checked: editorModel.autoEnhance
+                                    onToggled: editorModel.autoEnhance = checked
+                                }
+                                Label { text: qsTr("Light"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                EditorSlider { model: editorModel; name: "exposure"; label: qsTr("Exposure"); from: -2; to: 2 }
+                                EditorSlider { model: editorModel; name: "brightness"; label: qsTr("Brightness"); from: -0.5; to: 0.5 }
+                                EditorSlider { model: editorModel; name: "contrast"; label: qsTr("Contrast"); from: 0.5; to: 1.5; neutral: 1 }
+                                EditorSlider { model: editorModel; name: "highlights"; label: qsTr("Highlights"); from: 0; to: 1; neutral: 1 }
+                                EditorSlider { model: editorModel; name: "shadows"; label: qsTr("Shadows"); from: -1; to: 1 }
+                                Label { text: qsTr("Color"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                EditorSlider { model: editorModel; name: "saturation"; label: qsTr("Saturation"); from: 0; to: 2; neutral: 1 }
+                                EditorSlider { model: editorModel; name: "vibrance"; label: qsTr("Vibrance"); from: -1; to: 1 }
+                                EditorSlider { model: editorModel; name: "warmth"; label: qsTr("Warmth"); from: -1; to: 1 }
+                                EditorSlider { model: editorModel; name: "tint"; label: qsTr("Tint"); from: -1; to: 1 }
+                                Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                EditorSlider { model: editorModel; name: "sharpness"; label: qsTr("Sharpness"); from: 0; to: 2 }
+                                EditorSlider { model: editorModel; name: "vignette"; label: qsTr("Vignette"); from: 0; to: 2 }
+                                EditorSlider { model: editorModel; name: "noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1 }
+                                EditorSlider { model: editorModel; name: "colorNoiseReduction"; label: qsTr("Color Noise"); from: 0; to: 1 }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: editorModel.maskNote.length > 0
+                                    text: editorModel.maskNote
+                                    wrapMode: Text.Wrap
+                                    color: Theme.secondaryText
+                                    font: Theme.smallFont
+                                }
+                                Button {
+                                    text: qsTr("Reset Adjustments")
+                                    onClicked: editorModel.resetAdjustments()
+                                }
+                                Item { implicitHeight: 8 }
+                            }
+                        }
+
+                        // Crop and rotate.
+                        ColumnLayout {
+                            spacing: 10
+                            Item { implicitHeight: 4 }
+                            EditorSlider {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                model: editorModel
+                                name: "straighten"
+                                label: qsTr("Straighten")
+                                from: -45
+                                to: 45
+                                unit: "°"
+                            }
+                            RowLayout {
+                                Layout.leftMargin: Theme.margin - 4
+                                spacing: 2
+                                ToolButton {
+                                    icon.name: Theme.iconName("rotate-left")
+                                    icon.source: Theme.iconSource("rotate-left")
+                                    text: qsTr("Rotate Left")
+                                    display: AbstractButton.IconOnly
+                                    onClicked: editorModel.rotate(false)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: text
+                                }
+                                ToolButton {
+                                    icon.name: Theme.iconName("rotate")
+                                    icon.source: Theme.iconSource("rotate")
+                                    text: qsTr("Rotate Right")
+                                    display: AbstractButton.IconOnly
+                                    onClicked: editorModel.rotate(true)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: text
+                                }
+                                ToolButton {
+                                    icon.name: Theme.iconName("flip")
+                                    icon.source: Theme.iconSource("flip")
+                                    text: qsTr("Flip")
+                                    display: AbstractButton.IconOnly
+                                    onClicked: editorModel.flip()
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: text
+                                }
+                            }
+                            Label {
+                                Layout.leftMargin: Theme.margin
+                                text: qsTr("Aspect Ratio")
+                                font: Theme.captionFont
+                                color: Theme.secondaryText
+                            }
+                            ButtonGroup { id: aspectGroup }
+                            GridLayout {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                columns: 2
+                                columnSpacing: 12
+                                rowSpacing: 0
+                                Repeater {
+                                    model: [
+                                        { name: "free", label: qsTr("Freeform") }, { name: "original", label: qsTr("Original") },
+                                        { name: "square", label: qsTr("Square") }, { name: "4:3", label: "4:3" },
+                                        { name: "16:9", label: "16:9" }, { name: "3:2", label: "3:2" }
+                                    ]
+                                    RadioButton {
+                                        required property var modelData
+                                        text: modelData.label
+                                        ButtonGroup.group: aspectGroup
+                                        checked: (editorModel.revision, editorModel.aspect === modelData.name)
+                                        onClicked: editorModel.setAspect(modelData.name)
+                                    }
+                                }
+                            }
+                            CheckBox {
+                                Layout.leftMargin: Theme.margin
+                                text: qsTr("Lock Aspect Ratio")
+                                checked: editorModel.aspectLocked
+                                onToggled: editorModel.aspectLocked = checked
+                            }
+                            Button {
+                                Layout.leftMargin: Theme.margin
+                                text: qsTr("Reset")
+                                onClicked: editorModel.resetGeometry()
+                            }
+                            Item { Layout.fillHeight: true }
+                        }
+
+                        // Filters (looks), each shown on the photo.
+                        GridView {
+                            id: filterGrid
+                            clip: true
+                            leftMargin: Theme.margin - 4
+                            topMargin: 10
+                            cellWidth: Math.floor((width - leftMargin) / 3)
+                            cellHeight: cellWidth + 22
+                            model: editorModel.filters
+                            delegate: Item {
+                                required property string modelData
+                                width: filterGrid.cellWidth
+                                height: filterGrid.cellHeight
+                                readonly property bool selected: (editorModel.revision, editorModel.filter === modelData)
+                                Rectangle {
+                                    id: thumbFrame
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: 2
+                                    width: parent.width - 10
+                                    height: width
+                                    radius: Theme.radius + 2
+                                    color: "transparent"
+                                    border.width: parent.selected ? 2 : 0
+                                    border.color: Theme.accent
+                                    EditorCanvas {
+                                        anchors.fill: parent
+                                        anchors.margins: 3
+                                        model: editorModel
+                                        variant: modelData
+                                        fill: true
+                                        clip: true
+                                    }
+                                }
+                                Label {
+                                    anchors.top: thumbFrame.bottom
+                                    anchors.topMargin: 2
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: parent.width - 4
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    font: Theme.smallFont
+                                    color: parent.selected ? Theme.accent : Theme.text
+                                    text: ({
+                                        none: qsTr("Original"), vivid: qsTr("Vivid"), vividWarm: qsTr("Vivid Warm"),
+                                        vividCool: qsTr("Vivid Cool"), dramatic: qsTr("Dramatic"), mono: qsTr("Mono"),
+                                        silvertone: qsTr("Silvertone"), noir: qsTr("Noir")
+                                    })[modelData] || modelData
+                                }
+                                TapHandler { onTapped: editorModel.filter = modelData }
+                            }
+                        }
+
+                        // Curves.
+                        ColumnLayout {
+                            spacing: 10
+                            Item { implicitHeight: 2 }
+                            ComboBox {
+                                id: channelBox
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                Layout.fillWidth: true
+                                model: [qsTr("RGB"), qsTr("Red"), qsTr("Green"), qsTr("Blue")]
+                            }
+                            CurvesView {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: width
+                                model: editorModel
+                                channel: channelBox.currentIndex
+                            }
+                            Label {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: qsTr("Click to add a point, drag to move it, double-click to remove it.")
+                                color: Theme.secondaryText
+                                font: Theme.smallFont
+                            }
+                            Button {
+                                Layout.leftMargin: Theme.margin
+                                text: qsTr("Reset Curve")
+                                onClicked: editorModel.resetCurve(channelBox.currentIndex)
+                            }
+                            Item { Layout.fillHeight: true }
+                        }
+
+                        // Color: hue, saturation and luminance of eight ranges.
+                        ColumnLayout {
+                            id: colorPanel
+                            property int band: 0
+                            readonly property var bands: ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"]
+                            readonly property var swatches: ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f"]
+                            readonly property var names: [qsTr("Red"), qsTr("Orange"), qsTr("Yellow"), qsTr("Green"), qsTr("Aqua"),
+                                                          qsTr("Blue"), qsTr("Purple"), qsTr("Magenta")]
+                            spacing: 10
+                            Item { implicitHeight: 4 }
+                            Row {
+                                Layout.leftMargin: Theme.margin
+                                spacing: 6
+                                Repeater {
+                                    model: 8
+                                    Rectangle {
+                                        required property int index
+                                        width: 28
+                                        height: 28
+                                        radius: 14
+                                        color: colorPanel.swatches[index]
+                                        border.width: colorPanel.band === index ? 3 : ((editorModel.revision, editorModel.mixerBandChanged(index)) ? 1 : 0)
+                                        border.color: colorPanel.band === index ? Theme.text : Theme.secondaryText
+                                        Accessible.role: Accessible.RadioButton
+                                        Accessible.name: colorPanel.names[index]
+                                        TapHandler { onTapped: colorPanel.band = index }
+                                        ToolTip.visible: hover.hovered
+                                        ToolTip.text: colorPanel.names[index]
+                                        HoverHandler { id: hover }
+                                    }
+                                }
+                            }
+                            Label {
+                                Layout.leftMargin: Theme.margin
+                                text: colorPanel.names[colorPanel.band]
+                                font: Theme.sectionFont
+                            }
+                            EditorSlider {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                model: editorModel
+                                name: "mixer." + colorPanel.bands[colorPanel.band] + ".hue"
+                                label: qsTr("Hue")
+                            }
+                            EditorSlider {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                model: editorModel
+                                name: "mixer." + colorPanel.bands[colorPanel.band] + ".saturation"
+                                label: qsTr("Saturation")
+                            }
+                            EditorSlider {
+                                Layout.leftMargin: Theme.margin
+                                Layout.rightMargin: Theme.margin
+                                model: editorModel
+                                name: "mixer." + colorPanel.bands[colorPanel.band] + ".luminance"
+                                label: qsTr("Luminance")
+                            }
+                            Button {
+                                Layout.leftMargin: Theme.margin
+                                text: qsTr("Reset Colors")
+                                onClicked: editorModel.resetMixer()
+                            }
+                            Item { Layout.fillHeight: true }
+                        }
+                    }
+
+                    // History: every step, the current one marked; click to go back to it.
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separator }
+                    Label {
+                        Layout.leftMargin: Theme.margin
+                        Layout.topMargin: 8
+                        text: qsTr("History")
+                        font: Theme.captionFont
+                        color: Theme.secondaryText
+                    }
+                    ListView {
+                        id: historyList
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 116
+                        Layout.minimumHeight: 116
+                        clip: true
+                        model: editorModel.history
+                        currentIndex: editorModel.historyIndex
+                        onCountChanged: positionViewAtEnd()
+                        delegate: ItemDelegate {
+                            required property int index
+                            required property string modelData
+                            width: historyList.width
+                            height: 26
+                            highlighted: index === editorModel.historyIndex
+                            opacity: index > editorModel.historyIndex ? 0.5 : 1
+                            text: ({
+                                exposure: qsTr("Exposure"), brightness: qsTr("Brightness"), contrast: qsTr("Contrast"),
+                                highlights: qsTr("Highlights"), shadows: qsTr("Shadows"), saturation: qsTr("Saturation"),
+                                vibrance: qsTr("Vibrance"), warmth: qsTr("Warmth"), tint: qsTr("Tint"), sharpness: qsTr("Sharpness"),
+                                vignette: qsTr("Vignette"), noiseReduction: qsTr("Noise Reduction"),
+                                colorNoiseReduction: qsTr("Color Noise"), straighten: qsTr("Straighten")
+                            })[modelData] || (modelData.startsWith("mixer.") ? qsTr("Color") : modelData)
+                            font: Theme.smallFont
+                            onClicked: editorModel.jumpTo(index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Shortcut { sequences: [StandardKey.Undo]; onActivated: editorModel.undo() }
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: editorModel.redo() }
+    Shortcut { sequence: "Escape"; onActivated: editor.cancel() }
+
+    // Before/after while \ is held.
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Backslash && !event.isAutoRepeat) {
+            editorModel.showOriginal = true
+            event.accepted = true
+        }
+    }
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Backslash && !event.isAutoRepeat) {
+            editorModel.showOriginal = false
+            event.accepted = true
+        }
+    }
+
+    Dialog {
+        id: discardDialog
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Discard your changes?")
+        standardButtons: Dialog.Cancel | Dialog.Discard
+        Label { text: qsTr("The changes you made to this photo will be lost.") }
+        onDiscarded: { close(); editor.closed(false, "") }
+    }
+    Dialog {
+        id: newerDialog
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Replace the newer edit?")
+        standardButtons: Dialog.Cancel | Dialog.Save
+        Label {
+            width: 380
+            wrapMode: Text.Wrap
+            text: qsTr("This photo was edited with a newer version of Nextcloud Photos. Saving replaces that edit with yours.")
+        }
+        onAccepted: editorModel.save()
+    }
+    Dialog {
+        id: applyDialog
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Apply edits to the file?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Label {
+            width: 400
+            wrapMode: Text.Wrap
+            text: qsTr("The edited photo replaces the file in your Nextcloud, so apps that do not know edits show it too. The original is kept as the file version “Original (Nextcloud Photos)” and can be restored.")
+        }
+        onAccepted: {
+            editor.pendingAction = "apply"
+            editorModel.save()
+        }
+    }
+    Dialog {
+        id: restoreDialog
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Restore the original?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Label {
+            width: 400
+            wrapMode: Text.Wrap
+            text: qsTr("The file version “Original (Nextcloud Photos)” becomes the file again. The edited picture stays as a version.")
+        }
+        onAccepted: {
+            App.session.edits.restoreOriginal(editor.fileId)
+            editor.closed(false, "")
+        }
+    }
+
+    Component.onCompleted: forceActiveFocus()
+}

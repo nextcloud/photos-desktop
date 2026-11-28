@@ -311,6 +311,20 @@ void AccountStore::migrate()
             m_db.exec(u"CREATE TABLE IF NOT EXISTS offlinePinItem (pinId TEXT NOT NULL, fileId INTEGER NOT NULL, "
                       u"PRIMARY KEY (pinId, fileId))"_s);
         }
+        if (version < 4) {
+            // Editing (D5): the local copy of the photos' edit recipes (EDIT-FORMAT §1–2). `json` NULL with
+            // pending 2 is a revert that has not reached the server; `etag` is the server version it is based on.
+            m_db.exec(QString::fromUtf16(uR"SQL(
+CREATE TABLE IF NOT EXISTS editRecipe (
+    fileId INTEGER PRIMARY KEY,
+    json TEXT,
+    etag TEXT,
+    updatedAt REAL NOT NULL DEFAULT 0,
+    newerFormat INTEGER NOT NULL DEFAULT 0,
+    pending INTEGER NOT NULL DEFAULT 0
+);
+)SQL"));
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }

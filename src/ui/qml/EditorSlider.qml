@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+
+/// One adjustment of the editor: its name, how far it is from "unchanged" (−100…100), and a slider. A drag is one
+/// undo step; a double click on the name sets it back.
+ColumnLayout {
+    id: row
+
+    required property var model
+    property string name
+    property string label
+    property real from: -1
+    property real to: 1
+    property real neutral: 0
+    property string unit: ""
+
+    readonly property real current: (model.revision, model.value(name))
+    readonly property real span: Math.max(to - neutral, neutral - from, 0.0001)
+
+    spacing: 0
+    Layout.fillWidth: true
+
+    RowLayout {
+        Layout.fillWidth: true
+        Label {
+            Layout.fillWidth: true
+            text: row.label
+            elide: Text.ElideRight
+            TapHandler {
+                onDoubleTapped: row.model.resetValue(row.name, row.label)
+            }
+        }
+        Label {
+            text: {
+                if (row.unit === "°")
+                    return (row.current > 0 ? "+" : "") + row.current.toFixed(1) + "°"
+                const v = Math.round((row.current - row.neutral) / row.span * 100)
+                return v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v)
+            }
+            color: Math.abs(row.current - row.neutral) > 1e-9 ? Theme.text : Theme.secondaryText
+            font: Theme.smallFont
+        }
+    }
+    Slider {
+        id: slider
+        Layout.fillWidth: true
+        from: row.from
+        to: row.to
+        Accessible.name: row.label
+        onPressedChanged: {
+            if (pressed)
+                row.model.beginChange()
+            else
+                row.model.endChange(row.label)
+        }
+        onMoved: row.model.setValue(row.name, value)
+        Binding on value {
+            value: row.current
+            when: !slider.pressed
+        }
+    }
+}

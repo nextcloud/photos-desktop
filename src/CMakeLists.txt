@@ -35,8 +35,7 @@ add_library(ncp_store STATIC
     store/Outbox.h store/Outbox.cpp
     # Discover (map, tags, people, folders)
     store/DiscoverStore.h store/DiscoverStore.cpp
-    store/LabelSync.h store/LabelSync.cpp
-    store/Outbox.h store/Outbox.cpp)
+    store/LabelSync.h store/LabelSync.cpp)
 # share-offline: offline files (SPEC §7.19) and the desktop client's journals (§5.6).
 target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp store/DesktopClient.h store/DesktopClient.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
@@ -47,6 +46,10 @@ endif()
 # Backup and device import (D3).
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/backup/CMakeLists.txt)
     add_subdirectory(backup)
+endif()
+# Editing (D5): recipes, renderer, recipe sync.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/edit/CMakeLists.txt)
+    add_subdirectory(edit)
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/core/CMakeLists.txt)
     add_subdirectory(core)

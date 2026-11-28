@@ -136,7 +136,14 @@ QtObject {
         "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
         "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
         // Backup and device import (D3)
-        "device": { win: 0xE88E, gnome: "media-removable-symbolic", kde: "drive-removable-media" }
+        "device": { win: 0xE88E, gnome: "media-removable-symbolic", kde: "drive-removable-media" },
+        // Editing (D5)
+        "undo": { win: 0xE7A7, gnome: "edit-undo-symbolic", kde: "edit-undo" },
+        "redo": { win: 0xE7A6, gnome: "edit-redo-symbolic", kde: "edit-redo" },
+        "rotate-left": { win: 0xE80C, gnome: "object-rotate-left-symbolic", kde: "object-rotate-left" },
+        "flip": { win: 0xE8AB, gnome: "object-flip-horizontal-symbolic", kde: "object-flip-horizontal" },
+        "compare": { win: 0xE7B3, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
+        "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "image-auto-adjust" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

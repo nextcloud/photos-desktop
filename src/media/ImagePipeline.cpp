@@ -29,7 +29,7 @@ namespace ncp::media {
 QString ImageKey::cacheKey() const
 {
     return QString::number(fileId) + u'/' + etag + u'/' + QString::number(bucket) +
-           (publicToken.isEmpty() ? QString() : u'/' + publicToken);
+           (publicToken.isEmpty() ? QString() : u'/' + publicToken) + (edit.isEmpty() ? QString() : u"/e:"_s + edit);
 }
 
 namespace CachePaths {
@@ -224,14 +224,21 @@ private:
         ++m_running;
         QPointer<ImagePipeline> pipeline = m_pipeline;
         const QString root = m_directory;
-        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root] {
-            QImage image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
-            if (!image.isNull() && fromOriginal) {
+        // Edit renditions (D5): an edited key is delivered edited.
+        const auto hook = key.edit.isEmpty() || !m_pipeline ? nullptr : m_pipeline->renditionHook();
+        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root, hook] {
+            QImage image = hook ? hook->cachedRendition(key) : QImage();
+            const bool rendered = !image.isNull();
+            if (!rendered)
+                image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
+            if (!rendered && !image.isNull() && fromOriginal) {
                 // Keep the locally made thumbnail like a server preview.
                 const QString target = CachePaths::preview(root, key);
                 QDir().mkpath(QFileInfo(target).absolutePath());
                 image.save(target, "JPEG", 85);
             }
+            if (!rendered && hook && !image.isNull())
+                image = hook->render(key, image);
             if (!fromOriginal)
                 touch(path);
             QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
@@ -403,12 +410,14 @@ QImage ImagePipeline::cached(const ImageKey &key) const
 
 QImage ImagePipeline::bestCached(FileId fileId, const QString &etag, int bucket) const
 {
+    const QString tag = renditionTag(fileId);
     QMutexLocker lock(&m_mutex);
     QList<int> buckets = m_bucketsByFile.value(fileId);
     std::sort(buckets.begin(), buckets.end(), std::greater<int>());
     const QImage *fallback = nullptr;
     for (const int b : buckets) {
         ImageKey key{fileId, etag, b};
+        key.edit = tag;
         if (const auto *image = m_memory.object(key.cacheKey())) {
             if (b <= bucket)
                 return *image;
@@ -416,6 +425,30 @@ QImage ImagePipeline::bestCached(FileId fileId, const QString &etag, int bucket)
         }
     }
     return fallback ? *fallback : QImage();
+}
+
+void ImagePipeline::setRenditionHook(std::shared_ptr<RenditionHook> hook)
+{
+    QMutexLocker lock(&m_mutex);
+    m_renditionHook = std::move(hook);
+}
+
+std::shared_ptr<RenditionHook> ImagePipeline::renditionHook() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_renditionHook;
+}
+
+QString ImagePipeline::renditionTag(FileId fileId) const
+{
+    const auto hook = renditionHook();
+    return hook ? hook->tag(fileId) : QString();
+}
+
+void ImagePipeline::renditionsChanged(const QList<FileId> &fileIds)
+{
+    for (const FileId fileId : fileIds)
+        Q_EMIT loaded(QString(), fileId, 0);
 }
 
 void ImagePipeline::insert(const ImageKey &key, const QImage &image)

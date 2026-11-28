@@ -432,6 +432,16 @@
     </message>
 </context>
 <context>
+    <name>ncp::ui::EditorModel</name>
+    <message numerus="yes">
+        <source>%n adjustment(s) of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</source>
+        <translation>
+            <numerusform>%n adjustment of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
+            <numerusform>%n adjustments of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ncp::ui::PhotoDrag</name>
     <message numerus="yes">
         <source>Drag at most %n photos that are not on this computer yet, or use Export….</source>

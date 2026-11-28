@@ -181,6 +181,6 @@ private:
 
 /// Builds `image://photos/...` URLs (shared by models and the viewer).
 QString previewUrl(FileId fileId, const QString &etag, int bucket, const QString &mimeType = {},
-                   const QString &collectionPath = {}, bool hasPreview = true);
+                   const QString &collectionPath = {}, bool hasPreview = true, const QString &edit = {});
 
 } // namespace ncp::ui

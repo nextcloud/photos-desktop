@@ -41,6 +41,12 @@ target_sources(ncp_domain PRIVATE
     domain/AmbientRotation.h domain/AmbientRotation.cpp
     domain/AmbientKeyPhoto.h domain/AmbientKeyPhoto.cpp
     domain/PhoneUploadQr.h domain/PhoneUploadQr.cpp)
+# organize: GPX geotagging, batch rename, smart album rules, folder rules (SPEC §16.4).
+target_sources(ncp_domain PRIVATE
+    domain/GpxTrack.h domain/GpxTrack.cpp
+    domain/BatchRename.h domain/BatchRename.cpp
+    domain/SmartRule.h domain/SmartRule.cpp
+    domain/FolderRule.h domain/FolderRule.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -81,6 +87,8 @@ target_sources(ncp_store PRIVATE store/OutboxScheduler.h store/OutboxScheduler.c
 target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
 # photographer: culling marks, similar-photo prints, Insights' EXIF facts (schema migration 6).
 target_sources(ncp_store PRIVATE store/CullStore.h store/CullStore.cpp)
+# organize: smart album rules, folder rules, library import journal (SPEC §15.7, §16.4).
+target_sources(ncp_store PRIVATE store/OrganizeStore.h store/OrganizeStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

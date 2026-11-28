@@ -19,6 +19,33 @@
     </message>
 </context>
 <context>
+    <name>BatchPlaceDialog</name>
+    <message numerus="yes">
+        <source>Choose the photo whose place the %n selected item(s) should get.</source>
+        <translation>
+            <numerusform>Choose the photo whose place the %n selected item should get.</numerusform>
+            <numerusform>Choose the photo whose place the %n selected items should get.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>BatchRenameDialog</name>
+    <message numerus="yes">
+        <source>Rename %n Item(s)</source>
+        <translation>
+            <numerusform>Rename %n Item</numerusform>
+            <numerusform>Rename %n Items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n name(s) change.</source>
+        <translation>
+            <numerusform>%n name change.</numerusform>
+            <numerusform>%n names change.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>CaptureFreeUpDialog</name>
     <message numerus="yes">
         <source>%n photo(s) · %1</source>
@@ -221,6 +248,23 @@
     </message>
 </context>
 <context>
+    <name>FolderRulesSettings</name>
+    <message numerus="yes">
+        <source>%1: %n item(s)</source>
+        <translation>
+            <numerusform>%1: %n item</numerusform>
+            <numerusform>%1: %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right now this rule would act on %n item(s).</source>
+        <translation>
+            <numerusform>Right now this rule would act on %n item.</numerusform>
+            <numerusform>Right now this rule would act on %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FoldersPage</name>
     <message numerus="yes">
         <source>%n folder(s)</source>
@@ -234,6 +278,23 @@
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>GpxGeotagDialog</name>
+    <message numerus="yes">
+        <source>Geotag %n Item(s) from a GPS Track</source>
+        <translation>
+            <numerusform>Geotag %n Item from a GPS Track</numerusform>
+            <numerusform>Geotag %n Items from a GPS Track</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n point(s)</source>
+        <translation>
+            <numerusform>%n point</numerusform>
+            <numerusform>%n points</numerusform>
         </translation>
     </message>
 </context>
@@ -274,6 +335,65 @@
         <translation>
             <numerusform>%n photo with camera data</numerusform>
             <numerusform>%n photos with camera data</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>LibraryImportWindow</name>
+    <message numerus="yes">
+        <source>%n photo(s) and video(s) found</source>
+        <translation>
+            <numerusform>%n photo and video found</numerusform>
+            <numerusform>%n photos and videos found</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n video(s)</source>
+        <translation>
+            <numerusform>%n video</numerusform>
+            <numerusform>%n videos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n album(s)</source>
+        <translation>
+            <numerusform>%n album</numerusform>
+            <numerusform>%n albums</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n copy(ies) in album folders or in two exports will be imported once.</source>
+        <translation>
+            <numerusform>%n copy(ies) in album folders or in two exports will be imported once.</numerusform>
+            <numerusform>%n copy(ies) in album folders or in two exports will be imported once.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) and video(s)</source>
+        <translation>
+            <numerusform>%n photo and video</numerusform>
+            <numerusform>%n photos and videos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n not imported — see below</source>
+        <translation>
+            <numerusform>%n not imported — see below</numerusform>
+            <numerusform>%n not imported — see below</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Import %n Item(s)</source>
+        <translation>
+            <numerusform>Import %n Item</numerusform>
+            <numerusform>Import %n Items</numerusform>
         </translation>
     </message>
 </context>
@@ -622,12 +742,53 @@
     </message>
 </context>
 <context>
+    <name>SmartAlbumBuilderDialog</name>
+    <message numerus="yes">
+        <source>%n matching item(s)</source>
+        <translation>
+            <numerusform>%n matching item</numerusform>
+            <numerusform>%n matching items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SmartAlbumPage</name>
     <message numerus="yes">
         <source>%n item(s)</source>
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>SmartRule</name>
+    <message numerus="yes">
+        <source>Not taken in the last %n day(s)</source>
+        <translation>
+            <numerusform>Not taken in the last %n day</numerusform>
+            <numerusform>Not taken in the last %n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Taken in the last %n day(s)</source>
+        <translation>
+            <numerusform>Taken in the last %n day</numerusform>
+            <numerusform>Taken in the last %n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Not older than %n day(s)</source>
+        <translation>
+            <numerusform>Not older than %n day</numerusform>
+            <numerusform>Not older than %n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Older than %n day(s)</source>
+        <translation>
+            <numerusform>Older than %n day</numerusform>
+            <numerusform>Older than %n days</numerusform>
         </translation>
     </message>
 </context>
@@ -883,6 +1044,16 @@
     </message>
 </context>
 <context>
+    <name>ncp::ui::BatchFixes</name>
+    <message numerus="yes">
+        <source>Renamed %n item(s).</source>
+        <translation>
+            <numerusform>Renamed %n item.</numerusform>
+            <numerusform>Renamed %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ncp::ui::CommandPaletteModel</name>
     <message numerus="yes">
         <source>%n item(s)</source>
@@ -899,6 +1070,26 @@
         <translation>
             <numerusform>%n adjustment of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
             <numerusform>%n adjustments of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::FolderRuleModel</name>
+    <message numerus="yes">
+        <source>Folder rules acted on %n item(s).</source>
+        <translation>
+            <numerusform>Folder rules acted on %n item.</numerusform>
+            <numerusform>Folder rules acted on %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::GpxGeotagModel</name>
+    <message numerus="yes">
+        <source>Placed %n item(s) on the track.</source>
+        <translation>
+            <numerusform>Placed %n item on the track.</numerusform>
+            <numerusform>Placed %n items on the track.</numerusform>
         </translation>
     </message>
 </context>

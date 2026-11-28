@@ -59,6 +59,16 @@ modules:
       - type: archive
         url: https://github.com/Exiv2/exiv2/archive/refs/tags/v0.28.5.tar.gz
         sha256: e1671f744e379a87ba0c984617406fdf8c0ad0c594e5122f525b2fb7c28d394d
+  # organize: ZIP parts of Google Takeout / iCloud Photos exports, read in place (Import Library…).
+  - name: minizip
+    subdir: contrib/minizip
+    config-opts: [--disable-static]
+    sources:
+      - type: archive
+        url: https://zlib.net/fossils/zlib-1.3.1.tar.gz
+        sha256: 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+      - type: shell
+        commands: [cd contrib/minizip && autoreconf -fi]
   - name: qtkeychain
     buildsystem: cmake-ninja
     config-opts: [-DBUILD_WITH_QT6=ON, -DBUILD_TRANSLATIONS=OFF]

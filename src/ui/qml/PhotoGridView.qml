@@ -335,6 +335,22 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.adjustLocation(grid.selectedFileIds())
         }
+        // organize: batch fixes, GPX geotagging (SPEC §16.4.2, §16.4.3)
+        MenuItem {
+            text: qsTr("Set Location from Photo…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.organize.placeFromPhoto(grid.selectedFileIds())
+        }
+        MenuItem {
+            text: qsTr("Geotag from GPS Track…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.organize.geotag(grid.selectedFileIds())
+        }
+        MenuItem {
+            text: qsTr("Rename…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.organize.rename(grid.selectedFileIds())
+        }
         MenuSeparator {}
         MenuItem { action: window.commands.exportSelection }
         MenuItem {

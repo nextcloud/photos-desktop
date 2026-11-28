@@ -170,7 +170,12 @@ QtObject {
         "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" },
         // delight-a: Add from Phone, Guest Mode (SPEC §8.9, §16.8).
         "phone": { win: 0xE8EA, gnome: "phone-symbolic", kde: "smartphone" },
-        "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" }
+        "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" },
+        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (SPEC §15.7, §16.4).
+        "import-library": { win: 0xE896, gnome: "document-import-symbolic", kde: "document-import" },
+        "route": { win: 0xE816, gnome: "mark-location-symbolic", kde: "routeplanning" },
+        "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },
+        "smart-album": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

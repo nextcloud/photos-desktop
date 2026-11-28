@@ -59,6 +59,8 @@ ApplicationWindow {
                         { key: "uploads", title: qsTr("Uploads"), icon: "transfers" },
                         // delight-a: wallpaper, photo frame, screen saver, photo colours
                         { key: "wallpaper", title: qsTr("Wallpaper & Look"), icon: "photo" },
+                        // organize: folder rules (SPEC §16.4.4)
+                        { key: "organize", title: qsTr("Organize"), icon: "folder" },
                         // core-finish
                         { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
                     ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
@@ -340,6 +342,14 @@ ApplicationWindow {
                 // delight-a: Settings › Wallpaper & Look (SPEC §8.8, §16.8)
                 AmbientSettingsPage {
                     visible: settings.page === "wallpaper"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // organize: folder rules (SPEC §16.4.4)
+                FolderRulesSettings {
+                    visible: settings.page === "organize"
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin

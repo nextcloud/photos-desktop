@@ -21,6 +21,8 @@ MenuBar {
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
         MenuItem { action: bar.commands.importFromDevice } // D3
+        MenuItem { action: bar.commands.importLibrary } // organize
+        MenuItem { action: bar.commands.newSmartAlbum } // organize
         MenuSeparator { visible: !Theme.isMac }
         MenuItem { action: bar.commands.quit; visible: !Theme.isMac; height: visible ? implicitHeight : 0 }
     }
@@ -61,6 +63,11 @@ MenuBar {
         CullEditMenu { target: () => window.cull ? window.cull.photoTarget() : 0 }
         MenuSeparator {}
         MenuItem { action: bar.commands.deleteRejected }
+        // organize: batch fixes, GPX geotagging
+        MenuSeparator {}
+        MenuItem { action: bar.commands.renameSelection }
+        MenuItem { action: bar.commands.locationFromPhoto }
+        MenuItem { action: bar.commands.geotagFromTrack }
     }
     Menu {
         title: qsTr("&View")

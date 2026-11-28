@@ -41,9 +41,17 @@ Page {
         title: page.info.name || qsTr("Smart Album")
         subtitle: [page.info.summary || "", qsTr("On this device"), media.loaded ? qsTr("%n item(s)", "", media.count) : ""]
                   .filter(s => s.length > 0).join(" · ")
+        // organize: the rule builder (SPEC §16.4.1)
+        HeaderButton {
+            text: qsTr("Edit Rules…")
+            iconId: "smart-album"
+            primary: true
+            onClicked: window.organize.editSmartAlbum(page.smartAlbumId)
+        }
         HeaderButton {
             text: qsTr("Edit Search")
             iconId: "search"
+            visible: !(page.info.filtersJson || "").startsWith("{") // organize: rule albums are edited in the builder
             onClicked: window.navigate("search", { filtersJson: page.info.filtersJson })
         }
         HeaderButton {

@@ -50,3 +50,7 @@ ncp_add_test(test_capture_mtp ncp_backup) # capture: MTP/PTP through gphoto2's D
 ncp_add_test(test_headerbar ncp_domain)
 # delight-a: photo of the day, colour from the photo, rotation, key photos, QR codes, the phone upload share.
 ncp_add_test(test_ambient ncp_net ncp_domain)
+# organize: GPX, rename patterns, smart album rules, folder rules (SPEC §16.4).
+ncp_add_test(test_organize ncp_domain)
+ncp_add_test(test_organize_store ncp_store) # organize
+ncp_add_test(test_library_import ncp_backup) # organize: Import Library…

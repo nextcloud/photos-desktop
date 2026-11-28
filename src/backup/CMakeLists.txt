@@ -54,3 +54,21 @@ endif()
 if(WIN32)
     target_link_libraries(ncp_backup PRIVATE cfgmgr32)
 endif()
+
+# organize: Import Library… (SPEC §15.7): Google Takeout, iCloud Photos exports, other folders; ZIP parts read in place
+# with minizip (zlib's or minizip-ng's compatibility API, pkg-config `minizip`; optional).
+target_sources(ncp_backup PRIVATE
+    LibraryImportZip.h LibraryImportZip.cpp
+    LibraryImportFiles.h LibraryImportFiles.cpp
+    LibraryImportPlan.h LibraryImportPlan.cpp
+    LibraryImportTakeout.h LibraryImportTakeout.cpp
+    LibraryImportICloud.h LibraryImportICloud.cpp
+    LibraryImportJob.h LibraryImportJob.cpp)
+if(PkgConfig_FOUND)
+    pkg_check_modules(MINIZIP IMPORTED_TARGET minizip)
+endif()
+message(STATUS "minizip (ZIP parts of library imports): ${MINIZIP_FOUND}")
+if(MINIZIP_FOUND)
+    target_link_libraries(ncp_backup PRIVATE PkgConfig::MINIZIP)
+    target_compile_definitions(ncp_backup PRIVATE NCP_HAVE_MINIZIP)
+endif()

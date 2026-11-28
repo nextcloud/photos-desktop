@@ -10,7 +10,9 @@ and fits into Windows 11, KDE Plasma and GNOME with each platform's own look.
 ## Building
 
 Requirements: CMake 3.25+, a C++23 compiler, Qt 6.10+ (Quick, Quick Controls, Multimedia, Location, Positioning,
-Svg, ShaderTools, Image Formats), SQLite 3.45+ with FTS5. Optional: QtKeychain (Qt 6), libheif, LibRaw, Exiv2.
+Svg, ShaderTools, Image Formats), SQLite 3.45+ with FTS5. Optional: QtKeychain (Qt 6), libheif, LibRaw, Exiv2,
+minizip (pkg-config `minizip`: zlib's minizip or minizip-ng with its compatibility API; Import Library… reads ZIP parts
+of Google Takeout and iCloud Photos exports in place with it, without it only unpacked exports can be imported).
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -20,12 +22,12 @@ ctest --test-dir build --output-on-failure
 
 - **Linux (Ubuntu 26.04):** `sudo apt install qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-location-dev
   qt6-positioning-dev qt6-svg-dev qt6-image-formats-plugins qt6-shadertools-dev qt6-tools-dev qt6-l10n-tools
-  qtkeychain-qt6-dev libsqlite3-dev libheif-dev libraw-dev libexiv2-dev ninja-build`
+  qtkeychain-qt6-dev libsqlite3-dev libheif-dev libraw-dev libexiv2-dev libminizip-dev ninja-build`
 - **macOS (development only):** `brew install qtbase qtdeclarative qtmultimedia qtlocation qtpositioning
-  qtimageformats qtshadertools qtsvg qttools libheif libraw exiv2 qtkeychain pkgconf ninja`, then configure with
+  qtimageformats qtshadertools qtsvg qttools libheif libraw exiv2 minizip qtkeychain pkgconf ninja`, then configure with
   `-DCMAKE_PREFIX_PATH=$(brew --prefix)`.
-- **Windows:** Qt for MSVC 2022 and `vcpkg install "sqlite3[fts5]:x64-windows"`; configure with the vcpkg toolchain
-  file. See `.github/workflows/build.yml`.
+- **Windows:** Qt for MSVC 2022 and `vcpkg install "sqlite3[fts5]:x64-windows"` (optionally `minizip`, for ZIP parts in
+  Import Library…); configure with the vcpkg toolchain file. See `.github/workflows/build.yml`.
 
 ## Running without a browser login
 

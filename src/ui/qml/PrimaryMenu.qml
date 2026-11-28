@@ -14,6 +14,9 @@ Menu {
     MenuItem { action: window.commands.importFromDevice; visible: enabled; height: visible ? implicitHeight : 0 } // D3
     MenuItem { action: window.commands.openPublicLink }
     MenuItem { action: window.commands.addFromPhone } // delight-a
+    MenuItem { action: window.commands.importLibrary } // organize
+    MenuItem { action: window.commands.newSmartAlbum } // organize
+    MenuItem { action: window.commands.geotagFromTrack } // organize
     MenuSeparator {}
     // Editing (D5)
     MenuItem { action: window.commands.editPhoto }

@@ -5,6 +5,8 @@ add_library(ncp_core STATIC
     Secrets.h Secrets.cpp
     Session.h Session.cpp
     AppModel.h AppModel.cpp)
+# Discover: the app PIN hash (SPEC §10).
+target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)

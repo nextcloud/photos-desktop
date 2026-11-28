@@ -12,3 +12,8 @@ ncp_add_test(test_model ncp_net)
 ncp_add_test(test_dav ncp_net)
 ncp_add_test(test_timeline ncp_domain)
 ncp_add_test(test_store ncp_store)
+
+# Discover (memories, search, command palette, app lock).
+ncp_add_test(test_memories ncp_domain)
+ncp_add_test(test_search ncp_domain)
+ncp_add_test(test_applock ncp_core)

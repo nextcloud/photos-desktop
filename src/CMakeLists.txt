@@ -8,6 +8,16 @@ target_include_directories(ncp_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ncp_model PUBLIC Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp)
+# Discover (memories, search, command palette, app lock rules; SPEC §7.7, §7.12, §10, §16.2).
+target_sources(ncp_domain PRIVATE
+    domain/DateText.h domain/DateText.cpp
+    domain/FuzzyMatch.h domain/FuzzyMatch.cpp
+    domain/SearchFilter.h domain/SearchFilter.cpp
+    domain/SearchDates.h domain/SearchDates.cpp
+    domain/NaturalSearch.h domain/NaturalSearch.cpp
+    domain/CommandPalette.h domain/CommandPalette.cpp
+    domain/Memories.h domain/Memories.cpp
+    domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

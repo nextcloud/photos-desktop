@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// The films' rows of the Memories page (Apple §15.1 MF-3, §16.6 FS-1): a card per year with a review (≥ 30 photos)
+/// and "Through the years" with the named people (Recognize).
+ColumnLayout {
+    id: rows
+    spacing: 12
+
+    readonly property alias reviewModel: review
+
+    FilmYearReviewModel {
+        id: review
+        session: App.session
+    }
+
+    Label {
+        text: qsTr("Year in Review")
+        font: Theme.sectionFont
+        visible: review.years.length > 0
+    }
+    ListView {
+        id: years
+        Layout.fillWidth: true
+        Layout.preferredHeight: 230
+        visible: review.years.length > 0
+        orientation: ListView.Horizontal
+        spacing: 12
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        keyNavigationEnabled: true
+        ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+        model: review.years
+        delegate: ItemDelegate {
+            id: yearCard
+            required property var modelData
+            width: 130
+            height: 220
+            padding: 0
+            hoverEnabled: true
+            Accessible.name: qsTr("Year in Review %1").arg(modelData.year)
+            onClicked: window.navigate("yearReview", { year: modelData.year })
+            background: Rectangle {
+                radius: Theme.cardRadius
+                color: Theme.placeholder
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: yearCard.modelData.cover
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize: Qt.size(260, 440)
+                    scale: yearCard.hovered ? 1.03 : 1
+                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    gradient: Gradient {
+                        GradientStop { position: 0.3; color: "transparent" }
+                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.7) }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "transparent"
+                    border.width: yearCard.visualFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
+            }
+            contentItem: Item {
+                Column {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 10
+                    Text {
+                        text: yearCard.modelData.year
+                        color: "white"
+                        font.family: yearFont.serifFamily
+                        font.pixelSize: 30
+                        font.weight: Font.Bold
+                    }
+                    Text {
+                        text: qsTr("%n photo(s)", "", yearCard.modelData.photos)
+                        color: Qt.rgba(1, 1, 1, 0.85)
+                        font: Theme.smallFont
+                    }
+                }
+            }
+        }
+    }
+    FilmController { id: yearFont }
+
+    Label {
+        text: qsTr("Through the Years")
+        font: Theme.sectionFont
+        visible: review.loaded
+    }
+    Label {
+        Layout.fillWidth: true
+        visible: review.loaded && review.people.length === 0
+        wrapMode: Text.Wrap
+        color: Theme.secondaryText
+        text: App.session && App.session.features.recognize
+              ? qsTr("Name the people the Recognize app found to watch them grow up through the years. A person needs at least six photos.")
+              : qsTr("Through the years needs the Recognize app on your Nextcloud: it finds the faces the time-lapse is made of.")
+    }
+    Flow {
+        Layout.fillWidth: true
+        visible: review.people.length > 0
+        spacing: 16
+        Repeater {
+            model: review.people
+            delegate: ItemDelegate {
+                id: person
+                required property var modelData
+                width: 96
+                height: 130
+                padding: 0
+                Accessible.name: qsTr("Through the years: %1").arg(modelData.name)
+                onClicked: window.playThroughTheYears(modelData.name)
+                background: Item {}
+                contentItem: Column {
+                    spacing: 6
+                    FaceCover {
+                        width: 96
+                        height: 96
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        fileId: person.modelData.fileId
+                        etag: person.modelData.etag
+                        faceBox: person.modelData.box
+                    }
+                    Label {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: person.modelData.name
+                    }
+                }
+            }
+        }
+    }
+}

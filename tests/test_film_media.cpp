@@ -107,6 +107,31 @@ private Q_SLOTS:
         }
     }
 
+    void theSoundTrackLoopsTheScoreAndFadesInAndOut()
+    {
+        QTemporaryDir folder;
+        const QString path = FilmScoreSynth::file(FilmMood::Upbeat, folder.path());
+        const double loop = FilmScore(FilmMood::Upbeat).length();
+        const double duration = loop * 1.5;
+        const QByteArray track = FilmScoreSynth::soundtrack(path, duration, 48'000, 2.0);
+        QCOMPARE(track.size(), qsizetype(std::ceil(duration * 48'000)) * 4);
+        const auto *samples = reinterpret_cast<const qint16 *>(track.constData());
+        const qsizetype frames = track.size() / 4;
+        auto loudness = [&](double from, double to) {
+            double sum = 0;
+            qsizetype n = 0;
+            for (auto i = qsizetype(from * 48'000); i < qsizetype(to * 48'000) && i < frames; ++i, ++n)
+                sum += std::abs(double(samples[i * 2]));
+            return n > 0 ? sum / double(n) : 0;
+        };
+        // Silent at the very start and end, music in the middle and after the loop's end (it loops).
+        QVERIFY(std::abs(samples[0]) < 50);
+        QVERIFY(std::abs(samples[(frames - 1) * 2]) < 50);
+        QVERIFY(loudness(loop * 0.4, loop * 0.6) > 300);
+        QVERIFY(loudness(loop * 1.1, loop * 1.3) > 300);
+        QVERIFY(FilmScoreSynth::soundtrack(u"/nonexistent.wav"_s, 2, 48'000, 1).count('\0') == 2 * 48'000 * 4);
+    }
+
     void picturesAreGradedAsTheLookSays()
     {
         for (const FilmStyle style : {FilmStyle::BlackAndWhite, FilmStyle::SuperEight, FilmStyle::Upbeat, FilmStyle::Calm}) {

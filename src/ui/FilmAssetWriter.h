@@ -35,6 +35,10 @@ public:
     bool appendFrame(const QImage &image, qint64 index);
     /// Appends 16-bit interleaved stereo samples starting at sample `start` (call when `readyForAudio`).
     bool appendAudio(const QByteArray &samples, qint64 start);
+    /// No more pictures: the rest of the sound can go in without waiting for them.
+    void finishVideo();
+    /// No more sound: the rest of the pictures can go in without waiting for it.
+    void finishAudio();
     /// Finishes the file (waits for it).
     bool finish(QString *error);
     /// Stops and removes the unfinished file.

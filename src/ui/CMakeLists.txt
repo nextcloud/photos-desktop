@@ -81,7 +81,10 @@ list(APPEND NCP_QML_FILES
     qml/DiscoverServices.qml
     # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
     qml/FilmPlayer.qml
-    qml/FilmSegmentView.qml)
+    qml/FilmSegmentView.qml
+    qml/FilmYearReviewPage.qml
+    qml/FilmYearReviewCard.qml
+    qml/FilmMemoriesRows.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -132,6 +135,7 @@ qt_add_qml_module(ncp_ui
         # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
         FilmController.h FilmController.cpp
         FilmExporter.h FilmExporter.cpp
+        FilmYearReview.h FilmYearReview.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

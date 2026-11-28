@@ -430,4 +430,29 @@ Stereo readWav(const QString &path, double *rate)
     return result;
 }
 
+QByteArray soundtrack(const QString &scoreFile, double duration, int rate, double fadeOut)
+{
+    double sourceRate = 0;
+    const Stereo score = readWav(scoreFile, &sourceRate);
+    const auto frames = qsizetype(std::ceil(std::max(0.0, duration) * rate));
+    QByteArray bytes(frames * 4, '\0');
+    if (score.left.empty() || sourceRate <= 0)
+        return bytes;
+    auto *out = reinterpret_cast<qint16 *>(bytes.data());
+    const auto length = double(score.left.size());
+    for (qsizetype i = 0; i < frames; ++i) {
+        const double t = double(i) / rate;
+        const double position = std::fmod(t * sourceRate, length);
+        const auto a = size_t(position);
+        const size_t b = (a + 1) % score.left.size();
+        const auto fraction = float(position - double(a));
+        const auto gain = float(std::clamp(std::min(t / 1.0, (duration - t) / fadeOut), 0.0, 1.0));
+        const float left = (score.left[a] * (1 - fraction) + score.left[b] * fraction) * gain;
+        const float right = (score.right[a] * (1 - fraction) + score.right[b] * fraction) * gain;
+        out[i * 2] = qint16(std::lround(std::clamp(left, -1.0f, 1.0f) * 32767));
+        out[i * 2 + 1] = qint16(std::lround(std::clamp(right, -1.0f, 1.0f) * 32767));
+    }
+    return bytes;
+}
+
 } // namespace ncp::media::FilmScoreSynth

@@ -11,6 +11,7 @@
 
 #include "domain/FilmScore.h"
 
+#include <QByteArray>
 #include <QString>
 
 #include <vector>
@@ -39,6 +40,9 @@ QString existingFile(domain::FilmMood mood, const QString &folder = defaultFolde
 QString file(domain::FilmMood mood, const QString &folder = defaultFolder());
 /// Writes 16-bit stereo PCM as a WAV file.
 bool writeWav(const Stereo &samples, double rate, const QString &path);
+/// A film's sound track: the score file looped over `duration` (linear resampling to `rate`), faded in over a second
+/// and out over `fadeOut` seconds, as 16-bit interleaved stereo.
+QByteArray soundtrack(const QString &scoreFile, double duration, int rate, double fadeOut);
 /// Reads a 16-bit stereo WAV file written by `writeWav` (for tests and the video export's sound track).
 Stereo readWav(const QString &path, double *rate = nullptr);
 

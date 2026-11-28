@@ -25,6 +25,8 @@ struct FilmAssetWriter::Private
     int frameRate = 30;
     int audioRate = 0;
     QSize size;
+    bool videoFinished = false;
+    bool audioFinished = false;
 
 };
 
@@ -193,13 +195,29 @@ bool FilmAssetWriter::appendAudio(const QByteArray &samples, qint64 start)
     }
 }
 
+void FilmAssetWriter::finishVideo()
+{
+    if (d->video && !d->videoFinished) {
+        [d->video markAsFinished];
+        d->videoFinished = true;
+    }
+}
+
+void FilmAssetWriter::finishAudio()
+{
+    if (d->audio && !d->audioFinished) {
+        [d->audio markAsFinished];
+        d->audioFinished = true;
+    }
+}
+
 bool FilmAssetWriter::finish(QString *error)
 {
     @autoreleasepool {
         if (!d->writer)
             return false;
-        [d->video markAsFinished];
-        [d->audio markAsFinished];
+        finishVideo();
+        finishAudio();
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
         [d->writer finishWritingWithCompletionHandler:^{
             dispatch_semaphore_signal(done);

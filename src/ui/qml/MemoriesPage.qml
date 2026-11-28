@@ -50,10 +50,15 @@ Page {
             width: flick.width - 2 * Theme.margin
             spacing: 12
 
+            // Films: year in review and through the years (Apple §15.1 MF-3, §16.6 FS-1).
+            FilmMemoriesRows {
+                Layout.fillWidth: true
+            }
+
             Repeater {
                 model: [
                     { kind: "onthisday", title: qsTr("On This Day"), wide: true },
-                    { kind: "recap", title: qsTr("Year in Review"), wide: true },
+                    { kind: "recap", title: qsTr("Year Recap"), wide: true },
                     { kind: "trip", title: qsTr("Trips"), wide: false }
                 ]
                 delegate: ColumnLayout {

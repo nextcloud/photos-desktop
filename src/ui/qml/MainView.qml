@@ -27,8 +27,8 @@ Item {
             sidebar.highlight = "search"
             return
         }
-        const drill = target === "album" || target === "place" || target === "memory"
-        const drillsFromHere = target === "memory" ? (destination === "memories" || destination === "library")
+        const drill = target === "album" || target === "place" || target === "memory" || target === "yearReview"
+        const drillsFromHere = target === "memory" || target === "yearReview" ? (destination === "memories" || destination === "library")
                                                    : (destination === "albums" || destination === "shared" || destination === "places")
         if (drill && pages.depth > 0 && drillsFromHere) {
             pages.push(pageFor(target, args))
@@ -38,7 +38,7 @@ Item {
             pages.clear()
             pages.push(pageFor(target, args))
         }
-        if (target === "memory")
+        if (target === "memory" || target === "yearReview")
             sidebar.highlight = "memories"
         else if (target === "smartAlbum")
             sidebar.highlight = "smart:" + args.smartAlbumId
@@ -90,6 +90,9 @@ Item {
                                                     memoryKind: args.kind || "" /* Films */ })
         case "smartAlbum":
             return smartAlbumPage.createObject(pages, { smartAlbumId: args.smartAlbumId || "" })
+        // Films: the year in review (Apple §15.1 MF-3).
+        case "yearReview":
+            return yearReviewPage.createObject(pages, { year: parseInt(args.year) || 0 })
         // Discover: map, people, tags, folders.
         case "map":
             return mapPage.createObject(pages)
@@ -134,6 +137,7 @@ Item {
     Component { id: memoriesPage; MemoriesPage {} }
     Component { id: memoryPage; MemoryPage {} }
     Component { id: smartAlbumPage; SmartAlbumPage {} }
+    Component { id: yearReviewPage; FilmYearReviewPage {} } // Films
 
     SplitView {
         anchors.fill: parent

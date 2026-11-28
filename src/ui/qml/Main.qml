@@ -668,6 +668,17 @@ ApplicationWindow {
         }
         case "film-years": playThroughTheYears(argument); return "playing"
         case "film-state": return filmLoader.item ? filmLoader.item.automationState() : "no film"
+        case "film-segments": {
+            if (!filmLoader.item)
+                return "no film"
+            const f = filmLoader.item.film
+            const list = []
+            for (let i = 0; i < f.segmentCount; ++i) {
+                const s = f.segment(i)
+                list.push(s.kind + "@" + s.start.toFixed(1))
+            }
+            return list.join(" ")
+        }
         case "film-seek": if (filmLoader.item) filmLoader.item.film.seek(parseFloat(argument) || 0); return "sought"
         case "film-pause": if (filmLoader.item) filmLoader.item.film.pause(); return "paused"
         case "film-play": if (filmLoader.item) filmLoader.item.film.play(); return "playing"
@@ -677,16 +688,19 @@ ApplicationWindow {
         case "film-motion": if (filmLoader.item) filmLoader.item.film.reduceMotion = argument === "reduce"; return "motion"
         case "film-chrome": if (filmLoader.item) filmLoader.item.chromeVisible = argument !== "off"; return "chrome"
         case "film-export": {
-            // "<path>|<720|1080>": exports the film playing to a file.
+            // "<path>|<720|1080>|<h264|hevc>": exports the film playing to a file.
             if (!filmLoader.item)
                 return "no film"
             const parts = argument.split("|")
             if (parts[1])
                 filmLoader.item.exporter.resolution = parseInt(parts[1])
+            if (parts[2])
+                filmLoader.item.exporter.codec = parts[2]
             filmLoader.item.exporter.start(parts[0] || "")
             return "exporting"
         }
         case "film-close": filmLoader.active = false; return "closed"
+        case "year-review": navigate("yearReview", { year: parseInt(argument) }); return "opened"
         case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
         case "places-mode": MapSettings.placesMode = argument; navigate("places"); return MapSettings.placesMode
         case "settings-page": openSettings(); if (settingsWindow.item) settingsWindow.item.page = argument; return "shown"

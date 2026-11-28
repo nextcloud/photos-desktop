@@ -15,6 +15,7 @@
 
 #include <QImage>
 #include <QObject>
+#include <QUrl>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QVariant>
@@ -68,13 +69,17 @@ public:
 
     /// Exports the controller's film to `path` (empty: a new file in the Movies/Videos folder named after the film).
     Q_INVOKABLE void start(const QString &path = {});
-    /// Exports prepared cards (QImage values, e.g. from `grabToImage`) as a film, cross-faded.
-    Q_INVOKABLE void startCards(const QVariantList &images, const QString &title, const QString &path = {});
+    /// Collects a prepared card (a QImage, e.g. from `grabToImage`) for `startCards`.
+    Q_INVOKABLE void addCard(const QVariant &image);
+    /// Exports the collected cards as a film, cross-faded, and forgets them.
+    Q_INVOKABLE void startCards(const QString &title, const QString &path = {});
     Q_INVOKABLE void cancel();
     /// A copy of the video of its own for the upload queue (the original may be moved or deleted meanwhile); empty on
     /// failure. Copies older than a day are removed.
     Q_INVOKABLE QString uploadCopy() const;
     Q_INVOKABLE void showInFolder() const;
+    /// Saves an image (a card grabbed by QML) as PNG into a folder given as a URL; false when it cannot be written.
+    Q_INVOKABLE bool saveImage(const QVariant &image, const QUrl &folder, const QString &name) const;
 
     /// The codecs the platform's media backend can encode into MP4 here ("h264", "hevc").
     static QStringList availableCodecs();
@@ -104,6 +109,7 @@ private:
     QString m_phase;
     QString m_error;
     QString m_outputPath;
+    std::vector<QImage> m_cards;
 };
 
 } // namespace ncp::ui

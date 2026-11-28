@@ -43,6 +43,7 @@
 #include <QWaitCondition>
 
 #include <atomic>
+#include <utility>
 #include <cmath>
 #include <deque>
 
@@ -363,23 +364,33 @@ struct FilmExportJob : public QObject
             auto feedSound = [&](qsizetype until) {
                 while (sent < until && writer.readyForAudio()) {
                     const qsizetype size = std::min(chunk, until - sent);
-                    if (!writer.appendAudio(sound.mid(sent, size), sent / 4))
+                    if (!writer.appendAudio(sound.mid(sent, size), sent / 4)) {
+                        qCWarning(lcFilmExport) << "sound not taken at" << sent;
                         return false;
+                    }
                     sent += size;
                 }
+                // All of it: the pictures need not wait for more.
+                if (sent >= sound.size())
+                    writer.finishAudio();
                 return true;
             };
             for (int index = 0; index < totalFrames; ++index) {
                 const QImage frame = renderer->render(double(index) / frameRate);
-                // The encoder interleaves pictures and sound: while it waits for sound, give it some (a little ahead).
-                const auto lead = std::min(sound.size(), qsizetype((double(index + 1) / frameRate + 0.5) * bytesPerSecond) & ~qsizetype(3));
+                // The writer interleaves pictures and sound and says itself which one it wants next: sound goes in
+                // whenever it takes it, pictures when they are ready.
                 int waited = 0;
                 while (!writer.readyForVideo()) {
                     if (cancelled || writer.failed() || waited > 20'000) {
-                        cancelled ? writer.cancel() : fail(writer.errorString());
+                        if (cancelled) {
+                            writer.cancel();
+                            return;
+                        }
+                        qCWarning(lcFilmExport) << "video not taken at frame" << index << "sound sent" << sent << "of" << sound.size();
+                        fail(writer.errorString());
                         return;
                     }
-                    if (!feedSound(std::min(sound.size(), lead + bytesPerSecond)))
+                    if (!feedSound(sound.size()))
                         return fail(writer.errorString());
                     QThread::usleep(500);
                     ++waited;
@@ -388,15 +399,18 @@ struct FilmExportJob : public QObject
                     writer.cancel();
                     return;
                 }
-                if (!writer.appendFrame(frame, index))
+                if (!writer.appendFrame(frame, index)) {
+                    qCWarning(lcFilmExport) << "frame not taken" << index;
                     return fail(writer.errorString());
-                if (!feedSound(lead))
+                }
+                if (!feedSound(sound.size()))
                     return fail(writer.errorString());
                 const double progress = 0.4 + 0.58 * double(index + 1) / totalFrames;
                 if (index % 10 == 0)
                     QMetaObject::invokeMethod(owner, [owner = owner, progress] { owner->setProgress(progress, FilmExporter::tr("Rendering…")); });
             }
-            for (int waited = 0; sent < sound.size() && waited < 20'000 && !writer.failed(); ++waited) {
+            writer.finishVideo();
+            for (int waited = 0; sent < sound.size() && waited < 20'000 && !writer.failed() && !cancelled; ++waited) {
                 if (!feedSound(sound.size()))
                     break;
                 if (sent < sound.size())
@@ -559,32 +573,7 @@ QString FilmExporter::uniquePath(const QString &folder, const QString &title)
 
 QByteArray FilmExporter::soundtrack(const QString &scoreFile, double duration, int rate)
 {
-    double sourceRate = 0;
-    const auto score = media::FilmScoreSynth::readWav(scoreFile, &sourceRate);
-    const auto frames = qsizetype(std::ceil(duration * rate));
-    QByteArray bytes(frames * 4, Qt::Uninitialized);
-    if (score.left.empty() || sourceRate <= 0) {
-        bytes.fill(0);
-        return bytes;
-    }
-    auto *out = reinterpret_cast<qint16 *>(bytes.data());
-    const auto length = double(score.left.size());
-    const double fadeIn = 1.0;
-    const double fadeOut = FilmPlan::fade + 0.8;
-    for (qsizetype i = 0; i < frames; ++i) {
-        const double t = double(i) / rate;
-        // Looped (linear resampling to the video's rate), faded in and out.
-        const double position = std::fmod(t * sourceRate, length);
-        const auto a = size_t(position);
-        const size_t b = (a + 1) % score.left.size();
-        const auto fraction = float(position - double(a));
-        const double gain = std::clamp(std::min(t / fadeIn, (duration - t) / fadeOut), 0.0, 1.0);
-        const float left = (score.left[a] * (1 - fraction) + score.left[b] * fraction) * float(gain);
-        const float right = (score.right[a] * (1 - fraction) + score.right[b] * fraction) * float(gain);
-        out[i * 2] = qint16(std::lround(std::clamp(left, -1.0f, 1.0f) * 32767));
-        out[i * 2 + 1] = qint16(std::lround(std::clamp(right, -1.0f, 1.0f) * 32767));
-    }
-    return bytes;
+    return media::FilmScoreSynth::soundtrack(scoreFile, duration, rate, FilmPlan::fade + 0.8);
 }
 
 void FilmExporter::start(const QString &requestedPath)
@@ -656,15 +645,20 @@ void FilmExporter::start(const QString &requestedPath)
     begin(std::move(job), requestedPath.isEmpty() ? uniquePath(folder, m_controller->title()) : requestedPath, m_controller->title());
 }
 
-void FilmExporter::startCards(const QVariantList &images, const QString &title, const QString &requestedPath)
+void FilmExporter::addCard(const QVariant &image)
 {
-    if (m_job || images.isEmpty())
+    const QImage card = image.value<QImage>();
+    if (!card.isNull())
+        m_cards.push_back(card.convertToFormat(QImage::Format_RGB32));
+}
+
+void FilmExporter::startCards(const QString &title, const QString &requestedPath)
+{
+    std::vector<QImage> cards = std::exchange(m_cards, {});
+    if (m_job || cards.empty())
         return;
     auto job = std::make_unique<FilmExportJob>();
     job->owner = this;
-    std::vector<QImage> cards;
-    for (const auto &value : images)
-        cards.push_back(value.value<QImage>().convertToFormat(QImage::Format_RGB32));
     const FilmScore score(FilmMood::Cinematic);
     job->input.plan = FilmPlan::cards(int(cards.size()), score.rhythm());
     // Story-shaped (the cards' shape): 1080 × 1920.
@@ -758,6 +752,17 @@ void FilmExporter::showInFolder() const
 {
     if (!m_outputPath.isEmpty())
         QDesktopServices::openUrl(QUrl::fromLocalFile(outputFolder()));
+}
+
+} // namespace ncp::ui
+
+namespace ncp::ui {
+
+bool FilmExporter::saveImage(const QVariant &image, const QUrl &folder, const QString &name) const
+{
+    const QImage picture = image.value<QImage>();
+    const QString directory = folder.isLocalFile() ? folder.toLocalFile() : folder.toString();
+    return !picture.isNull() && !directory.isEmpty() && picture.save(QDir(directory).filePath(name), "PNG");
 }
 
 } // namespace ncp::ui

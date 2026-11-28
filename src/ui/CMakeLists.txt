@@ -54,6 +54,8 @@ qt_add_qml_module(ncp_ui
         Models.h Models.cpp
         PhotoGrid.h PhotoGrid.cpp
         PreviewProvider.h PreviewProvider.cpp
+        # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
+        VideoController.h VideoController.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

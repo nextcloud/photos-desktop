@@ -3,7 +3,10 @@
 
 add_library(ncp_media STATIC
     Decoders.h Decoders.cpp
-    ImagePipeline.h ImagePipeline.cpp)
+    ImagePipeline.h ImagePipeline.cpp
+    # core-finish: video streaming, WebP preview storage
+    VideoStream.h VideoStream.cpp
+    PreviewStorage.h PreviewStorage.cpp)
 target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(LIBHEIF_FOUND)
     target_link_libraries(ncp_media PRIVATE PkgConfig::LIBHEIF)

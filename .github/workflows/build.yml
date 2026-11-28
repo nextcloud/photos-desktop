@@ -37,7 +37,7 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_WARNINGS_AS_ERRORS=ON
       - name: Build
         run: cmake --build build
       - name: Unit tests
@@ -67,7 +67,13 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
-          Get-ChildItem build/tests/*.exe | ForEach-Object { & $_.FullName -o -,txt 2>&1 | Select-Object -Last 15; Write-Host "$($_.Name) exit code: $LASTEXITCODE" }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          foreach ($exe in Get-ChildItem -Recurse -Path build/tests -Filter "test_*.exe") {
+            $out = Join-Path $env:RUNNER_TEMP "$($exe.BaseName).txt"
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList "-o", "$out,txt" -NoNewWindow -Wait -PassThru
+            Write-Host ("{0}: exit code {1} (0x{1:X8})" -f $exe.Name, $p.ExitCode)
+            if ($p.ExitCode -ne 0 -and (Test-Path $out)) { Get-Content $out | Select-Object -Last 25 }
+          }
       - name: Deploy (windeployqt)
         shell: pwsh
         run: |
@@ -90,7 +96,7 @@ jobs:
       - name: Install dependencies
         run: brew install ninja sqlite qtbase qtdeclarative qtmultimedia qtlocation qtpositioning qtimageformats qtshadertools qtsvg qttools qtquick3d libheif libraw exiv2 qtkeychain pkgconf
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$(brew --prefix sqlite);$(brew --prefix)"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNCP_WARNINGS_AS_ERRORS=ON -DCMAKE_PREFIX_PATH="$(brew --prefix sqlite);$(brew --prefix)"
       - name: Build
         run: cmake --build build
       - name: Unit tests

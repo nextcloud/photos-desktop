@@ -366,7 +366,7 @@ void FamilyModel::refresh()
                                                    : tr("%n photo(s) from %1 on %2", "", count).arg(suggestion.place, day);
                 subtitle = tr("The family folder has photos of that day");
             } else {
-                title = tr("These %n photo(s) show your family", "", count);
+                title = tr("%n photo(s) of your family", "", count); // testdata: "These 1 photo show…" read wrong
                 subtitle = domain::DateText::monthLabel(suggestion.date, {}) + u" · "_s + joinNames(suggestion.names);
             }
             m_suggestions.append(QVariantMap{{u"id"_s, suggestion.id()},

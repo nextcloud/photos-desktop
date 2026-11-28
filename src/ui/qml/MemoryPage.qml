@@ -16,6 +16,7 @@ Page {
     property string memorySubtitle
     property string fileIds
     property string albumName
+    property string memoryKind // Films: trips fly between their stops
     property alias grid: gridView.grid
 
     background: Rectangle { color: Theme.contentBackground }
@@ -32,6 +33,15 @@ Page {
         subtitle: [page.memorySubtitle, media.loaded ? qsTr("%n item(s)", "", media.count) : ""].filter(s => s.length > 0).join(" · ")
         showBack: StackView.view && StackView.view.depth > 1
         onBackClicked: StackView.view.pop()
+        // Films: the memory as a film (Apple §15.1 MF-1).
+        HeaderButton {
+            text: qsTr("Play Film")
+            iconId: "film"
+            primary: true
+            enabled: media.count > 0
+            onClicked: window.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
+                                         kind: page.memoryKind, fileIds: page.fileIds })
+        }
         HeaderButton {
             text: qsTr("Save as Album…")
             iconId: "album"

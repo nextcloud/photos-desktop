@@ -1,0 +1,763 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "FilmExporter.h"
+
+#include "FilmController.h"
+#ifdef Q_OS_MACOS
+#include "FilmAssetWriter.h"
+#endif
+#include "VideoController.h"
+#include "core/Session.h"
+#include "domain/FilmScore.h"
+#include "media/FilmFrameRenderer.h"
+#include "media/FilmScoreSynth.h"
+#include "media/ImagePipeline.h"
+
+#include <QAudioBuffer>
+#include <QAudioBufferInput>
+#include <QAudioFormat>
+#include <QBuffer>
+#include <QDesktopServices>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QLoggingCategory>
+#include <QMediaCaptureSession>
+#include <QMediaFormat>
+#include <QMediaPlayer>
+#include <QMediaRecorder>
+#include <QMutex>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QThread>
+#include <QTimer>
+#include <QUuid>
+#include <QVideoFrame>
+#include <QVideoFrameFormat>
+#include <QVideoFrameInput>
+#include <QVideoSink>
+#include <QWaitCondition>
+
+#include <atomic>
+#include <cmath>
+#include <deque>
+
+Q_LOGGING_CATEGORY(lcFilmExport, "ncp.ui.film.export")
+
+using namespace Qt::StringLiterals;
+using namespace ncp::domain;
+
+namespace ncp::ui {
+
+namespace {
+constexpr int frameRate = 30;
+constexpr int audioRate = 48'000;
+/// Frames rendered ahead of the encoder at most.
+constexpr size_t queueLimit = 8;
+
+/// Decoded frames of a clip, kept small (JPEG in memory) until they are drawn.
+struct ClipFrames
+{
+    std::vector<std::pair<double, QByteArray>> frames;
+
+    QImage at(double elapsed) const
+    {
+        if (frames.empty())
+            return {};
+        // The last frame at or before `elapsed` (a short clip holds its last frame).
+        auto it = std::upper_bound(frames.begin(), frames.end(), elapsed,
+                                   [](double t, const std::pair<double, QByteArray> &f) { return t < f.first; });
+        if (it != frames.begin())
+            --it;
+        return QImage::fromData(it->second, "JPEG");
+    }
+};
+} // namespace
+
+/// One export: prepares the pictures and clips, renders on a worker thread and feeds the recorder.
+struct FilmExportJob : public QObject
+{
+    FilmExporter *owner = nullptr;
+    QPointer<core::Session> session;
+    media::FilmFrameRenderer::Input input;
+    std::vector<media::ImageKey> keys;
+    QString scoreFile;
+    QString path;
+    std::shared_ptr<QHash<int, ClipFrames>> clips = std::make_shared<QHash<int, ClipFrames>>();
+    std::vector<QImage> cards;
+
+    // Preparing
+    QSet<QString> pendingPictures;
+    std::vector<int> clipShots;
+    size_t nextClip = 0;
+    QPointer<QMediaPlayer> clipPlayer;
+    QTimer timeout;
+
+    // Rendering and encoding
+    QMediaCaptureSession capture;
+    QMediaRecorder recorder;
+    QVideoFrameInput *videoInput = nullptr;
+    QAudioBufferInput *audioInput = nullptr;
+    QAudioFormat audioFormat;
+    QByteArray sound;
+    qsizetype soundSent = 0;
+    QThread *worker = nullptr;
+    QMutex mutex;
+    QWaitCondition space;
+    std::deque<QVideoFrame> queue;
+    std::atomic<bool> cancelled = false;
+    std::atomic<bool> rendered = false;
+    int totalFrames = 0;
+    int framesSent = 0;
+    bool videoEnded = false;
+    bool audioEnded = false;
+
+    ~FilmExportJob() override
+    {
+        cancelled = true;
+        space.wakeAll();
+        if (worker) {
+            worker->wait();
+            delete worker;
+        }
+        if (clipPlayer)
+            clipPlayer->stop();
+    }
+
+    void start()
+    {
+        owner->setProgress(0, FilmExporter::tr("Preparing pictures…"));
+        auto *pipeline = session ? session->pipeline() : nullptr;
+        if (pipeline) {
+            connect(pipeline, &media::ImagePipeline::loaded, this, [this](const QString &key) { pictureDone(key); });
+            connect(pipeline, &media::ImagePipeline::failed, this, [this](const QString &key) { pictureDone(key); });
+            for (const auto &key : keys) {
+                if (!pipeline->cached(key).isNull() || QFile::exists(media::CachePaths::preview(pipeline->cacheDirectory(), key)))
+                    continue;
+                pendingPictures.insert(key.cacheKey());
+                pipeline->request(key, 1);
+            }
+        }
+        // Never wait for ever: a picture that does not come is drawn from a smaller preview.
+        timeout.setSingleShot(true);
+        connect(&timeout, &QTimer::timeout, this, [this] {
+            pendingPictures.clear();
+            picturesReady();
+        });
+        timeout.start(90'000);
+        if (pendingPictures.isEmpty())
+            QTimer::singleShot(0, this, [this] { picturesReady(); });
+    }
+
+    void pictureDone(const QString &key)
+    {
+        if (!pendingPictures.remove(key))
+            return;
+        const double done = double(keys.size() - size_t(pendingPictures.size())) / double(std::max<size_t>(1, keys.size()));
+        owner->setProgress(0.25 * done, FilmExporter::tr("Preparing pictures…"));
+        if (pendingPictures.isEmpty())
+            picturesReady();
+    }
+
+    void picturesReady()
+    {
+        timeout.stop();
+        if (session)
+            disconnect(session->pipeline(), nullptr, this, nullptr);
+        nextClipOrRender();
+    }
+
+    // MARK: Clips
+
+    void nextClipOrRender()
+    {
+        if (cancelled)
+            return;
+        if (nextClip >= clipShots.size() || !session) {
+            render();
+            return;
+        }
+        const int shot = clipShots[nextClip];
+        owner->setProgress(0.25 + 0.15 * double(nextClip) / double(clipShots.size()), FilmExporter::tr("Preparing videos…"));
+        const auto &source = owner->m_controller->sources()[size_t(shot)];
+        const qint64 fileId = input.plan.shots()[size_t(shot)].kind == FilmShot::Kind::LivePhoto ? source.livePeer : source.fileId;
+        const QString cached = session->cachedOriginal(fileId);
+        if (!cached.isEmpty()) {
+            decodeClip(shot, cached);
+            return;
+        }
+        auto ready = std::make_shared<QMetaObject::Connection>();
+        auto failed = std::make_shared<QMetaObject::Connection>();
+        *ready = connect(session, &core::Session::originalReady, this, [this, shot, fileId, ready, failed](qint64 id, const QString &file) {
+            if (id != fileId)
+                return;
+            disconnect(*ready);
+            disconnect(*failed);
+            decodeClip(shot, file);
+        });
+        *failed = connect(session, &core::Session::originalFailed, this, [this, fileId, ready, failed](qint64 id) {
+            if (id != fileId)
+                return;
+            disconnect(*ready);
+            disconnect(*failed);
+            ++nextClip;
+            nextClipOrRender();
+        });
+        session->requestOriginal(fileId);
+    }
+
+    /// Plays the clip silently into a video sink and keeps its frames (scaled to the film's frame, as JPEG).
+    void decodeClip(int shot, const QString &file)
+    {
+        const FilmShot &s = input.plan.shots()[size_t(shot)];
+        const double wanted = s.kind == FilmShot::Kind::LivePhoto ? s.clip : std::min(s.clip, FilmPlan::longestClip) + 0.1;
+        auto *player = new QMediaPlayer(this);
+        auto *sink = new QVideoSink(player);
+        clipPlayer = player;
+        player->setVideoSink(sink);
+        const QSize limit = input.size;
+        ClipFrames *frames = &(*clips)[shot];
+        auto done = [this, player] {
+            if (!player->property("done").toBool()) {
+                player->setProperty("done", true);
+                player->stop();
+                player->deleteLater();
+                ++nextClip;
+                QTimer::singleShot(0, this, [this] { nextClipOrRender(); });
+            }
+        };
+        connect(sink, &QVideoSink::videoFrameChanged, this, [frames, limit, wanted, done, player](const QVideoFrame &frame) {
+            if (!frame.isValid() || player->property("done").toBool())
+                return;
+            const double time = double(frame.startTime()) / 1e6;
+            if (time > wanted) {
+                done();
+                return;
+            }
+            QImage image = frame.toImage();
+            if (image.width() > limit.width() || image.height() > limit.height())
+                image = image.scaled(limit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            QByteArray bytes;
+            QBuffer buffer(&bytes);
+            buffer.open(QIODevice::WriteOnly);
+            image.save(&buffer, "JPEG", 88);
+            if (frames->frames.empty() || time > frames->frames.back().first)
+                frames->frames.emplace_back(std::max(0.0, time), bytes);
+        });
+        connect(player, &QMediaPlayer::mediaStatusChanged, this, [done](QMediaPlayer::MediaStatus status) {
+            if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia)
+                done();
+        });
+        connect(player, &QMediaPlayer::errorOccurred, this, [done] { done(); });
+        QTimer::singleShot(int((wanted * 2 + 8) * 1000), player, done);
+        player->setSource(QUrl::fromLocalFile(file));
+        player->play();
+    }
+
+    // MARK: Rendering
+
+    void render()
+    {
+        if (cancelled)
+            return;
+        owner->setProgress(0.4, FilmExporter::tr("Rendering…"));
+        totalFrames = std::max(1, int(std::ceil(input.plan.duration() * frameRate)));
+#ifdef Q_OS_MACOS
+        // Qt's Darwin backend takes no frames from the app: AVFoundation writes the video (FilmAssetWriter).
+        renderWithAssetWriter();
+        return;
+#endif
+
+        QVideoFrameFormat format(input.size, QVideoFrameFormat::pixelFormatFromImageFormat(QImage::Format_RGB32));
+        format.setStreamFrameRate(frameRate);
+        videoInput = new QVideoFrameInput(format, this);
+        capture.setVideoFrameInput(videoInput);
+        connect(videoInput, &QVideoFrameInput::readyToSendVideoFrame, this, [this] { pump(); });
+        if (!scoreFile.isEmpty()) {
+            sound = FilmExporter::soundtrack(scoreFile, input.plan.duration(), audioRate);
+            audioFormat.setSampleRate(audioRate);
+            audioFormat.setChannelCount(2);
+            audioFormat.setSampleFormat(QAudioFormat::Int16);
+            audioInput = new QAudioBufferInput(audioFormat, this);
+            capture.setAudioBufferInput(audioInput);
+            connect(audioInput, &QAudioBufferInput::readyToSendAudioBuffer, this, [this] { pump(); });
+        }
+        capture.setRecorder(&recorder);
+        QMediaFormat mediaFormat(QMediaFormat::MPEG4);
+        mediaFormat.setVideoCodec(owner->m_codec == u"hevc" ? QMediaFormat::VideoCodec::H265 : QMediaFormat::VideoCodec::H264);
+        if (audioInput)
+            mediaFormat.setAudioCodec(QMediaFormat::AudioCodec::AAC);
+        recorder.setMediaFormat(mediaFormat);
+        recorder.setVideoResolution(input.size);
+        recorder.setVideoFrameRate(frameRate);
+        recorder.setQuality(QMediaRecorder::HighQuality);
+        if (audioInput) {
+            recorder.setAudioSampleRate(audioRate);
+            recorder.setAudioChannelCount(2);
+        }
+        recorder.setAutoStop(true);
+        recorder.setOutputLocation(QUrl::fromLocalFile(path));
+        connect(&recorder, &QMediaRecorder::errorOccurred, this, [this](QMediaRecorder::Error, const QString &message) {
+            if (!cancelled)
+                owner->finish(message.isEmpty() ? FilmExporter::tr("The video could not be written.") : message);
+        });
+        connect(&recorder, &QMediaRecorder::recorderStateChanged, this, [this](QMediaRecorder::RecorderState state) {
+            if (state == QMediaRecorder::StoppedState && videoEnded && !cancelled)
+                owner->finish({});
+        });
+
+        // Frames are rendered on a worker thread, a few ahead of the encoder.
+        auto renderer = std::make_shared<media::FilmFrameRenderer>(input);
+        worker = QThread::create([this, renderer] {
+            for (int index = 0; index < totalFrames && !cancelled; ++index) {
+                const QImage image = renderer->render(double(index) / frameRate);
+                QVideoFrame frame(image);
+                frame.setStartTime(qint64(index) * 1'000'000 / frameRate);
+                frame.setEndTime(qint64(index + 1) * 1'000'000 / frameRate);
+                {
+                    QMutexLocker lock(&mutex);
+                    while (queue.size() >= queueLimit && !cancelled)
+                        space.wait(&mutex);
+                    if (cancelled)
+                        return;
+                    queue.push_back(frame);
+                }
+                QMetaObject::invokeMethod(this, [this] { pump(); }, Qt::QueuedConnection);
+            }
+            rendered = true;
+            QMetaObject::invokeMethod(this, [this] { pump(); }, Qt::QueuedConnection);
+        });
+        worker->start();
+        recorder.record();
+    }
+
+#ifdef Q_OS_MACOS
+    void renderWithAssetWriter()
+    {
+        if (!scoreFile.isEmpty())
+            sound = FilmExporter::soundtrack(scoreFile, input.plan.duration(), audioRate);
+        const bool hevc = owner->m_codec == u"hevc";
+        auto renderer = std::make_shared<media::FilmFrameRenderer>(input);
+        worker = QThread::create([this, renderer, hevc] {
+            FilmAssetWriter writer;
+            QString error;
+            if (!writer.open(path, input.size, frameRate, hevc, sound.isEmpty() ? 0 : audioRate, &error)) {
+                QMetaObject::invokeMethod(owner, [owner = owner, error] { owner->finish(error.isEmpty() ? FilmExporter::tr("The video could not be written.") : error); });
+                return;
+            }
+            const qsizetype bytesPerSecond = audioRate * 4;
+            const qsizetype chunk = bytesPerSecond / 10;
+            qsizetype sent = 0;
+            auto fail = [&](const QString &message) {
+                qCWarning(lcFilmExport) << "writer:" << message;
+                writer.cancel();
+                QMetaObject::invokeMethod(owner, [owner = owner, message] {
+                    owner->finish(message.isEmpty() ? FilmExporter::tr("The video could not be written.") : message);
+                });
+            };
+            // Sends sound up to `until` bytes as far as the encoder takes it now.
+            auto feedSound = [&](qsizetype until) {
+                while (sent < until && writer.readyForAudio()) {
+                    const qsizetype size = std::min(chunk, until - sent);
+                    if (!writer.appendAudio(sound.mid(sent, size), sent / 4))
+                        return false;
+                    sent += size;
+                }
+                return true;
+            };
+            for (int index = 0; index < totalFrames; ++index) {
+                const QImage frame = renderer->render(double(index) / frameRate);
+                // The encoder interleaves pictures and sound: while it waits for sound, give it some (a little ahead).
+                const auto lead = std::min(sound.size(), qsizetype((double(index + 1) / frameRate + 0.5) * bytesPerSecond) & ~qsizetype(3));
+                int waited = 0;
+                while (!writer.readyForVideo()) {
+                    if (cancelled || writer.failed() || waited > 20'000) {
+                        cancelled ? writer.cancel() : fail(writer.errorString());
+                        return;
+                    }
+                    if (!feedSound(std::min(sound.size(), lead + bytesPerSecond)))
+                        return fail(writer.errorString());
+                    QThread::usleep(500);
+                    ++waited;
+                }
+                if (cancelled) {
+                    writer.cancel();
+                    return;
+                }
+                if (!writer.appendFrame(frame, index))
+                    return fail(writer.errorString());
+                if (!feedSound(lead))
+                    return fail(writer.errorString());
+                const double progress = 0.4 + 0.58 * double(index + 1) / totalFrames;
+                if (index % 10 == 0)
+                    QMetaObject::invokeMethod(owner, [owner = owner, progress] { owner->setProgress(progress, FilmExporter::tr("Rendering…")); });
+            }
+            for (int waited = 0; sent < sound.size() && waited < 20'000 && !writer.failed(); ++waited) {
+                if (!feedSound(sound.size()))
+                    break;
+                if (sent < sound.size())
+                    QThread::usleep(500);
+            }
+            QMetaObject::invokeMethod(owner, [owner = owner] { owner->setProgress(0.99, FilmExporter::tr("Finishing…")); });
+            const bool ok = writer.finish(&error);
+            if (cancelled)
+                return;
+            QMetaObject::invokeMethod(owner, [owner = owner, ok, error] {
+                owner->finish(ok ? QString() : (error.isEmpty() ? FilmExporter::tr("The video could not be written.") : error));
+            });
+        });
+        worker->start();
+    }
+#endif
+
+    /// Sends what the encoder can take: video frames as they are rendered, the sound a little ahead of the pictures.
+    void pump()
+    {
+        if (cancelled || !videoInput)
+            return;
+        while (!videoEnded) {
+            QVideoFrame frame;
+            {
+                QMutexLocker lock(&mutex);
+                if (queue.empty())
+                    break;
+                frame = queue.front();
+            }
+            if (!videoInput->sendVideoFrame(frame))
+                break;
+            {
+                QMutexLocker lock(&mutex);
+                queue.pop_front();
+            }
+            space.wakeAll();
+            ++framesSent;
+            owner->setProgress(0.4 + 0.58 * double(framesSent) / totalFrames, FilmExporter::tr("Rendering…"));
+        }
+        if (audioInput && !audioEnded) {
+            const qsizetype bytesPerSecond = audioRate * 4;
+            const auto videoBytes = qsizetype((double(framesSent) / frameRate + 1.0) * bytesPerSecond) & ~qsizetype(3);
+            while (soundSent < sound.size() && soundSent < videoBytes) {
+                const qsizetype chunk = std::min<qsizetype>(bytesPerSecond / 4, sound.size() - soundSent);
+                const qint64 start = qint64(double(soundSent) / bytesPerSecond * 1e6);
+                if (!audioInput->sendAudioBuffer(QAudioBuffer(sound.mid(soundSent, chunk), audioFormat, start)))
+                    break;
+                soundSent += chunk;
+            }
+            if (soundSent >= sound.size() && audioInput->sendAudioBuffer(QAudioBuffer()))
+                audioEnded = true;
+        }
+        bool empty = false;
+        {
+            QMutexLocker lock(&mutex);
+            empty = queue.empty();
+        }
+        if (rendered && empty && !videoEnded && framesSent >= totalFrames) {
+            if (videoInput->sendVideoFrame(QVideoFrame())) {
+                videoEnded = true;
+                owner->setProgress(0.99, FilmExporter::tr("Finishing…"));
+            }
+        }
+    }
+};
+
+// MARK: - FilmExporter
+
+FilmExporter::FilmExporter(QObject *parent)
+    : QObject(parent)
+{
+    QSettings settings;
+    m_codec = settings.value(u"films/exportCodec"_s, u"h264"_s).toString();
+    m_resolution = settings.value(u"films/exportResolution"_s, 1080).toInt();
+    if (!availableCodecs().contains(m_codec))
+        m_codec = u"h264"_s;
+}
+
+FilmExporter::~FilmExporter() = default;
+
+void FilmExporter::setController(FilmController *controller)
+{
+    if (m_controller == controller)
+        return;
+    m_controller = controller;
+    Q_EMIT controllerChanged();
+}
+
+void FilmExporter::setResolution(int resolution)
+{
+    resolution = resolution <= 720 ? 720 : 1080;
+    if (m_resolution == resolution)
+        return;
+    m_resolution = resolution;
+    QSettings().setValue(u"films/exportResolution"_s, resolution);
+    Q_EMIT settingsChanged();
+}
+
+void FilmExporter::setCodec(const QString &codec)
+{
+    if (m_codec == codec || !availableCodecs().contains(codec))
+        return;
+    m_codec = codec;
+    QSettings().setValue(u"films/exportCodec"_s, codec);
+    Q_EMIT settingsChanged();
+}
+
+QStringList FilmExporter::codecs() const
+{
+    return availableCodecs();
+}
+
+QStringList FilmExporter::availableCodecs()
+{
+    static const QStringList codecs = [] {
+        QMediaFormat format(QMediaFormat::MPEG4);
+        const auto supported = format.supportedVideoCodecs(QMediaFormat::Encode);
+        QStringList result;
+        if (supported.contains(QMediaFormat::VideoCodec::H264))
+            result.append(u"h264"_s);
+        if (supported.contains(QMediaFormat::VideoCodec::H265))
+            result.append(u"hevc"_s);
+        qCInfo(lcFilmExport) << "MP4 video codecs for export:" << result << "audio AAC:"
+                             << format.supportedAudioCodecs(QMediaFormat::Encode).contains(QMediaFormat::AudioCodec::AAC);
+        return result;
+    }();
+    return codecs;
+}
+
+QString FilmExporter::outputFolder() const
+{
+    return m_outputPath.isEmpty() ? QString() : QFileInfo(m_outputPath).absolutePath();
+}
+
+QString FilmExporter::soundNote() const
+{
+    if (!m_controller || m_controller->soundtrack() != u"style")
+        return tr("The video has no music.");
+    for (const auto &style : m_controller->styles()) {
+        const auto map = style.toMap();
+        if (map.value(u"id"_s) == m_controller->style())
+            return tr("With the music of the %1 style.").arg(map.value(u"label"_s).toString());
+    }
+    return {};
+}
+
+QString FilmExporter::uniquePath(const QString &folder, const QString &title)
+{
+    QString base = title.trimmed();
+    static const QRegularExpression forbidden(u"[\\\\/:*?\"<>|]"_s);
+    base.replace(forbidden, u"-"_s);
+    if (base.isEmpty())
+        base = tr("Memory");
+    QString candidate = folder + u'/' + base + u".mp4"_s;
+    for (int n = 2; QFile::exists(candidate); ++n)
+        candidate = folder + u'/' + base + u" (" + QString::number(n) + u").mp4";
+    return candidate;
+}
+
+QByteArray FilmExporter::soundtrack(const QString &scoreFile, double duration, int rate)
+{
+    double sourceRate = 0;
+    const auto score = media::FilmScoreSynth::readWav(scoreFile, &sourceRate);
+    const auto frames = qsizetype(std::ceil(duration * rate));
+    QByteArray bytes(frames * 4, Qt::Uninitialized);
+    if (score.left.empty() || sourceRate <= 0) {
+        bytes.fill(0);
+        return bytes;
+    }
+    auto *out = reinterpret_cast<qint16 *>(bytes.data());
+    const auto length = double(score.left.size());
+    const double fadeIn = 1.0;
+    const double fadeOut = FilmPlan::fade + 0.8;
+    for (qsizetype i = 0; i < frames; ++i) {
+        const double t = double(i) / rate;
+        // Looped (linear resampling to the video's rate), faded in and out.
+        const double position = std::fmod(t * sourceRate, length);
+        const auto a = size_t(position);
+        const size_t b = (a + 1) % score.left.size();
+        const auto fraction = float(position - double(a));
+        const double gain = std::clamp(std::min(t / fadeIn, (duration - t) / fadeOut), 0.0, 1.0);
+        const float left = (score.left[a] * (1 - fraction) + score.left[b] * fraction) * float(gain);
+        const float right = (score.right[a] * (1 - fraction) + score.right[b] * fraction) * float(gain);
+        out[i * 2] = qint16(std::lround(std::clamp(left, -1.0f, 1.0f) * 32767));
+        out[i * 2 + 1] = qint16(std::lround(std::clamp(right, -1.0f, 1.0f) * 32767));
+    }
+    return bytes;
+}
+
+void FilmExporter::start(const QString &requestedPath)
+{
+    if (m_job || !m_controller || !m_controller->loaded() || m_controller->plan().segments().empty())
+        return;
+    if (availableCodecs().isEmpty()) {
+        m_error = tr("This computer cannot write MP4 videos (no H.264 encoder).");
+        Q_EMIT stateChanged();
+        return;
+    }
+    auto job = std::make_unique<FilmExportJob>();
+    job->owner = this;
+    job->session = m_controller->session();
+    const FilmPlan &plan = m_controller->plan();
+    const bool portrait = false;
+    job->input.plan = plan;
+    job->input.size = portrait ? QSize(m_resolution, m_resolution * 16 / 9) : QSize(m_resolution * 16 / 9, m_resolution);
+    job->input.look = FilmStyles::look(m_controller->filmStyle());
+    job->input.zoom = FilmStyles::zoom(m_controller->filmStyle());
+    job->input.title = m_controller->title();
+    job->input.subtitle = m_controller->subtitle();
+    job->input.place = m_controller->place();
+    job->input.focus = m_controller->focus();
+    if (m_controller->soundtrack() == u"style")
+        job->scoreFile = media::FilmScoreSynth::existingFile(FilmStyles::score(m_controller->filmStyle()));
+    if (m_controller->soundtrack() == u"style" && job->scoreFile.isEmpty())
+        job->scoreFile = media::FilmScoreSynth::file(FilmStyles::score(m_controller->filmStyle()));
+
+    auto *pipeline = job->session ? job->session->pipeline() : nullptr;
+    for (size_t i = 0; i < plan.shots().size(); ++i) {
+        const auto &source = m_controller->sources()[i];
+        media::ImageKey key;
+        key.fileId = source.fileId;
+        key.etag = source.etag;
+        key.bucket = 4096;
+        key.mimeType = source.mimeType;
+        key.hasPreview = source.hasPreview;
+        key.edit = pipeline ? pipeline->renditionTag(source.fileId) : QString();
+        job->keys.push_back(key);
+        const FilmShot &shot = plan.shots()[i];
+        if (shot.kind == FilmShot::Kind::Video || shot.kind == FilmShot::Kind::LivePhoto)
+            job->clipShots.push_back(int(i));
+    }
+    QPointer<media::ImagePipeline> guard = pipeline;
+    job->input.picture = [keys = job->keys, guard](int shot) -> QImage {
+        if (!guard || shot < 0 || size_t(shot) >= keys.size())
+            return {};
+        const auto &key = keys[size_t(shot)];
+        QImage image = guard->cached(key);
+        if (image.isNull()) {
+            QImageReader reader(media::CachePaths::preview(guard->cacheDirectory(), key));
+            reader.setAutoTransform(true);
+            image = reader.read();
+            if (!image.isNull() && !key.edit.isEmpty()) {
+                if (const auto hook = guard->renditionHook())
+                    image = hook->render(key, image);
+            }
+        }
+        if (image.isNull())
+            image = guard->bestCached(key.fileId, key.etag, 4096);
+        return image;
+    };
+    job->input.clipFrame = [clips = job->clips](int shot, double elapsed) -> QImage {
+        const auto it = clips->constFind(shot);
+        return it == clips->constEnd() ? QImage() : it->at(elapsed);
+    };
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    begin(std::move(job), requestedPath.isEmpty() ? uniquePath(folder, m_controller->title()) : requestedPath, m_controller->title());
+}
+
+void FilmExporter::startCards(const QVariantList &images, const QString &title, const QString &requestedPath)
+{
+    if (m_job || images.isEmpty())
+        return;
+    auto job = std::make_unique<FilmExportJob>();
+    job->owner = this;
+    std::vector<QImage> cards;
+    for (const auto &value : images)
+        cards.push_back(value.value<QImage>().convertToFormat(QImage::Format_RGB32));
+    const FilmScore score(FilmMood::Cinematic);
+    job->input.plan = FilmPlan::cards(int(cards.size()), score.rhythm());
+    // Story-shaped (the cards' shape): 1080 × 1920.
+    job->input.size = QSize(m_resolution, m_resolution * 16 / 9);
+    job->input.card = [cards](int index) { return index >= 0 && size_t(index) < cards.size() ? cards[size_t(index)] : QImage(); };
+    job->scoreFile = media::FilmScoreSynth::file(score.mood);
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    begin(std::move(job), requestedPath.isEmpty() ? uniquePath(folder, title) : requestedPath, title);
+}
+
+void FilmExporter::begin(std::unique_ptr<FilmExportJob> job, const QString &path, const QString &)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile::remove(path);
+    job->path = path;
+    m_outputPath = path;
+    m_error.clear();
+    m_finished = false;
+    m_job = std::move(job);
+    Q_EMIT stateChanged();
+    qCInfo(lcFilmExport) << "exporting" << m_job->input.plan.duration() << "s at" << m_job->input.size << m_codec << "to" << path;
+    m_job->start();
+}
+
+void FilmExporter::setProgress(double progress, const QString &phase)
+{
+    if (std::abs(progress - m_progress) < 0.002 && phase == m_phase)
+        return;
+    m_progress = progress;
+    m_phase = phase;
+    Q_EMIT progressChanged();
+}
+
+void FilmExporter::finish(const QString &error)
+{
+    if (!m_job)
+        return;
+    // Deleted later: this may be called from one of the job's own signal handlers.
+    FilmExportJob *job = m_job.release();
+    job->cancelled = true;
+    job->space.wakeAll();
+    QTimer::singleShot(0, this, [job] { delete job; });
+    m_error = error;
+    m_finished = error.isEmpty();
+    if (!error.isEmpty()) {
+        qCWarning(lcFilmExport) << "export failed:" << error;
+        QFile::remove(m_outputPath);
+    } else {
+        qCInfo(lcFilmExport) << "exported" << m_outputPath << QFileInfo(m_outputPath).size() << "bytes";
+    }
+    setProgress(error.isEmpty() ? 1 : 0, error.isEmpty() ? tr("Done") : QString());
+    Q_EMIT stateChanged();
+}
+
+void FilmExporter::cancel()
+{
+    if (!m_job)
+        return;
+    FilmExportJob *job = m_job.release();
+    job->cancelled = true;
+    job->space.wakeAll();
+    job->recorder.stop();
+    QTimer::singleShot(0, this, [job] { delete job; });
+    QFile::remove(m_outputPath);
+    m_outputPath.clear();
+    m_finished = false;
+    setProgress(0, {});
+    Q_EMIT stateChanged();
+}
+
+QString FilmExporter::uploadCopy() const
+{
+    if (!m_finished || !QFile::exists(m_outputPath))
+        return {};
+    const QString root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/film-uploads"_s;
+    // Copies of earlier uploads, a day old: the upload queue is long done with them.
+    QDirIterator old(root, QDir::Dirs | QDir::NoDotAndDotDot);
+    while (old.hasNext()) {
+        const QFileInfo info(old.next());
+        if (info.lastModified().secsTo(QDateTime::currentDateTime()) > 86'400)
+            QDir(info.absoluteFilePath()).removeRecursively();
+    }
+    const QString folder = root + u'/' + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (!QDir().mkpath(folder))
+        return {};
+    const QString copy = folder + u'/' + QFileInfo(m_outputPath).fileName();
+    return QFile::copy(m_outputPath, copy) ? copy : QString();
+}
+
+void FilmExporter::showInFolder() const
+{
+    if (!m_outputPath.isEmpty())
+        QDesktopServices::openUrl(QUrl::fromLocalFile(outputFolder()));
+}
+
+} // namespace ncp::ui

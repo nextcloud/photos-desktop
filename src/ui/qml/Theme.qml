@@ -149,7 +149,12 @@ QtObject {
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
         // Discover: app lock and the Archive (SPEC §10).
-        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
+        // Films: play a memory as a film, its style, its sound.
+        "film": { win: 0xE8B2, gnome: "video-x-generic-symbolic", kde: "video-x-generic" },
+        "wand": { win: 0xE790, gnome: "applications-graphics-symbolic", kde: "draw-brush" },
+        "volume": { win: 0xE767, gnome: "audio-volume-high-symbolic", kde: "audio-volume-high" },
+        "mute": { win: 0xE74F, gnome: "audio-volume-muted-symbolic", kde: "audio-volume-muted" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

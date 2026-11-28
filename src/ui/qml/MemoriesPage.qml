@@ -22,7 +22,7 @@ Page {
 
     function open(row) {
         window.navigate("memory", { memoryId: row.memoryId, title: row.title, subtitle: row.subtitle, fileIds: row.fileIds,
-                                    albumName: memories.albumName(row.memoryId) })
+                                    albumName: memories.albumName(row.memoryId), kind: row.kind })
     }
 
     header: PageHeader {
@@ -90,6 +90,7 @@ Page {
                                 coverFileId: cover
                                 coverEtagValue: coverEtag
                                 onOpened: page.open(memories.get(index))
+                                onPlayFilmRequested: window.playFilm(memories.get(index)) // Films
                             }
                         }
                     }

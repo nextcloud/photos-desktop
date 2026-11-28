@@ -78,7 +78,10 @@ list(APPEND NCP_QML_FILES
     qml/PinDialog.qml
     qml/ArchivePage.qml
     qml/PrivacySettings.qml
-    qml/DiscoverServices.qml)
+    qml/DiscoverServices.qml
+    # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
+    qml/FilmPlayer.qml
+    qml/FilmSegmentView.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -126,6 +129,9 @@ qt_add_qml_module(ncp_ui
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
+        # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
+        FilmController.h FilmController.cpp
+        FilmExporter.h FilmExporter.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -137,4 +143,13 @@ target_link_libraries(ncp_ui PUBLIC ncp_platform)
 if(TARGET Qt6::WebSockets)
     target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
+endif()
+# Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with
+# AVFoundation there (Qt's Darwin backend takes no frames from the app).
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(ncp_ui PRIVATE FilmAssetWriter.h macos/FilmAssetWriterMac.mm)
+    set_source_files_properties(macos/FilmAssetWriterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
+        "-framework CoreMedia" "-framework CoreVideo")
 endif()

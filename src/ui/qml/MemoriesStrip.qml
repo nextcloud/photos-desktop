@@ -75,8 +75,10 @@ Item {
                 cardSubtitle: subtitle
                 coverFileId: cover
                 coverEtagValue: coverEtag
+                required property string kind
                 onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
-                                                      albumName: memories.albumName(memoryId) })
+                                                      albumName: memories.albumName(memoryId), kind: kind })
+                onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
             }
         }
     }

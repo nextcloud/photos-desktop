@@ -655,6 +655,38 @@ ApplicationWindow {
             page.openCluster(c.regionKey, c.cover, c.count)
             return "opened " + c.count
         }
+        // Films: play, drive and export memory films.
+        case "film": {
+            const page = mainView ? mainView.stack.currentItem : null
+            if (page && page.memoryModel)
+                playFilm(page.memoryModel.get(parseInt(argument) || 0))
+            else if (page && page.memoryId !== undefined && page.fileIds)
+                playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle, fileIds: page.fileIds })
+            else
+                return "no memory"
+            return "playing"
+        }
+        case "film-years": playThroughTheYears(argument); return "playing"
+        case "film-state": return filmLoader.item ? filmLoader.item.automationState() : "no film"
+        case "film-seek": if (filmLoader.item) filmLoader.item.film.seek(parseFloat(argument) || 0); return "sought"
+        case "film-pause": if (filmLoader.item) filmLoader.item.film.pause(); return "paused"
+        case "film-play": if (filmLoader.item) filmLoader.item.film.play(); return "playing"
+        case "film-next": if (filmLoader.item) filmLoader.item.film.next(); return "next"
+        case "film-style": if (filmLoader.item) filmLoader.item.film.style = argument; return "styled"
+        case "film-music": if (filmLoader.item) filmLoader.item.film.soundtrack = argument; return "music"
+        case "film-motion": if (filmLoader.item) filmLoader.item.film.reduceMotion = argument === "reduce"; return "motion"
+        case "film-chrome": if (filmLoader.item) filmLoader.item.chromeVisible = argument !== "off"; return "chrome"
+        case "film-export": {
+            // "<path>|<720|1080>": exports the film playing to a file.
+            if (!filmLoader.item)
+                return "no film"
+            const parts = argument.split("|")
+            if (parts[1])
+                filmLoader.item.exporter.resolution = parseInt(parts[1])
+            filmLoader.item.exporter.start(parts[0] || "")
+            return "exporting"
+        }
+        case "film-close": filmLoader.active = false; return "closed"
         case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
         case "places-mode": MapSettings.placesMode = argument; navigate("places"); return MapSettings.placesMode
         case "settings-page": openSettings(); if (settingsWindow.item) settingsWindow.item.page = argument; return "shown"
@@ -707,6 +739,27 @@ ApplicationWindow {
     Component {
         id: loginComponent
         LoginPage {}
+    }
+
+    // Films: a memory played as a film, filling the window (SPEC §7.1, Apple §15.1).
+    readonly property bool filmActive: filmLoader.active
+    function playFilm(memory) {
+        filmLoader.active = true
+        filmLoader.item.playMemory(memory)
+    }
+    function playThroughTheYears(person) {
+        filmLoader.active = true
+        filmLoader.item.playThroughTheYears(person)
+    }
+    Loader {
+        id: filmLoader
+        anchors.fill: parent
+        active: false
+        z: 12
+        focus: active
+        sourceComponent: FilmPlayer {
+            onCloseRequested: filmLoader.active = false
+        }
     }
 
     Loader {

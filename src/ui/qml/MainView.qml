@@ -86,7 +86,8 @@ Item {
         case "memory":
             return memoryPage.createObject(pages, { memoryId: args.memoryId || "", memoryTitle: args.title || "",
                                                     memorySubtitle: args.subtitle || "", fileIds: args.fileIds || "",
-                                                    albumName: args.albumName || "" })
+                                                    albumName: args.albumName || "",
+                                                    memoryKind: args.kind || "" /* Films */ })
         case "smartAlbum":
             return smartAlbumPage.createObject(pages, { smartAlbumId: args.smartAlbumId || "" })
         // Discover: map, people, tags, folders.

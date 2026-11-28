@@ -178,6 +178,7 @@ private Q_SLOTS:
         QFile script(shell.nautilusPath());
         QVERIFY(script.open(QIODevice::ReadOnly));
         const QString text = QString::fromUtf8(script.readAll());
+        script.close(); // Windows cannot remove a file that is still open
         QVERIFY(text.startsWith(u"#!/bin/sh"_s));
         QVERIFY(text.contains(u"exec /usr/bin/nextcloud-photos-test --upload -- \"$@\""_s));
 #ifndef Q_OS_WIN // Windows has no executable bit (the Nautilus script is Linux-only anyway)
@@ -187,6 +188,7 @@ private Q_SLOTS:
         QFile menu(shell.dolphinPath());
         QVERIFY(menu.open(QIODevice::ReadOnly));
         QVERIFY(QString::fromUtf8(menu.readAll()).contains(u"Exec=/usr/bin/nextcloud-photos-test --upload %F"_s));
+        menu.close();
         QVERIFY(shell.removeNautilusScript());
         QVERIFY(!shell.nautilusInstalled());
     }

@@ -38,7 +38,8 @@ ApplicationWindow {
                         { title: qsTr("Account"), icon: "account" },
                         { title: qsTr("Library"), icon: "library" },
                         { title: qsTr("Storage"), icon: "download" },
-                        { title: qsTr("Server"), icon: "info" }
+                        { title: qsTr("Server"), icon: "info" },
+                        { title: qsTr("Backup"), icon: "upload" } // D3
                     ]
                     delegate: SidebarRow {
                         required property var modelData
@@ -170,6 +171,14 @@ ApplicationWindow {
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
                     }
+                }
+
+                // Backup (D3)
+                BackupSettingsPage {
+                    visible: settings.page === 4
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
                 }
 
                 Item { implicitHeight: 16 }

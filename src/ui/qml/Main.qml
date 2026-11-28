@@ -176,6 +176,21 @@ ApplicationWindow {
             text: qsTr("Albums"); shortcut: "Ctrl+7"; enabled: !!App.session
             onTriggered: window.navigate("albums")
         }
+        // Backup and device import (D3)
+        readonly property Action importFromDevice: Action {
+            text: qsTr("Import from Device…")
+            icon.name: Theme.iconName("device")
+            icon.source: Theme.iconSource("device")
+            enabled: !!App.session && Backup.devices.length > 0
+            onTriggered: Backup.openImport(Backup.devices[0].id)
+        }
+        readonly property Action backUpNow: Action {
+            text: qsTr("Back Up Now")
+            icon.name: Theme.iconName("upload")
+            icon.source: Theme.iconSource("upload")
+            enabled: Backup.enabled && Backup.accountShown && !Backup.running
+            onTriggered: Backup.backUpNow()
+        }
         readonly property Action goShared: Action {
             text: qsTr("Shared Albums"); shortcut: "Ctrl+8"; enabled: !!App.session
             onTriggered: window.navigate("shared")
@@ -235,6 +250,13 @@ ApplicationWindow {
         }
     }
 
+    /// Settings at a page by name (D3: "backup").
+    function openSettingsPage(name) {
+        openSettings()
+        if (settingsWindow.item)
+            settingsWindow.item.page = name === "backup" ? 4 : 0
+    }
+
     function showMessage(text) {
         banner.show(text)
     }
@@ -276,6 +298,39 @@ ApplicationWindow {
             const p = activeGrid.mapToItem(null, 0, 0)
             return JSON.stringify({ x: p.x, y: p.y, w: activeGrid.width, h: activeGrid.height, columns: activeGrid.columns,
                                     window: [width, height] })
+        }
+        // Backup and device import (D3)
+        case "backup-settings": openSettingsPage("backup"); return "opened"
+        case "import": {
+            if (Backup.devices.length === 0)
+                return "no device"
+            Backup.openImport(Backup.devices[0].id)
+            return "opening " + Backup.devices[0].label
+        }
+        case "backup-state":
+            return JSON.stringify({ enabled: Backup.enabled, phase: Backup.phase, state: Backup.stateText,
+                                    summary: Backup.summaryText, detail: Backup.detailText, counts: Backup.counts,
+                                    alreadyOnServer: Backup.alreadyOnServer, willUpload: Backup.willUpload,
+                                    devices: Backup.devices, importNew: Backup.importNewCount, importTotal: Backup.importTotalCount,
+                                    importProgress: Backup.importProgressText, importRunning: Backup.importRunning })
+        case "backup-enable": Backup.setEnabled(argument !== "off"); return String(Backup.enabled)
+        case "backup-add-source": return Backup.addSource(App.fileUrl(argument)) || "added"
+        case "backup-remove-source": Backup.removeSource(argument); return "removed"
+        case "backup-option": {
+            const key = argument.split("=")[0]
+            const value = argument.split("=").slice(1).join("=")
+            Backup.setOption(key, value === "true" ? true : value === "false" ? false : value)
+            return "set"
+        }
+        case "backup-pause": Backup.pauseFor(parseInt(argument) || 60); return Backup.pauseReason
+        case "backup-resume": Backup.resume(); return "resumed"
+        case "close-window": Qt.callLater(window.close); return "closing"
+        case "backup-confirm": Backup.confirmFirstRun(); return "confirmed"
+        case "backup-now": Backup.backUpNow(); return "started"
+        case "import-start": {
+            const parts = argument.split("|")
+            Backup.startImport(parts[0] || "", parts[1] || "", parts[2] === "delete", "")
+            return "importing"
         }
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
@@ -348,6 +403,35 @@ ApplicationWindow {
         onLoaded: {
             item.show()
             item.requestActivate()
+        }
+    }
+
+    // Import from a device (D3, SPEC §8.2): a window of its own, like Settings.
+    Loader {
+        id: importWindow
+        active: false
+        sourceComponent: ImportWindow {
+            onClosing: importWindow.active = false
+        }
+        onLoaded: {
+            item.show()
+            item.requestActivate()
+        }
+    }
+
+    Connections {
+        target: Backup
+        function onMessage(text) { banner.show(text) }
+        function onShowImportRequested() {
+            if (importWindow.active && importWindow.item) {
+                importWindow.item.show()
+                importWindow.item.raise()
+            } else {
+                importWindow.active = true
+            }
+        }
+        function onDeviceAppeared(deviceId, label) {
+            banner.show(qsTr("%1 is connected").arg(label), qsTr("Import…"), () => Backup.openImport(deviceId))
         }
     }
 

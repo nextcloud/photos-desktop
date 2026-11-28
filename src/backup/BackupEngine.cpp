@@ -126,7 +126,7 @@ void BackupEngine::publish(bool force)
 }
 
 std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, const LedgerEntry *row,
-                                                         const BackupSource &source, bool *unstable)
+                                                         const BackupSource &source, bool *unstable, bool checkStable)
 {
     if (row && row->size == file.size && std::abs(row->mtime - file.mtime) < 0.001) {
         if (row->isDone())
@@ -156,7 +156,7 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
         }
         // An online-only file that may now be read: looked at again below.
     }
-    if (!LocalFiles::isStable(file.mtime, now())) {
+    if (checkStable && !LocalFiles::isStable(file.mtime, now())) {
         *unstable = true;
         return std::nullopt;
     }
@@ -289,6 +289,7 @@ void BackupEngine::runPass(bool force)
         return;
     open();
     m_status.uploadedThisPass = 0;
+    m_status.retryIn = 0;
     m_status.blocker.clear();
     m_status.message.clear();
     if (!m_settings.enabled || m_settings.sources.isEmpty()) {
@@ -381,7 +382,7 @@ void BackupEngine::runPass(bool force)
         refreshCounts();
         if (firstRun) {
             m_status.phase = BackupStatus::Phase::AwaitingConfirmation;
-            m_status.alreadyOnServer = m_status.counts.matched + m_status.counts.uploaded;
+            m_status.alreadyOnServer = m_status.counts.matched - m_status.counts.desktopClient + m_status.counts.uploaded;
             m_status.willUpload = m_status.counts.pending + m_status.counts.failed;
             if (m_status.willUpload == 0) {
                 // Nothing to confirm.
@@ -408,6 +409,7 @@ void BackupEngine::runPass(bool force)
     if (unstable) {
         // Files still being written: the model starts another pass after the stability time.
         m_status.message = tr("Waiting for files that are still being copied.");
+        m_status.retryIn = int(LocalFiles::stableSeconds) + 2;
         publish(true);
     }
 }
@@ -542,6 +544,7 @@ BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception
         // The whole pass waits; the model starts the next one on a network change or after a while.
         m_status.phase = BackupStatus::Phase::Paused;
         m_status.message = tr("Waiting for the server: %1").arg(description);
+        m_status.retryIn = 120;
         return Outcome::Stop;
     default:
         break;
@@ -612,7 +615,8 @@ void BackupEngine::importFiles(const ImportRequest &request)
         bool unstable = false;
         const BackupSettings saved = m_settings;
         m_settings.since.reset();
-        auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable);
+        // Cards are written once (and camera clocks put times in the future): no stability wait.
+        auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
         m_settings = saved;
         if (w)
             work.push_back(std::move(*w));

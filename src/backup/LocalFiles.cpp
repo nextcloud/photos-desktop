@@ -506,9 +506,10 @@ MediaInfo MediaInfo::read(const QString &path, MediaKind kind, double mtime)
                     const auto it = exif.findKey(Exiv2::ExifKey(key));
                     return it == exif.end() ? QString() : QString::fromStdString(it->toString());
                 };
-                std::optional<double> captured = parseExifTime(value("Exif.Photo.DateTimeOriginal"), value("Exif.Photo.OffsetTimeOriginal"));
-                if (!captured)
-                    captured = parseExifTime(value("Exif.Photo.DateTimeDigitized"), value("Exif.Photo.OffsetTimeDigitized"));
+                // DateTimeOriginal only, then the name, then the mtime: the order the server's Photos app uses
+                // (OriginalDateTimeMetadataProvider), so both sides arrive at the same capture second.
+                const std::optional<double> captured =
+                    parseExifTime(value("Exif.Photo.DateTimeOriginal"), value("Exif.Photo.OffsetTimeOriginal"));
                 if (captured) {
                     info.captureTime = *captured;
                     info.captureSource = u"exif"_s;

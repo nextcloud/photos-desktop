@@ -103,8 +103,10 @@ QString configPath();
 QStringList syncFolders(const QString &configFile = configPath());
 } // namespace DesktopClient
 
-/// Capture time and pixel size of a local file (SPEC §8.1.4 layer 4): EXIF via Exiv2 when built with it, the
-/// QuickTime `mvhd` box for videos, a date in the file name, else the modification time.
+/// Capture time and pixel size of a local file (SPEC §8.1.4 layer 4): EXIF `DateTimeOriginal` via Exiv2 when built
+/// with it (with `OffsetTimeOriginal`, else in this computer's time zone; the server reads it without an offset as UTC,
+/// which the matcher's shifted-time rule covers), the QuickTime `mvhd` box for videos, a date in the file name, else
+/// the modification time — the server's own order.
 struct MediaInfo
 {
     double captureTime = 0;

@@ -15,6 +15,7 @@ MenuBar {
         MenuItem { action: bar.commands.newAlbum }
         MenuSeparator {}
         MenuItem { action: bar.commands.exportSelection }
+        MenuItem { action: bar.commands.importFromDevice } // D3
         MenuSeparator { visible: !Theme.isMac }
         MenuItem { action: bar.commands.quit; visible: !Theme.isMac; height: visible ? implicitHeight : 0 }
     }

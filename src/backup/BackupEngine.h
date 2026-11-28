@@ -68,6 +68,8 @@ struct BackupStatus
     int willUpload = 0;
     BackupLedger::Counts counts;
     double lastRun = 0;
+    /// The engine wants another pass after this many seconds (files still being copied, server unreachable); 0: none.
+    int retryIn = 0;
 
     bool isRunning() const { return phase == Phase::Scanning || phase == Phase::Reconciling || phase == Phase::Uploading; }
 };
@@ -145,7 +147,7 @@ private:
     void open();
     void publish(bool force = false);
     std::optional<Work> evaluate(const LocalFile &file, const LedgerEntry *row, const BackupSource &source,
-                                 bool *unstable);
+                                 bool *unstable, bool checkStable = true);
     void hashLayer(std::vector<Work> &work);
     void reconcile(std::vector<Work *> &batch, bool force);
     Outcome upload(Work &work, const QString &folderBase);

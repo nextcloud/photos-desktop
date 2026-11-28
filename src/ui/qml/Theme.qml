@@ -131,7 +131,9 @@ QtObject {
         "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
         "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },
         "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
-        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" }
+        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
+        // Backup and device import (D3)
+        "device": { win: 0xE88E, gnome: "media-removable-symbolic", kde: "drive-removable-media" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

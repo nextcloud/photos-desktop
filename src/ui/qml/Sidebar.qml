@@ -145,6 +145,43 @@ Rectangle {
                     selected: sidebar.highlight === "archive"
                     onClicked: sidebar.go("archive", {})
                 }
+                // Backup and connected devices (D3, SPEC §8.1.5, §8.2).
+                SidebarRow {
+                    text: qsTr("Backup")
+                    iconId: "upload"
+                    visible: sidebar.utilitiesOpen || Backup.enabled
+                    selected: sidebar.highlight === "backup"
+                    count: Backup.enabled && ((Backup.counts.pending || 0) + (Backup.counts.failed || 0)) > 0
+                           ? ((Backup.counts.pending || 0) + (Backup.counts.failed || 0)).toLocaleString(Qt.locale(), "f", 0) : ""
+                    onClicked: sidebar.go("backup", {})
+                }
+                Repeater {
+                    model: Backup.devices
+                    delegate: SidebarRow {
+                        required property var modelData
+                        text: modelData.label
+                        iconId: "device"
+                        onClicked: Backup.openImport(modelData.id)
+                    }
+                }
+            }
+        }
+
+        // Backup summary (D3, Apple §21.1.2): only while backup is on.
+        Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 4
+            visible: Backup.enabled && text.length > 0
+            text: Backup.summaryText
+            color: Theme.secondaryText
+            font: Theme.smallFont
+            elide: Text.ElideRight
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: sidebar.go("backup", {})
             }
         }
 

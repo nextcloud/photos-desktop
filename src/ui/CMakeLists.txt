@@ -27,7 +27,11 @@ set(NCP_QML_FILES
     qml/NewAlbumDialog.qml
     qml/AboutDialog.qml
     qml/ShortcutsDialog.qml
-    qml/SettingsWindow.qml)
+    qml/SettingsWindow.qml
+    # Backup and device import (D3)
+    qml/BackupPage.qml
+    qml/BackupSettingsPage.qml
+    qml/ImportWindow.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

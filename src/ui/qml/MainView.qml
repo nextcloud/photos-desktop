@@ -53,6 +53,8 @@ Item {
         case "archive":
             return collectionPage.createObject(pages, { title: qsTr("Archive"), source: "archive",
                                                         emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.") })
+        case "backup": // D3
+            return backupPage.createObject(pages)
         case "search":
             return collectionPage.createObject(pages, { title: qsTr("Search"), source: "search", key: args.text || "", isSearch: true })
         }
@@ -67,6 +69,7 @@ Item {
     Component { id: collectionPage; CollectionPage {} }
     Component { id: albumsPage; AlbumsPage {} }
     Component { id: placesPage; PlacesPage {} }
+    Component { id: backupPage; BackupPage {} } // D3
 
     SplitView {
         anchors.fill: parent

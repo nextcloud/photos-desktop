@@ -19,7 +19,19 @@ namespace ncp::store {
 
 struct PendingOperation
 {
-    enum class Kind { Favorite, Delete, Move, AlbumAdd, AlbumRemove, AlbumCreate, AlbumDelete, AlbumRename, AlbumUpdate };
+    enum class Kind {
+        Favorite,
+        Delete,
+        Move,
+        AlbumAdd,
+        AlbumRemove,
+        AlbumCreate,
+        AlbumDelete,
+        AlbumRename,
+        AlbumUpdate,
+        // core-finish: capture time and place (payload capturedAt | resetDate, latitude + longitude | removeLocation)
+        Metadata
+    };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
     QString path;
@@ -71,6 +83,7 @@ private:
     AccountStore &store();
     /// Sends one operation (on a thread of `m_pool`); throws `NetworkError`.
     void execute(const PendingOperation &operation);
+    void executeMetadata(const net::PhotosApi &api, const PendingOperation &operation);
     /// Records the outcome of a sent operation (on the outbox thread).
     void completed(const Row &row, const std::optional<net::NetworkError> &error, const QString &otherError);
     void undo(const PendingOperation &operation);

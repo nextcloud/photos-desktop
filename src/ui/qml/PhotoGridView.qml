@@ -232,6 +232,18 @@ Item {
             height: visible ? implicitHeight : 0
             onTriggered: App.session.setAlbumCover(view.albumId, grid.selectedFileIds()[0])
         }
+        // core-finish: date and location
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Adjust Date & Time…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.adjustDate(grid.selectedFileIds())
+        }
+        MenuItem {
+            text: qsTr("Adjust Location…")
+            enabled: contextMenu.selected > 0
+            onTriggered: window.adjustLocation(grid.selectedFileIds())
+        }
         MenuSeparator {}
         MenuItem { action: window.commands.exportSelection }
         MenuItem {

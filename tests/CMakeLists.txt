@@ -16,3 +16,4 @@ ncp_add_test(test_media ncp_media) # core-finish
 ncp_add_test(test_outbox ncp_store) # core-finish
 ncp_add_test(test_diagnostics ncp_core) # core-finish
 ncp_add_test(test_trashbin ncp_net) # core-finish
+ncp_add_test(test_metadata ncp_domain) # core-finish

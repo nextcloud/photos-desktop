@@ -283,6 +283,9 @@ ApplicationWindow {
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
         case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
+        case "adjust-date": adjustDate(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"
+        case "adjust-location": adjustLocation(activeGrid ? activeGrid.selectedFileIds() : []); return "opened"
+        case "metadata": return String(metadataDialogs.automation(argument, activeGrid ? activeGrid.selectedFileIds() : []))
         case "page": {
             const current = mainView && mainView.stack.currentItem
             return current && current.automation ? String(current.automation(argument)) : "no page automation"
@@ -440,4 +443,9 @@ ApplicationWindow {
         id: aboutDialog
         anchors.centerIn: parent
     }
+
+    // core-finish: Adjust Date & Time… / Adjust Location…
+    MetadataDialogs { id: metadataDialogs }
+    function adjustDate(fileIds) { metadataDialogs.openDate(fileIds) }
+    function adjustLocation(fileIds) { metadataDialogs.openLocation(fileIds) }
 }

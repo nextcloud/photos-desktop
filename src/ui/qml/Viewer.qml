@@ -438,6 +438,10 @@ FocusScope {
                                 enabled: !viewer.isVideo && viewer.originalPath.length === 0
                                 onTriggered: App.session.requestOriginal(viewer.currentFileId)
                             }
+                            // core-finish: date and location
+                            MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
+                            MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
+                            MenuSeparator {}
                             MenuItem { text: qsTr("Open in Browser"); onTriggered: App.session.openInBrowser(viewer.currentFileId) }
                             MenuItem { text: qsTr("Copy Link"); onTriggered: App.copyText(App.session.webUrl(viewer.currentFileId)) }
                             MenuSeparator {}

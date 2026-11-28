@@ -44,13 +44,15 @@ QString PendingOperation::kindName(Kind kind)
         return u"albumRename"_s;
     case Kind::AlbumUpdate:
         return u"albumUpdate"_s;
+    case Kind::Metadata:
+        return u"metadata"_s;
     }
     return {};
 }
 
 std::optional<PendingOperation::Kind> PendingOperation::kindFromName(const QString &name)
 {
-    for (int k = 0; k <= int(Kind::AlbumUpdate); ++k) {
+    for (int k = 0; k <= int(Kind::Metadata); ++k) {
         if (kindName(Kind(k)) == name)
             return Kind(k);
     }
@@ -118,6 +120,17 @@ void enqueue(AccountStore &store, const PendingOperation &op)
             if (op.payload.contains(u"cover"))
                 db.run(u"UPDATE album SET coverFileId = ? WHERE id = ?"_s,
                        {qint64(op.payload.value(u"cover").toInteger()), albumId});
+            break;
+        case K::Metadata:
+            // The place is the server's to compute again; it is cleared until the item is read back.
+            if (op.payload.contains(u"capturedAt"))
+                db.run(u"UPDATE media SET capturedAt = ? WHERE fileId = ?"_s, {op.payload.value(u"capturedAt").toDouble(), op.fileId});
+            if (op.payload.value(u"removeLocation").toBool())
+                db.run(u"UPDATE media SET latitude = NULL, longitude = NULL, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                       {op.fileId});
+            else if (op.payload.contains(u"latitude"))
+                db.run(u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                       {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
             break;
         }
         QJsonObject payload = op.payload;
@@ -437,6 +450,56 @@ void Outbox::execute(const PendingOperation &op)
         Q_EMIT albumsChanged();
         break;
     }
+    case K::Metadata:
+        executeMetadata(api, op);
+        break;
+    }
+}
+
+void Outbox::executeMetadata(const net::PhotosApi &api, const PendingOperation &op)
+{
+    // Nextcloud 35+ (MetadataPropPatchPlugin, photos-server-api.md §11): stored as metadata, the file stays as it is.
+    QList<std::pair<dav::QName, dav::PropValue>> set;
+    QList<dav::QName> remove;
+    if (op.payload.contains(u"capturedAt"))
+        set.append({dav::prop::metadataOriginalDateTime, {dav::number(op.payload.value(u"capturedAt").toDouble())}});
+    else if (op.payload.value(u"resetDate").toBool())
+        set.append({dav::prop::metadataOriginalDateTime, {QString()}}); // back to the value read from the file
+    if (op.payload.value(u"removeLocation").toBool()) {
+        remove.append(dav::prop::metadataGps);
+    } else if (op.payload.contains(u"latitude")) {
+        const QString fragment = u"<nc:latitude>"_s + QString::number(op.payload.value(u"latitude").toDouble(), 'f', 7) +
+                                 u"</nc:latitude><nc:longitude>"_s +
+                                 QString::number(op.payload.value(u"longitude").toDouble(), 'f', 7) + u"</nc:longitude>"_s;
+        set.append({dav::prop::metadataGps, {fragment, true}});
+    }
+    QString path = op.path;
+    try {
+        api.dav().proppatch(m_connection.filesUrl(path), set, remove);
+    } catch (const NetworkError &error) {
+        if (error.kind() != NetworkError::Kind::NotFound)
+            throw;
+        const auto current = api.currentPath(op.fileId);
+        if (!current)
+            throw;
+        path = *current;
+        api.dav().proppatch(m_connection.filesUrl(path), set, remove);
+    }
+    // Metadata changes touch neither ETag nor modification time, so a sync would not see them: read the item back
+    // (with the place the server computed) on this thread's own connection.
+    try {
+        const auto items = api.items({op.fileId}, dav::prop::mediaIndex());
+        if (!items.empty()) {
+            static thread_local std::unique_ptr<AccountStore> writer;
+            if (!writer || writer->path() != m_databasePath)
+                writer = std::make_unique<AccountStore>(m_databasePath);
+            writer->upsert(items);
+        }
+    } catch (const NetworkError &error) {
+        qCInfo(lcOutbox) << "metadata written, reading back failed:" << error.description();
+        Q_EMIT filesChanged();
+    } catch (const SqlError &error) {
+        qCWarning(lcOutbox) << "metadata written, storing failed:" << error.message();
     }
 }
 
@@ -445,6 +508,16 @@ void Outbox::undo(const PendingOperation &op)
     // The next sync or collection refresh brings back the server's state of what the optimistic change touched.
     using K = PendingOperation::Kind;
     switch (op.kind) {
+    case K::Metadata:
+        // A reconciliation does not compare capture times: read the item back from the server.
+        try {
+            const auto items = net::PhotosApi(m_connection, m_cancel).items({op.fileId}, dav::prop::mediaIndex());
+            store().upsert(items);
+        } catch (const NetworkError &error) {
+            qCInfo(lcOutbox) << "could not read back after a failed metadata change:" << error.description();
+        }
+        Q_EMIT filesChanged();
+        break;
     case K::Favorite:
     case K::Delete:
     case K::Move:

@@ -1,0 +1,655 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Session.h"
+
+#include "net/Login.h"
+#include "net/PhotosApi.h"
+#include "store/Outbox.h"
+#include "store/Sqlite.h"
+
+#include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QLoggingCategory>
+#include <QSaveFile>
+#include <QtConcurrent/QtConcurrentRun>
+
+Q_LOGGING_CATEGORY(lcSession, "ncp.session")
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::core {
+
+using store::OutboxQueue::enqueue;
+using store::PendingOperation;
+
+Session::Session(Account account, QString appPassword, QString dataDirectory, QString cacheDirectory, QObject *parent)
+    : QObject(parent)
+    , m_account(std::move(account))
+    , m_connection(QUrl(m_account.serverUrl), m_account.userId, m_account.loginName, std::move(appPassword))
+    , m_dataDirectory(std::move(dataDirectory))
+    , m_cacheDirectory(std::move(cacheDirectory))
+{
+    QDir().mkpath(m_dataDirectory);
+    m_databasePath = m_dataDirectory + u"/library.sqlite"_s;
+    m_store = std::make_unique<store::AccountStore>(m_databasePath);
+    m_store->migrate();
+    loadFeatures();
+    m_pipeline = new media::ImagePipeline(m_cacheDirectory, m_connection, this);
+    connect(m_pipeline, &media::ImagePipeline::originalReady, this,
+            [this](FileId id, const QString &path) { Q_EMIT originalReady(id, path); });
+    connect(m_pipeline, &media::ImagePipeline::originalFailed, this,
+            [this](FileId id, const QString &text) { Q_EMIT originalFailed(id, text); });
+    connect(m_pipeline, &media::ImagePipeline::originalProgress, this, [this](FileId id, qint64 received, qint64 total) {
+        Q_EMIT originalProgress(id, total > 0 ? double(received) / double(total) : 0);
+    });
+    // Counts in the sidebar follow the index, but not on every row written during a sync.
+    m_summaryTimer.setSingleShot(true);
+    m_summaryTimer.setInterval(800);
+    connect(&m_summaryTimer, &QTimer::timeout, this, &Session::updateSummary);
+    connect(&store::ChangeHub::instance(), &store::ChangeHub::tablesChanged, this,
+            [this](const QString &path, const QSet<QString> &tables) {
+                if (path == m_databasePath && tables.contains(u"media"_s) && !m_summaryTimer.isActive())
+                    m_summaryTimer.start();
+            });
+    updateSummary();
+}
+
+Session::~Session()
+{
+    shutdown();
+}
+
+void Session::start()
+{
+    if (m_started)
+        return;
+    m_started = true;
+    m_sync = new store::SyncEngine(m_databasePath, m_connection, m_features);
+    m_sync->moveToThread(&m_syncThread);
+    connect(&m_syncThread, &QThread::finished, m_sync, &QObject::deleteLater);
+    connect(this, &Session::syncRequested, m_sync, &store::SyncEngine::sync);
+    connect(this, &Session::albumsRefreshRequested, m_sync, &store::SyncEngine::refreshAlbums);
+    connect(this, &Session::albumRefreshRequested, m_sync, &store::SyncEngine::refreshAlbumContent);
+    connect(this, &Session::placesRefreshRequested, m_sync, &store::SyncEngine::refreshPlaces);
+    connect(this, &Session::placeRefreshRequested, m_sync, &store::SyncEngine::refreshPlaceContent);
+    connect(this, &Session::featuresUpdated, m_sync, &store::SyncEngine::updateFeatures);
+    connect(m_sync, &store::SyncEngine::statusChanged, this, &Session::onStatus);
+    connect(m_sync, &store::SyncEngine::unauthorized, this, &Session::unauthorized);
+    connect(m_sync, &store::SyncEngine::collectionError, this, &Session::message);
+    m_syncThread.setObjectName(u"Sync"_s);
+    m_syncThread.start();
+
+    m_outbox = new store::Outbox(m_databasePath, m_connection);
+    m_outbox->moveToThread(&m_outboxThread);
+    connect(&m_outboxThread, &QThread::finished, m_outbox, &QObject::deleteLater);
+    connect(this, &Session::outboxRunRequested, m_outbox, &store::Outbox::run);
+    connect(m_outbox, &store::Outbox::stateChanged, this, [this](int pending, int failed, const QString &error) {
+        m_pending = pending;
+        m_failed = failed;
+        m_outboxError = error;
+        Q_EMIT outboxChanged();
+    });
+    connect(m_outbox, &store::Outbox::unauthorized, this, &Session::unauthorized);
+    connect(m_outbox, &store::Outbox::albumChanged, this, [this](const QString &id) { refreshAlbum(id, true); });
+    connect(m_outbox, &store::Outbox::albumsChanged, this, [this] { refreshAlbums(true); });
+    connect(m_outbox, &store::Outbox::filesChanged, this, [this] {
+        // Give the server a moment, then pick up what changed.
+        QTimer::singleShot(1500, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
+    });
+    m_outboxThread.setObjectName(u"Outbox"_s);
+    m_outboxThread.start();
+
+    // Every 5 minutes while running (SPEC §5.3).
+    m_periodicSync.setInterval(5 * 60 * 1000);
+    connect(&m_periodicSync, &QTimer::timeout, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
+    m_periodicSync.start();
+
+    Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::Opened));
+    Q_EMIT outboxRunRequested();
+    detectFeatures();
+}
+
+void Session::shutdown()
+{
+    if (m_sync)
+        m_sync->cancel();
+    if (m_outbox)
+        m_outbox->cancel();
+    m_periodicSync.stop();
+    for (QThread *thread : {&m_syncThread, &m_outboxThread}) {
+        if (thread->isRunning()) {
+            thread->quit();
+            thread->wait(10'000);
+        }
+    }
+    m_sync = nullptr;
+    m_outbox = nullptr;
+}
+
+QString Session::initials() const
+{
+    const auto parts = displayName().split(u' ', Qt::SkipEmptyParts);
+    QString result;
+    for (const auto &part : parts) {
+        result += part.front().toUpper();
+        if (result.size() == 2)
+            break;
+    }
+    return result.isEmpty() ? u"?"_s : result;
+}
+
+QString Session::syncText() const
+{
+    using S = store::SyncStatus::State;
+    switch (m_status.state) {
+    case S::InitialSync:
+        return tr("Loading your library… %L1 items").arg(m_status.itemsFetched);
+    case S::Syncing:
+        return tr("Updating…");
+    case S::Reconciling:
+        return tr("Checking library… %L1 items").arg(m_status.itemsFetched);
+    case S::Offline:
+        return tr("Offline");
+    case S::Failed:
+        return tr("Couldn't update: %1").arg(m_status.message);
+    case S::Unauthorized:
+        return tr("Signed out");
+    case S::Idle:
+        break;
+    }
+    if (m_status.lastSync <= 0)
+        return {};
+    const qint64 ago = QDateTime::currentSecsSinceEpoch() - qint64(m_status.lastSync);
+    if (ago < 90)
+        return tr("Updated just now");
+    if (ago < 3600)
+        return tr("Updated %n minute(s) ago", nullptr, int(ago / 60));
+    return tr("Updated %1").arg(QLocale().toString(QDateTime::fromSecsSinceEpoch(qint64(m_status.lastSync)), QLocale::ShortFormat));
+}
+
+void Session::onStatus(const store::SyncStatus &status)
+{
+    m_status = status;
+    Q_EMIT syncChanged();
+    if (status.state == store::SyncStatus::State::Idle)
+        updateSummary();
+}
+
+QVariantMap Session::featuresMap() const
+{
+    QVariantMap map;
+    for (int f = 0; f < int(ServerFeature::Count_); ++f)
+        map.insert(featureName(ServerFeature(f)), m_features.has(ServerFeature(f)));
+    map.insert(u"serverVersion"_s, m_features.serverVersion.toString());
+    map.insert(u"photosAppVersion"_s, m_features.photosAppVersion);
+    map.insert(u"extended"_s, m_features.hasExtendedFeatures());
+    map.insert(u"sourceFolders"_s, m_features.userConfig.photosSourceFolders);
+    map.insert(u"uploadFolder"_s, m_features.userConfig.photosLocation);
+    return map;
+}
+
+QVariantMap Session::summary() const
+{
+    return m_summary;
+}
+
+void Session::updateSummary()
+{
+    try {
+        const auto s = m_store->summary();
+        m_summary = {{u"photos"_s, s.photos}, {u"videos"_s, s.videos}, {u"favorites"_s, s.favorites}};
+        Q_EMIT summaryChanged();
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << error.message();
+    }
+}
+
+void Session::loadFeatures()
+{
+    QFile file(m_dataDirectory + u"/features.json"_s);
+    if (file.open(QIODevice::ReadOnly))
+        m_features = ServerFeatures::fromJson(QJsonDocument::fromJson(file.readAll()).object());
+}
+
+void Session::saveFeatures()
+{
+    QSaveFile file(m_dataDirectory + u"/features.json"_s);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(m_features.toJson()).toJson());
+        file.commit();
+    }
+}
+
+void Session::detectFeatures()
+{
+    if (m_detecting)
+        return;
+    m_detecting = true;
+    const auto connection = m_connection;
+    const auto cached = m_features.detectedAt > 0 ? std::optional(m_features) : std::nullopt;
+    auto future = QtConcurrent::run([connection, cached]() -> std::pair<std::optional<ServerFeatures>, QString> {
+        try {
+            return {net::FeatureDetector::detect(connection, cached), {}};
+        } catch (const net::NetworkError &error) {
+            if (error.kind() == net::NetworkError::Kind::Unauthorized)
+                return {std::nullopt, u"unauthorized"_s};
+            if (cached) {
+                if (auto fallback = net::FeatureDetector::fallback(error, *cached))
+                    return {fallback, {}};
+            }
+            return {std::nullopt, error.description()};
+        }
+    });
+    future.then(this, [this](const std::pair<std::optional<ServerFeatures>, QString> &result) {
+        m_detecting = false;
+        if (result.second == u"unauthorized") {
+            Q_EMIT unauthorized();
+            return;
+        }
+        if (!result.first)
+            return;
+        const bool foldersChanged = result.first->userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
+        const bool first = m_features.detectedAt <= 0;
+        m_features = *result.first;
+        saveFeatures();
+        Q_EMIT featuresUpdated(m_features);
+        Q_EMIT featuresChanged();
+        if (first || foldersChanged)
+            Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue));
+    });
+}
+
+void Session::syncNow()
+{
+    Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::Now));
+    Q_EMIT outboxRunRequested();
+    refreshAlbums(true);
+}
+
+void Session::refresh()
+{
+    Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::Refresh));
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::retryFailedOperations()
+{
+    if (m_outbox)
+        QMetaObject::invokeMethod(m_outbox, &store::Outbox::retryFailed);
+}
+
+void Session::discardFailedOperations()
+{
+    if (m_outbox)
+        QMetaObject::invokeMethod(m_outbox, &store::Outbox::discardFailed);
+}
+
+QList<FileId> Session::ids(const QVariantList &list) const
+{
+    QList<FileId> result;
+    for (const auto &value : list)
+        result.append(value.toLongLong());
+    return result;
+}
+
+static QVariantMap itemMap(const MediaItem &item)
+{
+    QVariantMap map{
+        {u"fileId"_s, item.fileId},
+        {u"path"_s, item.path},
+        {u"name"_s, item.name},
+        {u"mimeType"_s, item.mimeType},
+        {u"isVideo"_s, item.kind == MediaKind::Video},
+        {u"size"_s, item.size},
+        {u"etag"_s, item.etag},
+        {u"timestamp"_s, item.timestamp()},
+        {u"date"_s, QDateTime::fromSecsSinceEpoch(qint64(item.timestamp()))},
+        {u"isFavorite"_s, item.isFavorite},
+        {u"place"_s, item.place},
+        {u"placeCountry"_s, item.placeCountry},
+        {u"caption"_s, item.caption},
+        {u"isLivePhoto"_s, item.isLivePhoto()},
+        {u"livePhotoPeer"_s, item.livePhotoPeer.value_or(0)},
+        {u"hasPreview"_s, item.hasPreview},
+        {u"isArchived"_s, item.isArchived},
+        {u"canDelete"_s, item.permissions.canDelete()},
+        {u"canWrite"_s, item.permissions.canWrite()},
+        {u"isOwn"_s, item.isOwnStorage()},
+        {u"ownerId"_s, item.ownerId},
+        {u"ownerDisplayName"_s, item.ownerDisplayName},
+        {u"blurhash"_s, item.blurhash},
+        {u"directory"_s, item.directory()},
+    };
+    if (item.width)
+        map.insert(u"width"_s, *item.width);
+    if (item.height)
+        map.insert(u"height"_s, *item.height);
+    if (item.hasLocation()) {
+        map.insert(u"latitude"_s, *item.latitude);
+        map.insert(u"longitude"_s, *item.longitude);
+    }
+    if (item.duration)
+        map.insert(u"duration"_s, *item.duration);
+    if (item.capturedAt)
+        map.insert(u"capturedAt"_s, *item.capturedAt);
+    return map;
+}
+
+QVariantMap Session::item(qint64 fileId)
+{
+    try {
+        if (const auto found = m_store->anyItem(fileId))
+            return itemMap(*found);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << error.message();
+    }
+    return {};
+}
+
+void Session::setFavorite(const QVariantList &fileIds, bool favorite)
+{
+    try {
+        for (const auto &found : m_store->items(ids(fileIds))) {
+            if (found.isFavorite == favorite)
+                continue;
+            PendingOperation op;
+            op.kind = PendingOperation::Kind::Favorite;
+            op.fileId = found.fileId;
+            op.path = found.path;
+            op.payload[u"favorite"_s] = favorite;
+            enqueue(*m_store, op);
+        }
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+    }
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::toggleFavorite(qint64 fileId)
+{
+    if (const auto found = m_store->item(fileId))
+        setFavorite({fileId}, !found->isFavorite);
+}
+
+void Session::deleteItems(const QVariantList &fileIds)
+{
+    try {
+        for (const auto &found : m_store->items(ids(fileIds))) {
+            if (!found.isOwnStorage() && !found.permissions.canDelete())
+                continue;
+            PendingOperation op;
+            op.kind = PendingOperation::Kind::Delete;
+            op.fileId = found.fileId;
+            op.path = found.path;
+            op.etag = found.etag;
+            enqueue(*m_store, op);
+        }
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+    }
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::archiveItems(const QVariantList &fileIds, bool archive)
+{
+    try {
+        for (const auto &found : m_store->items(ids(fileIds))) {
+            if (!found.isOwnStorage())
+                continue;
+            QString destination;
+            if (archive) {
+                if (found.isArchived)
+                    continue;
+                destination = u"/.archive"_s + found.path;
+            } else {
+                if (!found.isArchived)
+                    continue;
+                destination = found.path.mid(9); // drop "/.archive"
+            }
+            PendingOperation op;
+            op.kind = PendingOperation::Kind::Move;
+            op.fileId = found.fileId;
+            op.path = found.path;
+            op.etag = found.etag;
+            op.payload[u"destination"_s] = destination;
+            enqueue(*m_store, op);
+        }
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+    }
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::noteViewed(qint64 fileId)
+{
+    try {
+        m_store->noteViewed(fileId);
+    } catch (const store::SqlError &) {
+    }
+}
+
+QString Session::webUrl(qint64 fileId) const
+{
+    return m_connection.url(u"index.php/f/"_s + QString::number(fileId)).toString();
+}
+
+void Session::openInBrowser(qint64 fileId) const
+{
+    QDesktopServices::openUrl(QUrl(webUrl(fileId)));
+}
+
+void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUrl)
+{
+    const QString folder = folderOrUrl.startsWith(u"file:"_s) ? QUrl(folderOrUrl).toLocalFile() : folderOrUrl;
+    std::vector<MediaItem> items;
+    for (const auto id : ids(fileIds)) {
+        if (auto found = m_store->anyItem(id))
+            items.push_back(*found);
+    }
+    const auto connection = m_connection;
+    const QString cache = m_cacheDirectory;
+    auto future = QtConcurrent::run([items, connection, folder, cache]() -> std::pair<int, QString> {
+        int count = 0;
+        const net::DavClient dav(connection);
+        for (const auto &item : items) {
+            QString target = QDir(folder).filePath(item.name);
+            const QFileInfo info(target);
+            for (int n = 2; QFileInfo::exists(target); ++n)
+                target = QDir(folder).filePath(info.completeBaseName() + u" (%1)."_s.arg(n) + info.suffix());
+            const QString cached = media::CachePaths::original(cache, item.fileId, item.etag, item.name);
+            try {
+                if (QFileInfo::exists(cached))
+                    QFile::copy(cached, target);
+                else
+                    dav.download(connection.originalUrl(item.path), target);
+                // Keep the capture time as the file's modification time.
+                QFile file(target);
+                if (file.open(QIODevice::ReadWrite))
+                    file.setFileTime(QDateTime::fromSecsSinceEpoch(qint64(item.timestamp())), QFileDevice::FileModificationTime);
+                ++count;
+            } catch (const net::NetworkError &error) {
+                return {count, error.description()};
+            }
+        }
+        return {count, {}};
+    });
+    future.then(this, [this, folder](const std::pair<int, QString> &result) {
+        Q_EMIT exportFinished(result.first, folder, result.second);
+    });
+}
+
+void Session::requestOriginal(qint64 fileId)
+{
+    if (const auto found = m_store->anyItem(fileId))
+        m_pipeline->fetchOriginal(*found);
+}
+
+QString Session::cachedOriginal(qint64 fileId)
+{
+    if (const auto found = m_store->anyItem(fileId))
+        return m_pipeline->cachedOriginal(found->fileId, found->etag);
+    return {};
+}
+
+void Session::clearCache()
+{
+    m_pipeline->clearDiskCache();
+    Q_EMIT message(tr("The cache was cleared."));
+}
+
+void Session::refreshAlbums(bool force)
+{
+    Q_EMIT albumsRefreshRequested(force);
+}
+
+void Session::refreshAlbum(const QString &albumId, bool force)
+{
+    Q_EMIT albumRefreshRequested(albumId, force);
+}
+
+void Session::refreshPlaces(bool force)
+{
+    Q_EMIT placesRefreshRequested(force);
+}
+
+void Session::refreshPlace(const QString &place)
+{
+    Q_EMIT placeRefreshRequested(place);
+}
+
+QVariantMap Session::album(const QString &albumId)
+{
+    const auto found = m_store->album(albumId);
+    if (!found)
+        return {};
+    QVariantList collaborators;
+    for (const auto &c : found->collaborators)
+        collaborators.append(QVariantMap{{u"id"_s, c.id}, {u"label"_s, c.label}, {u"type"_s, int(c.type)}});
+    return {{u"id"_s, found->id()},
+            {u"name"_s, found->name},
+            {u"title"_s, found->title},
+            {u"kind"_s, toString(found->kind)},
+            {u"isShared"_s, found->kind == AlbumKind::Shared},
+            {u"ownerDisplayName"_s, found->ownerDisplayName},
+            {u"location"_s, found->location},
+            {u"description"_s, found->description},
+            {u"itemCount"_s, found->itemCount},
+            {u"cover"_s, qint64(found->displayCover().value_or(0))},
+            {u"dateStart"_s, found->dateStart.value_or(0)},
+            {u"dateEnd"_s, found->dateEnd.value_or(0)},
+            {u"collaborators"_s, collaborators}};
+}
+
+QString Session::createAlbum(const QString &name)
+{
+    const QString clean = name.trimmed().replace(u'/', u'-');
+    if (clean.isEmpty())
+        return {};
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::AlbumCreate;
+    op.payload[u"name"_s] = clean;
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+    }
+    Q_EMIT outboxRunRequested();
+    return u"own:"_s + clean;
+}
+
+void Session::renameAlbum(const QString &albumId, const QString &newName)
+{
+    const QString clean = newName.trimmed().replace(u'/', u'-');
+    if (clean.isEmpty())
+        return;
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::AlbumRename;
+    op.payload[u"albumId"_s] = albumId;
+    op.payload[u"newName"_s] = clean;
+    enqueue(*m_store, op);
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::deleteAlbum(const QString &albumId)
+{
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::AlbumDelete;
+    op.payload[u"albumId"_s] = albumId;
+    enqueue(*m_store, op);
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::addToAlbum(const QString &albumId, const QVariantList &fileIds)
+{
+    for (const auto &found : m_store->items(ids(fileIds))) {
+        // Only own files can be added (the server copies from the user's files).
+        if (!found.isOwnStorage())
+            continue;
+        PendingOperation op;
+        op.kind = PendingOperation::Kind::AlbumAdd;
+        op.fileId = found.fileId;
+        op.path = found.path;
+        op.payload[u"albumId"_s] = albumId;
+        op.payload[u"userPath"_s] = found.path;
+        enqueue(*m_store, op);
+    }
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::removeFromAlbum(const QString &albumId, const QVariantList &fileIds)
+{
+    for (const auto id : ids(fileIds)) {
+        const QString child = m_store->albumChildName(albumId, id);
+        if (child.isEmpty())
+            continue;
+        PendingOperation op;
+        op.kind = PendingOperation::Kind::AlbumRemove;
+        op.fileId = id;
+        op.payload[u"albumId"_s] = albumId;
+        op.payload[u"childName"_s] = child;
+        enqueue(*m_store, op);
+    }
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::setAlbumCover(const QString &albumId, qint64 fileId)
+{
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::AlbumUpdate;
+    op.payload[u"albumId"_s] = albumId;
+    op.payload[u"cover"_s] = fileId;
+    enqueue(*m_store, op);
+    Q_EMIT outboxRunRequested();
+}
+
+QVariantList Session::recentAlbums(int count)
+{
+    QVariantList result;
+    for (const auto &a : m_store->albums(AlbumKind::Own)) {
+        if (result.size() >= count)
+            break;
+        result.append(QVariantMap{{u"id"_s, a.id()}, {u"title"_s, a.title}});
+    }
+    return result;
+}
+
+void Session::markSignedOut()
+{
+    m_account.signedOut = true;
+    Q_EMIT accountChanged();
+}
+
+void Session::updateCredentials(const QString &appPassword)
+{
+    m_connection.appPassword = appPassword;
+    m_account.signedOut = false;
+    Q_EMIT accountChanged();
+}
+
+} // namespace ncp::core

@@ -1,0 +1,411 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Http.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLoggingCategory>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QSaveFile>
+#include <QSslError>
+#include <QThread>
+#include <QThreadStorage>
+#include <QTimer>
+
+#include <algorithm>
+#include <cmath>
+
+Q_LOGGING_CATEGORY(lcHttp, "ncp.net")
+
+namespace ncp::net {
+
+NetworkError::NetworkError(Kind kind, QString message, int status)
+    : m_kind(kind)
+    , m_message(std::move(message))
+    , m_status(status)
+{
+}
+
+QString NetworkError::description() const
+{
+    switch (m_kind) {
+    case Kind::Transport:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "The connection failed.") : m_message;
+    case Kind::Offline:
+        return QCoreApplication::translate("NetworkError", "You are offline.");
+    case Kind::TimedOut:
+        return QCoreApplication::translate("NetworkError", "The server did not respond in time.");
+    case Kind::Cancelled:
+        return QCoreApplication::translate("NetworkError", "Cancelled.");
+    case Kind::UntrustedCertificate:
+        return QCoreApplication::translate("NetworkError", "The certificate of %1 is not trusted.").arg(host);
+    case Kind::ClientCertificateRequired:
+        return QCoreApplication::translate("NetworkError", "%1 requires a client certificate.").arg(host);
+    case Kind::Unauthorized:
+        return QCoreApplication::translate("NetworkError", "Your login is no longer valid. Please sign in again.");
+    case Kind::Forbidden:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "You don't have permission to do this.") : m_message;
+    case Kind::NotFound:
+        return QCoreApplication::translate("NetworkError", "The item no longer exists on the server.");
+    case Kind::Conflict:
+        return QCoreApplication::translate("NetworkError", "The item already exists or its folder is missing.");
+    case Kind::PreconditionFailed:
+        return QCoreApplication::translate("NetworkError", "The server rejected the request (precondition failed).");
+    case Kind::Locked:
+        return QCoreApplication::translate("NetworkError", "The file is locked.");
+    case Kind::InsufficientStorage:
+        return QCoreApplication::translate("NetworkError", "There is not enough space on the server.");
+    case Kind::Maintenance:
+        return QCoreApplication::translate("NetworkError", "The server is in maintenance mode.");
+    case Kind::RateLimited:
+        return QCoreApplication::translate("NetworkError", "Too many requests. Please try again later.");
+    case Kind::Http:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "The server returned an error (%1).").arg(m_status)
+                                   : QStringLiteral("%1 (%2)").arg(m_message).arg(m_status);
+    case Kind::Ocs:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "The server returned an error (%1).").arg(m_status)
+                                   : QStringLiteral("%1 (%2)").arg(m_message).arg(m_status);
+    case Kind::InvalidResponse:
+        return QCoreApplication::translate("NetworkError", "The server sent an unexpected response: %1").arg(m_message);
+    case Kind::UnsupportedServer:
+        return m_message;
+    }
+    return m_message;
+}
+
+bool NetworkError::isTransient() const
+{
+    switch (m_kind) {
+    case Kind::Offline:
+    case Kind::TimedOut:
+    case Kind::Transport:
+    case Kind::Maintenance:
+    case Kind::RateLimited:
+    case Kind::Locked:
+        return true;
+    case Kind::Http:
+        return m_status >= 500;
+    default:
+        return false;
+    }
+}
+
+const char *NetworkError::what() const noexcept
+{
+    m_what = description().toUtf8();
+    return m_what.constData();
+}
+
+QString NetworkError::serverMessage(const QByteArray &body)
+{
+    const auto head = QString::fromUtf8(body.left(4096));
+    const auto start = head.indexOf(u"<s:message>");
+    if (start < 0)
+        return {};
+    const auto end = head.indexOf(u"</s:message>", start);
+    if (end < 0)
+        return {};
+    return head.mid(start + 11, end - start - 11).trimmed();
+}
+
+std::optional<NetworkError> NetworkError::fromStatus(int status, const QByteArray &body)
+{
+    if (status >= 200 && status < 400)
+        return std::nullopt;
+    const auto message = serverMessage(body);
+    switch (status) {
+    case 401:
+        return NetworkError(Kind::Unauthorized, message, status);
+    case 403:
+        return NetworkError(Kind::Forbidden, message, status);
+    case 404:
+        return NetworkError(Kind::NotFound, message, status);
+    case 405:
+    case 409:
+        return NetworkError(Kind::Conflict, message, status);
+    case 412:
+        return NetworkError(Kind::PreconditionFailed, message, status);
+    case 423:
+        return NetworkError(Kind::Locked, message, status);
+    case 429:
+        return NetworkError(Kind::RateLimited, message, status);
+    case 503:
+        return NetworkError(Kind::Maintenance, message, status);
+    case 507:
+        return NetworkError(Kind::InsufficientStorage, message, status);
+    default:
+        return NetworkError(Kind::Http, message, status);
+    }
+}
+
+// MARK: - TrustStore
+
+TrustStore &TrustStore::instance()
+{
+    static TrustStore store;
+    return store;
+}
+
+void TrustStore::setStoragePath(const QString &path)
+{
+    QMutexLocker lock(&m_mutex);
+    m_path = path;
+    load();
+}
+
+void TrustStore::load()
+{
+    m_trusted.clear();
+    QFile file(m_path);
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const auto json = QJsonDocument::fromJson(file.readAll()).object();
+    for (auto it = json.begin(); it != json.end(); ++it)
+        m_trusted.insert(it.key(), QByteArray::fromBase64(it.value().toString().toLatin1()));
+}
+
+void TrustStore::save() const
+{
+    if (m_path.isEmpty())
+        return;
+    QJsonObject json;
+    for (auto it = m_trusted.begin(); it != m_trusted.end(); ++it)
+        json[it.key()] = QString::fromLatin1(it.value().toBase64());
+    QDir().mkpath(QFileInfo(m_path).absolutePath());
+    QSaveFile file(m_path);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(json).toJson());
+        file.commit();
+        QFile::setPermissions(m_path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
+}
+
+bool TrustStore::isTrusted(const QString &host, const QSslCertificate &certificate) const
+{
+    QMutexLocker lock(&m_mutex);
+    const auto it = m_trusted.constFind(host.toLower());
+    return it != m_trusted.cend() && *it == certificate.toDer();
+}
+
+void TrustStore::trust(const QString &host, const QSslCertificate &certificate)
+{
+    QMutexLocker lock(&m_mutex);
+    m_trusted.insert(host.toLower(), certificate.toDer());
+    save();
+}
+
+void TrustStore::forget(const QString &host)
+{
+    QMutexLocker lock(&m_mutex);
+    m_trusted.remove(host.toLower());
+    save();
+}
+
+std::optional<QSslCertificate> TrustStore::trustedCertificate(const QString &host) const
+{
+    QMutexLocker lock(&m_mutex);
+    const auto it = m_trusted.constFind(host.toLower());
+    if (it == m_trusted.cend())
+        return std::nullopt;
+    return QSslCertificate(*it, QSsl::Der);
+}
+
+// MARK: - HttpClient
+
+HttpClient &HttpClient::forCurrentThread()
+{
+    static QThreadStorage<HttpClient *> storage;
+    if (!storage.hasLocalData())
+        storage.setLocalData(new HttpClient);
+    return *storage.localData();
+}
+
+HttpClient::HttpClient(QObject *parent)
+    : QObject(parent)
+    , m_manager(new QNetworkAccessManager(this))
+{
+    m_manager->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
+    m_manager->setAutoDeleteReplies(false);
+    m_manager->setTransferTimeout(0);
+    connect(m_manager, &QNetworkAccessManager::sslErrors, this, [](QNetworkReply *reply, const QList<QSslError> &errors) {
+        // Accept only the leaf certificate the user trusted for this host; everything else fails the request.
+        const auto chain = reply->sslConfiguration().peerCertificateChain();
+        if (!chain.isEmpty() && TrustStore::instance().isTrusted(reply->url().host(), chain.first())) {
+            reply->ignoreSslErrors(errors);
+            return;
+        }
+        reply->setProperty("ncpUntrusted", true);
+        if (!chain.isEmpty())
+            reply->setProperty("ncpCertificate", chain.first().toDer());
+    });
+}
+
+HttpClient::~HttpClient() = default;
+
+QNetworkReply *HttpClient::start(const Request &request)
+{
+    QNetworkRequest req(request.url);
+    for (const auto &[name, value] : request.headers)
+        req.setRawHeader(name, value);
+    req.setTransferTimeout(request.timeoutMs);
+    req.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
+    req.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    req.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+    if (request.bodyDevice)
+        return m_manager->sendCustomRequest(req, request.method, request.bodyDevice);
+    if (request.method == "GET")
+        return m_manager->get(req);
+    if (request.method == "HEAD")
+        return m_manager->head(req);
+    return m_manager->sendCustomRequest(req, request.method, request.body);
+}
+
+std::optional<NetworkError> HttpClient::transportError(QNetworkReply *reply)
+{
+    const auto error = reply->error();
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (status > 0)
+        return std::nullopt; // an HTTP answer, even an error status
+    if (error == QNetworkReply::NoError)
+        return std::nullopt;
+    if (reply->property("ncpUntrusted").toBool()) {
+        NetworkError e(NetworkError::Kind::UntrustedCertificate);
+        e.host = reply->url().host();
+        const auto der = reply->property("ncpCertificate").toByteArray();
+        if (!der.isEmpty())
+            e.certificate = QSslCertificate(der, QSsl::Der);
+        return e;
+    }
+    switch (error) {
+    case QNetworkReply::OperationCanceledError:
+        return NetworkError(NetworkError::Kind::Cancelled);
+    case QNetworkReply::TimeoutError:
+        return NetworkError(NetworkError::Kind::TimedOut);
+    case QNetworkReply::HostNotFoundError:
+    case QNetworkReply::NetworkSessionFailedError:
+    case QNetworkReply::TemporaryNetworkFailureError:
+    case QNetworkReply::UnknownNetworkError:
+        return NetworkError(NetworkError::Kind::Offline, reply->errorString());
+    case QNetworkReply::SslHandshakeFailedError: {
+        NetworkError e(NetworkError::Kind::Transport, reply->errorString());
+        e.host = reply->url().host();
+        return e;
+    }
+    default:
+        return NetworkError(NetworkError::Kind::Transport, reply->errorString());
+    }
+}
+
+Response HttpClient::responseFrom(QNetworkReply *reply)
+{
+    Response response;
+    response.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    response.url = reply->url();
+    for (const auto &[name, value] : reply->rawHeaderPairs())
+        response.headers.insert(name.toLower(), value);
+    return response;
+}
+
+void HttpClient::throwIfError(const Response &response)
+{
+    if (auto error = NetworkError::fromStatus(response.status, response.data))
+        throw *error;
+}
+
+Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)
+{
+    int attempt = 1;
+    constexpr int maxAttempts = 4;
+    while (true) {
+        try {
+            Response response = sendOnce(request, cancel);
+            const bool retryable = response.status == 408 || response.status == 429 || response.status == 502 ||
+                                   response.status == 503 || response.status == 504;
+            if (!request.retry || !retryable || attempt >= maxAttempts || request.bodyDevice)
+                return response;
+        } catch (const NetworkError &error) {
+            const bool retryable = error.kind() == NetworkError::Kind::TimedOut ||
+                                   error.kind() == NetworkError::Kind::Offline ||
+                                   error.kind() == NetworkError::Kind::Transport;
+            if (!request.retry || !retryable || attempt >= maxAttempts || request.bodyDevice)
+                throw;
+        }
+        // Back off 1, 2, 4 s; stays cancellable.
+        const int delayMs = int(1000 * std::pow(2, attempt - 1));
+        QEventLoop loop;
+        QTimer::singleShot(delayMs, &loop, &QEventLoop::quit);
+        QTimer poll;
+        if (cancel) {
+            connect(&poll, &QTimer::timeout, &loop, [&] {
+                if (cancel->isCancelled())
+                    loop.quit();
+            });
+            poll.start(100);
+        }
+        loop.exec();
+        if (cancel && cancel->isCancelled())
+            throw NetworkError(NetworkError::Kind::Cancelled);
+        ++attempt;
+    }
+}
+
+Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &cancel)
+{
+    if (cancel && cancel->isCancelled())
+        throw NetworkError(NetworkError::Kind::Cancelled);
+    std::unique_ptr<QNetworkReply> reply(start(request));
+    std::unique_ptr<QSaveFile> file;
+    QByteArray data;
+    if (!request.downloadTo.isEmpty()) {
+        QDir().mkpath(QFileInfo(request.downloadTo).absolutePath());
+        file = std::make_unique<QSaveFile>(request.downloadTo);
+        if (!file->open(QIODevice::WriteOnly))
+            throw NetworkError(NetworkError::Kind::Transport, file->errorString());
+    }
+    QEventLoop loop;
+    connect(reply.get(), &QNetworkReply::readyRead, &loop, [&] {
+        const auto chunk = reply->readAll();
+        if (file)
+            file->write(chunk);
+        else
+            data += chunk;
+    });
+    connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QTimer poll;
+    if (cancel) {
+        connect(&poll, &QTimer::timeout, &loop, [&] {
+            if (cancel->isCancelled())
+                reply->abort();
+        });
+        poll.start(100);
+    }
+    if (!reply->isFinished())
+        loop.exec();
+    const auto rest = reply->readAll();
+    if (file)
+        file->write(rest);
+    else
+        data += rest;
+    if (cancel && cancel->isCancelled())
+        throw NetworkError(NetworkError::Kind::Cancelled);
+    if (auto error = transportError(reply.get()))
+        throw *error;
+    Response response = responseFrom(reply.get());
+    if (file) {
+        if (response.isSuccess())
+            file->commit();
+        else
+            file->cancelWriting();
+    }
+    response.data = std::move(data);
+    return response;
+}
+
+} // namespace ncp::net

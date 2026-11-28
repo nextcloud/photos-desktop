@@ -1,0 +1,425 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+ApplicationWindow {
+    id: window
+
+    width: 1280
+    height: 820
+    minimumWidth: 720
+    minimumHeight: 480
+    visible: !startMinimized
+    title: viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
+    color: Theme.contentBackground
+
+    /// The grid of the page in front (commands act on its selection).
+    property var activeGrid: null
+    property var mainView: contentLoader.item && App.session ? contentLoader.item : null
+
+    // MARK: Commands, shared by menus, toolbars and shortcuts (SPEC §6.4).
+    readonly property alias commands: commandSet
+    QtObject {
+        id: commandSet
+        readonly property Action newAlbum: Action {
+            text: qsTr("New Album…")
+            icon.name: Theme.iconName("add")
+            icon.source: Theme.iconSource("add")
+            shortcut: StandardKey.New
+            enabled: !!App.session
+            onTriggered: newAlbumDialog.open()
+        }
+        readonly property Action exportSelection: Action {
+            text: qsTr("Export…")
+            icon.name: Theme.iconName("download")
+            icon.source: Theme.iconSource("download")
+            shortcut: "Ctrl+Shift+E"
+            enabled: window.selectionCount > 0
+            onTriggered: exportDialog.open()
+        }
+        readonly property Action selectAll: Action {
+            text: qsTr("Select All")
+            shortcut: StandardKey.SelectAll
+            enabled: !!window.activeGrid && !viewer.active
+            onTriggered: window.activeGrid.selectAll()
+        }
+        readonly property Action deselectAll: Action {
+            text: qsTr("Deselect All")
+            shortcut: StandardKey.Deselect
+            enabled: window.selectionCount > 0
+            onTriggered: window.activeGrid.clearSelection()
+        }
+        readonly property Action favorite: Action {
+            text: window.selectionAllFavorite ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
+            icon.name: Theme.iconName(window.selectionAllFavorite ? "favorite-filled" : "favorite")
+            icon.source: Theme.iconSource(window.selectionAllFavorite ? "favorite-filled" : "favorite")
+            shortcut: Theme.isMac ? "Ctrl+." : "Ctrl+D"
+            enabled: window.selectionCount > 0 || viewer.active
+            onTriggered: {
+                if (viewer.active) {
+                    viewer.item.toggleFavorite()
+                } else {
+                    App.session.setFavorite(window.activeGrid.selectedFileIds(), !window.selectionAllFavorite)
+                }
+            }
+        }
+        readonly property Action remove: Action {
+            text: window.selectionCount > 1 ? qsTr("Delete %n Items…", "", window.selectionCount) : qsTr("Delete…")
+            icon.name: Theme.iconName("trash")
+            icon.source: Theme.iconSource("trash")
+            enabled: window.selectionCount > 0 || viewer.active
+            onTriggered: window.confirmDelete(viewer.active ? [viewer.item.currentFileId] : window.activeGrid.selectedFileIds())
+        }
+        readonly property Action info: Action {
+            text: qsTr("Show Info")
+            icon.name: Theme.iconName("info")
+            icon.source: Theme.iconSource("info")
+            shortcut: Theme.isWindows ? "Alt+Return" : "Ctrl+I"
+            checkable: true
+            checked: window.infoVisible
+            onTriggered: window.infoVisible = !window.infoVisible
+        }
+        readonly property Action zoomIn: Action {
+            text: qsTr("Zoom In")
+            icon.name: Theme.iconName("zoom-in")
+            icon.source: Theme.iconSource("zoom-in")
+            shortcut: StandardKey.ZoomIn
+            enabled: !!window.activeGrid && !viewer.active
+            onTriggered: window.activeGrid.zoomIn()
+        }
+        readonly property Action zoomOut: Action {
+            text: qsTr("Zoom Out")
+            icon.name: Theme.iconName("zoom-out")
+            icon.source: Theme.iconSource("zoom-out")
+            shortcut: StandardKey.ZoomOut
+            enabled: !!window.activeGrid && !viewer.active
+            onTriggered: window.activeGrid.zoomOut()
+        }
+        readonly property Action squareTiles: Action {
+            text: qsTr("Square Tiles")
+            checkable: true
+            checked: appSettings.squareTiles
+            shortcut: Theme.isMac ? "Alt+Ctrl+S" : "Ctrl+Alt+S"
+            onTriggered: appSettings.squareTiles = !appSettings.squareTiles
+        }
+        readonly property Action toggleSidebar: Action {
+            text: window.sidebarVisible ? qsTr("Hide Sidebar") : qsTr("Show Sidebar")
+            icon.name: Theme.iconName("sidebar")
+            icon.source: Theme.iconSource("sidebar")
+            shortcut: Theme.isMac ? "Meta+Ctrl+S" : "F9"
+            onTriggered: window.sidebarVisible = !window.sidebarVisible
+        }
+        readonly property Action syncNow: Action {
+            text: qsTr("Sync Now")
+            icon.name: Theme.iconName("sync")
+            icon.source: Theme.iconSource("sync")
+            shortcut: Theme.isMac ? "Shift+Ctrl+R" : "F5"
+            enabled: !!App.session
+            onTriggered: App.session.syncNow()
+        }
+        readonly property Action search: Action {
+            text: qsTr("Search")
+            icon.name: Theme.iconName("search")
+            icon.source: Theme.iconSource("search")
+            shortcut: StandardKey.Find
+            enabled: !!App.session
+            onTriggered: window.mainView && window.mainView.focusSearch()
+        }
+        readonly property Action settings: Action {
+            text: Theme.isGnome ? qsTr("Preferences") : Theme.isKde ? qsTr("Configure Nextcloud Photos…") : qsTr("Settings")
+            icon.name: Theme.iconName("settings")
+            icon.source: Theme.iconSource("settings")
+            shortcut: Theme.isKde ? "Ctrl+Shift+," : "Ctrl+,"
+            onTriggered: window.openSettings()
+        }
+        readonly property Action about: Action {
+            text: qsTr("About Nextcloud Photos")
+            onTriggered: aboutDialog.open()
+        }
+        readonly property Action fullScreen: Action {
+            text: window.visibility === Window.FullScreen ? qsTr("Exit Full Screen") : qsTr("Enter Full Screen")
+            shortcut: StandardKey.FullScreen
+            onTriggered: window.visibility = window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
+        }
+        readonly property Action quit: Action {
+            text: Theme.isWindows ? qsTr("Exit") : qsTr("Quit")
+            shortcut: StandardKey.Quit
+            onTriggered: Qt.quit()
+        }
+        readonly property Action goLibrary: Action {
+            text: qsTr("Library"); shortcut: "Ctrl+1"; enabled: !!App.session
+            onTriggered: window.navigate("library")
+        }
+        readonly property Action goPhotos: Action {
+            text: qsTr("Photos"); shortcut: "Ctrl+2"; enabled: !!App.session
+            onTriggered: window.navigate("library", { kind: "photos" })
+        }
+        readonly property Action goVideos: Action {
+            text: qsTr("Videos"); shortcut: "Ctrl+3"; enabled: !!App.session
+            onTriggered: window.navigate("library", { kind: "videos" })
+        }
+        readonly property Action goFavorites: Action {
+            text: qsTr("Favorites"); shortcut: "Ctrl+4"; enabled: !!App.session
+            onTriggered: window.navigate("favorites")
+        }
+        readonly property Action goPlaces: Action {
+            text: qsTr("Places"); shortcut: "Ctrl+6"; enabled: !!App.session
+            onTriggered: window.navigate("places")
+        }
+        readonly property Action goAlbums: Action {
+            text: qsTr("Albums"); shortcut: "Ctrl+7"; enabled: !!App.session
+            onTriggered: window.navigate("albums")
+        }
+        readonly property Action goShared: Action {
+            text: qsTr("Shared Albums"); shortcut: "Ctrl+8"; enabled: !!App.session
+            onTriggered: window.navigate("shared")
+        }
+    }
+
+    // Selection facts for the commands.
+    property int selectionCount: activeGrid ? activeGrid.selectionCount : 0
+    property bool selectionAllFavorite: {
+        if (!activeGrid || selectionCount === 0 || !activeGrid.model)
+            return false
+        const indices = activeGrid.selectedIndices()
+        for (let i = 0; i < indices.length; ++i) {
+            if (!activeGrid.model.get(indices[i]).isFavorite)
+                return false
+        }
+        return true
+    }
+    property bool infoVisible: false
+    readonly property bool viewerActive: viewer.active
+    property bool sidebarVisible: true
+
+    QtObject {
+        id: appSettings
+        property bool squareTiles: true
+        property int zoomLevel: 3
+    }
+
+    menuBar: Theme.usesMenuBar && App.session ? menuBarItem : null
+    AppMenuBar {
+        id: menuBarItem
+        commands: commandSet
+        visible: Theme.usesMenuBar && !!App.session
+    }
+
+    function navigate(destination, params) {
+        if (mainView)
+            mainView.navigate(destination, params || {})
+    }
+
+    function openViewer(model, index) {
+        viewer.model = model
+        viewer.startIndex = index
+        viewer.active = true
+    }
+
+    function closeViewer() {
+        viewer.active = false
+    }
+
+    function openSettings() {
+        settingsWindow.active = true
+        if (settingsWindow.item) {
+            settingsWindow.item.show()
+            settingsWindow.item.raise()
+            settingsWindow.item.requestActivate()
+        }
+    }
+
+    function showMessage(text) {
+        banner.show(text)
+    }
+
+    function confirmDelete(fileIds) {
+        deleteDialog.fileIds = fileIds
+        deleteDialog.open()
+    }
+
+    /// Automation for screenshots and UI smoke tests (see main.cpp; debug builds or NCP_AUTOMATION=1).
+    function automation(name, argument) {
+        switch (name) {
+        case "navigate": {
+            const parts = argument.split(" ")
+            const args = {}
+            if (parts.length > 1)
+                args[parts[0] === "album" ? "albumId" : parts[0] === "place" ? "name" : "kind"] = parts.slice(1).join(" ")
+            navigate(parts[0], args)
+            return "navigated"
+        }
+        case "viewer":
+            if (activeGrid && activeGrid.model) {
+                openViewer(activeGrid.model, parseInt(argument) || 0)
+                return "opened"
+            }
+            return "no grid"
+        case "close-viewer": closeViewer(); return "closed"
+        case "info": infoVisible = !infoVisible; return String(infoVisible)
+        case "select": if (activeGrid) activeGrid.selectIndex(parseInt(argument) || 0); return String(window.selectionCount)
+        case "select-all": if (activeGrid) activeGrid.selectAll(); return String(window.selectionCount)
+        case "zoom-in": if (activeGrid) activeGrid.zoomIn(); return activeGrid ? String(activeGrid.zoomLevel) : ""
+        case "zoom-out": if (activeGrid) activeGrid.zoomOut(); return activeGrid ? String(activeGrid.zoomLevel) : ""
+        case "scroll": if (activeGrid) activeGrid.scrollToFraction(parseFloat(argument) || 0); return "scrolled"
+        case "settings": openSettings(); return "opened"
+        case "resize": { const wh = argument.split("x"); width = parseInt(wh[0]); height = parseInt(wh[1]); return "resized" }
+        case "state":
+            return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
+                                    count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
+                                    summary: App.session ? App.session.summary : {} })
+        }
+        return "unknown command"
+    }
+
+    /// Files or links handed over by a second launch or the command line.
+    function openArguments(args) {
+        for (let i = 0; i < args.length; ++i) {
+            const text = args[i]
+            if (text.startsWith("nc://login") || text.startsWith("nc://onetime-login"))
+                App.loginWithLink(text)
+        }
+    }
+
+    Loader {
+        id: contentLoader
+        anchors.fill: parent
+        sourceComponent: App.session ? mainViewComponent : loginComponent
+    }
+
+    Component {
+        id: mainViewComponent
+        MainView {}
+    }
+
+    Component {
+        id: loginComponent
+        LoginPage {}
+    }
+
+    Loader {
+        id: viewer
+        property var model
+        property int startIndex: 0
+        anchors.fill: parent
+        active: false
+        z: 10
+        focus: active
+        sourceComponent: Viewer {
+            model: viewer.model
+            startIndex: viewer.startIndex
+            infoVisible: window.infoVisible
+            onCloseRequested: {
+                const fileId = currentFileId
+                viewer.active = false
+                if (window.activeGrid && viewer.model) {
+                    const index = viewer.model.indexOf(fileId)
+                    if (index >= 0) {
+                        window.activeGrid.selectIndex(index)
+                        window.activeGrid.ensureVisible(index)
+                    }
+                    window.activeGrid.forceActiveFocus()
+                }
+            }
+            onInfoToggled: window.infoVisible = !window.infoVisible
+        }
+    }
+
+    Loader {
+        id: settingsWindow
+        active: false
+        sourceComponent: SettingsWindow {
+            transientParent: window
+            onClosing: settingsWindow.active = false
+        }
+        onLoaded: {
+            item.show()
+            item.requestActivate()
+        }
+    }
+
+    MessageBanner {
+        id: banner
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+    }
+
+    Connections {
+        target: App
+        function onMessage(text) { banner.show(text) }
+    }
+
+    Connections {
+        target: App.session
+        ignoreUnknownSignals: true
+        function onMessage(text) { banner.show(text) }
+        function onExportFinished(count, folder, error) {
+            if (error.length > 0)
+                banner.show(qsTr("Export stopped: %1").arg(error))
+            else
+                banner.show(qsTr("Exported %n item(s).", "", count), qsTr("Show"), () => App.openFolder(folder))
+        }
+    }
+
+    NewAlbumDialog {
+        id: newAlbumDialog
+        anchors.centerIn: parent
+        onAccepted: {
+            const id = App.session.createAlbum(albumName)
+            if (pendingFileIds.length > 0)
+                App.session.addToAlbum(id, pendingFileIds)
+            window.navigate("album", { albumId: id, title: albumName })
+        }
+    }
+
+    Dialog {
+        id: deleteDialog
+        property var fileIds: []
+        anchors.centerIn: parent
+        modal: true
+        title: fileIds.length > 1 ? qsTr("Delete %n items?", "", fileIds.length) : qsTr("Delete this item?")
+        standardButtons: Dialog.Cancel | Dialog.Yes
+        Label {
+            width: 380
+            wrapMode: Text.Wrap
+            text: App.session && App.session.features.trashbin
+                  ? qsTr("Deleted items go to the trash bin of your Nextcloud, where they can be restored.")
+                  : qsTr("Deleted items are removed from your Nextcloud.")
+        }
+        Component.onCompleted: {
+            const yes = standardButton(Dialog.Yes)
+            if (yes)
+                yes.text = qsTr("Delete")
+        }
+        onAccepted: {
+            App.session.deleteItems(fileIds)
+            if (viewer.active && viewer.item)
+                viewer.item.afterDelete()
+            else if (window.activeGrid)
+                window.activeGrid.clearSelection()
+        }
+    }
+
+    FolderDialog {
+        id: exportDialog
+        title: qsTr("Export to Folder")
+        onAccepted: {
+            const ids = viewer.active ? [viewer.item.currentFileId] : window.activeGrid.selectedFileIds()
+            App.session.exportItems(ids, selectedFolder.toString())
+            banner.show(qsTr("Exporting %n item(s)…", "", ids.length))
+        }
+    }
+
+    AboutDialog {
+        id: aboutDialog
+        anchors.centerIn: parent
+    }
+}

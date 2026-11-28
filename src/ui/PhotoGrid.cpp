@@ -1,0 +1,1013 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "PhotoGrid.h"
+
+#include "media/ImagePipeline.h"
+
+#include <QGuiApplication>
+#include <QPainter>
+#include <QPainterPath>
+#include <QQuickWindow>
+#include <QSGImageNode>
+#include <QSGRectangleNode>
+#include <QSGTexture>
+#include <QStyleHints>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::ui {
+
+namespace {
+/// The root node owns the textures of tiles, labels and badges (render thread).
+class GridRootNode : public QSGNode
+{
+public:
+    ~GridRootNode() override { qDeleteAll(textures); }
+
+    QSGTexture *texture(QQuickWindow *window, const QString &key, const QImage &image, bool atlas)
+    {
+        auto it = textures.find(key);
+        if (it == textures.end()) {
+            if (image.isNull())
+                return nullptr;
+            auto *texture = window->createTextureFromImage(
+                image, atlas ? QQuickWindow::TextureCanUseAtlas : QQuickWindow::CreateTextureOptions());
+            texture->setFiltering(QSGTexture::Linear);
+            texture->setMipmapFiltering(QSGTexture::None);
+            it = textures.insert(key, texture);
+        }
+        used[key] = frame;
+        return *it;
+    }
+
+    void trim(int keep)
+    {
+        if (textures.size() <= keep)
+            return;
+        std::vector<std::pair<quint64, QString>> order;
+        order.reserve(size_t(textures.size()));
+        for (auto it = used.cbegin(); it != used.cend(); ++it)
+            order.emplace_back(it.value(), it.key());
+        std::sort(order.begin(), order.end());
+        for (const auto &[stamp, key] : order) {
+            if (textures.size() <= keep || stamp == frame)
+                break;
+            delete textures.take(key);
+            used.remove(key);
+        }
+    }
+
+    QHash<QString, QSGTexture *> textures;
+    QHash<QString, quint64> used;
+    quint64 frame = 0;
+};
+} // namespace
+
+PhotoGrid::PhotoGrid(QQuickItem *parent)
+    : QQuickItem(parent)
+{
+    setFlag(ItemHasContents, true);
+    setFlag(ItemIsFocusScope, false);
+    setActiveFocusOnTab(true);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
+    setAcceptTouchEvents(false);
+    m_singleClickOpens = QGuiApplication::styleHints()->singleClickActivation();
+    m_headerFont = QGuiApplication::font();
+    m_headerFont.setPointSizeF(m_headerFont.pointSizeF() * 1.15);
+    m_headerFont.setWeight(QFont::DemiBold);
+}
+
+PhotoGrid::~PhotoGrid() = default;
+
+void PhotoGrid::setModel(MediaModel *model)
+{
+    if (m_model == model)
+        return;
+    if (m_model)
+        disconnect(m_model, nullptr, this, nullptr);
+    m_model = model;
+    if (m_model) {
+        connect(m_model, &MediaModel::itemsReplaced, this, &PhotoGrid::onItemsReplaced);
+        connect(m_model, &MediaModel::sessionChanged, this, &PhotoGrid::connectPipeline);
+    }
+    connectPipeline();
+    onItemsReplaced();
+    Q_EMIT modelChanged();
+}
+
+void PhotoGrid::connectPipeline()
+{
+    if (m_pipelineConnection)
+        disconnect(m_pipelineConnection);
+    m_pipelineObject = nullptr;
+    if (m_model && m_model->session()) {
+        auto *pipeline = m_model->session()->pipeline();
+        m_pipelineObject = pipeline;
+        m_pipelineConnection = connect(pipeline, &media::ImagePipeline::loaded, this, &PhotoGrid::onImageLoaded);
+    }
+    polish();
+}
+
+void PhotoGrid::onImageLoaded(const QString &, FileId fileId, int)
+{
+    if (m_visibleFiles.contains(fileId))
+        polish();
+}
+
+void PhotoGrid::setContentY(qreal y)
+{
+    if (qFuzzyCompare(m_contentY, y))
+        return;
+    m_contentY = y;
+    Q_EMIT contentYChanged();
+    updateSticky();
+    polish();
+}
+
+void PhotoGrid::setZoomLevel(int level)
+{
+    level = std::clamp(level, 0, int(domain::LibraryZoom::tileSizes().size()) - 1);
+    if (level == m_zoomLevel)
+        return;
+    const auto oldGranularity = domain::LibraryZoom::granularity(m_zoomLevel);
+    m_zoomLevel = level;
+    if (domain::LibraryZoom::granularity(level) != oldGranularity)
+        rebuildSections();
+    relayout(true);
+    Q_EMIT zoomLevelChanged();
+}
+
+void PhotoGrid::zoomIn()
+{
+    setZoomLevel(m_zoomLevel - 1);
+}
+
+void PhotoGrid::zoomOut()
+{
+    setZoomLevel(m_zoomLevel + 1);
+}
+
+void PhotoGrid::setSquareTiles(bool value)
+{
+    if (m_squareTiles == value)
+        return;
+    m_squareTiles = value;
+    Q_EMIT appearanceChanged();
+    polish();
+}
+
+void PhotoGrid::setSectionHeaders(bool value)
+{
+    if (m_sectionHeaders == value)
+        return;
+    m_sectionHeaders = value;
+    rebuildSections();
+    relayout(true);
+    Q_EMIT appearanceChanged();
+}
+
+void PhotoGrid::setSpacing(qreal value)
+{
+    if (qFuzzyCompare(m_spacing, value))
+        return;
+    m_spacing = value;
+    relayout(true);
+    Q_EMIT appearanceChanged();
+}
+
+void PhotoGrid::setHeaderHeight(qreal value)
+{
+    if (qFuzzyCompare(m_headerHeight, value))
+        return;
+    m_headerHeight = value;
+    relayout(true);
+    Q_EMIT appearanceChanged();
+}
+
+void PhotoGrid::setTopMargin(qreal value)
+{
+    if (qFuzzyCompare(m_topMargin, value))
+        return;
+    m_topMargin = value;
+    relayout(false);
+    Q_EMIT appearanceChanged();
+}
+
+void PhotoGrid::setSingleClickOpens(bool value)
+{
+    if (m_singleClickOpens == value)
+        return;
+    m_singleClickOpens = value;
+    Q_EMIT appearanceChanged();
+}
+
+int PhotoGrid::currentIndex() const
+{
+    return m_model ? m_model->indexOf(m_current) : -1;
+}
+
+void PhotoGrid::setCurrentIndex(int index)
+{
+    const FileId id = m_model ? m_model->fileIdAt(index) : 0;
+    if (id == m_current)
+        return;
+    m_current = id;
+    Q_EMIT currentIndexChanged();
+    polish();
+}
+
+QVariantList PhotoGrid::years() const
+{
+    QVariantList result;
+    const double total = std::max(1.0, m_layout.contentHeight());
+    for (const auto &year : domain::Timeline::years(m_months)) {
+        const QRectF rect = m_layout.rectForItem(year.firstIndex);
+        result.append(QVariantMap{{u"year"_s, year.year}, {u"fraction"_s, rect.top() / total}});
+    }
+    return result;
+}
+
+void PhotoGrid::onItemsReplaced()
+{
+    // Keep the item at the top where it is when rows arrive (sync) or change.
+    FileId anchor = 0;
+    double anchorOffset = 0;
+    if (m_items && !m_items->empty() && m_contentY > m_topMargin) {
+        const auto range = m_layout.itemsIn(viewportTop(), viewportTop() + 1);
+        if (range.count() > 0) {
+            anchor = (*m_items)[size_t(range.lower)].fileId;
+            anchorOffset = m_layout.rectForItem(range.lower).top() - viewportTop();
+        }
+    }
+    m_items = m_model ? m_model->items() : nullptr;
+    // Drop selected items that are gone.
+    if (m_items && !m_selected.isEmpty()) {
+        QSet<FileId> present;
+        for (const auto &item : *m_items) {
+            if (m_selected.contains(item.fileId))
+                present.insert(item.fileId);
+        }
+        if (present.size() != m_selected.size()) {
+            m_selected = present;
+            Q_EMIT selectionChanged();
+        }
+    }
+    rebuildSections();
+    relayout(false);
+    if (anchor && m_model) {
+        const int index = m_model->indexOf(anchor);
+        if (index >= 0)
+            Q_EMIT scrollRequested(m_layout.rectForItem(index).top() - anchorOffset + m_topMargin);
+    }
+    Q_EMIT currentIndexChanged();
+}
+
+void PhotoGrid::rebuildSections()
+{
+    m_months.clear();
+    if (!m_items || m_items->empty())
+        return;
+    if (!m_sectionHeaders)
+        return;
+    std::vector<double> stamps;
+    stamps.reserve(m_items->size());
+    for (const auto &item : *m_items)
+        stamps.push_back(item.timestamp);
+    m_months = domain::Timeline::group(stamps);
+}
+
+void PhotoGrid::relayout(bool keepAnchor)
+{
+    FileId anchor = 0;
+    double anchorOffset = 0;
+    if (keepAnchor && m_items && !m_items->empty()) {
+        const auto range = m_layout.itemsIn(viewportTop() + height() / 2, viewportTop() + height() / 2 + 1);
+        if (range.count() > 0) {
+            anchor = (*m_items)[size_t(range.lower)].fileId;
+            anchorOffset = m_layout.rectForItem(range.lower).top() - viewportTop();
+        }
+    }
+    const double w = std::max(1.0, width());
+    const int columns = domain::LibraryZoom::columns(m_zoomLevel, w);
+    std::vector<domain::TimelineSection> sections;
+    if (m_sectionHeaders)
+        sections = domain::Timeline::sections(m_months, domain::LibraryZoom::granularity(m_zoomLevel));
+    const double header = m_sectionHeaders ? m_headerHeight : 0;
+    m_layout.update(sections, m_items ? int(m_items->size()) : 0, w, columns, m_spacing, header, m_sectionHeaders);
+    Q_EMIT layoutChanged();
+    if (anchor && m_model) {
+        const int index = m_model->indexOf(anchor);
+        if (index >= 0)
+            Q_EMIT scrollRequested(std::max(0.0, m_layout.rectForItem(index).top() - anchorOffset + m_topMargin));
+    }
+    updateSticky();
+    polish();
+}
+
+void PhotoGrid::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
+{
+    QQuickItem::geometryChange(newGeometry, oldGeometry);
+    if (!qFuzzyCompare(newGeometry.width(), oldGeometry.width()))
+        relayout(true);
+    else
+        polish();
+}
+
+void PhotoGrid::updateSticky()
+{
+    QString title;
+    if (m_sectionHeaders && !m_layout.sections().empty() && viewportTop() > 0) {
+        const int section = m_layout.sectionAt(viewportTop());
+        if (section >= 0) {
+            const auto &s = m_layout.sections()[size_t(section)];
+            title = s.granularity == domain::Granularity::Year ? domain::HeaderLabel::year(s.year)
+                                                                : domain::HeaderLabel::month(s.date);
+        }
+    }
+    if (title != m_stickyTitle) {
+        m_stickyTitle = title;
+        Q_EMIT stickyChanged();
+    }
+}
+
+int PhotoGrid::bucket() const
+{
+    const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    return domain::previewBucket(m_layout.cellSize() * std::min(dpr, 2.0));
+}
+
+QImage PhotoGrid::labelImage(const QString &text, const QFont &font, const QColor &color, QString *key)
+{
+    const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    *key = u"label:"_s + text + u'|' + font.toString() + u'|' + color.name(QColor::HexArgb) + u'|' + QString::number(dpr);
+    auto it = m_labelCache.constFind(*key);
+    if (it != m_labelCache.cend())
+        return *it;
+    const QFontMetricsF metrics(font);
+    const QSizeF size(std::ceil(metrics.horizontalAdvance(text)) + 2, std::ceil(metrics.height()) + 2);
+    QImage image((size * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(dpr);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    painter.setFont(font);
+    painter.setPen(color);
+    painter.drawText(QPointF(1, 1 + metrics.ascent()), text);
+    painter.end();
+    if (m_labelCache.size() > 400)
+        m_labelCache.clear();
+    m_labelCache.insert(*key, image);
+    return image;
+}
+
+QImage PhotoGrid::badgeImage(const QString &name)
+{
+    const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    const QString key = name + u'|' + QString::number(dpr) + u'|' + m_accentColor.name();
+    auto it = m_badgeCache.constFind(key);
+    if (it != m_badgeCache.cend())
+        return *it;
+    QImage image;
+    auto canvas = [&](double w, double h) {
+        image = QImage(QSize(int(std::ceil(w * dpr)), int(std::ceil(h * dpr))), QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);
+        image.fill(Qt::transparent);
+    };
+    if (name == u"heart") {
+        canvas(18, 18);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPainterPath heart;
+        heart.moveTo(9, 15.5);
+        heart.cubicTo(9, 15.5, 2, 11, 2, 6.5);
+        heart.cubicTo(2, 4, 4, 2.5, 6, 2.5);
+        heart.cubicTo(7.5, 2.5, 8.5, 3.5, 9, 4.5);
+        heart.cubicTo(9.5, 3.5, 10.5, 2.5, 12, 2.5);
+        heart.cubicTo(14, 2.5, 16, 4, 16, 6.5);
+        heart.cubicTo(16, 11, 9, 15.5, 9, 15.5);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 70));
+        p.drawPath(heart.translated(0, 0.7));
+        p.setBrush(Qt::white);
+        p.drawPath(heart);
+    } else if (name == u"check") {
+        canvas(24, 24);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(Qt::white, 1.5));
+        p.setBrush(m_accentColor);
+        p.drawEllipse(QRectF(2, 2, 20, 20));
+        QPainterPath tick;
+        tick.moveTo(7, 12.5);
+        tick.lineTo(10.5, 16);
+        tick.lineTo(17, 9);
+        p.setPen(QPen(Qt::white, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(tick);
+    } else if (name == u"live") {
+        canvas(18, 18);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 0, 0, 70), 1.6));
+        p.drawEllipse(QRectF(2.5, 3.2, 13, 13));
+        p.setPen(QPen(Qt::white, 1.4, Qt::DotLine));
+        p.drawEllipse(QRectF(2.5, 2.5, 13, 13));
+        p.setPen(QPen(Qt::white, 1.4));
+        p.drawEllipse(QRectF(5.5, 5.5, 7, 7));
+        p.setBrush(Qt::white);
+        p.drawEllipse(QRectF(7.5, 7.5, 3, 3));
+    } else if (name.startsWith(u"duration:")) {
+        const QString text = name.mid(9);
+        QFont font = QGuiApplication::font();
+        font.setPointSizeF(font.pointSizeF() * 0.85);
+        font.setWeight(QFont::DemiBold);
+        const QFontMetricsF metrics(font);
+        canvas(metrics.horizontalAdvance(text) + 4, metrics.height() + 3);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::TextAntialiasing);
+        p.setFont(font);
+        p.setPen(QColor(0, 0, 0, 110));
+        p.drawText(QPointF(2, 2.8 + metrics.ascent()), text);
+        p.setPen(Qt::white);
+        p.drawText(QPointF(2, 2 + metrics.ascent()), text);
+    }
+    m_badgeCache.insert(key, image);
+    return image;
+}
+
+void PhotoGrid::updatePolish()
+{
+    m_tiles.clear();
+    m_labels.clear();
+    m_visibleFiles.clear();
+    if (!m_items || m_items->empty() || !m_model || !m_model->session() || width() <= 0) {
+        update();
+        return;
+    }
+    auto *pipeline = m_model->session()->pipeline();
+    const double top = viewportTop();
+    const double bottom = top + height();
+    const int b = bucket();
+    const auto visible = m_layout.itemsIn(top - 4, bottom + 4);
+    // Prefetch one screen above and below.
+    const auto prefetch = m_layout.itemsIn(top - height(), bottom + height());
+
+    QSet<QString> keep;
+    const auto keyFor = [&](const store::GridItem &item) {
+        media::ImageKey key;
+        key.fileId = item.fileId;
+        key.etag = item.etag;
+        key.bucket = b;
+        key.mimeType = item.mimeType;
+        key.hasPreview = item.hasPreview;
+        key.path = item.collectionPath;
+        return key;
+    };
+
+    for (int i = visible.lower; i < visible.upper; ++i) {
+        const auto &item = (*m_items)[size_t(i)];
+        Tile tile;
+        tile.rect = m_layout.rectForItem(i).translated(0, -top);
+        const auto key = keyFor(item);
+        tile.key = key.cacheKey();
+        tile.image = pipeline->cached(key);
+        tile.exact = !tile.image.isNull();
+        if (tile.image.isNull()) {
+            tile.image = pipeline->bestCached(item.fileId, item.etag, b);
+            if (!tile.image.isNull())
+                tile.key = u"best:"_s + QString::number(item.fileId) + u'/' + QString::number(tile.image.width());
+            pipeline->request(key, 1);
+        }
+        keep.insert(key.cacheKey());
+        tile.selected = m_selected.contains(item.fileId);
+        tile.current = m_showFocus && hasActiveFocus() && item.fileId == m_current;
+        tile.favorite = item.isFavorite;
+        tile.live = item.isLivePhoto;
+        if (item.isVideo && item.duration > 0) {
+            const int s = int(std::round(item.duration));
+            tile.duration = s >= 3600 ? u"%1:%2:%3"_s.arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
+                                      : u"%1:%2"_s.arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        } else if (item.isVideo) {
+            tile.duration = u"▶"_s;
+        }
+        tile.width = item.width;
+        tile.height = item.height;
+        m_visibleFiles.insert(item.fileId, i);
+        m_tiles.push_back(std::move(tile));
+    }
+    for (int i = prefetch.lower; i < prefetch.upper; ++i) {
+        if (visible.contains(i))
+            continue;
+        const auto key = keyFor((*m_items)[size_t(i)]);
+        keep.insert(key.cacheKey());
+        pipeline->request(key, 0);
+    }
+    if (visible.lower != m_lastFirstVisible) {
+        m_lastFirstVisible = visible.lower;
+        pipeline->retainOnly(keep);
+    }
+
+    // Section headers.
+    if (m_sectionHeaders) {
+        const QDate today = QDate::currentDate();
+        for (const auto &header : m_layout.headersIn(top, bottom)) {
+            const auto &section = m_layout.sections()[size_t(header.section)];
+            QString title, subtitle;
+            switch (section.granularity) {
+            case domain::Granularity::Day:
+                title = domain::HeaderLabel::day(section.date, today);
+                if (section.startsMonth && section.date.daysTo(today) >= 7)
+                    subtitle.clear();
+                break;
+            case domain::Granularity::Month:
+                title = domain::HeaderLabel::month(section.date);
+                break;
+            case domain::Granularity::Year:
+                title = domain::HeaderLabel::year(section.year);
+                break;
+            }
+            QString key;
+            const QImage image = labelImage(title, m_headerFont, m_textColor, &key);
+            const double labelHeight = image.height() / image.devicePixelRatio();
+            const QRectF rect(4, header.y - top + (header.height - labelHeight) / 2 + 2,
+                              image.width() / image.devicePixelRatio(), labelHeight);
+            m_labels.push_back({rect, key, image});
+        }
+    }
+    // Rubber band in viewport coordinates.
+    m_band = m_banding ? QRectF(m_bandStart, m_bandEnd).normalized().translated(0, -top) : QRectF();
+    update();
+}
+
+QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
+{
+    auto *root = static_cast<GridRootNode *>(old);
+    if (!root)
+        root = new GridRootNode;
+    ++root->frame;
+    // Rebuild the child nodes; textures are kept in the root's cache.
+    while (QSGNode *child = root->firstChild()) {
+        root->removeChildNode(child);
+        delete child;
+    }
+    QQuickWindow *win = window();
+    if (!win)
+        return root;
+    const QRectF clip(0, 0, width(), height());
+
+    for (const auto &tile : m_tiles) {
+        if (!tile.rect.intersects(clip))
+            continue;
+        if (tile.image.isNull()) {
+            auto *rect = win->createRectangleNode();
+            rect->setRect(tile.rect);
+            rect->setColor(m_placeholderColor);
+            root->appendChildNode(rect);
+        } else if (auto *texture = root->texture(win, tile.key, tile.image, false)) {
+            auto *node = win->createImageNode();
+            node->setTexture(texture);
+            node->setOwnsTexture(false);
+            node->setFiltering(QSGTexture::Linear);
+            const QSizeF size = texture->textureSize();
+            if (m_squareTiles) {
+                // Centre crop to a square.
+                const double side = std::min(size.width(), size.height());
+                node->setSourceRect(QRectF((size.width() - side) / 2, (size.height() - side) / 2, side, side));
+                node->setRect(tile.rect);
+            } else {
+                // Fit the whole photo into its square cell (letterboxed, as Apple Photos' aspect grid).
+                const double scale = std::min(tile.rect.width() / size.width(), tile.rect.height() / size.height());
+                const QSizeF fitted(size.width() * scale, size.height() * scale);
+                const QPointF origin(tile.rect.x() + (tile.rect.width() - fitted.width()) / 2,
+                                     tile.rect.y() + (tile.rect.height() - fitted.height()) / 2);
+                node->setRect(QRectF(origin, fitted));
+            }
+            root->appendChildNode(node);
+        }
+        auto addBadge = [&](const QString &name, const QPointF &pos) {
+            const QImage image = badgeImage(name);
+            if (image.isNull())
+                return;
+            if (auto *texture = root->texture(win, u"badge:"_s + name + QString::number(image.devicePixelRatio()), image, true)) {
+                auto *node = win->createImageNode();
+                node->setTexture(texture);
+                node->setOwnsTexture(false);
+                node->setRect(QRectF(pos, image.size() / image.devicePixelRatio()));
+                root->appendChildNode(node);
+            }
+        };
+        const bool small = tile.rect.width() < 60;
+        if (!small) {
+            if (tile.favorite)
+                addBadge(u"heart"_s, tile.rect.bottomLeft() + QPointF(5, -22));
+            if (!tile.duration.isEmpty()) {
+                const QImage image = badgeImage(u"duration:"_s + tile.duration);
+                addBadge(u"duration:"_s + tile.duration,
+                         tile.rect.bottomRight() - QPointF(image.width() / image.devicePixelRatio() + 5,
+                                                           image.height() / image.devicePixelRatio() + 3));
+            }
+            if (tile.live)
+                addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, 5));
+        }
+        if (tile.selected) {
+            // Dim slightly, outline in the accent colour, check mark.
+            auto *dim = win->createRectangleNode();
+            dim->setRect(tile.rect);
+            dim->setColor(QColor(255, 255, 255, 50));
+            root->appendChildNode(dim);
+            const double w = 3;
+            for (const QRectF &edge : {QRectF(tile.rect.left(), tile.rect.top(), tile.rect.width(), w),
+                                       QRectF(tile.rect.left(), tile.rect.bottom() - w, tile.rect.width(), w),
+                                       QRectF(tile.rect.left(), tile.rect.top(), w, tile.rect.height()),
+                                       QRectF(tile.rect.right() - w, tile.rect.top(), w, tile.rect.height())}) {
+                auto *line = win->createRectangleNode();
+                line->setRect(edge);
+                line->setColor(m_accentColor);
+                root->appendChildNode(line);
+            }
+            if (!small)
+                addBadge(u"check"_s, tile.rect.topRight() + QPointF(-27, 3));
+        }
+        if (tile.current) {
+            QColor ring = m_accentColor;
+            ring.setAlpha(220);
+            const double w = 2;
+            const QRectF r = tile.rect.adjusted(-1, -1, 1, 1);
+            for (const QRectF &edge : {QRectF(r.left(), r.top(), r.width(), w), QRectF(r.left(), r.bottom() - w, r.width(), w),
+                                       QRectF(r.left(), r.top(), w, r.height()), QRectF(r.right() - w, r.top(), w, r.height())}) {
+                auto *line = win->createRectangleNode();
+                line->setRect(edge);
+                line->setColor(ring);
+                root->appendChildNode(line);
+            }
+        }
+    }
+    for (const auto &label : m_labels) {
+        if (auto *texture = root->texture(win, label.key, label.image, true)) {
+            auto *node = win->createImageNode();
+            node->setTexture(texture);
+            node->setOwnsTexture(false);
+            node->setRect(label.rect);
+            root->appendChildNode(node);
+        }
+    }
+    if (!m_band.isNull()) {
+        QColor fill = m_accentColor;
+        fill.setAlpha(45);
+        auto *band = win->createRectangleNode();
+        band->setRect(m_band);
+        band->setColor(fill);
+        root->appendChildNode(band);
+        QColor edge = m_accentColor;
+        edge.setAlpha(180);
+        for (const QRectF &e : {QRectF(m_band.left(), m_band.top(), m_band.width(), 1),
+                                QRectF(m_band.left(), m_band.bottom() - 1, m_band.width(), 1),
+                                QRectF(m_band.left(), m_band.top(), 1, m_band.height()),
+                                QRectF(m_band.right() - 1, m_band.top(), 1, m_band.height())}) {
+            auto *line = win->createRectangleNode();
+            line->setRect(e);
+            line->setColor(edge);
+            root->appendChildNode(line);
+        }
+    }
+    root->trim(900);
+    return root;
+}
+
+void PhotoGrid::releaseResources()
+{
+    m_labelCache.clear();
+    m_badgeCache.clear();
+}
+
+void PhotoGrid::itemChange(ItemChange change, const ItemChangeData &value)
+{
+    if (change == ItemActiveFocusHasChanged || change == ItemDevicePixelRatioHasChanged) {
+        if (change == ItemDevicePixelRatioHasChanged) {
+            m_labelCache.clear();
+            m_badgeCache.clear();
+        }
+        polish();
+    }
+    QQuickItem::itemChange(change, value);
+}
+
+// MARK: - Geometry helpers
+
+qreal PhotoGrid::yForIndex(int index) const
+{
+    return m_layout.rectForItem(index).top() + m_topMargin;
+}
+
+int PhotoGrid::indexAt(qreal x, qreal y) const
+{
+    return m_layout.itemAt(x, y + viewportTop());
+}
+
+QRectF PhotoGrid::itemRect(int index) const
+{
+    return m_layout.rectForItem(index).translated(0, -viewportTop());
+}
+
+void PhotoGrid::ensureVisible(int index)
+{
+    const QRectF rect = m_layout.rectForItem(index);
+    if (rect.isNull())
+        return;
+    const double top = viewportTop();
+    const double header = m_sectionHeaders ? m_headerHeight : 0;
+    if (rect.top() - header < top)
+        Q_EMIT scrollRequested(std::max(0.0, rect.top() - header + m_topMargin - 8));
+    else if (rect.bottom() > top + height())
+        Q_EMIT scrollRequested(rect.bottom() - height() + m_topMargin + 8);
+}
+
+void PhotoGrid::scrollToFraction(double fraction)
+{
+    Q_EMIT scrollRequested(std::clamp(fraction, 0.0, 1.0) * std::max(0.0, contentHeight() - height()));
+}
+
+// MARK: - Selection
+
+QVariantList PhotoGrid::selectedIndices() const
+{
+    QVariantList result;
+    if (!m_model)
+        return result;
+    QList<int> indices;
+    for (const auto id : m_selected) {
+        const int index = m_model->indexOf(id);
+        if (index >= 0)
+            indices.append(index);
+    }
+    std::sort(indices.begin(), indices.end());
+    for (const int i : indices)
+        result.append(i);
+    return result;
+}
+
+QVariantList PhotoGrid::selectedFileIds() const
+{
+    QVariantList result;
+    for (const auto &index : selectedIndices())
+        result.append(m_model->fileIdAt(index.toInt()));
+    return result;
+}
+
+bool PhotoGrid::isSelected(int index) const
+{
+    return m_model && m_selected.contains(m_model->fileIdAt(index));
+}
+
+void PhotoGrid::selectAll()
+{
+    if (!m_items)
+        return;
+    m_selected.clear();
+    for (const auto &item : *m_items)
+        m_selected.insert(item.fileId);
+    Q_EMIT selectionChanged();
+    polish();
+}
+
+void PhotoGrid::clearSelection()
+{
+    if (m_selected.isEmpty())
+        return;
+    m_selected.clear();
+    Q_EMIT selectionChanged();
+    polish();
+}
+
+void PhotoGrid::selectIndex(int index, bool extend, bool toggle)
+{
+    if (!m_model || index < 0)
+        return;
+    const FileId id = m_model->fileIdAt(index);
+    if (extend && m_anchor) {
+        const int anchor = m_model->indexOf(m_anchor);
+        if (anchor >= 0) {
+            if (!toggle)
+                m_selected.clear();
+            for (int i = std::min(anchor, index); i <= std::max(anchor, index); ++i)
+                m_selected.insert(m_model->fileIdAt(i));
+        }
+    } else if (toggle) {
+        if (m_selected.contains(id))
+            m_selected.remove(id);
+        else
+            m_selected.insert(id);
+        m_anchor = id;
+    } else {
+        m_selected = {id};
+        m_anchor = id;
+    }
+    m_current = id;
+    Q_EMIT selectionChanged();
+    Q_EMIT currentIndexChanged();
+    polish();
+}
+
+// MARK: - Input
+
+static bool toggleModifier(Qt::KeyboardModifiers modifiers)
+{
+    // Ctrl on Windows/Linux, ⌘ on the Mac (Qt maps ⌘ to ControlModifier).
+    return modifiers & Qt::ControlModifier;
+}
+
+void PhotoGrid::mousePressEvent(QMouseEvent *event)
+{
+    forceActiveFocus(Qt::MouseFocusReason);
+    m_showFocus = false;
+    // Keep the press: the Flickable must not turn a mouse drag into scrolling (desktop: drag selects).
+    setKeepMouseGrab(true);
+    const QPointF pos = event->position();
+    m_pressIndex = indexAt(pos.x(), pos.y());
+    m_pressModifiers = event->modifiers();
+    if (event->button() == Qt::RightButton) {
+        if (m_pressIndex >= 0 && !isSelected(m_pressIndex))
+            selectIndex(m_pressIndex);
+        Q_EMIT contextMenuRequested(m_pressIndex, pos.x(), pos.y());
+        event->accept();
+        return;
+    }
+    if (m_pressIndex < 0) {
+        // Start a rubber band on empty space.
+        m_banding = true;
+        m_bandStart = m_bandEnd = QPointF(pos.x(), pos.y() + viewportTop());
+        m_bandBase = toggleModifier(event->modifiers()) || (event->modifiers() & Qt::ShiftModifier) ? m_selected : QSet<FileId>();
+        if (m_bandBase.isEmpty() && !m_selected.isEmpty()) {
+            m_selected.clear();
+            Q_EMIT selectionChanged();
+        }
+        polish();
+    } else {
+        const bool shift = event->modifiers() & Qt::ShiftModifier;
+        const bool toggle = toggleModifier(event->modifiers());
+        if (shift || toggle || !isSelected(m_pressIndex))
+            selectIndex(m_pressIndex, shift, toggle);
+    }
+    event->accept();
+}
+
+void PhotoGrid::mouseMoveEvent(QMouseEvent *event)
+{
+    if (!m_banding || !m_items)
+        return;
+    const QPointF pos = event->position();
+    m_bandEnd = QPointF(std::clamp(pos.x(), 0.0, width()), pos.y() + viewportTop());
+    const QRectF band = QRectF(m_bandStart, m_bandEnd).normalized();
+    QSet<FileId> selected = m_bandBase;
+    const auto range = m_layout.itemsIn(band.top(), band.bottom());
+    for (int i = range.lower; i < range.upper; ++i) {
+        if (m_layout.rectForItem(i).intersects(band))
+            selected.insert((*m_items)[size_t(i)].fileId);
+    }
+    if (selected != m_selected) {
+        m_selected = selected;
+        Q_EMIT selectionChanged();
+    }
+    // Scroll while dragging near the edges.
+    if (pos.y() < 20)
+        Q_EMIT scrollRequested(std::max(0.0, m_contentY - 20));
+    else if (pos.y() > height() - 20)
+        Q_EMIT scrollRequested(std::min(contentHeight() - height(), m_contentY + 20));
+    polish();
+}
+
+void PhotoGrid::mouseReleaseEvent(QMouseEvent *event)
+{
+    setKeepMouseGrab(false);
+    if (m_banding) {
+        m_banding = false;
+        polish();
+        return;
+    }
+    const QPointF pos = event->position();
+    const int index = indexAt(pos.x(), pos.y());
+    if (event->button() == Qt::LeftButton && index >= 0 && index == m_pressIndex) {
+        const bool modified = m_pressModifiers & (Qt::ShiftModifier | Qt::ControlModifier);
+        if (!modified) {
+            // A plain click on one of several selected items selects only it.
+            if (m_selected.size() > 1)
+                selectIndex(index);
+            if (m_singleClickOpens)
+                Q_EMIT activated(index);
+        }
+    }
+}
+
+void PhotoGrid::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    const QPointF pos = event->position();
+    const int index = indexAt(pos.x(), pos.y());
+    if (event->button() == Qt::LeftButton && index >= 0 && !m_singleClickOpens)
+        Q_EMIT activated(index);
+}
+
+void PhotoGrid::wheelEvent(QWheelEvent *event)
+{
+    if (event->modifiers() & Qt::ControlModifier) {
+        // Ctrl+wheel (and precision-touchpad pinch on Windows) zooms.
+        const int delta = event->angleDelta().y();
+        if (delta > 0)
+            zoomIn();
+        else if (delta < 0)
+            zoomOut();
+        event->accept();
+        return;
+    }
+    event->ignore(); // the Flickable scrolls
+}
+
+void PhotoGrid::moveCurrent(int index, Qt::KeyboardModifiers modifiers)
+{
+    if (!m_items || m_items->empty())
+        return;
+    index = std::clamp(index, 0, int(m_items->size()) - 1);
+    m_showFocus = true;
+    if (modifiers & Qt::ShiftModifier) {
+        selectIndex(index, true, false);
+    } else if (modifiers & Qt::ControlModifier) {
+        m_current = m_model->fileIdAt(index);
+        Q_EMIT currentIndexChanged();
+    } else {
+        selectIndex(index);
+    }
+    ensureVisible(index);
+    polish();
+}
+
+void PhotoGrid::keyPressEvent(QKeyEvent *event)
+{
+    if (!m_items || m_items->empty()) {
+        event->ignore();
+        return;
+    }
+    const int current = std::max(0, currentIndex());
+    const auto modifiers = event->modifiers();
+    const int perPage = std::max(1, int(height() / std::max(1.0, m_layout.cellSize() + m_spacing))) * m_layout.columns();
+    switch (event->key()) {
+    case Qt::Key_Left:
+        moveCurrent(current - 1, modifiers);
+        break;
+    case Qt::Key_Right:
+        moveCurrent(currentIndex() < 0 ? 0 : current + 1, modifiers);
+        break;
+    case Qt::Key_Up:
+        moveCurrent(m_layout.itemAbove(current), modifiers);
+        break;
+    case Qt::Key_Down:
+        moveCurrent(currentIndex() < 0 ? 0 : m_layout.itemBelow(current), modifiers);
+        break;
+    case Qt::Key_Home:
+        moveCurrent(0, modifiers);
+        break;
+    case Qt::Key_End:
+        moveCurrent(int(m_items->size()) - 1, modifiers);
+        break;
+    case Qt::Key_PageUp:
+        moveCurrent(current - perPage, modifiers);
+        break;
+    case Qt::Key_PageDown:
+        moveCurrent(current + perPage, modifiers);
+        break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        if (currentIndex() >= 0)
+            Q_EMIT activated(current);
+        break;
+    case Qt::Key_Space:
+        if (currentIndex() >= 0)
+            Q_EMIT quickLookRequested(current);
+        break;
+    case Qt::Key_Escape:
+        if (m_selected.isEmpty()) {
+            event->ignore();
+            return;
+        }
+        clearSelection();
+        break;
+    case Qt::Key_Delete:
+    case Qt::Key_Backspace:
+        if (!m_selected.isEmpty())
+            Q_EMIT deleteRequested();
+        break;
+    default:
+        if (event->matches(QKeySequence::SelectAll)) {
+            selectAll();
+            break;
+        }
+        event->ignore();
+        return;
+    }
+    event->accept();
+}
+
+} // namespace ncp::ui

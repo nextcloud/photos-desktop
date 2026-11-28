@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// Login (SPEC §5.1): the server address, then Login Flow v2 in the default browser. Offers the accounts of the
+/// Nextcloud desktop client and accepts pasted login links.
+Pane {
+    id: page
+
+    property bool compact: false
+    signal done()
+
+    padding: 0
+    background: Rectangle {
+        color: Theme.contentBackground
+        // A quiet gradient in Nextcloud blue behind the first screen.
+        gradient: page.compact ? null : backgroundGradient
+        Gradient {
+            id: backgroundGradient
+            GradientStop { position: 0; color: Theme.dark ? "#0b2a3d" : "#e6f3fb" }
+            GradientStop { position: 1; color: Theme.contentBackground }
+        }
+    }
+
+    Connections {
+        target: App
+        function onLoginSucceeded() { page.done() }
+    }
+
+    readonly property int state: App.loginState
+
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 64, 420)
+        spacing: 16
+
+        Image {
+            Layout.alignment: Qt.AlignHCenter
+            source: "qrc:/qt/qml/Nextcloud/Photos/icons/app-icon.svg"
+            sourceSize: Qt.size(page.compact ? 72 : 96, page.compact ? 72 : 96)
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: page.compact ? qsTr("Add an Account") : qsTr("Welcome to Nextcloud Photos")
+            font: Theme.headingFont
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            visible: page.state !== App.LoginWaiting
+            text: qsTr("Your photos and videos, from your own Nextcloud.")
+            color: Theme.secondaryText
+            wrapMode: Text.Wrap
+        }
+
+        // Address
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            visible: page.state !== App.LoginWaiting && page.state !== App.LoginCertificate
+            Label { text: qsTr("Server address") }
+            TextField {
+                id: address
+                Layout.fillWidth: true
+                placeholderText: qsTr("cloud.example.com")
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                enabled: page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                focus: true
+                onAccepted: connect()
+                function connect() {
+                    if (text.startsWith("nc://"))
+                        App.loginWithLink(text)
+                    else
+                        App.startLogin(text)
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: page.state === App.LoginChecking || page.state === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
+                highlighted: true
+                enabled: address.text.trim().length > 0 && page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                onClicked: address.connect()
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: page.state === App.LoginFailed && App.loginError.length > 0
+                text: App.loginError
+                color: "#e01b24"
+                wrapMode: Text.Wrap
+            }
+
+            // Accounts the Nextcloud desktop client knows (SPEC §5.6).
+            Label {
+                Layout.topMargin: 8
+                visible: App.desktopClientAccounts.length > 0
+                text: qsTr("From the Nextcloud desktop client")
+                font: Theme.captionFont
+                color: Theme.secondaryText
+            }
+            Repeater {
+                model: App.desktopClientAccounts
+                delegate: ItemDelegate {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.displayName + " – " + modelData.server.replace(/^https?:\/\//, "")
+                    icon.name: Theme.iconName("account")
+                    icon.source: Theme.iconSource("account")
+                    onClicked: {
+                        address.text = modelData.server
+                        App.startLogin(modelData.server)
+                    }
+                }
+            }
+        }
+
+        // Waiting for the browser
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            visible: page.state === App.LoginWaiting
+            BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: parent.visible
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: qsTr("Continue in your web browser. Log in there and grant access; this window goes on by itself.")
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 8
+                Button {
+                    text: qsTr("Open Browser Again")
+                    onClicked: App.openLoginUrl()
+                }
+                Button {
+                    text: qsTr("Copy Link")
+                    onClicked: App.copyLoginUrl()
+                }
+            }
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                flat: true
+                text: qsTr("Cancel")
+                onClicked: App.cancelLogin()
+            }
+        }
+
+        // An untrusted certificate (SPEC §5.1.4)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            visible: page.state === App.LoginCertificate
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
+                text: qsTr("The certificate of %1 is not trusted.").arg(App.pendingCertificate.host || "")
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: qsTr("Only trust it if you know it belongs to your server (for example, a self-signed certificate of your own).")
+            }
+            GridLayout {
+                columns: 2
+                columnSpacing: 12
+                Label { text: qsTr("Issued to"); color: Theme.secondaryText }
+                Label { text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { text: qsTr("Issued by"); color: Theme.secondaryText }
+                Label { text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { text: qsTr("Expires"); color: Theme.secondaryText }
+                Label { text: App.pendingCertificate.expires || "" }
+                Label { text: qsTr("SHA-256"); color: Theme.secondaryText; Layout.alignment: Qt.AlignTop }
+                Label {
+                    text: App.pendingCertificate.fingerprint || ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.WrapAnywhere
+                    font.family: "monospace"
+                    font.pixelSize: 11
+                }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Button { text: qsTr("Cancel"); onClicked: App.cancelLogin() }
+                Button { text: qsTr("Trust Certificate"); onClicked: App.trustPendingCertificate() }
+            }
+        }
+
+        Button {
+            Layout.alignment: Qt.AlignHCenter
+            visible: page.compact
+            flat: true
+            text: qsTr("Close")
+            onClicked: { App.cancelLogin(); page.done() }
+        }
+    }
+
+    Label {
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 16
+        visible: !page.compact
+        text: qsTr("Version %1").arg(App.version)
+        color: Theme.tertiaryText
+        font: Theme.smallFont
+    }
+}

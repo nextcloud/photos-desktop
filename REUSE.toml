@@ -1,0 +1,31 @@
+version = 1
+SPDX-PackageName = "photos-desktop"
+SPDX-PackageSupplier = "Nextcloud <info@nextcloud.com>"
+SPDX-PackageDownloadLocation = "https://github.com/nextcloud/photos-desktop"
+
+[[annotations]]
+path = ["docs/**", "README.md", "**/*.json", "**/*.md", "tests/fixtures/**", "**/*.ts", "packaging/**/*.xml", "packaging/**/*.yaml", "packaging/**/*.yml"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# The docs copied from the Apple app keep their MIT licence.
+[[annotations]]
+path = ["docs/reference/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "MIT"
+
+# The app icon and logo.
+[[annotations]]
+path = ["resources/icons/app-icon*"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH"
+SPDX-License-Identifier = "LicenseRef-NextcloudTrademarks"
+
+# The app's own UI icons (bundled fallback set).
+[[annotations]]
+path = ["resources/icons/ui/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"

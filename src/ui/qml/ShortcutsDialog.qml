@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+/// The keyboard shortcuts overview (GNOME's "Keyboard Shortcuts" window; Ctrl+? everywhere).
+Dialog {
+    id: dialog
+    modal: true
+    title: qsTr("Keyboard Shortcuts")
+    standardButtons: Dialog.Close
+
+    readonly property var groups: [
+        { title: qsTr("General"), rows: [
+            [qsTr("Search"), "Ctrl+F"], [qsTr("Settings"), "Ctrl+,"], [qsTr("Sync now"), "F5"],
+            [qsTr("Show or hide the sidebar"), "F9"], [qsTr("Full screen"), "F11"], [qsTr("Quit"), "Ctrl+Q"]] },
+        { title: qsTr("Library"), rows: [
+            [qsTr("Open"), "Enter"], [qsTr("Quick look"), "Space"], [qsTr("Select all"), "Ctrl+A"],
+            [qsTr("Add to favourites"), "Ctrl+D"], [qsTr("Delete"), "Delete"], [qsTr("Zoom in / out"), "Ctrl++ / Ctrl+−"],
+            [qsTr("New album"), "Ctrl+N"], [qsTr("Export"), "Ctrl+Shift+E"]] },
+        { title: qsTr("Viewer"), rows: [
+            [qsTr("Previous / next"), "← / →"], [qsTr("Zoom"), "+ / − / 0"], [qsTr("Info"), "I"], [qsTr("Back"), "Esc"]] }
+    ]
+
+    ScrollView {
+        implicitWidth: 460
+        implicitHeight: Math.min(520, content.implicitHeight)
+        ColumnLayout {
+            id: content
+            width: 440
+            spacing: 14
+            Repeater {
+                model: dialog.groups
+                delegate: ColumnLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Label { text: modelData.title; font: Theme.sectionFont }
+                    Repeater {
+                        model: modelData.rows
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Label { text: modelData[0]; Layout.fillWidth: true }
+                            Label {
+                                text: modelData[1]
+                                padding: 3
+                                leftPadding: 7
+                                rightPadding: 7
+                                font: Theme.smallFont
+                                background: Rectangle { radius: 4; color: Theme.placeholder; border.color: Theme.separator }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

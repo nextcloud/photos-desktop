@@ -1,0 +1,497 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "ImagePipeline.h"
+#include "Decoders.h"
+#include "net/PhotosApi.h"
+
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QLoggingCategory>
+#include <QNetworkReply>
+#include <QSaveFile>
+#include <QThreadPool>
+#include <QTimer>
+#include <QtConcurrent/QtConcurrentRun>
+
+#include <algorithm>
+
+Q_LOGGING_CATEGORY(lcMedia, "ncp.media")
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::media {
+
+QString ImageKey::cacheKey() const
+{
+    return QString::number(fileId) + u'/' + etag + u'/' + QString::number(bucket) +
+           (publicToken.isEmpty() ? QString() : u'/' + publicToken);
+}
+
+namespace CachePaths {
+static QString etagHash(const QString &etag)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(etag.toUtf8(), QCryptographicHash::Md5).toHex().left(10));
+}
+
+QString preview(const QString &root, const ImageKey &key)
+{
+    const auto shard = QStringLiteral("%1").arg(quint64(key.fileId) % 256, 2, 16, QLatin1Char('0'));
+    return root + u"/previews/"_s + QString::number(key.bucket) + u'/' + shard + u'/' + QString::number(key.fileId) +
+           u'-' + etagHash(key.etag) + u".img"_s;
+}
+
+QString original(const QString &root, FileId fileId, const QString &etag, const QString &name)
+{
+    const auto suffix = QFileInfo(name).suffix().toLower();
+    return root + u"/originals/"_s + QString::number(fileId) + u'-' + etagHash(etag) +
+           (suffix.isEmpty() ? QString() : u'.' + suffix);
+}
+} // namespace CachePaths
+
+/// Runs in the pipeline's thread: queue, network, disk.
+class PipelineWorker : public QObject
+{
+    Q_OBJECT
+public:
+    PipelineWorker(ImagePipeline *pipeline, QString directory, net::ServerConnection connection)
+        : m_pipeline(pipeline)
+        , m_directory(std::move(directory))
+        , m_connection(std::move(connection))
+        , m_api(m_connection)
+    {
+    }
+
+    void request(const ImageKey &key, int priority)
+    {
+        const auto cacheKey = key.cacheKey();
+        if (m_inflight.contains(cacheKey))
+            return;
+        // Move to the front: the newest request is the one on screen.
+        auto it = std::find_if(m_queue.begin(), m_queue.end(), [&](const Pending &p) { return p.key.cacheKey() == cacheKey; });
+        if (it != m_queue.end())
+            m_queue.erase(it);
+        m_queue.push_front({key, priority, ++m_sequence});
+        pump();
+    }
+
+    void cancel(const QString &cacheKey)
+    {
+        auto it = std::find_if(m_queue.begin(), m_queue.end(), [&](const Pending &p) { return p.key.cacheKey() == cacheKey; });
+        if (it != m_queue.end())
+            m_queue.erase(it);
+        if (auto reply = m_inflight.value(cacheKey)) {
+            // Keep large previews that are nearly done; drop small ones.
+            reply->abort();
+        }
+    }
+
+    void retain(const QSet<QString> &keep)
+    {
+        std::erase_if(m_queue, [&](const Pending &p) { return !keep.contains(p.key.cacheKey()) && p.priority <= 0; });
+    }
+
+    void fetchOriginal(const MediaItem &item)
+    {
+        const QString target = CachePaths::original(m_directory, item.fileId, item.etag, item.name);
+        if (QFileInfo::exists(target)) {
+            touch(target);
+            Q_EMIT m_pipeline->originalReady(item.fileId, target);
+            return;
+        }
+        net::Request request;
+        request.url = m_connection.originalUrl(item.path);
+        request.headers = m_connection.standardHeaders();
+        request.timeoutMs = 120'000;
+        auto *reply = net::HttpClient::forCurrentThread().start(request);
+        auto file = std::make_shared<QSaveFile>(target);
+        QDir().mkpath(QFileInfo(target).absolutePath());
+        if (!file->open(QIODevice::WriteOnly)) {
+            reply->abort();
+            reply->deleteLater();
+            Q_EMIT m_pipeline->originalFailed(item.fileId, file->errorString());
+            return;
+        }
+        const FileId fileId = item.fileId;
+        connect(reply, &QNetworkReply::readyRead, this, [reply, file] { file->write(reply->readAll()); });
+        connect(reply, &QNetworkReply::downloadProgress, this,
+                [this, fileId](qint64 received, qint64 total) { Q_EMIT m_pipeline->originalProgress(fileId, received, total); });
+        connect(reply, &QNetworkReply::finished, this, [this, reply, file, target, fileId] {
+            reply->deleteLater();
+            file->write(reply->readAll());
+            const auto response = net::HttpClient::responseFrom(reply);
+            if (const auto error = net::HttpClient::transportError(reply)) {
+                file->cancelWriting();
+                Q_EMIT m_pipeline->originalFailed(fileId, error->description());
+                return;
+            }
+            if (!response.isSuccess()) {
+                file->cancelWriting();
+                Q_EMIT m_pipeline->originalFailed(
+                    fileId, net::NetworkError::fromStatus(response.status, {}).value_or(net::NetworkError(net::NetworkError::Kind::Http)).description());
+                return;
+            }
+            file->commit();
+            Q_EMIT m_pipeline->originalReady(fileId, target);
+            trimOriginalsSoon();
+        });
+    }
+
+    void trim()
+    {
+        trimDirectory(m_directory + u"/previews"_s, m_pipeline ? m_diskLimit : qint64(4) << 30);
+        trimDirectory(m_directory + u"/originals"_s, qint64(1) << 30);
+    }
+
+    qint64 m_diskLimit = qint64(4) << 30;
+
+private:
+    struct Pending
+    {
+        ImageKey key;
+        int priority;
+        quint64 sequence;
+    };
+
+    static void touch(const QString &path)
+    {
+        QFile file(path);
+        if (file.open(QIODevice::ReadWrite))
+            file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
+    }
+
+    void trimOriginalsSoon()
+    {
+        if (!m_trimTimer) {
+            m_trimTimer = new QTimer(this);
+            m_trimTimer->setSingleShot(true);
+            connect(m_trimTimer, &QTimer::timeout, this, &PipelineWorker::trim);
+        }
+        m_trimTimer->start(30'000);
+    }
+
+    static void trimDirectory(const QString &root, qint64 limit)
+    {
+        struct Entry
+        {
+            QString path;
+            qint64 size;
+            QDateTime used;
+        };
+        std::vector<Entry> entries;
+        qint64 total = 0;
+        QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            it.next();
+            const auto info = it.fileInfo();
+            entries.push_back({info.filePath(), info.size(), info.lastModified()});
+            total += info.size();
+        }
+        if (total <= limit)
+            return;
+        std::sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) { return a.used < b.used; });
+        // Down to 90 % of the limit, least recently used first.
+        for (const auto &entry : entries) {
+            if (total <= limit * 9 / 10)
+                break;
+            if (QFile::remove(entry.path))
+                total -= entry.size;
+        }
+    }
+
+    void pump()
+    {
+        constexpr int maxConcurrent = 8;
+        while (m_running < maxConcurrent && !m_queue.empty()) {
+            // Highest priority first; among equals the newest (front).
+            auto best = m_queue.begin();
+            for (auto it = m_queue.begin(); it != m_queue.end(); ++it) {
+                if (it->priority > best->priority)
+                    best = it;
+            }
+            const ImageKey key = best->key;
+            m_queue.erase(best);
+            start(key);
+        }
+    }
+
+    void decodeAndDeliver(const ImageKey &key, const QString &path, int maxPixels, bool fromOriginal)
+    {
+        ++m_running;
+        QPointer<ImagePipeline> pipeline = m_pipeline;
+        const QString root = m_directory;
+        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root] {
+            QImage image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
+            if (!image.isNull() && fromOriginal) {
+                // Keep the locally made thumbnail like a server preview.
+                const QString target = CachePaths::preview(root, key);
+                QDir().mkpath(QFileInfo(target).absolutePath());
+                image.save(target, "JPEG", 85);
+            }
+            if (!fromOriginal)
+                touch(path);
+            QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
+                --m_running;
+                if (pipeline) {
+                    if (image.isNull())
+                        Q_EMIT pipeline->failed(key.cacheKey(), key.fileId, tr("The picture could not be read."));
+                    else
+                        pipeline->insert(key, image);
+                }
+                pump();
+            });
+        });
+    }
+
+    void start(const ImageKey &key)
+    {
+        const QString path = CachePaths::preview(m_directory, key);
+        if (QFileInfo::exists(path)) {
+            decodeAndDeliver(key, path, key.bucket, false);
+            return;
+        }
+        if (!key.hasPreview && key.publicToken.isEmpty()) {
+            startOriginal(key);
+            return;
+        }
+        net::Request request;
+        if (!key.publicToken.isEmpty()) {
+            request.url = m_api.publicPreviewUrl(key.fileId, key.bucket, key.publicToken);
+            request.header("User-Agent", net::userAgent().toUtf8());
+        } else {
+            request.url = m_api.previewUrl(key.fileId, key.bucket, key.etag);
+            request.headers = m_connection.standardHeaders();
+        }
+        request.header("Accept", "image/*");
+        request.timeoutMs = 60'000;
+        auto *reply = net::HttpClient::forCurrentThread().start(request);
+        const QString cacheKey = key.cacheKey();
+        m_inflight.insert(cacheKey, reply);
+        ++m_running;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, key, cacheKey, path] {
+            m_inflight.remove(cacheKey);
+            --m_running;
+            reply->deleteLater();
+            const auto data = reply->readAll();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (reply->error() == QNetworkReply::OperationCanceledError) {
+                pump();
+                return;
+            }
+            if (status >= 200 && status < 300 && !data.isEmpty()) {
+                QDir().mkpath(QFileInfo(path).absolutePath());
+                QSaveFile file(path);
+                if (file.open(QIODevice::WriteOnly)) {
+                    file.write(data);
+                    file.commit();
+                }
+                decodeAndDeliver(key, path, key.bucket, false);
+            } else if ((status == 404 || status == 415 || status == 500) && key.publicToken.isEmpty()) {
+                // No preview on the server (e.g. HEIC without a provider): make one from the original.
+                startOriginal(key);
+            } else if (m_pipeline) {
+                const auto error = net::HttpClient::transportError(reply);
+                Q_EMIT m_pipeline->failed(cacheKey, key.fileId,
+                                          error ? error->description() : tr("The preview could not be loaded (%1).").arg(status));
+            }
+            pump();
+        });
+    }
+
+    void startOriginal(const ImageKey &key)
+    {
+        if (key.path.isEmpty() || key.mimeType.startsWith(u"video/")) {
+            if (m_pipeline)
+                Q_EMIT m_pipeline->failed(key.cacheKey(), key.fileId, tr("No preview."));
+            pump();
+            return;
+        }
+        const QString target = CachePaths::original(m_directory, key.fileId, key.etag, key.path);
+        if (QFileInfo::exists(target)) {
+            decodeAndDeliver(key, target, key.bucket, true);
+            return;
+        }
+        net::Request request;
+        request.url = m_connection.originalUrl(key.path);
+        request.headers = m_connection.standardHeaders();
+        request.timeoutMs = 120'000;
+        auto *reply = net::HttpClient::forCurrentThread().start(request);
+        const QString cacheKey = key.cacheKey();
+        m_inflight.insert(cacheKey, reply);
+        ++m_running;
+        // Originals larger than 50 MB are not downloaded for a thumbnail.
+        connect(reply, &QNetworkReply::metaDataChanged, this, [reply] {
+            if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > 50ll * 1024 * 1024)
+                reply->abort();
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply, key, cacheKey, target] {
+            m_inflight.remove(cacheKey);
+            --m_running;
+            reply->deleteLater();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const auto data = reply->readAll();
+            if (status >= 200 && status < 300 && !data.isEmpty()) {
+                QDir().mkpath(QFileInfo(target).absolutePath());
+                QSaveFile file(target);
+                if (file.open(QIODevice::WriteOnly)) {
+                    file.write(data);
+                    file.commit();
+                }
+                decodeAndDeliver(key, target, key.bucket, true);
+            } else if (m_pipeline) {
+                Q_EMIT m_pipeline->failed(cacheKey, key.fileId, tr("No preview."));
+            }
+            pump();
+        });
+    }
+
+    QPointer<ImagePipeline> m_pipeline;
+    QString m_directory;
+    net::ServerConnection m_connection;
+    net::PhotosApi m_api;
+    std::deque<Pending> m_queue;
+    QHash<QString, QPointer<QNetworkReply>> m_inflight;
+    quint64 m_sequence = 0;
+    int m_running = 0;
+    QTimer *m_trimTimer = nullptr;
+};
+
+ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection connection, QObject *parent)
+    : QObject(parent)
+    , m_directory(std::move(cacheDirectory))
+    , m_diskLimit(qint64(4) << 30)
+{
+    qRegisterMetaType<ImageKey>();
+    qRegisterMetaType<MediaItem>();
+    qRegisterMetaType<FileId>("ncp::FileId");
+    // Memory cache in KiB: 768 MB of decoded previews.
+    m_memory.setMaxCost(768 * 1024);
+    m_worker = new PipelineWorker(this, m_directory, std::move(connection));
+    m_worker->moveToThread(&m_thread);
+    connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
+    connect(this, &ImagePipeline::requestQueued, m_worker, &PipelineWorker::request);
+    connect(this, &ImagePipeline::cancelQueued, m_worker, &PipelineWorker::cancel);
+    connect(this, &ImagePipeline::retainQueued, m_worker, &PipelineWorker::retain);
+    connect(this, &ImagePipeline::originalQueued, m_worker, &PipelineWorker::fetchOriginal);
+    connect(this, &ImagePipeline::trimQueued, m_worker, &PipelineWorker::trim);
+    m_thread.setObjectName(u"ImagePipeline"_s);
+    m_thread.start();
+    // Trim once shortly after start and every half hour.
+    auto *timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, &ImagePipeline::trimQueued);
+    timer->start(30 * 60 * 1000);
+    QTimer::singleShot(60'000, this, &ImagePipeline::trimQueued);
+}
+
+ImagePipeline::~ImagePipeline()
+{
+    m_thread.quit();
+    m_thread.wait();
+}
+
+QImage ImagePipeline::cached(const ImageKey &key) const
+{
+    QMutexLocker lock(&m_mutex);
+    if (const auto *image = m_memory.object(key.cacheKey()))
+        return *image;
+    return {};
+}
+
+QImage ImagePipeline::bestCached(FileId fileId, const QString &etag, int bucket) const
+{
+    QMutexLocker lock(&m_mutex);
+    QList<int> buckets = m_bucketsByFile.value(fileId);
+    std::sort(buckets.begin(), buckets.end(), std::greater<int>());
+    const QImage *fallback = nullptr;
+    for (const int b : buckets) {
+        ImageKey key{fileId, etag, b};
+        if (const auto *image = m_memory.object(key.cacheKey())) {
+            if (b <= bucket)
+                return *image;
+            fallback = image;
+        }
+    }
+    return fallback ? *fallback : QImage();
+}
+
+void ImagePipeline::insert(const ImageKey &key, const QImage &image)
+{
+    {
+        QMutexLocker lock(&m_mutex);
+        const qint64 cost = std::max<qint64>(1, image.sizeInBytes() / 1024);
+        m_memory.insert(key.cacheKey(), new QImage(image), cost);
+        auto &buckets = m_bucketsByFile[key.fileId];
+        if (!buckets.contains(key.bucket))
+            buckets.append(key.bucket);
+        m_requested.remove(key.cacheKey());
+    }
+    Q_EMIT loaded(key.cacheKey(), key.fileId, key.bucket);
+}
+
+void ImagePipeline::request(const ImageKey &key, int priority)
+{
+    {
+        QMutexLocker lock(&m_mutex);
+        if (m_memory.contains(key.cacheKey()))
+            return;
+        m_requested.insert(key.cacheKey());
+    }
+    Q_EMIT requestQueued(key, priority);
+}
+
+void ImagePipeline::cancel(const ImageKey &key)
+{
+    Q_EMIT cancelQueued(key.cacheKey());
+}
+
+void ImagePipeline::retainOnly(const QSet<QString> &keep)
+{
+    Q_EMIT retainQueued(keep);
+}
+
+QString ImagePipeline::cachedOriginal(FileId fileId, const QString &etag) const
+{
+    QDir dir(m_directory + u"/originals"_s);
+    const QString prefix = QFileInfo(CachePaths::original(m_directory, fileId, etag, {})).fileName();
+    const auto matches = dir.entryList({prefix + u'*'}, QDir::Files);
+    return matches.isEmpty() ? QString() : dir.filePath(matches.first());
+}
+
+void ImagePipeline::fetchOriginal(const MediaItem &item)
+{
+    Q_EMIT originalQueued(item);
+}
+
+void ImagePipeline::setDiskLimit(qint64 bytes)
+{
+    m_diskLimit = bytes;
+    QMetaObject::invokeMethod(m_worker, [worker = m_worker, bytes] { worker->m_diskLimit = bytes; });
+}
+
+qint64 ImagePipeline::diskUsage() const
+{
+    qint64 total = 0;
+    QDirIterator it(m_directory, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        total += it.fileInfo().size();
+    }
+    return total;
+}
+
+void ImagePipeline::clearDiskCache()
+{
+    QDir(m_directory + u"/previews"_s).removeRecursively();
+    QDir(m_directory + u"/originals"_s).removeRecursively();
+    QMutexLocker lock(&m_mutex);
+    m_memory.clear();
+    m_bucketsByFile.clear();
+}
+
+} // namespace ncp::media
+
+#include "ImagePipeline.moc"

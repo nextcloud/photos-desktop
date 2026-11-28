@@ -1,0 +1,219 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Entry point: single instance, native style per platform (SPEC §6.2), QML engine, image providers.
+
+#include "core/AppModel.h"
+#include "ui/PreviewProvider.h"
+
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QDir>
+#include <QIcon>
+#include <QLibraryInfo>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QLocale>
+#include <QLoggingCategory>
+#include <QPalette>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QStandardPaths>
+#include <QStyleHints>
+#include <QThread>
+#include <QThreadPool>
+#include <QTranslator>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+bool styleAvailable(const QString &importPath)
+{
+    for (const auto &path : QLibraryInfo::paths(QLibraryInfo::QmlImportsPath)) {
+        if (QDir(path + u'/' + importPath).exists())
+            return true;
+    }
+    return false;
+}
+
+/// The Adwaita colours (libadwaita 1.6) for GNOME and other GTK desktops, light and dark.
+QPalette adwaitaPalette(bool dark)
+{
+    QPalette p;
+    const QColor window = dark ? QColor(0x22, 0x22, 0x26) : QColor(0xfa, 0xfa, 0xfb);
+    const QColor view = dark ? QColor(0x1d, 0x1d, 0x20) : QColor(0xff, 0xff, 0xff);
+    const QColor text = dark ? QColor(0xff, 0xff, 0xff) : QColor(0x00, 0x00, 0x06, 0xcc);
+    const QColor button = dark ? QColor(0x36, 0x36, 0x3a) : QColor(0xeb, 0xeb, 0xed);
+    const QColor accent(0x00, 0x82, 0xc9);
+    p.setColor(QPalette::Window, window);
+    p.setColor(QPalette::WindowText, text);
+    p.setColor(QPalette::Base, view);
+    p.setColor(QPalette::AlternateBase, button);
+    p.setColor(QPalette::Text, text);
+    p.setColor(QPalette::Button, button);
+    p.setColor(QPalette::ButtonText, text);
+    p.setColor(QPalette::Highlight, accent);
+    p.setColor(QPalette::HighlightedText, Qt::white);
+    p.setColor(QPalette::Accent, accent);
+    p.setColor(QPalette::PlaceholderText, dark ? QColor(255, 255, 255, 120) : QColor(0, 0, 6, 110));
+    p.setColor(QPalette::Mid, dark ? QColor(0x46, 0x46, 0x4a) : QColor(0xd8, 0xd8, 0xdb));
+    p.setColor(QPalette::ToolTipBase, dark ? QColor(0x38, 0x38, 0x3c) : QColor(0x32, 0x32, 0x36));
+    p.setColor(QPalette::ToolTipText, Qt::white);
+    p.setColor(QPalette::Disabled, QPalette::Text, dark ? QColor(255, 255, 255, 90) : QColor(0, 0, 6, 90));
+    p.setColor(QPalette::Disabled, QPalette::WindowText, dark ? QColor(255, 255, 255, 90) : QColor(0, 0, 6, 90));
+    p.setColor(QPalette::Disabled, QPalette::ButtonText, dark ? QColor(255, 255, 255, 90) : QColor(0, 0, 6, 90));
+    return p;
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    // Data, caches and settings live in a folder of their own (`nextcloud-photos`), never in the Nextcloud desktop
+    // client's `Nextcloud` folder (SPEC §5.6: the app only reads the desktop client's files).
+    QApplication::setApplicationName(u"nextcloud-photos"_s);
+    QApplication::setOrganizationName(QString());
+    QApplication::setOrganizationDomain(u"nextcloud.com"_s);
+    QGuiApplication::setApplicationDisplayName(u"Nextcloud Photos"_s);
+    QApplication::setApplicationVersion(QStringLiteral(NCP_VERSION));
+    QApplication::setDesktopFileName(u"com.nextcloud.photos"_s);
+#ifdef Q_OS_MACOS
+    // The Mac build is for development: its data stays apart from the native Apple app's.
+    QApplication::setApplicationName(u"nextcloud-photos-qt"_s);
+#endif
+    QApplication app(argc, argv);
+    QApplication::setWindowIcon(QIcon(u":/qt/qml/Nextcloud/Photos/icons/app-icon.svg"_s));
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QApplication::translate("main", "Nextcloud Photos"));
+    parser.addHelpOption();
+    parser.addVersionOption();
+    QCommandLineOption minimized(u"minimized"_s, QApplication::translate("main", "Start in the background."));
+    parser.addOption(minimized);
+    // Automation for screenshots and UI smoke tests (debug builds, or NCP_AUTOMATION=1): sent to the running instance.
+    QCommandLineOption automation(u"automation"_s, u"Send an automation command to the running app."_s, u"command"_s);
+    parser.addOption(automation);
+    parser.addPositionalArgument(u"files"_s, QApplication::translate("main", "Photos or links to open."), u"[files…]"_s);
+    parser.process(app);
+
+    // Single instance (SPEC §4.4): a second launch hands its arguments over and exits.
+    const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME"));
+    {
+        QLocalSocket socket;
+        socket.connectToServer(serverName);
+        if (socket.waitForConnected(300)) {
+            if (parser.isSet(automation)) {
+                socket.write("automation\t" + parser.value(automation).toUtf8() + "\n");
+                socket.waitForBytesWritten(1000);
+                socket.waitForReadyRead(15000);
+                const auto answer = socket.readAll();
+                fputs(answer.constData(), stdout);
+                return answer.startsWith("ok") ? 0 : 1;
+            }
+            socket.write(parser.positionalArguments().join(u'\n').toUtf8() + "\nshow\n");
+            socket.waitForBytesWritten(1000);
+            return 0;
+        }
+    }
+    QLocalServer::removeServer(serverName);
+    QLocalServer instanceServer;
+    instanceServer.listen(serverName);
+
+    // English plural forms first, then the user's language on top (untranslated strings stay English).
+    QTranslator english;
+    if (english.load(u"photos_en"_s, u":/i18n"_s))
+        QApplication::installTranslator(&english);
+    QTranslator translator;
+    if (QLocale().language() != QLocale::English && translator.load(QLocale(), u"photos"_s, u"_"_s, u":/i18n"_s))
+        QApplication::installTranslator(&translator);
+
+    // Decoders (libheif, LibRaw) need more stack than the default of pool threads on some platforms.
+    QThreadPool::globalInstance()->setStackSize(4 * 1024 * 1024);
+    QThreadPool::globalInstance()->setMaxThreadCount(std::max(2, QThread::idealThreadCount() - 1));
+
+    ncp::core::AppModel model;
+
+    // Native look per platform (SPEC §6.2).
+    const QString desktop = model.desktop();
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+        if (desktop == u"windows")
+            QQuickStyle::setStyle(u"FluentWinUI3"_s);
+        else if (desktop == u"macos")
+            QQuickStyle::setStyle(u"macOS"_s);
+        else if (desktop == u"kde" && styleAvailable(u"org/kde/desktop"_s))
+            QQuickStyle::setStyle(u"org.kde.desktop"_s);
+        else
+            QQuickStyle::setStyle(u"Fusion"_s);
+    }
+    if (desktop == u"gnome") {
+        const bool dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+        QApplication::setPalette(adwaitaPalette(dark));
+        QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app,
+                         [](Qt::ColorScheme scheme) { QApplication::setPalette(adwaitaPalette(scheme == Qt::ColorScheme::Dark)); });
+    }
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(&model));
+    engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
+    engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
+    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
+    qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
+    engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
+    engine.rootContext()->setContextProperty(u"openOnStart"_s, parser.positionalArguments());
+
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
+        while (auto *socket = instanceServer.nextPendingConnection()) {
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, socket] {
+                const auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
+                if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
+#ifdef NDEBUG
+                    if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
+                        socket->write("error: automation is off\n");
+                        return;
+                    }
+#endif
+                    const QString command = lines.first().mid(11);
+                    auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+                    if (!window) {
+                        socket->write("error: no window\n");
+                        return;
+                    }
+                    const QString name = command.section(u' ', 0, 0);
+                    const QString argument = command.section(u' ', 1);
+                    if (name == u"screenshot") {
+                        const QImage image = window->grabWindow();
+                        socket->write(image.save(argument) ? "ok\n" : "error: could not save\n");
+                    } else {
+                        QVariant result;
+                        QMetaObject::invokeMethod(window, "automation", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, name),
+                                                  Q_ARG(QVariant, argument));
+                        socket->write("ok " + result.toString().toUtf8() + "\n");
+                    }
+                    socket->flush();
+                    return;
+                }
+                for (QObject *root : engine.rootObjects()) {
+                    if (auto *window = qobject_cast<QQuickWindow *>(root)) {
+                        window->show();
+                        window->raise();
+                        window->requestActivate();
+                        QStringList files = lines;
+                        files.removeAll(u"show"_s);
+                        if (!files.isEmpty())
+                            QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
+                    }
+                }
+            });
+            QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+        }
+    });
+
+    model.restore();
+    engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    return QApplication::exec();
+}

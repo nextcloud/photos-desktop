@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// A grid of one collection: favourites, an album, a place, the archive, search results.
+Page {
+    id: page
+
+    property string source: "timeline"
+    property string key
+    property bool favoritesOnly: false
+    property bool sectionHeaders: true
+    property string emptyText: ""
+    property string albumId: ""
+    property string placeName: ""
+    property bool isSearch: false
+    property alias grid: gridView.grid
+
+    readonly property var album: albumId.length > 0 && App.session ? App.session.album(albumId) : ({})
+
+    background: Rectangle { color: Theme.contentBackground }
+
+    MediaModel {
+        id: media
+        session: App.session
+        source: page.source
+        key: page.key
+        favoritesOnly: page.favoritesOnly
+    }
+
+    Connections {
+        target: media
+        function onCountChanged() {
+            if (page.albumId.length > 0)
+                page.albumChanged()
+        }
+    }
+
+    header: PageHeader {
+        title: page.album.title || page.title
+        showBack: StackView.view && StackView.view.depth > 1
+        onBackClicked: StackView.view.pop()
+        subtitle: {
+            const parts = []
+            if (page.album.isShared && page.album.ownerDisplayName)
+                parts.push(qsTr("Shared by %1").arg(page.album.ownerDisplayName))
+            if (page.album.location)
+                parts.push(page.album.location)
+            if (media.loaded)
+                parts.push(qsTr("%n item(s)", "", media.count))
+            return parts.join(" · ")
+        }
+
+        HeaderButton {
+            text: qsTr("Rename Album…")
+            iconId: "edit"
+            visible: page.albumId.length > 0 && !page.album.isShared
+            onClicked: renameDialog.open()
+        }
+        HeaderButton {
+            text: page.album.isShared ? qsTr("Leave Album…") : qsTr("Delete Album…")
+            iconId: "trash"
+            visible: page.albumId.length > 0
+            onClicked: deleteAlbumDialog.open()
+        }
+        HeaderButton {
+            text: qsTr("Zoom Out")
+            iconId: "zoom-out"
+            onClicked: gridView.grid.zoomOut()
+        }
+        HeaderButton {
+            text: qsTr("Zoom In")
+            iconId: "zoom-in"
+            onClicked: gridView.grid.zoomIn()
+        }
+    }
+
+    PhotoGridView {
+        id: gridView
+        anchors.fill: parent
+        model: media
+        sectionHeaders: page.sectionHeaders
+        albumId: page.album.isShared ? "" : page.albumId
+        emptyTitle: page.isSearch ? (page.key.length > 0 ? qsTr("No results for “%1”").arg(page.key) : qsTr("Search your photos"))
+                                  : qsTr("Nothing here yet")
+        emptyText: page.isSearch ? qsTr("Search finds file names, places, folders and descriptions.") : page.emptyText
+    }
+
+    Component.onCompleted: {
+        if (App.session) {
+            if (albumId.length > 0)
+                App.session.refreshAlbum(albumId, false)
+            if (placeName.length > 0)
+                App.session.refreshPlace(placeName)
+        }
+        gridView.grid.forceActiveFocus()
+    }
+
+    Dialog {
+        id: renameDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Rename Album")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        onOpened: { nameField.text = page.album.title || ""; nameField.selectAll(); nameField.forceActiveFocus() }
+        TextField {
+            id: nameField
+            width: 320
+            onAccepted: renameDialog.accept()
+        }
+        onAccepted: {
+            const name = nameField.text.trim()
+            if (name.length > 0 && name !== page.album.title) {
+                App.session.renameAlbum(page.albumId, name)
+                page.albumId = "own:" + name.replace("/", "-")
+                page.key = page.albumId
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteAlbumDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: page.album.isShared ? qsTr("Leave “%1”?").arg(page.album.title) : qsTr("Delete “%1”?").arg(page.album.title)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Label {
+            width: 360
+            wrapMode: Text.Wrap
+            text: page.album.isShared ? qsTr("The album stays with its owner; you no longer see it.")
+                                      : qsTr("The photos in it stay in your library; only the album is deleted.")
+        }
+        onAccepted: {
+            App.session.deleteAlbum(page.albumId)
+            if (page.StackView.view && page.StackView.view.depth > 1)
+                page.StackView.view.pop()
+            else
+                window.navigate("albums")
+        }
+    }
+}

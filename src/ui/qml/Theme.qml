@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Design tokens per platform (SPEC §6.2): metrics, colours and icons follow Windows 11, KDE Plasma, GNOME or macOS.
+
+pragma Singleton
+
+import QtQuick
+import Nextcloud.Photos.Core
+
+QtObject {
+    id: theme
+
+    readonly property string desktop: App.desktop
+    readonly property bool isWindows: desktop === "windows"
+    readonly property bool isMac: desktop === "macos"
+    readonly property bool isKde: desktop === "kde"
+    readonly property bool isGnome: desktop === "gnome"
+    /// KDE and the Mac have a menu bar; Windows 11 apps and GNOME apps do not.
+    readonly property bool usesMenuBar: isMac || isKde
+    /// GNOME's header bar puts the title in the middle.
+    readonly property bool centeredTitle: isGnome
+    readonly property bool hasFluentFont: isWindows && Qt.fontFamilies().indexOf("Segoe Fluent Icons") >= 0
+
+    readonly property SystemPalette palette: SystemPalette { colorGroup: SystemPalette.Active }
+    readonly property SystemPalette disabledPalette: SystemPalette { colorGroup: SystemPalette.Disabled }
+    readonly property bool dark: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
+
+    /// Nextcloud blue (SPEC §2), a little lighter on dark backgrounds.
+    readonly property color accent: dark ? "#3aa8e8" : "#0082c9"
+    readonly property color text: palette.windowText
+    readonly property color secondaryText: Qt.rgba(text.r, text.g, text.b, 0.62)
+    readonly property color tertiaryText: Qt.rgba(text.r, text.g, text.b, 0.42)
+    readonly property color separator: Qt.rgba(text.r, text.g, text.b, isGnome ? 0.12 : 0.10)
+    readonly property color placeholder: Qt.rgba(text.r, text.g, text.b, 0.07)
+    readonly property color sidebarBackground: isGnome ? (dark ? "#2e2e32" : "#ebebed")
+                                              : isMac ? (dark ? "#2a2a2c" : "#e8e8ea")
+                                              : isWindows ? (dark ? "#202020" : "#f3f3f3")
+                                              : palette.window
+    readonly property color contentBackground: isWindows ? (dark ? "#272727" : "#f9f9f9")
+                                              : isGnome ? palette.base
+                                              : palette.base
+    readonly property color selectionFill: isWindows ? Qt.rgba(text.r, text.g, text.b, 0.06)
+                                          : isGnome ? Qt.rgba(text.r, text.g, text.b, 0.10)
+                                          : isMac ? Qt.rgba(text.r, text.g, text.b, 0.10)
+                                          : Qt.rgba(accent.r, accent.g, accent.b, 0.20)
+
+    readonly property real radius: isWindows ? 4 : isGnome ? 8 : isMac ? 6 : 3
+    readonly property real cardRadius: isWindows ? 8 : isGnome ? 12 : isMac ? 10 : 4
+    readonly property real sidebarWidth: isWindows ? 280 : isGnome ? 250 : 230
+    readonly property real sidebarRowHeight: isWindows ? 36 : isGnome ? 38 : isMac ? 28 : 32
+    readonly property real headerHeight: isWindows ? 56 : isGnome ? 47 : isMac ? 52 : 44
+    readonly property real gridSpacing: 2
+    readonly property real gridHeaderHeight: isWindows ? 48 : 44
+    readonly property real spacing: isGnome ? 12 : 8
+    readonly property real margin: isWindows ? 24 : isGnome ? 18 : 16
+
+    readonly property font titleFont: Qt.font({
+        family: Qt.application.font.family,
+        pixelSize: isWindows ? 20 : isGnome ? 15 : isMac ? 15 : 17,
+        weight: isGnome || isMac ? Font.Bold : Font.DemiBold
+    })
+    readonly property font headingFont: Qt.font({
+        family: Qt.application.font.family,
+        pixelSize: isWindows ? 28 : 24,
+        weight: Font.DemiBold
+    })
+    readonly property font sectionFont: Qt.font({
+        family: Qt.application.font.family,
+        pixelSize: Math.round(Qt.application.font.pixelSize * 1.15),
+        weight: Font.DemiBold
+    })
+    readonly property font smallFont: Qt.font({
+        family: Qt.application.font.family,
+        pixelSize: Math.max(10, Math.round(Qt.application.font.pixelSize * 0.88))
+    })
+    readonly property font captionFont: Qt.font({
+        family: Qt.application.font.family,
+        pixelSize: Math.max(10, Math.round(Qt.application.font.pixelSize * 0.8)),
+        weight: Font.DemiBold,
+        capitalization: isWindows || isGnome ? Font.MixedCase : Font.AllUppercase
+    })
+
+    // Icons: Segoe Fluent Icons on Windows, the icon theme (Breeze, Adwaita) on Linux, the bundled set elsewhere.
+    readonly property var icons: ({
+        "library": { win: 0xE91B, gnome: "image-x-generic-symbolic", kde: "view-preview" },
+        "favorite": { win: 0xEB51, gnome: "emblem-favorite-symbolic", kde: "emblem-favorite" },
+        "favorite-filled": { win: 0xEB52, gnome: "emblem-favorite-symbolic", kde: "emblem-favorite" },
+        "album": { win: 0xE7AA, gnome: "folder-pictures-symbolic", kde: "folder-pictures" },
+        "shared": { win: 0xE716, gnome: "system-users-symbolic", kde: "system-users" },
+        "place": { win: 0xE707, gnome: "mark-location-symbolic", kde: "mark-location" },
+        "people": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" },
+        "memories": { win: 0xE81C, gnome: "document-open-recent-symbolic", kde: "view-calendar-day" },
+        "folder": { win: 0xE8B7, gnome: "folder-symbolic", kde: "folder" },
+        "tag": { win: 0xE8EC, gnome: "tag-symbolic", kde: "tag" },
+        "archive": { win: 0xE7B8, gnome: "package-x-generic-symbolic", kde: "archive-insert" },
+        "trash": { win: 0xE74D, gnome: "user-trash-symbolic", kde: "edit-delete" },
+        "settings": { win: 0xE713, gnome: "emblem-system-symbolic", kde: "configure" },
+        "search": { win: 0xE721, gnome: "system-search-symbolic", kde: "search" },
+        "share": { win: 0xE72D, gnome: "send-to-symbolic", kde: "document-share" },
+        "info": { win: 0xE946, gnome: "dialog-information-symbolic", kde: "documentinfo" },
+        "download": { win: 0xE896, gnome: "folder-download-symbolic", kde: "download" },
+        "upload": { win: 0xE898, gnome: "document-send-symbolic", kde: "cloud-upload" },
+        "rotate": { win: 0xE7AD, gnome: "object-rotate-right-symbolic", kde: "object-rotate-right" },
+        "play": { win: 0xE768, gnome: "media-playback-start-symbolic", kde: "media-playback-start" },
+        "pause": { win: 0xE769, gnome: "media-playback-pause-symbolic", kde: "media-playback-pause" },
+        "close": { win: 0xE711, gnome: "window-close-symbolic", kde: "window-close" },
+        "back": { win: 0xE72B, gnome: "go-previous-symbolic", kde: "go-previous" },
+        "forward": { win: 0xE72A, gnome: "go-next-symbolic", kde: "go-next" },
+        "add": { win: 0xE710, gnome: "list-add-symbolic", kde: "list-add" },
+        "more": { win: 0xE712, gnome: "view-more-symbolic", kde: "overflow-menu" },
+        "menu": { win: 0xE700, gnome: "open-menu-symbolic", kde: "application-menu" },
+        "edit": { win: 0xE70F, gnome: "document-edit-symbolic", kde: "document-edit" },
+        "refresh": { win: 0xE72C, gnome: "view-refresh-symbolic", kde: "view-refresh" },
+        "zoom-in": { win: 0xE8A3, gnome: "zoom-in-symbolic", kde: "zoom-in" },
+        "zoom-out": { win: 0xE71F, gnome: "zoom-out-symbolic", kde: "zoom-out" },
+        "check": { win: 0xE73E, gnome: "object-select-symbolic", kde: "dialog-ok" },
+        "select": { win: 0xE762, gnome: "selection-mode-symbolic", kde: "edit-select-all" },
+        "video": { win: 0xE714, gnome: "video-x-generic-symbolic", kde: "video-x-generic" },
+        "photo": { win: 0xEB9F, gnome: "camera-photo-symbolic", kde: "camera-photo" },
+        "filter": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" },
+        "account": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user" },
+        "open-external": { win: 0xE8A7, gnome: "external-link-symbolic", kde: "internet-services" },
+        "copy": { win: 0xE8C8, gnome: "edit-copy-symbolic", kde: "edit-copy" },
+        "link": { win: 0xE71B, gnome: "insert-link-symbolic", kde: "link" },
+        "slideshow": { win: 0xE786, gnome: "view-presentation-symbolic", kde: "view-presentation" },
+        "live": { win: 0xE7F8, gnome: "camera-video-symbolic", kde: "media-playback-start" },
+        "sync": { win: 0xE895, gnome: "emblem-synchronizing-symbolic", kde: "view-refresh" },
+        "offline": { win: 0xF384, gnome: "network-offline-symbolic", kde: "network-disconnect" },
+        "grid": { win: 0xF0E2, gnome: "view-grid-symbolic", kde: "view-list-icons" },
+        "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
+        "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },
+        "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
+        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" }
+    })
+
+    /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.
+    function iconName(name) {
+        const spec = icons[name]
+        if (!spec)
+            return ""
+        return isGnome ? spec.gnome : isKde ? spec.kde : ""
+    }
+
+    /// For controls' `icon.source`: the Fluent glyph on Windows, the bundled SVG otherwise.
+    function iconSource(name) {
+        const spec = icons[name]
+        if (spec && hasFluentFont)
+            return "image://glyph/" + spec.win.toString(16)
+        return "qrc:/qt/qml/Nextcloud/Photos/icons/" + name + ".svg"
+    }
+}

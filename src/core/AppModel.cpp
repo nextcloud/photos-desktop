@@ -1,0 +1,522 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "AppModel.h"
+#include "Secrets.h"
+
+#include "net/Login.h"
+#include "store/Sqlite.h"
+
+#include <QClipboard>
+#include <QCryptographicHash>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QLoggingCategory>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QThreadPool>
+#include <QtConcurrent/QtConcurrentRun>
+
+Q_LOGGING_CATEGORY(lcApp, "ncp.app")
+
+using namespace Qt::StringLiterals;
+
+namespace ncp::core {
+
+AppModel::AppModel(QObject *parent)
+    : QObject(parent)
+    , m_desktop(detectDesktop())
+{
+    net::TrustStore::instance().setStoragePath(dataRoot() + u"/trusted-certificates.json"_s);
+    loadAccounts();
+}
+
+AppModel::~AppModel()
+{
+    if (m_session) {
+        m_session->shutdown();
+        delete m_session;
+    }
+}
+
+QString AppModel::dataRoot()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+QString AppModel::cacheRoot()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+}
+
+QString AppModel::platform() const
+{
+#if defined(Q_OS_WIN)
+    return u"windows"_s;
+#elif defined(Q_OS_MACOS)
+    return u"macos"_s;
+#else
+    return u"linux"_s;
+#endif
+}
+
+QString AppModel::detectDesktop() const
+{
+    const auto forced = qEnvironmentVariable("NCP_LOOK");
+    if (!forced.isEmpty())
+        return forced;
+#if defined(Q_OS_WIN)
+    return u"windows"_s;
+#elif defined(Q_OS_MACOS)
+    return u"macos"_s;
+#else
+    const auto current = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower();
+    if (current.contains(u"kde") || qEnvironmentVariableIsSet("KDE_FULL_SESSION"))
+        return u"kde"_s;
+    return u"gnome"_s;
+#endif
+}
+
+QString AppModel::version() const
+{
+    return QStringLiteral(NCP_VERSION);
+}
+
+QVariantList AppModel::accountList() const
+{
+    QVariantList list;
+    for (const auto &account : m_accounts) {
+        list.append(QVariantMap{{u"id"_s, account.id()},
+                                {u"displayName"_s, account.displayName.isEmpty() ? account.userId : account.displayName},
+                                {u"userId"_s, account.userId},
+                                {u"host"_s, account.host()},
+                                {u"signedOut"_s, account.signedOut},
+                                {u"current"_s, m_session && m_session->accountId() == account.id()}});
+    }
+    return list;
+}
+
+void AppModel::loadAccounts()
+{
+    QFile file(dataRoot() + u"/accounts.json"_s);
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    for (const auto &value : QJsonDocument::fromJson(file.readAll()).array())
+        m_accounts.append(Account::fromJson(value.toObject()));
+}
+
+void AppModel::saveAccounts()
+{
+    QJsonArray array;
+    for (const auto &account : m_accounts)
+        array.append(account.toJson());
+    QDir().mkpath(dataRoot());
+    QSaveFile file(dataRoot() + u"/accounts.json"_s);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(array).toJson());
+        file.commit();
+    }
+    Q_EMIT accountsChanged();
+}
+
+void AppModel::restore()
+{
+#ifndef NDEBUG
+    // Debug builds sign in without a browser (screenshots, UI tests; SPEC §10).
+    const auto debugLogin = qEnvironmentVariable("PHOTOS_DEBUG_LOGIN");
+    if (!debugLogin.isEmpty()) {
+        qCInfo(lcApp) << "debug login";
+        if (const auto credentials = net::Login::parseLoginUrl(debugLogin)) {
+            finishLogin(*credentials, credentials->serverUrl);
+            return;
+        }
+    }
+#endif
+    const QString last = QSettings().value(u"currentAccount"_s).toString();
+    for (const auto &account : m_accounts) {
+        if (account.id() == last || last.isEmpty()) {
+            if (const auto password = Secrets::read(account.id())) {
+                open(account, *password);
+                return;
+            }
+        }
+    }
+    for (const auto &account : m_accounts) {
+        if (const auto password = Secrets::read(account.id())) {
+            open(account, *password);
+            return;
+        }
+    }
+}
+
+void AppModel::open(const Account &account, const QString &password)
+{
+    if (m_session) {
+        m_session->shutdown();
+        m_session->deleteLater();
+        m_session = nullptr;
+    }
+    try {
+        m_session = new Session(account, password, dataRoot() + u"/accounts/"_s + account.folderName(),
+                                cacheRoot() + u'/' + account.folderName(), this);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcApp) << "cannot open the account's database:" << error.message();
+        Q_EMIT message(tr("The library of this account could not be opened: %1").arg(error.message()));
+        return;
+    }
+    connect(m_session, &Session::unauthorized, this, [this] {
+        if (!m_session)
+            return;
+        const auto connection = m_session->connection();
+        const QString id = m_session->accountId();
+        // A real 401: check for a remote wipe before marking the account signed out (SPEC §5.1.6).
+        auto future = QtConcurrent::run([connection]() -> int {
+            try {
+                net::Login::profile(connection);
+                return 0; // a transient 401
+            } catch (const net::NetworkError &error) {
+                if (error.kind() != net::NetworkError::Kind::Unauthorized)
+                    return 0;
+            }
+            try {
+                if (net::Login::remoteWipeRequested(connection))
+                    return 2;
+            } catch (const net::NetworkError &) {
+            }
+            return 1;
+        });
+        future.then(this, [this, id, connection](int result) {
+            if (result == 2) {
+                QThreadPool::globalInstance()->start([connection] {
+                    try {
+                        net::Login::confirmRemoteWipe(connection);
+                    } catch (const net::NetworkError &) {
+                    }
+                });
+                removeAccount(id);
+                Q_EMIT message(tr("This account was removed from this computer at the request of its server."));
+            } else if (result == 1 && m_session && m_session->accountId() == id) {
+                m_session->markSignedOut();
+                for (auto &account : m_accounts) {
+                    if (account.id() == id)
+                        account.signedOut = true;
+                }
+                saveAccounts();
+            }
+        });
+    });
+    QSettings().setValue(u"currentAccount"_s, account.id());
+    m_session->start();
+    Q_EMIT sessionChanged();
+    Q_EMIT accountsChanged();
+}
+
+void AppModel::setLogin(LoginState state, const QString &error)
+{
+    m_loginState = state;
+    m_loginError = error;
+    Q_EMIT loginChanged();
+}
+
+void AppModel::startLogin(const QString &address)
+{
+    const auto url = net::Login::normalizeServerAddress(address);
+    if (!url) {
+        setLogin(LoginFailed, tr("Enter the address of your Nextcloud, for example cloud.example.com."));
+        return;
+    }
+    m_loginAddress = address;
+    m_loginUrl.clear();
+    m_loginCancel = std::make_shared<net::CancelToken>();
+    setLogin(LoginChecking);
+    const auto cancel = m_loginCancel;
+    const QUrl typed = *url;
+    struct Result
+    {
+        std::optional<net::Login::Flow> flow;
+        QString error;
+        QSslCertificate certificate;
+        QString host;
+    };
+    auto future = QtConcurrent::run([typed, cancel]() -> Result {
+        try {
+            net::Login::status(typed, cancel);
+            Result result;
+            result.flow = net::Login::startFlow(typed);
+            return result;
+        } catch (const net::NetworkError &error) {
+            Result result;
+            result.error = error.description();
+            result.certificate = error.certificate;
+            result.host = error.host;
+            return result;
+        }
+    });
+    future.then(this, [this, typed, cancel](const Result &result) {
+        if (cancel->isCancelled())
+            return;
+        if (!result.flow) {
+            if (!result.certificate.isNull()) {
+                m_certificate = result.certificate;
+                m_certificateHost = result.host;
+                m_pendingCertificate = {
+                    {u"host"_s, result.host},
+                    {u"subject"_s, result.certificate.subjectDisplayName()},
+                    {u"issuer"_s, result.certificate.issuerDisplayName()},
+                    {u"expires"_s, QLocale().toString(result.certificate.expiryDate(), QLocale::LongFormat)},
+                    {u"fingerprint"_s,
+                     QString::fromLatin1(result.certificate.digest(QCryptographicHash::Sha256).toHex(':').toUpper())},
+                };
+                setLogin(LoginCertificate, result.error);
+            } else {
+                setLogin(LoginFailed, result.error);
+            }
+            return;
+        }
+        m_loginUrl = result.flow->loginUrl.toString();
+        setLogin(LoginWaiting);
+        QDesktopServices::openUrl(result.flow->loginUrl);
+        const auto flow = *result.flow;
+        auto wait = QtConcurrent::run([flow, cancel]() -> std::pair<std::optional<net::Credentials>, QString> {
+            try {
+                return {net::Login::waitForGrant(flow, cancel), {}};
+            } catch (const net::NetworkError &error) {
+                return {std::nullopt, error.description()};
+            }
+        });
+        wait.then(this, [this, typed, cancel](const std::pair<std::optional<net::Credentials>, QString> &granted) {
+            if (cancel->isCancelled())
+                return;
+            if (!granted.first) {
+                setLogin(LoginFailed, granted.second);
+                return;
+            }
+            finishLogin(*granted.first, typed);
+        });
+    });
+}
+
+void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &typed)
+{
+    qCInfo(lcApp) << "finishing login at" << credentials.serverUrl;
+    setLogin(LoginFinishing);
+    net::Credentials secured = credentials;
+    if (credentials.serverUrl.host().toLower() == typed.host().toLower())
+        secured.serverUrl = net::ServerConnection::normalized(net::Login::keepingEncryption(credentials.serverUrl, typed));
+    auto future = QtConcurrent::run([secured]() -> std::pair<std::optional<net::Login::Profile>, QString> {
+        try {
+            const net::ServerConnection connection(secured.serverUrl, secured.loginName, secured.loginName,
+                                                   secured.appPassword);
+            return {net::Login::profile(connection), {}};
+        } catch (const net::NetworkError &error) {
+            return {std::nullopt, error.description()};
+        }
+    });
+    future.then(this, [this, secured](const std::pair<std::optional<net::Login::Profile>, QString> &result) {
+        if (!result.first) {
+            qCWarning(lcApp) << "login failed:" << result.second;
+            setLogin(LoginFailed, result.second);
+            return;
+        }
+        qCInfo(lcApp) << "logged in as" << result.first->id;
+        Account account;
+        account.serverUrl = secured.serverUrl.toString();
+        account.userId = result.first->id.isEmpty() ? secured.loginName : result.first->id;
+        account.loginName = secured.loginName;
+        account.displayName = result.first->displayName;
+        QString error;
+        if (!Secrets::write(account.id(), secured.appPassword, &error)) {
+            setLogin(LoginFailed, tr("The password could not be stored in the system's keychain: %1").arg(error));
+            return;
+        }
+        bool replaced = false;
+        for (auto &existing : m_accounts) {
+            if (existing.id() == account.id()) {
+                existing = account;
+                replaced = true;
+            }
+        }
+        if (!replaced)
+            m_accounts.append(account);
+        saveAccounts();
+        setLogin(LoginIdle);
+        open(account, secured.appPassword);
+        Q_EMIT loginSucceeded();
+    });
+}
+
+void AppModel::cancelLogin()
+{
+    if (m_loginCancel)
+        m_loginCancel->cancel();
+    m_loginUrl.clear();
+    setLogin(LoginIdle);
+}
+
+void AppModel::openLoginUrl()
+{
+    if (!m_loginUrl.isEmpty())
+        QDesktopServices::openUrl(QUrl(m_loginUrl));
+}
+
+void AppModel::copyLoginUrl()
+{
+    copyText(m_loginUrl);
+}
+
+bool AppModel::loginWithLink(const QString &text)
+{
+    bool onetime = false;
+    const auto credentials = net::Login::parseLoginUrl(text, &onetime);
+    if (!credentials)
+        return false;
+    setLogin(LoginChecking);
+    auto future = QtConcurrent::run([credentials = *credentials, onetime]() -> std::pair<std::optional<net::Credentials>, QString> {
+        try {
+            net::Login::status(credentials.serverUrl);
+            return {onetime ? net::Login::exchangeOnetimeToken(credentials) : credentials, {}};
+        } catch (const net::NetworkError &error) {
+            return {std::nullopt, error.description()};
+        }
+    });
+    future.then(this, [this](const std::pair<std::optional<net::Credentials>, QString> &result) {
+        if (!result.first) {
+            setLogin(LoginFailed, result.second);
+            return;
+        }
+        finishLogin(*result.first, result.first->serverUrl);
+    });
+    return true;
+}
+
+void AppModel::trustPendingCertificate()
+{
+    if (m_certificate.isNull())
+        return;
+    net::TrustStore::instance().trust(m_certificateHost, m_certificate);
+    m_certificate = QSslCertificate();
+    m_pendingCertificate.clear();
+    startLogin(m_loginAddress);
+}
+
+void AppModel::switchAccount(const QString &accountId)
+{
+    for (const auto &account : m_accounts) {
+        if (account.id() != accountId)
+            continue;
+        if (const auto password = Secrets::read(account.id()))
+            open(account, *password);
+        return;
+    }
+}
+
+void AppModel::removeAccount(const QString &accountId)
+{
+    std::optional<Account> removed;
+    for (qsizetype i = 0; i < m_accounts.size(); ++i) {
+        if (m_accounts[i].id() == accountId) {
+            removed = m_accounts.takeAt(i);
+            break;
+        }
+    }
+    if (!removed)
+        return;
+    const auto password = Secrets::read(accountId);
+    if (m_session && m_session->accountId() == accountId) {
+        m_session->shutdown();
+        delete m_session;
+        m_session = nullptr;
+        Q_EMIT sessionChanged();
+    }
+    // Revoke the app password on the server, then delete everything local (SPEC §5.1.7).
+    if (password) {
+        const net::ServerConnection connection(QUrl(removed->serverUrl), removed->userId, removed->loginName, *password);
+        QThreadPool::globalInstance()->start([connection] {
+            try {
+                net::Login::revokeAppPassword(connection);
+            } catch (const net::NetworkError &) {
+            }
+        });
+    }
+    Secrets::remove(accountId);
+    QDir(dataRoot() + u"/accounts/"_s + removed->folderName()).removeRecursively();
+    QDir(cacheRoot() + u'/' + removed->folderName()).removeRecursively();
+    saveAccounts();
+    if (!m_session && !m_accounts.isEmpty())
+        switchAccount(m_accounts.first().id());
+}
+
+QVariantList AppModel::desktopClientAccounts() const
+{
+    // The Nextcloud desktop client's configuration (SPEC §5.6), read only.
+#if defined(Q_OS_WIN)
+    const QString path = qEnvironmentVariable("APPDATA") + u"/Nextcloud/nextcloud.cfg"_s;
+#elif defined(Q_OS_MACOS)
+    const QString path = QDir::homePath() + u"/Library/Preferences/Nextcloud/nextcloud.cfg"_s;
+#else
+    const QString path = QDir::homePath() + u"/.config/Nextcloud/nextcloud.cfg"_s;
+#endif
+    QVariantList result;
+    if (!QFile::exists(path))
+        return result;
+    QSettings settings(path, QSettings::IniFormat);
+    settings.beginGroup(u"Accounts"_s);
+    for (const auto &group : settings.childGroups()) {
+        bool numeric = false;
+        group.toInt(&numeric);
+        if (!numeric)
+            continue;
+        const QString url = settings.value(group + u"/url"_s).toString();
+        const QString user = settings.value(group + u"/dav_user"_s, settings.value(group + u"/http_user"_s)).toString();
+        if (url.isEmpty())
+            continue;
+        result.append(QVariantMap{{u"server"_s, url},
+                                  {u"user"_s, user},
+                                  {u"displayName"_s, settings.value(group + u"/display_name"_s, user).toString()}});
+    }
+    return result;
+}
+
+void AppModel::copyText(const QString &text)
+{
+    QGuiApplication::clipboard()->setText(text);
+}
+
+void AppModel::openUrl(const QString &url)
+{
+    QDesktopServices::openUrl(QUrl(url));
+}
+
+void AppModel::openFolder(const QString &path)
+{
+    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+QString AppModel::formatBytes(double bytes) const
+{
+    return QLocale().formattedDataSize(qint64(bytes), 1, QLocale::DataSizeTraditionalFormat);
+}
+
+QString AppModel::formatDate(double unixSeconds, bool withTime) const
+{
+    const auto dt = QDateTime::fromSecsSinceEpoch(qint64(unixSeconds));
+    return withTime ? QLocale().toString(dt, QLocale::LongFormat).remove(QRegularExpression(u" [A-Z]{3,5}$"_s))
+                    : QLocale().toString(dt.date(), QLocale::LongFormat);
+}
+
+QString AppModel::formatDuration(double seconds) const
+{
+    const int s = int(std::round(seconds));
+    if (s >= 3600)
+        return u"%1:%2:%3"_s.arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'));
+    return u"%1:%2"_s.arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+}
+
+} // namespace ncp::core

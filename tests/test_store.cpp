@@ -1,0 +1,187 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "store/AccountStore.h"
+#include "store/Outbox.h"
+
+#include <QElapsedTimer>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace ncp;
+using namespace ncp::store;
+using namespace Qt::StringLiterals;
+
+static MediaItem item(FileId id, double time, const QString &path, MediaKind kind = MediaKind::Image)
+{
+    MediaItem m;
+    m.fileId = id;
+    m.path = path;
+    m.name = path.section(u'/', -1);
+    m.mimeType = kind == MediaKind::Image ? u"image/jpeg"_s : u"video/mp4"_s;
+    m.kind = kind;
+    m.etag = u"e"_s + QString::number(id);
+    m.capturedAt = time;
+    m.modifiedAt = time;
+    return m;
+}
+
+class TestStore : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    void init()
+    {
+        m_dir = std::make_unique<QTemporaryDir>();
+        m_store = std::make_unique<AccountStore>(m_dir->filePath(u"library.sqlite"_s));
+        m_store->migrate();
+    }
+
+    void upsertAndQuery()
+    {
+        auto live = item(1, 300, u"/Photos/IMG_1.HEIC"_s);
+        live.livePhotoPeer = 2;
+        auto motion = item(2, 300, u"/Photos/IMG_1.MOV"_s, MediaKind::Video);
+        motion.isLivePhotoVideo = true;
+        auto video = item(3, 200, u"/Photos/Trip/clip.mp4"_s, MediaKind::Video);
+        auto archived = item(4, 100, u"/.archive/Photos/old.jpg"_s);
+        archived.isArchived = true;
+        m_store->upsert({live, motion, video, archived});
+        QCOMPARE(m_store->count(), 4);
+
+        const auto timeline = m_store->gridItems({});
+        QCOMPARE(timeline.size(), size_t(2)); // no Live Photo motion, no archive
+        QCOMPARE(timeline[0].fileId, 1);
+        QVERIFY(timeline[0].isLivePhoto);
+        QVERIFY(timeline[1].isVideo);
+
+        MediaFilter photos;
+        photos.kind = MediaFilter::Kind::Photos;
+        QCOMPARE(m_store->gridItems(photos).size(), size_t(1));
+        MediaFilter archive;
+        archive.source = MediaFilter::Source::Archive;
+        QCOMPARE(m_store->gridItems(archive).size(), size_t(1));
+        MediaFilter folder;
+        folder.source = MediaFilter::Source::Folder;
+        folder.key = u"/Photos"_s;
+        QCOMPARE(m_store->gridItems(folder).size(), size_t(1)); // not the subfolder
+
+        // An update keeps values the server did not send.
+        auto again = live;
+        again.caption.clear();
+        live.caption = u"A beach"_s;
+        m_store->upsert({live});
+        m_store->upsert({again});
+        QCOMPARE(m_store->item(1)->caption, u"A beach"_s);
+    }
+
+    void search()
+    {
+        auto a = item(1, 10, u"/Photos/Rome 2021/IMG_1.jpg"_s);
+        a.place = u"Roma"_s;
+        auto b = item(2, 20, u"/Photos/Berlin/IMG_2.jpg"_s);
+        b.place = u"Berlin"_s;
+        m_store->upsert({a, b});
+        MediaFilter filter;
+        filter.source = MediaFilter::Source::Search;
+        filter.key = u"rom"_s;
+        auto results = m_store->gridItems(filter);
+        QCOMPARE(results.size(), size_t(1));
+        QCOMPARE(results[0].fileId, 1);
+        filter.key = u"img berl"_s; // all terms
+        results = m_store->gridItems(filter);
+        QCOMPARE(results.size(), size_t(1));
+        QCOMPARE(results[0].fileId, 2);
+    }
+
+    void albumsAndCollectionMedia()
+    {
+        m_store->upsert({item(1, 10, u"/Photos/a.jpg"_s)});
+        Album own;
+        own.name = u"Trip"_s;
+        own.title = u"Trip"_s;
+        own.itemCount = 2;
+        m_store->replaceAlbums(AlbumKind::Own, {own});
+        auto foreign = item(99, 50, u"photos/alice/sharedalbums/x/99-b.jpg"_s);
+        foreign.mountType = MediaItem::collectionChildMountType;
+        m_store->replaceAlbumContent(own.id(), {{item(1, 10, u"/Photos/a.jpg"_s), u"1-a.jpg"_s, u"user"_s, u"/Photos/a.jpg"_s},
+                                                {foreign, u"99-b.jpg"_s, u"user"_s, {}}});
+        MediaFilter filter;
+        filter.source = MediaFilter::Source::Album;
+        filter.key = own.id();
+        const auto content = m_store->gridItems(filter);
+        QCOMPARE(content.size(), size_t(2));
+        QCOMPARE(content[0].fileId, 99); // newest first
+        QCOMPARE(content[0].collectionPath, foreign.path);
+        QCOMPARE(m_store->albumChildName(own.id(), 99), u"99-b.jpg"_s);
+        m_store->replaceAlbums(AlbumKind::Own, {});
+        QVERIFY(!m_store->album(own.id()));
+        QCOMPARE(m_store->gridItems(filter).size(), size_t(0)); // album items cascade
+    }
+
+    void outboxIsOptimistic()
+    {
+        m_store->upsert({item(1, 10, u"/Photos/a.jpg"_s), item(2, 20, u"/Photos/b.jpg"_s)});
+        PendingOperation favorite;
+        favorite.kind = PendingOperation::Kind::Favorite;
+        favorite.fileId = 1;
+        favorite.path = u"/Photos/a.jpg"_s;
+        favorite.payload[u"favorite"_s] = true;
+        OutboxQueue::enqueue(*m_store, favorite);
+        QVERIFY(m_store->item(1)->isFavorite);
+        PendingOperation remove;
+        remove.kind = PendingOperation::Kind::Delete;
+        remove.fileId = 2;
+        remove.path = u"/Photos/b.jpg"_s;
+        OutboxQueue::enqueue(*m_store, remove);
+        QVERIFY(!m_store->item(2));
+        QCOMPARE(m_store->db().scalar(u"SELECT count(*) FROM operation"_s)->toInt(), 2);
+        // A sync must not overwrite rows with pending operations.
+        auto server = item(1, 10, u"/Photos/a.jpg"_s);
+        m_store->upsert({server}, {1});
+        QVERIFY(m_store->item(1)->isFavorite);
+    }
+
+    void changeNotifications()
+    {
+        QSignalSpy spy(&ChangeHub::instance(), &ChangeHub::tablesChanged);
+        m_store->upsert({item(1, 10, u"/Photos/a.jpg"_s)});
+        QVERIFY(spy.count() >= 1);
+        const auto tables = spy.last().at(1).value<QSet<QString>>();
+        QVERIFY(tables.contains(u"media"_s));
+        QVERIFY(!tables.contains(u"searchIndex_data"_s));
+    }
+
+    void largeLibraryQuery()
+    {
+        // SPEC §12: the timeline query over 100 000 items.
+        std::vector<MediaItem> items;
+        items.reserve(100'000);
+        for (int i = 0; i < 100'000; ++i)
+            items.push_back(item(i + 1, 1e9 - i * 60, u"/Photos/%1.jpg"_s.arg(i)));
+        m_store->upsert(items);
+        QElapsedTimer timer;
+        timer.start();
+        const auto rows = m_store->gridItems({});
+        const auto elapsed = timer.elapsed();
+        qInfo() << "timeline query of 100k items:" << elapsed << "ms";
+        QCOMPARE(rows.size(), size_t(100'000));
+        QVERIFY(elapsed < 1500);
+        MediaFilter search;
+        search.source = MediaFilter::Source::Search;
+        search.key = u"9999"_s;
+        timer.restart();
+        const auto found = m_store->gridItems(search);
+        qInfo() << "search over 100k items:" << timer.elapsed() << "ms," << found.size() << "results";
+        QVERIFY(timer.elapsed() < 300);
+        QVERIFY(!found.empty());
+    }
+
+private:
+    std::unique_ptr<QTemporaryDir> m_dir;
+    std::unique_ptr<AccountStore> m_store;
+};
+
+QTEST_GUILESS_MAIN(TestStore)
+#include "test_store.moc"

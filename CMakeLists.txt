@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+cmake_minimum_required(VERSION 3.25)
+
+project(NextcloudPhotos
+    VERSION 0.1.0
+    DESCRIPTION "Nextcloud Photos for Windows and Linux"
+    HOMEPAGE_URL "https://github.com/nextcloud/photos-desktop"
+    LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_AUTOMOC ON)
+
+option(NCP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(NCP_BUILD_TESTS "Build the unit tests" ON)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS
+    Core Gui Widgets Quick QuickControls2 Qml Network Concurrent Svg Multimedia Positioning Location Test QuickTest LinguistTools)
+find_package(Qt6 6.8 QUIET COMPONENTS DBus Quick3D)
+qt_standard_project_setup(REQUIRES 6.8)
+qt_policy(SET QTP0004 NEW)
+
+find_package(SQLite3 REQUIRED)
+find_package(Qt6Keychain QUIET)
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(LIBHEIF IMPORTED_TARGET libheif)
+    pkg_check_modules(LIBRAW IMPORTED_TARGET libraw_r)
+    pkg_check_modules(EXIV2 IMPORTED_TARGET exiv2)
+endif()
+
+message(STATUS "QtKeychain: ${Qt6Keychain_FOUND}  libheif: ${LIBHEIF_FOUND}  LibRaw: ${LIBRAW_FOUND}  Exiv2: ${EXIV2_FOUND}")
+
+# Common compile settings for all of the app's own targets.
+add_library(ncp_settings INTERFACE)
+if(MSVC)
+    target_compile_options(ncp_settings INTERFACE /W4 /permissive- /utf-8 /Zc:__cplusplus)
+    if(NCP_WARNINGS_AS_ERRORS)
+        target_compile_options(ncp_settings INTERFACE /WX)
+    endif()
+    target_compile_definitions(ncp_settings INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+else()
+    target_compile_options(ncp_settings INTERFACE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers)
+    if(NCP_WARNINGS_AS_ERRORS)
+        target_compile_options(ncp_settings INTERFACE -Werror)
+    endif()
+endif()
+target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${PROJECT_VERSION}")
+
+add_subdirectory(src)
+
+if(NCP_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

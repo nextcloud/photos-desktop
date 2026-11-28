@@ -1,0 +1,257 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// The grid with its scrolling, sticky month, year scrubber, empty state and context menu (SPEC §6.5).
+Item {
+    id: view
+
+    property alias model: grid.model
+    property alias grid: grid
+    property alias sectionHeaders: grid.sectionHeaders
+    property string emptyTitle: qsTr("No photos yet")
+    property string emptyText: ""
+    property string albumId: ""
+    /// Extra items in the context menu (MenuItem) of the page.
+    property list<QtObject> extraMenuItems
+
+    readonly property bool loading: !grid.model || !grid.model.loaded
+
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(grid.contentHeight, height)
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        clip: true
+        // Desktop scrolling: wheel and touchpad scroll, mouse drags select.
+        interactive: true
+        pressDelay: 0
+        ScrollBar.vertical: ScrollBar {
+            id: scrollBar
+            policy: ScrollBar.AsNeeded
+            minimumSize: 0.04
+        }
+
+        PhotoGrid {
+            id: grid
+            y: flick.contentY
+            width: flick.width - (scrollBar.visible && !Theme.isMac && !Theme.isGnome ? scrollBar.width : 0)
+            height: flick.height
+            contentY: flick.contentY
+            topMargin: 4
+            zoomLevel: appSettings.zoomLevel
+            squareTiles: appSettings.squareTiles
+            spacing: Theme.gridSpacing
+            headerHeight: Theme.gridHeaderHeight
+            textColor: Theme.text
+            secondaryTextColor: Theme.secondaryText
+            placeholderColor: Theme.placeholder
+            accentColor: Theme.accent
+            headerFont: Theme.sectionFont
+            focus: true
+            onZoomLevelChanged: appSettings.zoomLevel = zoomLevel
+            onScrollRequested: y => flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
+            onActivated: index => window.openViewer(grid.model, index)
+            onQuickLookRequested: index => window.openViewer(grid.model, index)
+            onDeleteRequested: window.commands.remove.trigger()
+            onContextMenuRequested: (index, x, y) => {
+                contextMenu.index = index
+                contextMenu.popup(grid, x, y)
+            }
+        }
+    }
+
+    // Pinch on touchpads and touch screens zooms the grid.
+    PinchHandler {
+        target: null
+        property real start: 1
+        onActiveChanged: start = activeScale
+        onActiveScaleChanged: {
+            if (activeScale / start > 1.25) { grid.zoomIn(); start = activeScale }
+            else if (activeScale / start < 0.8) { grid.zoomOut(); start = activeScale }
+        }
+    }
+
+    // The month of the photos at the top, while scrolled (the header that scrolled away).
+    Rectangle {
+        visible: grid.sectionHeaders && grid.stickyTitle.length > 0 && flick.contentY > 40
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.rightMargin: scrollBar.visible ? scrollBar.width : 0
+        height: 36
+        color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, 0.92)
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 6
+            text: grid.stickyTitle
+            font: Theme.sectionFont
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: Theme.separator
+        }
+    }
+
+    // Year labels beside the scroll bar while scrolling (the date scrubber, Apple §6.4).
+    Item {
+        id: scrubber
+        anchors.right: parent.right
+        anchors.rightMargin: scrollBar.width + 6
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 60
+        opacity: flick.moving || scrollBar.pressed ? 1 : 0
+        visible: opacity > 0 && grid.sectionHeaders && flick.contentHeight > flick.height * 3
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        // Year labels that would overlap the one above are left out; the newest and oldest stay.
+        function placed() {
+            const years = grid.years
+            const result = []
+            let last = -100
+            for (let i = 0; i < years.length; ++i) {
+                const y = years[i].fraction * Math.max(0, scrubber.height - 22)
+                if (y - last >= 24 || i === years.length - 1) {
+                    if (i === years.length - 1 && result.length > 0 && y - result[result.length - 1].y < 24)
+                        result.pop()
+                    result.push({ year: years[i].year, y: y })
+                    last = y
+                }
+            }
+            return result
+        }
+        Repeater {
+            model: scrubber.visible ? scrubber.placed() : []
+            delegate: Label {
+                required property var modelData
+                y: modelData.y
+                anchors.right: parent.right
+                text: modelData.year
+                font: Theme.smallFont
+                padding: 3
+                leftPadding: 6
+                rightPadding: 6
+                background: Rectangle {
+                    radius: height / 2
+                    color: Qt.rgba(Theme.palette.window.r, Theme.palette.window.g, Theme.palette.window.b, 0.9)
+                    border.color: Theme.separator
+                }
+            }
+        }
+    }
+
+    // Empty and loading states (SPEC §6.7).
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 420)
+        visible: !view.loading && grid.model && grid.model.count === 0
+        spacing: 10
+        Icon {
+            Layout.alignment: Qt.AlignHCenter
+            iconId: "library"
+            size: 56
+            color: Theme.tertiaryText
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: App.session && App.session.syncState === 1 ? qsTr("Loading your library…") : view.emptyTitle
+            font: Theme.titleFont
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            visible: text.length > 0
+            text: App.session && App.session.syncState === 1 ? App.session.syncText : view.emptyText
+            color: Theme.secondaryText
+            wrapMode: Text.Wrap
+        }
+    }
+    BusyIndicator {
+        anchors.centerIn: parent
+        running: view.loading
+        visible: running
+    }
+
+    Menu {
+        id: contextMenu
+        property int index: -1
+        readonly property int selected: grid.selectionCount
+        MenuItem {
+            text: qsTr("Open")
+            visible: contextMenu.index >= 0
+            height: visible ? implicitHeight : 0
+            onTriggered: window.openViewer(grid.model, contextMenu.index)
+        }
+        MenuSeparator { visible: contextMenu.index >= 0 }
+        MenuItem { action: window.commands.favorite }
+        Menu {
+            id: addToAlbumMenu
+            title: qsTr("Add to Album")
+            enabled: contextMenu.selected > 0 && !!App.session && !!App.session.features.photosDAV
+            MenuItem {
+                text: qsTr("New Album…")
+                onTriggered: {
+                    newAlbumDialog.pendingFileIds = grid.selectedFileIds()
+                    newAlbumDialog.open()
+                }
+            }
+            MenuSeparator {}
+            Repeater {
+                model: addToAlbumMenu.opened && App.session ? App.session.recentAlbums(10) : []
+                delegate: MenuItem {
+                    required property var modelData
+                    text: modelData.title
+                    onTriggered: {
+                        App.session.addToAlbum(modelData.id, grid.selectedFileIds())
+                        window.showMessage(qsTr("Added %n item(s) to “%1”.", "", contextMenu.selected).arg(modelData.title))
+                    }
+                }
+            }
+        }
+        MenuItem {
+            text: qsTr("Remove from Album")
+            visible: view.albumId.length > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: App.session.removeFromAlbum(view.albumId, grid.selectedFileIds())
+        }
+        MenuItem {
+            text: qsTr("Use as Album Cover")
+            visible: view.albumId.length > 0 && contextMenu.selected === 1 && !!App.session && !!App.session.features.albumCover
+            height: visible ? implicitHeight : 0
+            onTriggered: App.session.setAlbumCover(view.albumId, grid.selectedFileIds()[0])
+        }
+        MenuSeparator {}
+        MenuItem { action: window.commands.exportSelection }
+        MenuItem {
+            text: qsTr("Open in Browser")
+            visible: contextMenu.selected === 1
+            height: visible ? implicitHeight : 0
+            onTriggered: App.session.openInBrowser(grid.selectedFileIds()[0])
+        }
+        MenuItem {
+            text: qsTr("Copy Link")
+            visible: contextMenu.selected === 1
+            height: visible ? implicitHeight : 0
+            onTriggered: App.copyText(App.session.webUrl(grid.selectedFileIds()[0]))
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: grid.model && grid.model.source === "archive" ? qsTr("Unarchive") : qsTr("Archive")
+            enabled: contextMenu.selected > 0
+            onTriggered: App.session.archiveItems(grid.selectedFileIds(), !(grid.model && grid.model.source === "archive"))
+        }
+        MenuItem { action: window.commands.remove }
+    }
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+ <d:response>
+  <d:href>/nc/remote.php/dav/files/alice/Photos/2026/IMG%201.HEIC</d:href>
+  <d:propstat><d:prop>
+   <oc:fileid>42</oc:fileid>
+   <d:getcontenttype>image/heic</d:getcontenttype>
+   <d:getetag>"abc"</d:getetag>
+   <d:getlastmodified>Tue, 14 Oct 2025 12:00:00 GMT</d:getlastmodified>
+   <oc:favorite>1</oc:favorite>
+   <oc:size>1234</oc:size>
+   <nc:metadata-photos-original_date_time>1760443200</nc:metadata-photos-original_date_time>
+   <nc:metadata-photos-size><width>4032</width><height>3024</height></nc:metadata-photos-size>
+   <nc:metadata-photos-gps><latitude>48.1</latitude><longitude>11.5</longitude></nc:metadata-photos-gps>
+   <nc:metadata-photos-place>München &amp; Umgebung</nc:metadata-photos-place>
+   <nc:metadata-files-live-photo>43</nc:metadata-files-live-photo>
+  </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  <d:propstat><d:prop><nc:metadata-photos-caption/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/nc/remote.php/dav/files/alice/Photos/</d:href>
+  <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+ </d:response>
+</d:multistatus>

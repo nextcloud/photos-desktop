@@ -1,0 +1,493 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtMultimedia
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// The viewer (Apple §7.2, §17.1): the photo as a stage on black, progressive loading (cached tile → 1024 → 4096 →
+/// original), zoom and pan, videos and Live Photos, controls that step aside while you look, an info panel.
+FocusScope {
+    id: viewer
+
+    property var model
+    property int startIndex: 0
+    property int currentIndex: startIndex
+    property bool infoVisible: false
+    signal closeRequested()
+    signal infoToggled()
+
+    readonly property var current: model && currentIndex >= 0 && currentIndex < model.count ? model.get(currentIndex) : ({})
+    readonly property var currentFileId: current.fileId || 0
+    readonly property var details: currentFileId && App.session ? App.session.item(currentFileId) : ({})
+    readonly property bool isVideo: !!current.isVideo
+    readonly property string title: details.timestamp ? App.formatDate(details.timestamp, true) : ""
+
+    property bool chromeVisible: true
+    property real zoom: 1
+    property string originalPath: ""
+    property real originalProgress: 0
+    property bool playingLive: false
+    property string livePath: ""
+
+    focus: true
+
+    function next() { if (model && currentIndex < model.count - 1) currentIndex++ }
+    function previous() { if (currentIndex > 0) currentIndex-- }
+    function toggleFavorite() { if (currentFileId) App.session.toggleFavorite(currentFileId) }
+    function afterDelete() {
+        // The model drops the item; stay at the same position (the next photo) or close when none is left.
+        deleteTimer.restart()
+    }
+    function showChrome() {
+        chromeVisible = true
+        hideTimer.restart()
+    }
+
+    onCurrentFileIdChanged: {
+        zoom = 1
+        flick.contentX = 0
+        flick.contentY = 0
+        originalPath = ""
+        originalProgress = 0
+        playingLive = false
+        livePath = ""
+        if (currentFileId) {
+            App.session.noteViewed(currentFileId)
+            if (isVideo) {
+                const cached = App.session.cachedOriginal(currentFileId)
+                if (cached.length > 0)
+                    originalPath = cached
+                else
+                    App.session.requestOriginal(currentFileId)
+            }
+        }
+    }
+
+    Timer {
+        id: deleteTimer
+        interval: 250
+        onTriggered: {
+            if (!viewer.model || viewer.model.count === 0)
+                viewer.closeRequested()
+            else if (viewer.currentIndex >= viewer.model.count)
+                viewer.currentIndex = viewer.model.count - 1
+        }
+    }
+
+    Connections {
+        target: App.session
+        function onOriginalReady(fileId, path) {
+            if (fileId === viewer.currentFileId)
+                viewer.originalPath = path
+            else if (fileId === viewer.details.livePhotoPeer)
+                viewer.livePath = path
+        }
+        function onOriginalProgress(fileId, fraction) {
+            if (fileId === viewer.currentFileId)
+                viewer.originalProgress = fraction
+        }
+        function onOriginalFailed(fileId, message) {
+            if (fileId === viewer.currentFileId)
+                window.showMessage(message)
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "black"
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Item {
+            id: stage
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+
+            // The photo: zoomable and pannable.
+            Flickable {
+                id: flick
+                anchors.fill: parent
+                visible: !viewer.isVideo
+                contentWidth: Math.max(width, photoFrame.width)
+                contentHeight: Math.max(height, photoFrame.height)
+                interactive: viewer.zoom > 1
+                boundsBehavior: Flickable.StopAtBounds
+
+                Item {
+                    id: photoFrame
+                    readonly property real naturalWidth: viewer.details.width || 1600
+                    readonly property real naturalHeight: viewer.details.height || 1200
+                    readonly property real fitScale: Math.min(stage.width / naturalWidth, stage.height / naturalHeight)
+                    width: naturalWidth * fitScale * viewer.zoom
+                    height: naturalHeight * fitScale * viewer.zoom
+                    x: Math.max(0, (flick.width - width) / 2)
+                    y: Math.max(0, (flick.height - height) / 2)
+
+                    // 1. Whatever the grid already had (instant), 2. 1024, 3. 4096 when large or zoomed, 4. the original.
+                    Image {
+                        id: tile
+                        anchors.fill: parent
+                        source: viewer.currentFileId ? viewer.model.previewSource(viewer.currentIndex, 256) : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        visible: medium.status !== Image.Ready
+                    }
+                    Image {
+                        id: medium
+                        anchors.fill: parent
+                        source: viewer.currentFileId ? viewer.model.previewSource(viewer.currentIndex, 1024) : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        visible: large.status !== Image.Ready
+                    }
+                    Image {
+                        id: large
+                        anchors.fill: parent
+                        readonly property bool wanted: photoFrame.width * Screen.devicePixelRatio > 1100 || viewer.zoom > 1.2
+                        source: viewer.currentFileId && wanted ? viewer.model.previewSource(viewer.currentIndex, 4096) : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        visible: status === Image.Ready && original.status !== Image.Ready
+                    }
+                    Image {
+                        id: original
+                        anchors.fill: parent
+                        source: viewer.originalPath.length > 0 && !viewer.isVideo
+                                ? "image://local/" + encodeURIComponent(viewer.originalPath) : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        visible: status === Image.Ready
+                    }
+                    // Live Photo motion, on top of the still.
+                    VideoOutput {
+                        id: liveOutput
+                        anchors.fill: parent
+                        visible: viewer.playingLive && livePlayer.playbackState === MediaPlayer.PlayingState
+                        fillMode: VideoOutput.PreserveAspectFit
+                    }
+                    MediaPlayer {
+                        id: livePlayer
+                        videoOutput: liveOutput
+                        audioOutput: AudioOutput { muted: true }
+                        source: viewer.playingLive && viewer.livePath.length > 0 ? App.fileUrl(viewer.livePath) : ""
+                        onSourceChanged: if (source.toString().length > 0) play()
+                        onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState) viewer.playingLive = false
+                    }
+                }
+
+                // Load the original when zoomed past what the 4096 preview holds.
+                onContentWidthChanged: {
+                    if (viewer.zoom > 2 && viewer.originalPath.length === 0 && viewer.currentFileId)
+                        App.session.requestOriginal(viewer.currentFileId)
+                }
+            }
+
+            // A video plays from the downloaded original.
+            Item {
+                anchors.fill: parent
+                visible: viewer.isVideo
+                VideoOutput {
+                    id: videoOutput
+                    anchors.fill: parent
+                    fillMode: VideoOutput.PreserveAspectFit
+                }
+                MediaPlayer {
+                    id: player
+                    videoOutput: videoOutput
+                    audioOutput: AudioOutput {}
+                    source: viewer.isVideo && viewer.originalPath.length > 0 ? App.fileUrl(viewer.originalPath) : ""
+                    onSourceChanged: if (source.toString().length > 0) play()
+                }
+                Image {
+                    anchors.fill: parent
+                    visible: player.playbackState !== MediaPlayer.PlayingState && player.position === 0
+                    source: viewer.currentFileId && viewer.isVideo ? viewer.model.previewSource(viewer.currentIndex, 1024) : ""
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                }
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    visible: viewer.isVideo && viewer.originalPath.length === 0
+                    spacing: 10
+                    BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
+                    Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        color: "white"
+                        text: viewer.originalProgress > 0 ? qsTr("Loading video… %1 %").arg(Math.round(viewer.originalProgress * 100))
+                                                          : qsTr("Loading video…")
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
+                }
+                // Transport controls
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottomMargin: 28
+                    width: Math.min(parent.width - 48, 640)
+                    height: 48
+                    radius: 24
+                    color: Qt.rgba(0.1, 0.1, 0.1, 0.78)
+                    visible: viewer.isVideo && viewer.originalPath.length > 0 && viewer.chromeVisible
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 16
+                        spacing: 10
+                        ViewerButton {
+                            iconId: player.playbackState === MediaPlayer.PlayingState ? "pause" : "play"
+                            text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
+                            onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
+                        }
+                        Label { color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
+                        Slider {
+                            Layout.fillWidth: true
+                            from: 0
+                            to: Math.max(1, player.duration)
+                            value: player.position
+                            onMoved: player.position = value
+                        }
+                        Label { color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
+                    }
+                }
+            }
+
+            // Wheel: Ctrl zooms, otherwise next/previous when not zoomed (photo viewers on every platform).
+            WheelHandler {
+                target: null
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => viewer.zoom = Math.max(1, Math.min(8, viewer.zoom * (event.angleDelta.y > 0 ? 1.15 : 1 / 1.15)))
+            }
+            WheelHandler {
+                target: null
+                acceptedModifiers: Qt.NoModifier
+                enabled: viewer.zoom <= 1
+                property real accumulated: 0
+                onWheel: event => {
+                    accumulated += event.angleDelta.y + event.angleDelta.x
+                    if (accumulated <= -120) { accumulated = 0; viewer.next() }
+                    else if (accumulated >= 120) { accumulated = 0; viewer.previous() }
+                }
+            }
+            PinchHandler {
+                target: null
+                property real base: 1
+                onActiveChanged: base = viewer.zoom
+                onActiveScaleChanged: viewer.zoom = Math.max(1, Math.min(8, base * activeScale))
+            }
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                enabled: !viewer.isVideo
+                onDoubleTapped: viewer.zoom = viewer.zoom > 1 ? 1 : 2.5
+                onTapped: viewer.chromeVisible ? hideTimer.triggered() : viewer.showChrome()
+            }
+            HoverHandler {
+                id: hover
+                onPointChanged: viewer.showChrome()
+            }
+
+            // Previous / next arrows at the sides.
+            ViewerButton {
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                iconId: "back"
+                text: qsTr("Previous")
+                large: true
+                visible: viewer.chromeVisible && viewer.currentIndex > 0
+                onClicked: viewer.previous()
+            }
+            ViewerButton {
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                iconId: "forward"
+                text: qsTr("Next")
+                large: true
+                visible: viewer.chromeVisible && viewer.model && viewer.currentIndex < viewer.model.count - 1
+                onClicked: viewer.next()
+            }
+
+            // Top bar
+            Rectangle {
+                id: topBar
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 64
+                opacity: viewer.chromeVisible ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 6
+                    ViewerButton {
+                        iconId: "back"
+                        text: qsTr("Back to Library")
+                        onClicked: viewer.closeRequested()
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label {
+                            Layout.fillWidth: true
+                            text: viewer.title
+                            color: "white"
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: [viewer.details.place || "", viewer.model ? qsTr("%1 of %2").arg(viewer.currentIndex + 1).arg(viewer.model.count) : ""]
+                                  .filter(s => s.length > 0).join(" · ")
+                            color: Qt.rgba(1, 1, 1, 0.75)
+                            font: Theme.smallFont
+                            elide: Text.ElideRight
+                        }
+                    }
+                    ViewerButton {
+                        visible: !!viewer.details.isLivePhoto
+                        iconId: "live"
+                        text: qsTr("Play Live Photo")
+                        checked: viewer.playingLive
+                        onClicked: {
+                            viewer.playingLive = true
+                            if (viewer.livePath.length === 0) {
+                                const cached = App.session.cachedOriginal(viewer.details.livePhotoPeer)
+                                if (cached.length > 0)
+                                    viewer.livePath = cached
+                                else
+                                    App.session.requestOriginal(viewer.details.livePhotoPeer)
+                            } else {
+                                livePlayer.play()
+                            }
+                        }
+                    }
+                    ViewerButton {
+                        iconId: viewer.current.isFavorite ? "favorite-filled" : "favorite"
+                        text: viewer.current.isFavorite ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
+                        onClicked: viewer.toggleFavorite()
+                    }
+                    ViewerButton {
+                        iconId: "info"
+                        text: qsTr("Info")
+                        checked: viewer.infoVisible
+                        onClicked: viewer.infoToggled()
+                    }
+                    ViewerButton {
+                        iconId: "download"
+                        text: qsTr("Export…")
+                        onClicked: window.commands.exportSelection.trigger()
+                    }
+                    ViewerButton {
+                        iconId: "trash"
+                        text: qsTr("Delete…")
+                        visible: viewer.details.canDelete !== false
+                        onClicked: window.confirmDelete([viewer.currentFileId])
+                    }
+                    ViewerButton {
+                        id: moreButton
+                        iconId: "more"
+                        text: qsTr("More")
+                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height)
+                        Menu {
+                            id: moreMenu
+                            MenuItem {
+                                text: qsTr("Show Original")
+                                enabled: !viewer.isVideo && viewer.originalPath.length === 0
+                                onTriggered: App.session.requestOriginal(viewer.currentFileId)
+                            }
+                            MenuItem { text: qsTr("Open in Browser"); onTriggered: App.session.openInBrowser(viewer.currentFileId) }
+                            MenuItem { text: qsTr("Copy Link"); onTriggered: App.copyText(App.session.webUrl(viewer.currentFileId)) }
+                            MenuSeparator {}
+                            MenuItem {
+                                text: viewer.details.isArchived ? qsTr("Unarchive") : qsTr("Archive")
+                                enabled: !!viewer.details.isOwn
+                                onTriggered: {
+                                    App.session.archiveItems([viewer.currentFileId], !viewer.details.isArchived)
+                                    viewer.afterDelete()
+                                }
+                            }
+                            MenuItem { action: window.commands.fullScreen }
+                        }
+                    }
+                }
+            }
+
+            // Loading the original
+            ProgressBar {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                visible: !viewer.isVideo && viewer.originalProgress > 0 && viewer.originalProgress < 1
+                value: viewer.originalProgress
+            }
+        }
+
+        InfoPanel {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 320
+            visible: viewer.infoVisible
+            details: viewer.details
+            onCloseRequested: viewer.infoToggled()
+        }
+    }
+
+    Timer {
+        id: hideTimer
+        interval: 2500
+        running: true
+        onTriggered: if (!moreMenu.visible) viewer.chromeVisible = viewer.isVideo ? player.playbackState !== MediaPlayer.PlayingState : false
+    }
+
+    Keys.onPressed: event => {
+        switch (event.key) {
+        case Qt.Key_Left: viewer.previous(); break
+        case Qt.Key_Right: viewer.next(); break
+        case Qt.Key_Home: viewer.currentIndex = 0; break
+        case Qt.Key_End: if (viewer.model) viewer.currentIndex = viewer.model.count - 1; break
+        case Qt.Key_Escape:
+            if (viewer.zoom > 1) viewer.zoom = 1
+            else viewer.closeRequested()
+            break
+        case Qt.Key_Space:
+            if (viewer.isVideo) { player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play() }
+            else viewer.closeRequested()
+            break
+        case Qt.Key_Plus:
+        case Qt.Key_Equal: viewer.zoom = Math.min(8, viewer.zoom * 1.25); break
+        case Qt.Key_Minus: viewer.zoom = Math.max(1, viewer.zoom / 1.25); break
+        case Qt.Key_0: viewer.zoom = 1; break
+        case Qt.Key_Delete:
+        case Qt.Key_Backspace: window.confirmDelete([viewer.currentFileId]); break
+        case Qt.Key_I: if (!(event.modifiers & Qt.ControlModifier)) viewer.infoToggled(); else return; break
+        default: return
+        }
+        event.accepted = true
+        viewer.showChrome()
+    }
+
+    Component.onCompleted: forceActiveFocus()
+}

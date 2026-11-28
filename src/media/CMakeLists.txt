@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+add_library(ncp_media STATIC
+    Decoders.h Decoders.cpp
+    ImagePipeline.h ImagePipeline.cpp)
+target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
+if(LIBHEIF_FOUND)
+    target_link_libraries(ncp_media PRIVATE PkgConfig::LIBHEIF)
+    target_compile_definitions(ncp_media PRIVATE NCP_HAVE_LIBHEIF)
+endif()
+if(LIBRAW_FOUND)
+    target_link_libraries(ncp_media PRIVATE PkgConfig::LIBRAW)
+    target_compile_definitions(ncp_media PRIVATE NCP_HAVE_LIBRAW)
+endif()

@@ -1,0 +1,298 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Decoders.h"
+
+#include <QBuffer>
+#include <QFile>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QtMath>
+
+#include <cmath>
+#include <memory>
+
+#ifdef NCP_HAVE_LIBHEIF
+#include <libheif/heif.h>
+#endif
+#ifdef NCP_HAVE_LIBRAW
+#include <libraw/libraw.h>
+#endif
+
+namespace ncp::media {
+
+static QImage scaledToFit(QImage image, int maxPixels)
+{
+    if (image.isNull() || maxPixels <= 0)
+        return image;
+    if (std::max(image.width(), image.height()) <= maxPixels)
+        return image;
+    return image.scaled(maxPixels, maxPixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
+bool isHeif(const QString &mimeType, const QString &name)
+{
+    if (mimeType == u"image/heic" || mimeType == u"image/heif" || mimeType == u"image/avif" ||
+        mimeType == u"image/heic-sequence" || mimeType == u"image/heif-sequence")
+        return true;
+    const auto suffix = QFileInfo(name).suffix().toLower();
+    return suffix == u"heic" || suffix == u"heif" || suffix == u"avif" || suffix == u"hif";
+}
+
+static bool isRaw(const QString &mimeType, const QString &name)
+{
+    if (mimeType == u"image/x-dcraw" || mimeType == u"image/x-adobe-dng")
+        return true;
+    static const QStringList raw{QStringLiteral("dng"), QStringLiteral("cr2"), QStringLiteral("cr3"),
+                                 QStringLiteral("nef"), QStringLiteral("arw"), QStringLiteral("raf"),
+                                 QStringLiteral("orf"), QStringLiteral("rw2"), QStringLiteral("pef"),
+                                 QStringLiteral("srw")};
+    return raw.contains(QFileInfo(name).suffix().toLower());
+}
+
+static QImage decodeWithQt(QIODevice *device, int maxPixels)
+{
+    QImageReader reader(device);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (maxPixels > 0 && size.isValid() && std::max(size.width(), size.height()) > maxPixels) {
+        // Decode at a reduced size where the format supports it (JPEG decodes at 1/2, 1/4, 1/8 for free).
+        reader.setScaledSize(size.scaled(maxPixels, maxPixels, Qt::KeepAspectRatio));
+    }
+    QImage image = reader.read();
+    return scaledToFit(std::move(image), maxPixels);
+}
+
+#ifdef NCP_HAVE_LIBHEIF
+static QImage decodeHeif(heif_context *context, int maxPixels)
+{
+    heif_image_handle *handle = nullptr;
+    if (heif_context_get_primary_image_handle(context, &handle).code != heif_error_Ok)
+        return {};
+    // A small request can use an embedded thumbnail (iPhone HEICs carry a 320 px one).
+    heif_image_handle *source = handle;
+    heif_image_handle *thumbnail = nullptr;
+    if (maxPixels > 0 && maxPixels <= 320 && heif_image_handle_get_number_of_thumbnails(handle) > 0) {
+        heif_item_id id = 0;
+        heif_image_handle_get_list_of_thumbnail_IDs(handle, &id, 1);
+        if (heif_image_handle_get_thumbnail(handle, id, &thumbnail).code == heif_error_Ok)
+            source = thumbnail;
+    }
+    heif_image *image = nullptr;
+    const auto error = heif_decode_image(source, &image, heif_colorspace_RGB, heif_chroma_interleaved_RGBA, nullptr);
+    QImage result;
+    if (error.code == heif_error_Ok && image) {
+        int stride = 0;
+        const uint8_t *data = heif_image_get_plane_readonly(image, heif_channel_interleaved, &stride);
+        const int width = heif_image_get_width(image, heif_channel_interleaved);
+        const int height = heif_image_get_height(image, heif_channel_interleaved);
+        if (data && width > 0 && height > 0)
+            result = QImage(data, width, height, stride, QImage::Format_RGBA8888).copy();
+        heif_image_release(image);
+    }
+    if (thumbnail)
+        heif_image_handle_release(thumbnail);
+    heif_image_handle_release(handle);
+    return scaledToFit(std::move(result), maxPixels);
+}
+#endif
+
+#ifdef NCP_HAVE_LIBRAW
+static QImage processedToImage(libraw_processed_image_t *processed)
+{
+    if (!processed)
+        return {};
+    QImage image;
+    if (processed->type == LIBRAW_IMAGE_JPEG) {
+        image.loadFromData(processed->data, int(processed->data_size), "JPEG");
+    } else if (processed->type == LIBRAW_IMAGE_BITMAP && processed->colors == 3 && processed->bits == 8) {
+        image = QImage(processed->data, processed->width, processed->height, processed->width * 3, QImage::Format_RGB888)
+                    .copy();
+    }
+    LibRaw::dcraw_clear_mem(processed);
+    return image;
+}
+
+static QImage applyRawFlip(QImage image, int flip)
+{
+    QTransform transform;
+    switch (flip) {
+    case 3:
+        transform.rotate(180);
+        break;
+    case 5:
+        transform.rotate(-90);
+        break;
+    case 6:
+        transform.rotate(90);
+        break;
+    default:
+        return image;
+    }
+    return image.transformed(transform);
+}
+
+static QImage decodeRaw(LibRaw &raw, int maxPixels)
+{
+    // The embedded preview is enough for anything but a full-size view.
+    if (maxPixels > 0 && raw.unpack_thumb() == LIBRAW_SUCCESS) {
+        int error = 0;
+        QImage thumb = processedToImage(raw.dcraw_make_mem_thumb(&error));
+        if (!thumb.isNull() && std::max(thumb.width(), thumb.height()) >= std::min(maxPixels, 1024))
+            return scaledToFit(applyRawFlip(std::move(thumb), raw.imgdata.sizes.flip), maxPixels);
+    }
+    raw.imgdata.params.use_camera_wb = 1;
+    raw.imgdata.params.output_bps = 8;
+    raw.imgdata.params.half_size = maxPixels > 0 && maxPixels <= 2048 ? 1 : 0;
+    if (raw.unpack() != LIBRAW_SUCCESS || raw.dcraw_process() != LIBRAW_SUCCESS)
+        return {};
+    int error = 0;
+    return scaledToFit(processedToImage(raw.dcraw_make_mem_image(&error)), maxPixels);
+}
+#endif
+
+QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
+{
+#ifdef NCP_HAVE_LIBHEIF
+    if (isHeif(mimeType, path)) {
+        heif_context *context = heif_context_alloc();
+        QImage image;
+        if (heif_context_read_from_file(context, QFile::encodeName(path).constData(), nullptr).code == heif_error_Ok)
+            image = decodeHeif(context, maxPixels);
+        heif_context_free(context);
+        if (!image.isNull())
+            return image;
+    }
+#endif
+#ifdef NCP_HAVE_LIBRAW
+    if (isRaw(mimeType, path)) {
+        // LibRaw is several hundred KB: never on a thread's stack.
+        auto raw = std::make_unique<LibRaw>();
+        if (raw->open_file(QFile::encodeName(path).constData()) == LIBRAW_SUCCESS) {
+            QImage image = decodeRaw(*raw, maxPixels);
+            if (!image.isNull())
+                return image;
+        }
+    }
+#endif
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return decodeWithQt(&file, maxPixels);
+}
+
+QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType)
+{
+#ifdef NCP_HAVE_LIBHEIF
+    if (isHeif(mimeType) || (data.size() > 12 && data.mid(4, 4) == "ftyp" &&
+                             (data.mid(8, 4) == "heic" || data.mid(8, 4) == "mif1" || data.mid(8, 4) == "avif"))) {
+        heif_context *context = heif_context_alloc();
+        QImage image;
+        if (heif_context_read_from_memory_without_copy(context, data.constData(), size_t(data.size()), nullptr).code ==
+            heif_error_Ok)
+            image = decodeHeif(context, maxPixels);
+        heif_context_free(context);
+        if (!image.isNull())
+            return image;
+    }
+#endif
+#ifdef NCP_HAVE_LIBRAW
+    if (isRaw(mimeType, {})) {
+        auto raw = std::make_unique<LibRaw>();
+        if (raw->open_buffer(data.constData(), size_t(data.size())) == LIBRAW_SUCCESS) {
+            QImage image = decodeRaw(*raw, maxPixels);
+            if (!image.isNull())
+                return image;
+        }
+    }
+#endif
+    QBuffer buffer;
+    buffer.setData(data);
+    buffer.open(QIODevice::ReadOnly);
+    return decodeWithQt(&buffer, maxPixels);
+}
+
+QSize imageSize(const QString &path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    return reader.size();
+}
+
+// MARK: - BlurHash
+
+static int decode83(QStringView text)
+{
+    static const QString chars =
+        QStringLiteral("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~");
+    int value = 0;
+    for (const QChar c : text) {
+        const auto index = chars.indexOf(c);
+        if (index < 0)
+            return -1;
+        value = value * 83 + int(index);
+    }
+    return value;
+}
+
+static double srgbToLinear(int value)
+{
+    const double v = value / 255.0;
+    return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+}
+
+static int linearToSrgb(double value)
+{
+    const double v = std::clamp(value, 0.0, 1.0);
+    return v <= 0.0031308 ? int(v * 12.92 * 255 + 0.5) : int((1.055 * std::pow(v, 1 / 2.4) - 0.055) * 255 + 0.5);
+}
+
+static double signPow(double value, double exp)
+{
+    return std::copysign(std::pow(std::abs(value), exp), value);
+}
+
+QImage decodeBlurHash(const QString &hash, int width, int height, double punch)
+{
+    if (hash.size() < 6)
+        return {};
+    const int sizeFlag = decode83(QStringView(hash).mid(0, 1));
+    if (sizeFlag < 0)
+        return {};
+    const int numY = sizeFlag / 9 + 1;
+    const int numX = sizeFlag % 9 + 1;
+    if (hash.size() != 4 + 2 * numX * numY)
+        return {};
+    const int quantMax = decode83(QStringView(hash).mid(1, 1));
+    const double maximum = (quantMax + 1) / 166.0 * punch;
+    std::vector<std::array<double, 3>> colors(size_t(numX * numY));
+    const int dc = decode83(QStringView(hash).mid(2, 4));
+    colors[0] = {srgbToLinear(dc >> 16), srgbToLinear((dc >> 8) & 255), srgbToLinear(dc & 255)};
+    for (int i = 1; i < numX * numY; ++i) {
+        const int value = decode83(QStringView(hash).mid(4 + i * 2, 2));
+        const int r = value / (19 * 19), g = (value / 19) % 19, b = value % 19;
+        colors[size_t(i)] = {signPow((r - 9) / 9.0, 2) * maximum, signPow((g - 9) / 9.0, 2) * maximum,
+                             signPow((b - 9) / 9.0, 2) * maximum};
+    }
+    QImage image(width, height, QImage::Format_RGB32);
+    for (int y = 0; y < height; ++y) {
+        auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+        for (int x = 0; x < width; ++x) {
+            double r = 0, g = 0, b = 0;
+            for (int j = 0; j < numY; ++j) {
+                const double basisY = std::cos(M_PI * y * j / height);
+                for (int i = 0; i < numX; ++i) {
+                    const double basis = std::cos(M_PI * x * i / width) * basisY;
+                    const auto &c = colors[size_t(i + j * numX)];
+                    r += c[0] * basis;
+                    g += c[1] * basis;
+                    b += c[2] * basis;
+                }
+            }
+            line[x] = qRgb(linearToSrgb(r), linearToSrgb(g), linearToSrgb(b));
+        }
+    }
+    return image;
+}
+
+} // namespace ncp::media

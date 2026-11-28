@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The outbox (SPEC §4.3.4, §5.4.5): every user write is applied to the store at once and queued in `operation`; this
+// worker sends them with retries and back-off, in order per file, and undoes the optimistic change when the server
+// refuses for good. Lives on its own thread. Ported from photos-apple: PhotosStore/Sync/Outbox.swift.
+
+#pragma once
+
+#include "AccountStore.h"
+#include "net/PhotosApi.h"
+
+#include <QJsonObject>
+#include <QObject>
+#include <QTimer>
+
+namespace ncp::store {
+
+struct PendingOperation
+{
+    enum class Kind { Favorite, Delete, Move, AlbumAdd, AlbumRemove, AlbumCreate, AlbumDelete, AlbumRename, AlbumUpdate };
+    Kind kind = Kind::Favorite;
+    FileId fileId = 0;
+    QString path;
+    QString etag;
+    QJsonObject payload;
+
+    static QString kindName(Kind kind);
+    static std::optional<Kind> kindFromName(const QString &name);
+};
+
+/// Queues operations from any thread (each call opens its own short-lived connection on the caller's store).
+namespace OutboxQueue {
+/// Applies the optimistic change and queues the operation in one transaction.
+void enqueue(AccountStore &store, const PendingOperation &operation);
+int failedCount(AccountStore &store);
+} // namespace OutboxQueue
+
+class Outbox : public QObject
+{
+    Q_OBJECT
+public:
+    Outbox(QString databasePath, net::ServerConnection connection);
+    void cancel() { m_cancel->cancel(); }
+
+public Q_SLOTS:
+    /// Sends what is due. Safe to call often.
+    void run();
+    void retryFailed();
+    void discardFailed();
+
+Q_SIGNALS:
+    void stateChanged(int pending, int failed, const QString &lastError);
+    void unauthorized();
+    /// An album changed on the server (refresh its content).
+    void albumChanged(const QString &albumId);
+    void albumsChanged();
+    /// Files changed on the server (sync soon).
+    void filesChanged();
+
+private:
+    struct Row
+    {
+        qint64 id;
+        PendingOperation operation;
+        int attempts;
+        int lockedAttempts;
+    };
+    AccountStore &store();
+    void execute(const PendingOperation &operation);
+    void undo(const PendingOperation &operation);
+    void finish(qint64 id);
+    void report();
+    void schedule(double seconds);
+
+    QString m_databasePath;
+    net::ServerConnection m_connection;
+    std::unique_ptr<AccountStore> m_store;
+    net::CancelTokenPtr m_cancel;
+    QTimer *m_timer = nullptr;
+    bool m_running = false;
+    bool m_again = false;
+    double m_backoffUntil = 0;
+    int m_backoffStep = 0;
+};
+
+} // namespace ncp::store

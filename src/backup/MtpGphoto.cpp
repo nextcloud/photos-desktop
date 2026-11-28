@@ -94,7 +94,9 @@ std::vector<MtpDevice> MtpGphoto::devices()
                 const char *port = nullptr;
                 gp_list_get_name(list.get(), i, &model);
                 gp_list_get_value(list.get(), i, &port);
-                if (model && port)
+                // linux-pass: "Mass Storage Camera" on a "disk:" port is a mounted card or camera volume with a DCIM
+                // folder, which the card import finds already (it showed up twice, once as a phone).
+                if (model && port && qstrncmp(port, "disk:", 5) != 0)
                     found.emplace_back(QString::fromUtf8(model), QString::fromUtf8(port));
             }
         }

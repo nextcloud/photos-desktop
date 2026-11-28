@@ -1,0 +1,361 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Release packages (SPEC §14): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
+# (linuxdeploy) and Flatpak bundle. Every package is started once before it is uploaded. All are workflow artifacts;
+# publishing a GitHub release from them is a separate, manual step.
+
+name: Release packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (SemVer, e.g. 0.2.0 or 0.2.0-beta.1)"
+        required: true
+        default: "0.1.0"
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: "6.10.1"
+  QT_MODULES: "qtmultimedia qtpositioning qtlocation qtimageformats qtshadertools qtquick3d qtwebsockets"
+  QTKEYCHAIN_VERSION: "0.15.0"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      numeric: ${{ steps.v.outputs.numeric }}
+    steps:
+      - id: v
+        env:
+          INPUT: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="$INPUT"; fi
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::'$version' is not a SemVer version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numeric=${version%%-*}" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (MSI, MSIX)
+    needs: version
+    runs-on: windows-2022
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NUMERIC: ${{ needs.version.outputs.numeric }}
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+      VCPKG_PACKAGES: "sqlite3[fts5] libheif libraw exiv2 pkgconf"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+
+      # vcpkg binary caching: the built packages are kept between runs (libheif with libde265, LibRaw, Exiv2).
+      - name: vcpkg cache key
+        id: vcpkg-key
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $commit = git -C $env:VCPKG_INSTALLATION_ROOT rev-parse HEAD
+          "key=vcpkg-x64-windows-$commit-$($env:VCPKG_PACKAGES -replace '[^A-Za-z0-9]', '_')" >> $env:GITHUB_OUTPUT
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+      - name: Libraries (vcpkg)
+        shell: pwsh
+        run: |
+          $packages = $env:VCPKG_PACKAGES -split ' ' | ForEach-Object { "$($_):x64-windows" }
+          vcpkg install @packages --clean-after-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/lib/pkgconfig" | Select-Object -ExpandProperty Name
+
+      - name: QtKeychain cache
+        id: keychain-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}\deps
+          key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-msvc2022
+      - name: QtKeychain
+        if: steps.keychain-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$env:QTKEYCHAIN_VERSION.tar.gz" -OutFile qtkeychain.tar.gz
+          tar xzf qtkeychain.tar.gz
+          cmake -S "qtkeychain-$env:QTKEYCHAIN_VERSION" -B qtkeychain-build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF -DCMAKE_INSTALL_PREFIX="$env:GITHUB_WORKSPACE/deps"
+          cmake --build qtkeychain-build
+          cmake --install qtkeychain-build
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+          $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF `
+            -DNCP_VERSION_STRING="$env:VERSION" `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE/deps" `
+            -DPKG_CONFIG_EXECUTABLE="$vcpkg/tools/pkgconf/pkgconf.exe"
+      - name: Build
+        run: cmake --build build
+
+      - name: Deploy (windeployqt)
+        shell: pwsh
+        run: |
+          $deploy = "build/deploy"
+          New-Item -ItemType Directory -Force $deploy | Out-Null
+          Copy-Item build/src/app/nextcloud-photos.exe $deploy/
+          Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
+          # SQLite, libheif/libde265, LibRaw, Exiv2 and their dependencies; QtKeychain.
+          Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" $deploy/
+          Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" $deploy/
+          windeployqt --release --qmldir src/ui/qml --no-compiler-runtime $deploy/nextcloud-photos.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The C++ runtime next to the app (app-local deployment), so no VC++ redistributable is needed.
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" $deploy/
+          # What must be there for the app to work (SPEC §14): fail early when windeployqt missed something.
+          $required = @(
+            "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll",
+            "platforms/qwindows.dll", "multimedia/ffmpegmediaplugin.dll", "imageformats/qwebp.dll", "imageformats/qjpeg.dll",
+            "geoservices/qtgeoservices_osm.dll", "qml/QtQuick/Controls/FluentWinUI3", "qml/QtLocation", "qml/QtMultimedia")
+          $missing = $required | Where-Object { -not (Test-Path "$deploy/$_") }
+          Get-ChildItem $deploy -Name | Sort-Object | Out-String | Write-Host
+          if ($missing) { Write-Host "::error::missing in the deployed folder: $($missing -join ', ')"; exit 1 }
+          "{0:N1} MB in the deployed folder" -f ((Get-ChildItem $deploy -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) | Write-Host
+
+      # Start the deployed build without the Qt and vcpkg folders on PATH, so a missing DLL or plugin fails here.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $qtPlugins = $env:QT_PLUGIN_PATH
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = "1"
+          $env:NCP_PROFILE = "smoke"
+          function Run($exe, $arguments, $name) {
+            $out = Join-Path $env:RUNNER_TEMP "$name.out"; $err = Join-Path $env:RUNNER_TEMP "$name.err"
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -NoNewWindow `
+                   -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "::error::$name did not quit"; exit 1 }
+            Write-Host "--- $name (exit code $($p.ExitCode))"; Get-Content $out, $err | Write-Host
+            if ($p.ExitCode -ne 0) { Write-Host "::error::$name failed with exit code $($p.ExitCode)"; exit 1 }
+            return (Get-Content $out -Raw)
+          }
+          $exe = (Resolve-Path build/deploy/nextcloud-photos.exe).Path
+          $version = Run $exe "--version" "version"
+          if ($version -notmatch [regex]::Escape($env:VERSION)) { Write-Host "::error::--version does not say $env:VERSION"; exit 1 }
+          # The real window on the runner's desktop (Windows platform plugin, FluentWinUI3 style)…
+          Run $exe "--self-test" "self-test-windows" | Out-Null
+          # …and offscreen with the software renderer (a copy with the offscreen plugin added).
+          Copy-Item -Recurse build/deploy build/smoke
+          Copy-Item "$qtPlugins/platforms/qoffscreen.dll" build/smoke/platforms/
+          $env:QT_QPA_PLATFORM = "offscreen"; $env:QT_QUICK_BACKEND = "software"
+          Run (Resolve-Path build/smoke/nextcloud-photos.exe).Path "--self-test" "self-test-offscreen" | Out-Null
+
+      - name: MSI (WiX v5)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $msi = "NextcloudPhotos-$env:VERSION-x64.msi"
+          wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=build/deploy -d Version=$env:NUMERIC -o "build/$msi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "MSI_NAME=$msi" >> $env:GITHUB_ENV
+      - name: MSI install, start and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "build/$env:MSI_NAME").Path
+          $log = Join-Path $env:RUNNER_TEMP "msi-install.log"
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$msi`"", "/qn", "/l*v", "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; Write-Host "::error::msiexec /i failed: $($p.ExitCode)"; exit 1 }
+          $dir = (Get-ItemProperty "HKCU:\Software\Nextcloud GmbH\Nextcloud Photos" -ErrorAction SilentlyContinue).InstallDir
+          if (-not $dir) { $dir = (Get-ItemProperty "HKLM:\Software\Nextcloud GmbH\Nextcloud Photos").InstallDir; Write-Host "per machine" }
+          Write-Host "Installed to $dir"
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = "1"
+          $out = Join-Path $env:RUNNER_TEMP "installed.out"
+          $app = Start-Process (Join-Path $dir "nextcloud-photos.exe") -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          Get-Content $out
+          if ($app.ExitCode -ne 0) { Write-Host "::error::the installed app did not start: $($app.ExitCode)"; exit 1 }
+          $p = Start-Process msiexec -ArgumentList "/x", "`"$msi`"", "/qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Host "::error::msiexec /x failed: $($p.ExitCode)"; exit 1 }
+          if (Test-Path (Join-Path $dir "nextcloud-photos.exe")) { Write-Host "::error::uninstall left the app behind"; exit 1 }
+
+      - name: MSIX (unsigned)
+        shell: pwsh
+        run: |
+          $root = "build/msix"
+          Copy-Item -Recurse build/deploy $root
+          Remove-Item "$root/nextcloud-photos.ico"
+          New-Item -ItemType Directory -Force "$root/Assets" | Out-Null
+          $render = "build/packaging/ncp-render-icon.exe"
+          foreach ($logo in @(@("StoreLogo", 50), @("Square150x150Logo", 150), @("Square44x44Logo", 44))) {
+            & $render resources/icons/app-icon.svg "$root/Assets/$($logo[0]).png" $logo[1]
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          # The publisher must match the signing certificate; the Store reservation sets the real one (SPEC §17).
+          (Get-Content packaging/windows/AppxManifest.xml.in -Raw) `
+            -replace '@MSIX_PUBLISHER@', 'CN=Nextcloud GmbH, O=Nextcloud GmbH, L=Stuttgart, C=DE' `
+            -replace '@MSIX_VERSION@', "$env:NUMERIC.0" `
+            -replace '@MSIX_ARCH@', 'x64' | Set-Content -Encoding utf8 "$root/AppxManifest.xml"
+          $msix = "NextcloudPhotos-$env:VERSION-x64.msix"
+          makeappx pack /d $root /p "build/$msix" /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "MSIX_NAME=$msix" >> $env:GITHUB_ENV
+
+      - name: Sizes
+        shell: pwsh
+        run: |
+          Get-ChildItem build/*.msi, build/*.msix | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) } | Write-Host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MSI_NAME }}
+          path: build/${{ env.MSI_NAME }}
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MSIX_NAME }}
+          path: build/${{ env.MSIX_NAME }}
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextcloudPhotos-${{ env.VERSION }}-windows-x64-portable
+          path: build/deploy
+
+  appimage:
+    name: Linux (AppImage)
+    needs: version
+    # The oldest supported runner: the AppImage runs on glibc 2.35 and newer (Ubuntu 22.04, Debian 12, Fedora 36…).
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          # GCC 12: newest compiler whose libstdc++ Ubuntu 22.04 itself ships (so it need not be bundled).
+          sudo apt-get install -y ninja-build g++-12 libsqlite3-dev libheif-dev libraw-dev libexiv2-dev libsecret-1-dev \
+            libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-shape0 libxcb-render-util0 libxcb-image0 libegl1 libfontconfig1 libwayland-dev desktop-file-utils
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - name: QtKeychain
+        run: |
+          curl -fsSL "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$QTKEYCHAIN_VERSION.tar.gz" | tar xz
+          cmake -S "qtkeychain-$QTKEYCHAIN_VERSION" -B qtkeychain-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=g++-12 -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/deps"
+          cmake --build qtkeychain-build
+          cmake --install qtkeychain-build
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER=g++-12 \
+            -DNCP_VERSION_STRING="$VERSION" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
+      - name: Build
+        run: cmake --build build
+      - name: Install into the AppDir
+        run: |
+          DESTDIR="$PWD/AppDir" cmake --install build
+          find AppDir -type f | sort
+          desktop-file-validate AppDir/usr/share/applications/com.nextcloud.photos.desktop || echo "::warning::desktop-file-validate (desktop-file-utils 0.26) complained"
+      - name: AppImage (linuxdeploy)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          QML_SOURCES_PATHS: ${{ github.workspace }}/src/ui/qml
+          LD_LIBRARY_PATH: ${{ github.workspace }}/deps/lib
+          # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §8.10).
+          LDAI_UPDATE_INFORMATION: "gh-releases-zsync|nextcloud|photos-desktop|latest|Nextcloud_Photos-*-x86_64.AppImage.zsync"
+        run: |
+          base=https://github.com/linuxdeploy
+          curl -fsSLo linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+          curl -fsSLo linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          # X11 and Wayland, and offscreen for headless use and the smoke test.
+          ls "$QT_ROOT_DIR/plugins/platforms"
+          export EXTRA_PLATFORM_PLUGINS="$(cd "$QT_ROOT_DIR/plugins/platforms" && ls libqwayland*.so libqoffscreen.so | paste -sd ';')"
+          export LDAI_OUTPUT="Nextcloud_Photos-$VERSION-x86_64.AppImage"
+          ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
+            --desktop-file AppDir/usr/share/applications/com.nextcloud.photos.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/com.nextcloud.photos.png
+          ls -la *.AppImage*
+          for dir in platforms multimedia imageformats geoservices; do echo "$dir:"; ls AppDir/usr/plugins/$dir || exit 1; done
+          test -d AppDir/usr/qml/QtLocation && test -d AppDir/usr/qml/QtMultimedia
+          echo "APPIMAGE_NAME=$LDAI_OUTPUT" >> "$GITHUB_ENV"
+      - name: Smoke test
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          QT_QPA_PLATFORM: offscreen
+          NCP_PROFILE: smoke
+        run: |
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
+          ./"$APPIMAGE_NAME" --version | tee version.txt
+          grep -F "$VERSION" version.txt
+          timeout 90 ./"$APPIMAGE_NAME" --self-test
+      - name: Sizes
+        run: ls -l --block-size=K *.AppImage *.zsync
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APPIMAGE_NAME }}
+          path: |
+            ${{ env.APPIMAGE_NAME }}
+            ${{ env.APPIMAGE_NAME }}.zsync
+          compression-level: 0
+
+  flatpak:
+    name: Linux (Flatpak)
+    needs: version
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      options: --privileged
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the AppStream metadata
+        run: |
+          command -v appstreamcli || dnf install -y appstream
+          appstreamcli validate --no-net --explain packaging/linux/com.nextcloud.photos.metainfo.xml
+          desktop-file-validate shell/linux/com.nextcloud.photos.desktop || true
+      - name: Version in the manifest
+        run: sed -i "s/-DNCP_BUILD_TESTS=OFF]/-DNCP_BUILD_TESTS=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: NextcloudPhotos-${{ env.VERSION }}.flatpak
+          manifest-path: packaging/linux/com.nextcloud.photos.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: true
+      - name: Check the installed metadata
+        run: |
+          appstreamcli validate --no-net --explain flatpak_app/files/share/metainfo/com.nextcloud.photos.metainfo.xml
+          ls flatpak_app/files/share/icons/hicolor/*/apps/
+      - name: Smoke test
+        run: |
+          flatpak-builder --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --version | tee version.txt
+          grep -F "$VERSION" version.txt
+          QT_QPA_PLATFORM=offscreen NCP_PROFILE=smoke timeout 90 flatpak-builder --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --self-test

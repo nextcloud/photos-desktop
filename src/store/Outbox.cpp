@@ -208,57 +208,61 @@ void Outbox::run()
         QHash<qint64, Row> rows;
         std::optional<double> nextDue;
         const double time = now();
-        auto statement = store().db().prepare(
-            u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt FROM operation "
-            u"WHERE state = 'pending' ORDER BY id"_s);
         QList<qint64> unknown;
-        while (statement.step()) {
-            Row row;
-            row.id = statement.int64(0);
-            const auto kind = PendingOperation::kindFromName(statement.text(1));
-            if (!kind) {
-                unknown.append(row.id);
-                continue;
+        // The statement is finished before anything is written or sent: an open read transaction would make later
+        // writes fail with "database is locked" once another connection has committed (WAL snapshot).
+        {
+            auto statement = store().db().prepare(
+                u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt FROM operation "
+                u"WHERE state = 'pending' ORDER BY id"_s);
+            while (statement.step()) {
+                Row row;
+                row.id = statement.int64(0);
+                const auto kind = PendingOperation::kindFromName(statement.text(1));
+                if (!kind) {
+                    unknown.append(row.id);
+                    continue;
+                }
+                row.operation.kind = *kind;
+                row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
+                row.operation.fileId = statement.isNull(3) ? 0 : statement.int64(3);
+                row.operation.etag = statement.text(4);
+                row.operation.path = row.operation.payload.value(u"path").toString();
+                row.attempts = statement.integer(5);
+                row.lockedAttempts = statement.integer(6);
+                const auto nextAttempt = statement.optReal(7);
+                OutboxScheduler::Entry entry;
+                entry.id = row.id;
+                entry.fileId = row.operation.fileId;
+                entry.due = !nextAttempt || *nextAttempt <= time;
+                if (!entry.due && !m_inFlight.contains(row.id))
+                    nextDue = std::min(nextDue.value_or(*nextAttempt), *nextAttempt);
+                const QString albumId = row.operation.payload.value(u"albumId").toString();
+                using K = PendingOperation::Kind;
+                switch (row.operation.kind) {
+                case K::AlbumCreate:
+                    entry.albums = {u"own:"_s + row.operation.payload.value(u"name").toString()};
+                    entry.albumStructural = true;
+                    break;
+                case K::AlbumRename:
+                    entry.albums = {albumId, u"own:"_s + row.operation.payload.value(u"newName").toString()};
+                    entry.albumStructural = true;
+                    break;
+                case K::AlbumDelete:
+                case K::AlbumUpdate:
+                    entry.albums = {albumId};
+                    entry.albumStructural = true;
+                    break;
+                case K::AlbumAdd:
+                case K::AlbumRemove:
+                    entry.albums = {albumId};
+                    break;
+                default:
+                    break;
+                }
+                entries.append(entry);
+                rows.insert(row.id, row);
             }
-            row.operation.kind = *kind;
-            row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
-            row.operation.fileId = statement.isNull(3) ? 0 : statement.int64(3);
-            row.operation.etag = statement.text(4);
-            row.operation.path = row.operation.payload.value(u"path").toString();
-            row.attempts = statement.integer(5);
-            row.lockedAttempts = statement.integer(6);
-            const auto nextAttempt = statement.optReal(7);
-            OutboxScheduler::Entry entry;
-            entry.id = row.id;
-            entry.fileId = row.operation.fileId;
-            entry.due = !nextAttempt || *nextAttempt <= time;
-            if (!entry.due && !m_inFlight.contains(row.id))
-                nextDue = std::min(nextDue.value_or(*nextAttempt), *nextAttempt);
-            const QString albumId = row.operation.payload.value(u"albumId").toString();
-            using K = PendingOperation::Kind;
-            switch (row.operation.kind) {
-            case K::AlbumCreate:
-                entry.albums = {u"own:"_s + row.operation.payload.value(u"name").toString()};
-                entry.albumStructural = true;
-                break;
-            case K::AlbumRename:
-                entry.albums = {albumId, u"own:"_s + row.operation.payload.value(u"newName").toString()};
-                entry.albumStructural = true;
-                break;
-            case K::AlbumDelete:
-            case K::AlbumUpdate:
-                entry.albums = {albumId};
-                entry.albumStructural = true;
-                break;
-            case K::AlbumAdd:
-            case K::AlbumRemove:
-                entry.albums = {albumId};
-                break;
-            default:
-                break;
-            }
-            entries.append(entry);
-            rows.insert(row.id, row);
         }
         for (const qint64 id : unknown)
             finish(id); // written by a newer version or damaged: it must not stay in the queue for ever

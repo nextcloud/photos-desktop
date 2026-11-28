@@ -19,8 +19,9 @@ Rectangle {
     }
 
     readonly property real maxWidth: (parent ? parent.width : 600) - 48
+    // The label's maximum comes from maxWidth (not the banner's width), so this does not loop; up to three lines.
     width: Math.min(row.implicitWidth + 32, maxWidth)
-    height: 44
+    height: Math.max(44, row.implicitHeight + 20)
     radius: Theme.isGnome ? 22 : Theme.radius + 4
     color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
     opacity: 0
@@ -34,16 +35,32 @@ Rectangle {
         Label {
             id: label
             color: "white"
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
             elide: Text.ElideRight
             // From the window, not the banner: the banner's width follows the row, so a bound to it squeezed the text
             // to nothing (an empty pill; testdata).
             Layout.maximumWidth: banner.maxWidth - 32 - (actionButton.visible ? actionButton.implicitWidth + 12 : 0)
         }
-        Button {
+        // linux-pass: drawn here (Breeze's flat Button ignores the palette: dark text on the dark banner).
+        AbstractButton {
             id: actionButton
             visible: text.length > 0
-            flat: true
-            palette.buttonText: "#8fd0ff"
+            hoverEnabled: true
+            implicitWidth: actionLabel.implicitWidth + 16
+            implicitHeight: 30
+            contentItem: Label {
+                id: actionLabel
+                text: actionButton.text
+                color: "#8fd0ff"
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: height / 2
+                color: actionButton.down ? Qt.rgba(1, 1, 1, 0.2) : actionButton.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+            }
             onClicked: {
                 if (banner.actionHandler)
                     banner.actionHandler()

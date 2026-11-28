@@ -46,6 +46,8 @@ Dialog {
             ok.enabled = Qt.binding(() => Object.keys(dialog.chosen).length > 0)
         }
     }
+    // linux-pass: albums are only synced once the Albums page was shown; a fresh profile showed an empty list here.
+    onAboutToShow: if (App.session) App.session.refreshAlbums(false)
     onAccepted: {
         const ids = Object.keys(chosen)
         if (ids.length > 0)

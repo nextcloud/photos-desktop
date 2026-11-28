@@ -135,7 +135,8 @@ Dialog {
                     editable: true
                     value: gpx.offsetMinutes
                     onValueModified: gpx.offsetMinutes = value
-                    implicitWidth: 100
+                    // linux-pass: 100 px is the Mac's compact spin box; Fusion/Breeze/Fluent put −/+ beside the field.
+                    Layout.preferredWidth: Theme.isMac ? 100 : -1
                 }
             }
             Button {

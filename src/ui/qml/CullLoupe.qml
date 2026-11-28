@@ -31,7 +31,8 @@ Item {
 
     readonly property var entry: model && index >= 0 && index < model.count ? model.get(index) : ({})
     readonly property var fileId: entry.fileId || 0
-    readonly property var details: fileId && App.session ? App.session.item(fileId) : ({})
+    // linux-pass: item() is undefined for a file that is not in the library (yet).
+    readonly property var details: (fileId && App.session ? App.session.item(fileId) : null) || ({})
     readonly property int editsRevision: App.session && App.session.edits ? App.session.edits.revision : 0
     readonly property bool edited: editsRevision >= 0 && !!fileId && !!App.session && !!App.session.edits && App.session.edits.hasEdit(fileId)
     readonly property real naturalWidth: details.width || 1600
@@ -74,7 +75,9 @@ Item {
     clip: true
     onFileIdChanged: {
         originalPath = ""
-        if (fileId && App.session && !details.isVideo) {
+        // linux-pass: `details` may not be evaluated yet while the item is created.
+        const item = fileId && App.session ? App.session.item(fileId) : null
+        if (fileId && App.session && !(item && item.isVideo)) {
             const local = App.session.localCopy(fileId)
             if (local.length > 0)
                 originalPath = local

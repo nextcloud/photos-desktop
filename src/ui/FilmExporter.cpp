@@ -44,6 +44,7 @@
 #include <QVideoSink>
 #include <QWaitCondition>
 
+#include <algorithm>
 #include <atomic>
 #include <utility>
 #include <cmath>
@@ -89,6 +90,56 @@ struct ClipFrames
         return QImage::fromData(it->second, "JPEG");
     }
 };
+
+/// linux-pass: a rendered picture as a YUV 4:2:0 frame (BT.709, video range). From RGB frames Qt's FFmpeg encoder
+/// chose 4:4:4 (H.264 "High 4:4:4 Predictive"), which most players and phones cannot play.
+QVideoFrame yuv420Frame(const QImage &picture)
+{
+    const QImage image = picture.convertToFormat(QImage::Format_RGB32);
+    QVideoFrameFormat format(image.size(), QVideoFrameFormat::Format_YUV420P);
+    format.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
+    format.setColorTransfer(QVideoFrameFormat::ColorTransfer_BT709);
+    format.setColorRange(QVideoFrameFormat::ColorRange_Video);
+    QVideoFrame frame(format);
+    if (!frame.map(QVideoFrame::WriteOnly))
+        return QVideoFrame(image);
+    const int width = image.width();
+    const int height = image.height();
+    uchar *yPlane = frame.bits(0);
+    uchar *uPlane = frame.bits(1);
+    uchar *vPlane = frame.bits(2);
+    const int yStride = frame.bytesPerLine(0);
+    const int uStride = frame.bytesPerLine(1);
+    const int vStride = frame.bytesPerLine(2);
+    auto luma = [](int r, int g, int b) { return uchar(16 + (0.2126 * r + 0.7152 * g + 0.0722 * b) * 219.0 / 255.0 + 0.5); };
+    for (int y = 0; y < height; y += 2) {
+        const auto *row0 = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        const auto *row1 = reinterpret_cast<const QRgb *>(image.constScanLine(std::min(y + 1, height - 1)));
+        uchar *y0 = yPlane + qsizetype(y) * yStride;
+        uchar *y1 = yPlane + qsizetype(std::min(y + 1, height - 1)) * yStride;
+        uchar *u = uPlane + qsizetype(y / 2) * uStride;
+        uchar *v = vPlane + qsizetype(y / 2) * vStride;
+        for (int x = 0; x < width; x += 2) {
+            const int x1 = std::min(x + 1, width - 1);
+            const QRgb p[4] = {row0[x], row0[x1], row1[x], row1[x1]};
+            int r = 0, g = 0, b = 0;
+            for (const QRgb c : p) {
+                r += qRed(c);
+                g += qGreen(c);
+                b += qBlue(c);
+            }
+            y0[x] = luma(qRed(p[0]), qGreen(p[0]), qBlue(p[0]));
+            y0[x1] = luma(qRed(p[1]), qGreen(p[1]), qBlue(p[1]));
+            y1[x] = luma(qRed(p[2]), qGreen(p[2]), qBlue(p[2]));
+            y1[x1] = luma(qRed(p[3]), qGreen(p[3]), qBlue(p[3]));
+            const double rm = r / 4.0, gm = g / 4.0, bm = b / 4.0;
+            u[x / 2] = uchar(std::clamp(128 + (-0.1146 * rm - 0.3854 * gm + 0.5 * bm) * 224.0 / 255.0 + 0.5, 0.0, 255.0));
+            v[x / 2] = uchar(std::clamp(128 + (0.5 * rm - 0.4542 * gm - 0.0458 * bm) * 224.0 / 255.0 + 0.5, 0.0, 255.0));
+        }
+    }
+    frame.unmap();
+    return frame;
+}
 } // namespace
 
 /// One export: prepares the pictures and clips, renders on a worker thread and feeds the recorder.
@@ -305,7 +356,10 @@ struct FilmExportJob : public QObject
         return;
 #endif
 
-        QVideoFrameFormat format(input.size, QVideoFrameFormat::pixelFormatFromImageFormat(QImage::Format_RGB32));
+        QVideoFrameFormat format(input.size, QVideoFrameFormat::Format_YUV420P); // linux-pass: see yuv420Frame()
+        format.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
+        format.setColorTransfer(QVideoFrameFormat::ColorTransfer_BT709);
+        format.setColorRange(QVideoFrameFormat::ColorRange_Video);
         format.setStreamFrameRate(frameRate);
         videoInput = new QVideoFrameInput(format, this);
         capture.setVideoFrameInput(videoInput);
@@ -348,7 +402,7 @@ struct FilmExportJob : public QObject
         worker = QThread::create([this, renderer] {
             for (int index = 0; index < totalFrames && !cancelled; ++index) {
                 const QImage image = renderer->render(double(index) / frameRate);
-                QVideoFrame frame(image);
+                QVideoFrame frame = yuv420Frame(image);
                 frame.setStartTime(qint64(index) * 1'000'000 / frameRate);
                 frame.setEndTime(qint64(index + 1) * 1'000'000 / frameRate);
                 {

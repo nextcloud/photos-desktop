@@ -13,7 +13,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: settings
     width: 760
-    height: 540
+    height: 600 // linux-pass: all pages fit below GNOME's header bar
     minimumWidth: 600
     minimumHeight: 420
     title: Theme.isGnome ? qsTr("Preferences") : qsTr("Settings")
@@ -38,9 +38,18 @@ ApplicationWindow {
             Layout.fillHeight: true
             Layout.preferredWidth: 200
             color: Theme.sidebarBackground
-            ColumnLayout {
+            // linux-pass: the page list scrolls when the window is shorter than the list (13 pages under GNOME's
+            // header bar did not fit).
+            Flickable {
                 anchors.fill: parent
-                anchors.topMargin: 12
+                contentHeight: pageList.implicitHeight + 24
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                ScrollBar.vertical: ScrollBar {}
+            ColumnLayout {
+                id: pageList
+                y: 12
+                width: parent.width
                 spacing: 1
                 Repeater {
                     // Pages by key, so features can add pages without renumbering (Map, File Manager, Backup…).
@@ -74,7 +83,7 @@ ApplicationWindow {
                         onClicked: settings.page = modelData.key
                     }
                 }
-                Item { Layout.fillHeight: true }
+            }
             }
         }
         Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }

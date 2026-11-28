@@ -11,8 +11,8 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Platform | Build | Tests | Run |
 |---|---|---|---|
 | macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 43/43 suites | ✅ against the local test server (all pages below seen via the automation hook) |
-| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 28/28 suites at ad7031b; CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
-| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ in CI (on the packaging branch) | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 43/43 suites, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
+| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 43/43 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
 ## D0 — Foundation
 
@@ -66,9 +66,9 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Sources, exclusions, online-only, desktop-client folders | 🟡 | macOS verified; Windows attributes and paths unverified |
 | Ledger, 5 dedup layers, first-run summary | ✅ | 33 unit tests; test server: 4 matched, 2 uploaded, 0 duplicates; hash layer (companion) untested |
 | Uploads (PUT, chunked resume) | ✅ | One uploader (`net::Uploader`) for manual uploads and backup; chunked resume unit-tested, ≥ 100 MB not run against a server; fixed: a pass no longer starts inside a running pass (double uploads) |
-| Folder watching | 🟡 | inotify (Linux) and ReadDirectoryChangesW (Windows) built, not yet run; Mac keeps QFileSystemWatcher |
+| Folder watching | ✅ / 🟡 | inotify and the poll fallback verified on Linux (watch-limit fallback not run); ReadDirectoryChangesW (Windows) not run; Mac keeps QFileSystemWatcher |
 | Backup page, Settings › Backup, "not backed up yet" | ✅ | Not-backed-up photos in the Library timeline with badges, Back Up Now on a selection (Mac) |
-| Device import (cards, cameras, phones) | 🟡 | Cards simulated; MTP/PTP via libgphoto2 verified with its Directory Browse camera on the Mac; WPD, UDisks2 and Windows notifications unverified; no real device |
+| Device import (cards, cameras, phones) | 🟡 | UDisks2 with a loop-mounted card, polling fallback and gphoto2 import verified on Linux; gphoto2 Directory Browse on the Mac; WPD and Windows notifications unverified; no real device |
 | Tray, keep running, start at login | 🟡 | macOS verified; Linux XDG autostart ✅, tray not shown under Xvfb (no StatusNotifierWatcher); Windows unverified |
 | Free up space, bandwidth limit, back up a selection | ✅ / ⬜ | Free up space ✅ (Mac, to the trash, server re-checked per file); back up a selection ✅; bandwidth limit ⬜ |
 
@@ -93,7 +93,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 |---|---|---|
 | Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
 | CPU renderer | ✅ | 79 golden renders from the Apple app (`test_editgolden`): every case mean ΔE ≤ 1.0; 12 cases have a raised max with a reason; auto-enhance informational. Filters and some tones use tables fitted to Apple's output (`EditFittedData.cpp`, decision pending) |
-| GPU renderer | ✅ / ⬜ | Editor live preview (QRhi shader), compared with the CPU headless via Metal; viewer ⬜ |
+| GPU renderer | ✅ / ⬜ | Editor live preview (QRhi shader; needs GL 3.3/ES 3), compared with the CPU via Metal and Linux GL; viewer ⬜ |
 | Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels ✅ (real RAW files and Live Photos on :8089; long exposure reads frames through AVFoundation on the Mac) |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
 | External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
@@ -116,23 +116,23 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089 incl. inline video and Live shots; map flights unverified |
-| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips (ffprobe checked); Windows/Linux QMediaRecorder/FFmpeg path compiled only |
+| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips; Linux via Qt's FFmpeg backend (YUV 4:2:0 H.264/HEVC + AAC, ffprobe checked); Windows not run |
 | Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
 | Through the years | ✅ | With Recognize's face boxes on :8089 |
 | Own music, videos' sound in exports, start paused with a screen reader | ⬜ | |
 | Photo of the day | ✅ | |
-| Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux portal and Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
-| Photo frame (keeps the display awake) | ✅ | Mac |
+| Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux portal error paths verified (no real portal backend); Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
+| Photo frame (keeps the display awake) | ✅ | Mac; Linux Inhibit (ScreenSaver and portal) |
 | Windows screensaver (`NextcloudPhotos.scr`) | 🟡 | Never run |
 | Add from phone (QR, upload-only link, one hour) | ✅ | :8089 |
 | Colour from the photo, living covers | ✅ | No Live Photo or depth covers |
 | Guest mode | ✅ | PIN path; system authentication not triggered |
 | Collages | ✅ | Export (3000 px) and Save to Nextcloud verified; no PDF, no "Create Card" from a memory in the UI yet |
-| Postcards (send as link with note, e-mail, save) | 🟡 | Send verified on :8089; the Linux e-mail portal compile-checked only; Windows/Mac use mailto |
+| Postcards (send as link with note, e-mail, save) | 🟡 | Send verified on :8089; Linux e-mail portal run with the mailto fallback; Windows/Mac use mailto |
 | Stickers (book in the Apple format, manual cut-out, clipboard) | 🟡 | Mac; Windows AI cut-out is a stub; no person-pack UI |
 | Then and now (spots, compare, time-lapse) | 🟡 | "Same view" by greyscale signatures (no ML); no video export of the time-lapse |
-| Travel globe and countries | 🟡 | Qt Quick 3D globe with a flat-map fallback; countries via an opt-in Nominatim lookup (the test server has no country codes) |
-| Weekly prompts | ✅ / 🟡 | Album add verified; reminder only while the app runs |
+| Travel globe and countries | 🟡 | Qt Quick 3D globe (also on Linux/llvmpipe) with a flat-map fallback; countries via an opt-in Nominatim lookup (the test server has no country codes) |
+| Weekly prompts | ✅ / 🟡 | Album add and Linux notification verified; reminder only while the app runs |
 | Family library (suggestions, move/copy) | ✅ | Day/place and members rules, copy and move verified |
 
 ## D8–D9

@@ -28,6 +28,25 @@ Fusion.ComboBox {
         source: "qrc:/qt/qml/Nextcloud/Photos/icons/back.svg"
     }
 
+    // linux-pass: an editable combo box is one tinted entry (Fusion's white text field left a strip of the tint and a
+    // frame inside it).
+    contentItem: T.TextField {
+        topPadding: 4
+        bottomPadding: 4
+        text: control.editable ? control.editText : control.displayText
+        enabled: control.editable
+        autoScroll: control.editable
+        readOnly: control.down
+        inputMethodHints: control.inputMethodHints
+        validator: control.validator
+        selectByMouse: control.selectTextByMouse
+        color: control.palette.text
+        selectionColor: control.palette.highlight
+        selectedTextColor: control.palette.highlightedText
+        verticalAlignment: Text.AlignVCenter
+        font: control.font
+    }
+
     background: Rectangle {
         implicitWidth: 120
         implicitHeight: AdwTokens.controlHeight

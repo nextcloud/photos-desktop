@@ -4,6 +4,9 @@
 #include "EditGpuNode.h"
 
 #include <QQuickWindow>
+#if QT_CONFIG(opengl)
+#include <QOpenGLContext>
+#endif
 #include <QSGMaterialShader>
 #include <QSGRendererInterface>
 #include <QSGTexture>
@@ -87,7 +90,21 @@ bool EditGpuNode::available(QQuickWindow *window)
     if (!window || qEnvironmentVariableIsSet("NCP_EDIT_GPU") && qEnvironmentVariableIntValue("NCP_EDIT_GPU") == 0)
         return false;
     auto *renderer = window->rendererInterface();
-    return renderer && QSGRendererInterface::isApiRhiBased(renderer->graphicsApi());
+    if (!renderer || !QSGRendererInterface::isApiRhiBased(renderer->graphicsApi()))
+        return false;
+#if QT_CONFIG(opengl)
+    // linux-pass: the shaders are baked for GLSL 330 and ES 300 (texelFetch, float tables); older OpenGL drivers
+    // would draw nothing, so they keep the CPU render.
+    if (renderer->graphicsApi() == QSGRendererInterface::OpenGL) {
+        const auto *context = static_cast<QOpenGLContext *>(
+            renderer->getResource(window, QSGRendererInterface::OpenGLContextResource));
+        if (context) {
+            const QSurfaceFormat format = context->format();
+            return context->isOpenGLES() ? format.majorVersion() >= 3 : format.version() >= qMakePair(3, 3);
+        }
+    }
+#endif
+    return true;
 }
 
 void EditGpuNode::setSource(QQuickWindow *window, const QImage &image)

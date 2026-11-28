@@ -119,6 +119,7 @@ Dialog {
             BusyIndicator {
                 implicitWidth: 20
                 implicitHeight: 20
+                padding: 0 // linux-pass: Fusion's 6 px padding left an invisible 8 px spinner
                 running: controller.arrivals === 0
                 visible: running
             }

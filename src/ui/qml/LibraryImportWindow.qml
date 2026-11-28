@@ -18,7 +18,10 @@ ApplicationWindow {
     minimumWidth: 620
     minimumHeight: 480
     title: qsTr("Import Library")
-    color: Theme.contentBackground
+    color: csdChrome.radius > 0 ? "transparent" : Theme.contentBackground
+    // linux-pass: frameless on GNOME, where the PageHeader is the header bar (client-side decorations).
+    flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    CsdWindowChrome { id: csdChrome }
 
     readonly property alias importer: importer
     readonly property var plan: importer.plan
@@ -42,6 +45,7 @@ ApplicationWindow {
     }
 
     header: PageHeader {
+        cornerRadius: csdChrome.radius // linux-pass
         title: win.title
         subtitle: importer.phase === "ready" ? qsTr("%n photo(s) and video(s) found", "", win.plan.total || 0)
                   : importer.phase === "running" ? qsTr("Importing…")

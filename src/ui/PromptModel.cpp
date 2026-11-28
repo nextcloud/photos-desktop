@@ -57,6 +57,10 @@ void PromptModel::setSession(core::Session *session)
     }
     Q_EMIT sessionChanged();
     reload();
+    // linux-pass: QML may set remindersHere before the session (and the session comes after the sign-in): a due
+    // reminder waited for the first 15-minute check.
+    if (m_remindersHere)
+        remindIfDue();
 }
 
 bool PromptModel::enabled() const

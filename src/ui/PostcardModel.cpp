@@ -334,16 +334,25 @@ void PostcardModel::email()
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/postcards/"_s +
                            domain::PostcardFiles::folderName(m_content.date, m_content.place);
     const QStringList sides = writeSides(folder);
-    const auto result = PostcardMail::compose(subject(), mailBody(), sides);
-    if (result == PostcardMail::Result::Failed) {
-        Q_EMIT failed(tr("No mail app could be opened."));
-    } else if (result == PostcardMail::Result::OpenedWithoutAttachments) {
+    auto withoutAttachments = [this, folder] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
         Q_EMIT info(m_link.isEmpty() ? tr("Your mail app can't take pictures from here: attach the two pictures from the folder "
                                           "that just opened.")
                                      : tr("The mail has the postcard's link. To send the pictures too, attach them from the "
                                           "folder that just opened."));
-    }
+    };
+    // linux-pass: the portal found no mail app: the mail link (without pictures) as on the other systems.
+    auto portalFailed = [this, withoutAttachments] {
+        if (QDesktopServices::openUrl(QUrl(PostcardMail::mailtoUrl(subject(), mailBody()))))
+            withoutAttachments();
+        else
+            Q_EMIT failed(tr("No mail app could be opened."));
+    };
+    const auto result = PostcardMail::compose(subject(), mailBody(), sides, this, portalFailed);
+    if (result == PostcardMail::Result::Failed)
+        Q_EMIT failed(tr("No mail app could be opened."));
+    else if (result == PostcardMail::Result::OpenedWithoutAttachments)
+        withoutAttachments();
 }
 
 void PostcardModel::saveTo(const QUrl &folderUrl)

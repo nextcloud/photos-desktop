@@ -15,6 +15,7 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QOffscreenSurface>
+#include <QOpenGLContext>
 #include <QPainter>
 #include <QTest>
 
@@ -92,8 +93,14 @@ void TestEditGpu::initTestCase()
 #endif
 #if QT_CONFIG(opengl)
     if (!m_rhi) {
-        m_surface.reset(QRhiGles2InitParams::newFallbackSurface());
+        // The shaders are baked for GLSL 330 and ES 300: ask for such a context (the offscreen platform under X11
+        // otherwise reports GL 2 and the GL backend looks for GLSL 120).
         QRhiGles2InitParams params;
+        if (QOpenGLContext::openGLModuleType() == QOpenGLContext::LibGL) {
+            params.format.setVersion(3, 3);
+            params.format.setProfile(QSurfaceFormat::CoreProfile);
+        }
+        m_surface.reset(QRhiGles2InitParams::newFallbackSurface(params.format));
         params.fallbackSurface = m_surface.get();
         m_rhi.reset(QRhi::create(QRhi::OpenGLES2, &params));
         m_backend = QStringLiteral("OpenGL");

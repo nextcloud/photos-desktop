@@ -947,6 +947,16 @@ ApplicationWindow {
             return "playing"
         }
         case "film-years": playThroughTheYears(argument); return "playing"
+        // testdata: silent variants (never play sound on a Mac in use): no music and muted before anything loads.
+        case "film-quiet":
+        case "film-years-quiet": {
+            const result = automation(name === "film-quiet" ? "film" : "film-years", argument)
+            if (filmLoader.item) {
+                filmLoader.item.film.soundtrack = "none"
+                filmLoader.item.film.muted = true
+            }
+            return result
+        }
         case "film-state": return filmLoader.item ? filmLoader.item.automationState() : "no film"
         case "film-segments": {
             if (!filmLoader.item)

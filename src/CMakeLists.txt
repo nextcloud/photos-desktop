@@ -31,6 +31,8 @@ target_sources(ncp_domain PRIVATE
     domain/CullLoupe.h domain/CullLoupe.cpp
     domain/Similar.h domain/Similar.cpp
     domain/Insights.h domain/Insights.cpp)
+# linux-polish: the GNOME header bar's window buttons.
+target_sources(ncp_domain PRIVATE domain/HeaderBarLayout.h domain/HeaderBarLayout.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

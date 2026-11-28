@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,7 +18,17 @@ ApplicationWindow {
     minimumHeight: 480
     visible: !startMinimized
     title: viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
-    color: Theme.contentBackground
+    color: windowChrome.radius > 0 ? "transparent" : Theme.contentBackground
+    // linux-polish: GNOME draws its title bar in the app (client-side decorations, SPEC §6.2): the page headers are
+    // the header bar; CsdWindowChrome resizes and rounds the frameless window.
+    flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    CsdWindowChrome { id: windowChrome }
+    CsdTitleBar {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 1000
+        visible: active && !App.session // sign-in; the lock screen has its own
+    }
 
     /// The grid of the page in front (commands act on its selection).
     property var activeGrid: null
@@ -156,6 +167,15 @@ ApplicationWindow {
         readonly property Action about: Action {
             text: qsTr("About Nextcloud Photos")
             onTriggered: aboutDialog.open()
+        }
+        // linux-polish: KDE's Settings › Show Menubar (Ctrl+M); without it the commands are in the toolbar's menu button.
+        readonly property Action toggleMenuBar: Action {
+            text: qsTr("Show Menubar")
+            checkable: true
+            checked: menuBarSettings.showMenuBar
+            shortcut: "Ctrl+M"
+            enabled: Theme.isKde
+            onTriggered: menuBarSettings.showMenuBar = !menuBarSettings.showMenuBar
         }
         readonly property Action fullScreen: Action {
             text: window.visibility === Window.FullScreen ? qsTr("Exit Full Screen") : qsTr("Enter Full Screen")
@@ -326,6 +346,7 @@ ApplicationWindow {
     // Selection facts for the commands.
     property int selectionCount: activeGrid ? activeGrid.selectionCount : 0
     property bool selectionAllFavorite: {
+        modelRevision // linux-polish: re-evaluated when the items change (a second toggle did nothing before)
         if (!activeGrid || selectionCount === 0 || !activeGrid.model)
             return false
         const indices = activeGrid.selectedIndices()
@@ -334,6 +355,14 @@ ApplicationWindow {
                 return false
         }
         return true
+    }
+    property int modelRevision: 0
+    Connections {
+        target: window.activeGrid ? window.activeGrid.model : null
+        ignoreUnknownSignals: true
+        function onDataChanged() { window.modelRevision++ }
+        function onModelReset() { window.modelRevision++ }
+        function onLayoutChanged() { window.modelRevision++ }
     }
     property bool infoVisible: false
     readonly property bool viewerActive: viewer.active
@@ -346,11 +375,18 @@ ApplicationWindow {
         property int zoomLevel: 3
     }
 
-    menuBar: Theme.usesMenuBar && App.session ? menuBarItem : null
+    menuBar: menuBarShown ? menuBarItem : null
     AppMenuBar {
         id: menuBarItem
         commands: commandSet
-        visible: Theme.usesMenuBar && !!App.session
+        visible: window.menuBarShown
+    }
+    // linux-polish: KDE apps can hide their menu bar (Ctrl+M), remembered across starts.
+    readonly property bool menuBarShown: Theme.usesMenuBar && !!App.session && (!Theme.isKde || menuBarSettings.showMenuBar)
+    Settings {
+        id: menuBarSettings
+        category: "window"
+        property bool showMenuBar: true
     }
 
     function navigate(destination, params) {
@@ -652,6 +688,19 @@ ApplicationWindow {
             openTags(activeGrid.selectedFileIds())
             return "opened"
         case "close-dialog": tagsDialog.close(); return "closed"
+        // linux-polish: closes the window's own dialogs between screenshots.
+        case "close-popups":
+            [tagsDialog, newAlbumDialog, deleteDialog, aboutDialog].forEach(d => d.close())
+            discover.commandPalette.close()
+            return "closed"
+        // linux-polish: the Linux integrations (file-manager hooks, header bar) without a mouse.
+        case "shell-install":
+            return String(argument === "dolphin" ? ShellIntegration.installDolphinServiceMenu() : ShellIntegration.installNautilusScript())
+        case "shell-remove":
+            return String(argument === "dolphin" ? ShellIntegration.removeDolphinServiceMenu() : ShellIntegration.removeNautilusScript())
+        case "csd-state":
+            return JSON.stringify({ enabled: Csd.enabled, rounded: Csd.roundedCorners, start: Csd.startButtons, end: Csd.endButtons,
+                                    source: Csd.layoutSource, flags: window.flags, visibility: window.visibility })
         case "tags-toggle": {
             const id = parseInt(argument)
             tagsDialog.setState(id, tagsDialog.stateOf(id) === Qt.Checked ? Qt.Unchecked : Qt.Checked)
@@ -877,6 +926,7 @@ ApplicationWindow {
         modal: true
         title: fileIds.length > 1 ? qsTr("Delete %n items?", "", fileIds.length) : qsTr("Delete this item?")
         standardButtons: Dialog.Cancel | Dialog.Yes
+        contentWidth: 380 // linux-polish: a fixed width ends the dialog's implicitWidth binding loop
         Label {
             width: 380
             wrapMode: Text.Wrap

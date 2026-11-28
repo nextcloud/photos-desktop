@@ -37,6 +37,8 @@ QtObject {
                                               : isMac ? (dark ? "#2a2a2c" : "#e8e8ea")
                                               : isWindows ? (dark ? "#202020" : "#f3f3f3")
                                               : palette.window
+    /// linux-polish: libadwaita's header bar colour (the content pane's header bar on GNOME).
+    readonly property color headerBarBackground: isGnome ? (dark ? "#2e2e32" : "#ffffff") : contentBackground
     readonly property color contentBackground: isWindows ? (dark ? "#272727" : "#f9f9f9")
                                               : isGnome ? palette.base
                                               : palette.base
@@ -84,8 +86,8 @@ QtObject {
     // Icons: Segoe Fluent Icons on Windows, the icon theme (Breeze, Adwaita) on Linux, the bundled set elsewhere.
     readonly property var icons: ({
         "library": { win: 0xE91B, gnome: "image-x-generic-symbolic", kde: "view-preview" },
-        "favorite": { win: 0xEB51, gnome: "emblem-favorite-symbolic", kde: "emblem-favorite" },
-        "favorite-filled": { win: 0xEB52, gnome: "emblem-favorite-symbolic", kde: "emblem-favorite" },
+        "favorite": { win: 0xEB51, gnome: "non-starred-symbolic", kde: "emblem-favorite" },
+        "favorite-filled": { win: 0xEB52, gnome: "starred-symbolic", kde: "emblem-favorite" },
         "album": { win: 0xE7AA, gnome: "folder-pictures-symbolic", kde: "folder-pictures" },
         "shared": { win: 0xE716, gnome: "system-users-symbolic", kde: "system-users" },
         "place": { win: 0xE707, gnome: "mark-location-symbolic", kde: "mark-location" },
@@ -98,7 +100,7 @@ QtObject {
         "settings": { win: 0xE713, gnome: "emblem-system-symbolic", kde: "configure" },
         "search": { win: 0xE721, gnome: "system-search-symbolic", kde: "search" },
         "share": { win: 0xE72D, gnome: "send-to-symbolic", kde: "document-share" },
-        "info": { win: 0xE946, gnome: "dialog-information-symbolic", kde: "documentinfo" },
+        "info": { win: 0xE946, gnome: "help-about-symbolic", kde: "documentinfo" },
         "download": { win: 0xE896, gnome: "folder-download-symbolic", kde: "download" },
         "upload": { win: 0xE898, gnome: "document-send-symbolic", kde: "cloud-upload" },
         "transfers": { win: 0xE753, gnome: "network-transmit-symbolic", kde: "folder-cloud" }, // the uploads (feat/qt-upload)
@@ -124,15 +126,15 @@ QtObject {
         "open-external": { win: 0xE8A7, gnome: "external-link-symbolic", kde: "internet-services" },
         "copy": { win: 0xE8C8, gnome: "edit-copy-symbolic", kde: "edit-copy" },
         "link": { win: 0xE71B, gnome: "insert-link-symbolic", kde: "link" },
-        "slideshow": { win: 0xE786, gnome: "view-presentation-symbolic", kde: "view-presentation" },
+        "slideshow": { win: 0xE786, gnome: "x-office-presentation-symbolic", kde: "view-presentation" },
         "live": { win: 0xE7F8, gnome: "camera-video-symbolic", kde: "media-playback-start" },
-        "sync": { win: 0xE895, gnome: "emblem-synchronizing-symbolic", kde: "view-refresh" },
+        "sync": { win: 0xE895, gnome: "view-refresh-symbolic", kde: "view-refresh" },
         "offline": { win: 0xF384, gnome: "network-offline-symbolic", kde: "network-disconnect" },
         // share-offline: kept on this computer (SPEC §7.19).
         "available-offline": { win: 0xEBD3, gnome: "folder-download-symbolic", kde: "cloud-download" },
         "grid": { win: 0xF0E2, gnome: "view-grid-symbolic", kde: "view-list-icons" },
         "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
-        "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },
+        "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show-symbolic" },
         "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
         "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
         // Backup and device import (D3)
@@ -147,7 +149,7 @@ QtObject {
         "rotate-left": { win: 0xE80C, gnome: "object-rotate-left-symbolic", kde: "object-rotate-left" },
         "flip": { win: 0xE8AB, gnome: "object-flip-horizontal-symbolic", kde: "object-flip-horizontal" },
         "compare": { win: 0xE7B3, gnome: "view-dual-symbolic", kde: "view-split-left-right" },
-        "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "image-auto-adjust" },
+        "auto": { win: 0xE945, gnome: "display-brightness-symbolic", kde: "tools-wizard" },
         // core-finish: Recently deleted, Clean up, date and location
         "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
@@ -160,7 +162,12 @@ QtObject {
         "reject": { win: 0xEA39, gnome: "action-unavailable-symbolic", kde: "dialog-cancel" },
         "culling": { win: 0xE8B9, gnome: "view-paged-symbolic", kde: "view-preview" },
         "similar": { win: 0xE8F4, gnome: "edit-copy-symbolic", kde: "edit-copy" },
-        "insights": { win: 0xE9D2, gnome: "power-profile-performance-symbolic", kde: "office-chart-bar" }
+        "insights": { win: 0xE9D2, gnome: "power-profile-performance-symbolic", kde: "office-chart-bar" },
+        // linux-polish: the window buttons of the GNOME header bar (client-side decorations).
+        "window-close": { win: 0xE8BB, gnome: "window-close-symbolic", kde: "window-close-symbolic" },
+        "window-minimize": { win: 0xE921, gnome: "window-minimize-symbolic", kde: "window-minimize-symbolic" },
+        "window-maximize": { win: 0xE922, gnome: "window-maximize-symbolic", kde: "window-maximize-symbolic" },
+        "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

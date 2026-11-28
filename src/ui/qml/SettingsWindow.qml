@@ -17,8 +17,16 @@ ApplicationWindow {
     minimumWidth: 600
     minimumHeight: 420
     title: Theme.isGnome ? qsTr("Preferences") : qsTr("Settings")
-    color: Theme.contentBackground
-    flags: Qt.Dialog
+    color: settingsChrome.radius > 0 ? "transparent" : Theme.contentBackground
+    flags: Csd.enabled ? (Qt.Dialog | Qt.FramelessWindowHint) : Qt.Dialog
+
+    // linux-polish: GNOME's preferences window has a header bar with the title and the window buttons.
+    header: PageHeader {
+        cornerRadius: settingsChrome.radius // linux-polish
+        visible: Csd.enabled
+        title: settings.title
+    }
+    CsdWindowChrome { id: settingsChrome }
 
     property string page: "account"
 

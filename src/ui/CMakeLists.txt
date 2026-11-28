@@ -98,6 +98,12 @@ list(APPEND NCP_QML_FILES
     qml/CaptureUploadDialog.qml
     qml/CaptureUploadSettings.qml
     qml/CaptureFreeUpDialog.qml)
+# linux-polish: GNOME header bar (client-side decorations).
+list(APPEND NCP_QML_FILES
+    qml/CsdWindowControls.qml
+    qml/CsdDragArea.qml
+    qml/CsdWindowChrome.qml
+    qml/CsdTitleBar.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -152,6 +158,8 @@ qt_add_qml_module(ncp_ui
         CaptureFolderModel.h CaptureFolderModel.cpp
         # capture: thumbnails of cameras and phones over MTP/PTP (SPEC §8.2)
         MtpImageProvider.h MtpImageProvider.cpp
+        # linux-polish: GNOME header bar (client-side decorations)
+        CsdController.h CsdController.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -164,3 +172,6 @@ if(TARGET Qt6::WebSockets)
     target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
 endif()
+
+# linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
+add_subdirectory(adwaita)

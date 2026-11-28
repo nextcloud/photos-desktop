@@ -49,8 +49,11 @@ ColumnLayout {
     Slider {
         id: slider
         Layout.fillWidth: true
-        from: row.from
-        to: row.to
+        // linux-polish: an adjustment that only goes one way from "unchanged" at its upper end (Highlights: 1 → 0)
+        // starts at the left like the others, instead of sitting at the far right while showing 0.
+        readonly property bool reversed: row.neutral === row.to && row.neutral !== row.from
+        from: reversed ? row.to : row.from
+        to: reversed ? row.from : row.to
         Accessible.name: row.label
         onPressedChanged: {
             if (pressed)

@@ -90,6 +90,7 @@ MenuBar {
     Menu {
         title: qsTr("&Settings")
         // On the Mac, Settings… moves into the application menu by itself.
+        MenuItem { action: bar.commands.toggleMenuBar; visible: Theme.isKde; height: visible ? implicitHeight : 0 } // linux-polish
         MenuItem { action: bar.commands.settings }
         MenuItem { action: bar.commands.lockNow } // Discover: app lock
     }

@@ -372,11 +372,18 @@ FocusScope {
                     GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) }
                     GradientStop { position: 1; color: "transparent" }
                 }
+                // linux-polish: in a frameless GNOME window the top bar is the header bar (moves, maximises).
+                CsdDragArea { anchors.fill: parent }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     spacing: 6
+                    CsdWindowControls {
+                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                        buttons: Csd.startButtons
+                        color: "white"
+                    }
                     ViewerButton {
                         iconId: "back"
                         text: qsTr("Back to Library")
@@ -483,6 +490,11 @@ FocusScope {
                             }
                             MenuItem { action: window.commands.fullScreen }
                         }
+                    }
+                    CsdWindowControls { // linux-polish
+                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                        buttons: Csd.endButtons
+                        color: "white"
                     }
                 }
             }

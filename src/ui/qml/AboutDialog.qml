@@ -11,6 +11,7 @@ Dialog {
     modal: true
     title: qsTr("About Nextcloud Photos")
     standardButtons: Dialog.Close
+    contentWidth: 380 // linux-polish: not the one-line width of the wrapped text (the column sat off-centre)
 
     ColumnLayout {
         spacing: 10

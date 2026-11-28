@@ -4,14 +4,14 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merged).
+Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture and Linux polish merged).
 
 ## Platforms
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 27/27 suites | ✅ against the local test server (all pages below seen via the automation hook) |
-| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 21/21 suites | ✅ under Xvfb: GNOME and KDE looks of the D0/D1 screens; the round-1 pages not yet looked at on Linux |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 28/28 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 22/22 suites (before the capture merge) | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
 | Windows 11 | 🟡 CI (MSVC 2022, Qt 6.10.1): the D0/D1 code built; the merged round 1 not yet through CI | 🟡 | ⬜ never run (CI only, owner's choice); a runnable zip is uploaded by CI once green |
 
 ## D0 — Foundation
@@ -26,7 +26,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merge
 | Store, migrations (v6), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
-| Platform looks, menus, icons | 🟡 | macOS look seen; GNOME/KDE seen for D0/D1 screens on Linux; own Adwaita style and GNOME header bar (CSD) ⬜ |
+| Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
 | Translations (English plurals; Transifex resource ⬜) | 🟡 | `tools/fill-english-plurals.py` after `update_translations` |
 
 ## D1 — Browse and view
@@ -55,7 +55,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merge
 | Upload dialog of §8.4 (account/folder/album, "upload without asking") | ✅ | Mac: dialog, server folder browser, New Folder, upload into the chosen folder; account switch with two accounts not tried |
 | Drag and drop in/out | 🟡 | Needs real mouse events; Windows virtual files ⬜ |
 | Command line `--upload`, files to the running instance | ✅ | |
-| File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux-only, installer unit-tested; Windows Send to / Explorer command / share target ⬜ |
+| File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux installers verified, app icon and metainfo installed; Windows Send to / Explorer command / share target ⬜ |
 | Local viewer as default image viewer | ✅ / 🟡 | Seen on macOS; Live pairs, rotate, "Show in Library", no-sync-first ⬜ |
 | Offline albums, places, selections; badges; Settings › Storage | ✅ | Smart offline scoring and metered check ⬜ |
 
@@ -69,7 +69,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merge
 | Folder watching | 🟡 | inotify (Linux) and ReadDirectoryChangesW (Windows) built, not yet run; Mac keeps QFileSystemWatcher |
 | Backup page, Settings › Backup, "not backed up yet" | ✅ | Not-backed-up photos in the Library timeline with badges, Back Up Now on a selection (Mac) |
 | Device import (cards, cameras, phones) | 🟡 | Cards simulated; MTP/PTP via libgphoto2 verified with its Directory Browse camera on the Mac; WPD, UDisks2 and Windows notifications unverified; no real device |
-| Tray, keep running, start at login | 🟡 | macOS verified; Linux/Windows unverified |
+| Tray, keep running, start at login | 🟡 | macOS verified; Linux XDG autostart ✅, tray not shown under Xvfb (no StatusNotifierWatcher); Windows unverified |
 | Free up space, bandwidth limit, back up a selection | ✅ / ⬜ | Free up space ✅ (Mac, to the trash, server re-checked per file); back up a selection ✅; bandwidth limit ⬜ |
 
 ## D4 — Discover
@@ -84,8 +84,8 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer and capture merge
 | Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Server `smartAlbums` sync ⬜; ratings filter ✅ |
 | Command palette | ✅ | |
 | App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
-| Notifications (notify_push / polling) | 🟡 | Unit tests only; no notifications app on the test servers |
-| KRunner / GNOME search providers | 🟡 | Compile-checked only |
+| Notifications (notify_push / polling) | 🟡 | Unit tests; Linux: freedesktop Notify call seen on the bus, tray balloon fallback; no notifications app on the test servers |
+| KRunner / GNOME search providers | ✅ | Called with gdbus on Linux: results and activation verified |
 
 ## D5 — Editing
 
@@ -119,10 +119,11 @@ updater, package builds and store submissions (D8).
 
 ## Known small issues
 
-- Editor: the Highlights slider sits at the far right while showing 0.
-- `selectionAllFavorite` does not re-evaluate after a toggle (a second toggle on the same selection does nothing).
-- Binding-loop warnings: PhotoGrid width on Folders/Person pages; the delete dialog in Main.qml.
-- Windows look on the Mac: "Curves" tab elided; the selected Map segment's text looks dimmed.
+- Binding-loop warnings: PhotoGrid width on Folders/Person pages (seen on the Mac, not reproduced on Linux).
+- Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
+  the shared editor tab widths; not seen.)
+- Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left
+  alive after navigation (dialogs stayed on screen).
 
 ## Decisions made while building (already in SPEC.md)
 

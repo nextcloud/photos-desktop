@@ -33,6 +33,8 @@ private Q_SLOTS:
 
 private:
     bool showOnBus(const QString &title, const QString &body, const QString &key);
+    /// linux-polish: the system tray's balloon, also when no notification server answered on the bus.
+    void showOnTray(const QString &title, const QString &body, const QString &key);
     QHash<uint, QString> m_keys;
     QPointer<QSystemTrayIcon> m_tray;
     QString m_lastKey;

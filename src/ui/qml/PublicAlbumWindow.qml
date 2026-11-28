@@ -22,7 +22,10 @@ ApplicationWindow {
     minimumWidth: 560
     minimumHeight: 400
     title: (album.title || qsTr("Public Album")) + " – " + qsTr("Nextcloud Photos")
-    color: Theme.contentBackground
+    color: csdChrome.radius > 0 ? "transparent" : Theme.contentBackground
+    // linux-polish: frameless on GNOME, where the PageHeader is the header bar (client-side decorations).
+    flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    CsdWindowChrome { id: csdChrome }
 
     PublicAlbumModel {
         id: album
@@ -39,6 +42,7 @@ ApplicationWindow {
     Component.onCompleted: album.load()
 
     header: PageHeader {
+        cornerRadius: csdChrome.radius // linux-polish
         title: album.title || qsTr("Public Album")
         subtitle: {
             const parts = [qsTr("Public album on %1").arg(album.host)]

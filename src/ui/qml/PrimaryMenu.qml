@@ -38,10 +38,12 @@ Menu {
         onTriggered: shortcutsDialog.open()
     }
     MenuItem { action: window.commands.about }
-    MenuSeparator { visible: Theme.isWindows }
+    // linux-polish: KDE shows this menu while its menu bar is hidden; the way back.
+    MenuItem { action: window.commands.toggleMenuBar; visible: Theme.isKde; height: visible ? implicitHeight : 0 }
+    MenuSeparator { visible: Theme.isWindows || Theme.isKde }
     MenuItem {
         action: window.commands.quit
-        visible: Theme.isWindows || Theme.isGnome
+        visible: Theme.isWindows || Theme.isGnome || Theme.isKde
         height: visible ? implicitHeight : 0
     }
 

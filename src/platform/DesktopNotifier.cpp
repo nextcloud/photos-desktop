@@ -32,6 +32,11 @@ void DesktopNotifier::show(const QString &title, const QString &body, const QStr
 {
     if (showOnBus(title, body, key))
         return;
+    showOnTray(title, body, key);
+}
+
+void DesktopNotifier::showOnTray(const QString &title, const QString &body, const QString &key)
+{
     if (!m_tray) {
         m_tray = new QSystemTrayIcon(QGuiApplication::windowIcon());
         connect(m_tray, &QSystemTrayIcon::messageClicked, this, [this] { Q_EMIT activated(m_lastKey); });
@@ -61,10 +66,12 @@ bool DesktopNotifier::showOnBus(const QString &title, const QString &body, const
     message << QGuiApplication::applicationDisplayName() << uint(0) << u"com.nextcloud.photos"_s << title << body
             << QStringList{u"default"_s, tr("Open")} << hints << int(-1);
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, key] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, title, body, key] {
         QDBusPendingReply<uint> reply = *watcher;
         if (reply.isValid())
             m_keys.insert(reply.value(), key);
+        else
+            showOnTray(title, body, key); // linux-polish: no notification server on the bus
         watcher->deleteLater();
     });
     return true;

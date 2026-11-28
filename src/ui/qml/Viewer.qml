@@ -68,6 +68,11 @@ FocusScope {
         }
         return true
     }
+    /// media-finish: for the automation hook: how an edited photo is drawn.
+    function gpuState() {
+        return JSON.stringify({ edited: viewer.edited, available: gpuEdit.available, engaged: gpuEdit.engaged,
+                                ready: gpuEdit.ready, bucket: gpuEdit.shownBucket, large: large.status === Image.Ready })
+    }
     function liveState() {
         return JSON.stringify({ isLivePhoto: !!details.isLivePhoto, peer: details.livePhotoPeer || 0, playing: playingLive,
                                 path: livePath, mediaStatus: livePlayer.mediaStatus, position: livePlayer.position,
@@ -191,7 +196,8 @@ FocusScope {
                         id: large
                         anchors.fill: parent
                         readonly property bool wanted: photoFrame.width * Screen.devicePixelRatio > 1100 || viewer.zoom > 1.2
-                        source: viewer.currentFileId && wanted ? (viewer.editsRevision, viewer.model.previewSource(viewer.currentIndex, 4096)) : ""
+                        // media-finish: no large CPU rendition while the GPU draws the edited photo.
+                        source: viewer.currentFileId && wanted && !gpuEdit.engaged ? (viewer.editsRevision, viewer.model.previewSource(viewer.currentIndex, 4096)) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
@@ -208,6 +214,17 @@ FocusScope {
                         smooth: true
                         mipmap: true
                         visible: status === Image.Ready
+                    }
+                    // media-finish: an edited photo drawn by the GPU renderer (same shader as the editor); the CPU
+                    // renditions above stay underneath until it is ready, and are used when the GPU can't be.
+                    EditViewerGpu {
+                        id: gpuEdit
+                        anchors.fill: parent
+                        session: App.session
+                        fileId: viewer.edited && !viewer.isVideo ? viewer.currentFileId : 0
+                        revision: viewer.editsRevision
+                        bucket: large.wanted ? 4096 : 1024
+                        visible: ready
                     }
                     // Live Photo motion, on top of the still.
                     VideoOutput {

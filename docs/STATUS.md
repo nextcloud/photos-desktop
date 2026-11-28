@@ -10,7 +10,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 45/45 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 48/48 suites | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 43/43 suites, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 43/43 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -36,7 +36,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Sync (initial, incremental, favourites, reconciliation with mass-delete guard) | ✅ / 🟡 | Reconciliation against deletes not exercised; targeted walk ⬜ |
 | Outbox: optimistic, up to 5 in parallel, ordered per file and per album, back-off, 423 | ✅ | Unit tests; 8 favourites with 5 in flight |
 | Photo grid, sections, zoom, rubber band, keyboard, badges, BlurHash placeholders | ✅ | |
-| Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ | Also for HEIC/RAW in grids when the server has no preview; no local video poster frames yet |
+| Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ / 🟡 | Also for HEIC/RAW in grids when the server has no preview; local video poster frames (AVFoundation on the Mac ✅; FFmpeg path not run; at most 16 MiB of byte ranges per video, none on metered connections) |
 | Viewer: progressive loading, zoom, info, edited renditions | ✅ | |
 | Video: byte-range streaming, renditions | 🟡 | Streaming verified with H.264, HEVC and portrait clips (Darwin backend); FFmpeg backend and renditions unverified |
 | Live Photos | ✅ | Badge, viewer motion, editor Live/Loop/Bounce/Long Exposure (Mac; test data on :8089) |
@@ -70,7 +70,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Backup page, Settings › Backup, "not backed up yet" | ✅ | Not-backed-up photos in the Library timeline with badges, Back Up Now on a selection (Mac) |
 | Device import (cards, cameras, phones) | 🟡 | UDisks2 with a loop-mounted card, polling fallback and gphoto2 import verified on Linux; gphoto2 Directory Browse on the Mac; WPD and Windows notifications unverified; no real device |
 | Tray, keep running, start at login | 🟡 | macOS verified; Linux XDG autostart ✅, tray not shown under Xvfb (no StatusNotifierWatcher); Windows unverified |
-| Free up space, bandwidth limit, back up a selection | ✅ / ⬜ | Free up space ✅ (Mac, to the trash, server re-checked per file); back up a selection ✅; bandwidth limit ⬜ |
+| Free up space, bandwidth limit, back up a selection | ✅ | Free up space (Mac, to the trash, server re-checked per file); back up a selection; bandwidth limit for uploads, backup and file downloads (automatic on metered connections) |
 
 ## D4 — Discover
 
@@ -93,7 +93,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 |---|---|---|
 | Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
 | CPU renderer | ✅ | 79 golden renders from the Apple app (`test_editgolden`): every case mean ΔE ≤ 1.0; 12 cases have a raised max with a reason; auto-enhance informational. Filters and some tones use tables fitted to Apple's output (`EditFittedData.cpp`, decision pending) |
-| GPU renderer | ✅ / ⬜ | Editor live preview (QRhi shader; needs GL 3.3/ES 3), compared with the CPU via Metal and Linux GL; viewer ⬜ |
+| GPU renderer | ✅ / 🟡 | Editor live preview and viewer (QRhi shader; needs GL 3.3/ES 3); compared with the CPU via Metal (viewer mean ΔE 0.14–0.51) and Linux GL (editor); D3D11 and the viewer on Linux GL not run |
 | Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels ✅ (real RAW files and Live Photos on :8089; long exposure reads frames through AVFoundation on the Mac) |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
 | External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
@@ -115,11 +115,11 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Item | Status | Notes |
 |---|---|---|
-| Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089 incl. inline video and Live shots; map flights unverified |
+| Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089 incl. inline video, Live shots and map flights (fixed: an unlocated video between stops dropped the flight) |
 | Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips; Linux via Qt's FFmpeg backend (YUV 4:2:0 H.264/HEVC + AAC, ffprobe checked); Windows not run |
 | Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
 | Through the years | ✅ | With Recognize's face boxes on :8089 |
-| Own music, videos' sound in exports, start paused with a screen reader | ⬜ | |
+| Own music (cut to its beat), videos' sound in exports, start paused with a screen reader | ✅ / 🟡 | Mac; Windows screen-reader flag not run; beat detection reads a 120 bpm click as 60 bpm |
 | Photo of the day | ✅ | |
 | Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux portal error paths verified (no real portal backend); Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
 | Photo frame (keeps the display awake) | ✅ | Mac; Linux Inhibit (ScreenSaver and portal) |

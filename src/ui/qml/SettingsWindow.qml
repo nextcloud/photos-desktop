@@ -341,6 +341,14 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
+                // media-finish: bandwidth limits (SPEC §8.1.2) under Backup and Uploads.
+                TransferLimitsSettings {
+                    visible: settings.page === "backup" || settings.page === "uploads"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
                 // Discover: Privacy (SPEC §10).
                 PrivacySettings {
                     visible: settings.page === "privacy"

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Http.h"
+#include "Bandwidth.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -370,7 +371,30 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
             throw NetworkError(NetworkError::Kind::Transport, file->errorString());
     }
     QEventLoop loop;
+    // media-finish: file downloads (offline files, renditions) keep to the download bandwidth limit (SPEC §8.1.2): a
+    // small read buffer and reads no faster than the limiter allows make TCP slow the server down.
+    QTimer drain;
+    drain.setSingleShot(true);
+    const bool throttle = file && Bandwidth::download().isLimited();
+    if (throttle)
+        reply->setReadBufferSize(64 * 1024);
+    const auto pull = [&] {
+        while (reply->bytesAvailable() > 0) {
+            const qint64 granted = Bandwidth::download().grant(reply->bytesAvailable());
+            if (granted <= 0) {
+                drain.start(int(std::clamp<qint64>(Bandwidth::download().waitMs(), 1, 100)));
+                return;
+            }
+            file->write(reply->read(granted));
+        }
+    };
+    connect(&drain, &QTimer::timeout, &loop, pull);
     connect(reply.get(), &QNetworkReply::readyRead, &loop, [&] {
+        if (throttle) {
+            if (!drain.isActive())
+                pull();
+            return;
+        }
         const auto chunk = reply->readAll();
         if (file)
             file->write(chunk);
@@ -407,6 +431,7 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
     if (!reply->isFinished())
         loop.exec();
     watchdog.stop();
+    drain.stop();
     if (stalled)
         throw NetworkError(NetworkError::Kind::TimedOut);
     const auto rest = reply->readAll();

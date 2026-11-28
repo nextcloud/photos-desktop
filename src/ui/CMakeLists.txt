@@ -175,6 +175,9 @@ foreach(file ${NCP_QML_FILES})
 endforeach()
 
 file(GLOB NCP_ICON_FILES ${PROJECT_SOURCE_DIR}/resources/icons/ui/*.svg)
+# media-finish: bandwidth limits, own music and the GPU viewer for edited photos.
+set(NCP_MEDIA_FINISH_SOURCES TransferLimits.h TransferLimits.cpp EditViewerGpu.h EditViewerGpu.cpp)
+list(APPEND NCP_QML_FILES qml/TransferLimitsSettings.qml)
 set(NCP_RESOURCES ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.svg)
 set_source_files_properties(${PROJECT_SOURCE_DIR}/resources/icons/app-icon.svg PROPERTIES QT_RESOURCE_ALIAS icons/app-icon.svg)
 foreach(icon ${NCP_ICON_FILES})
@@ -245,6 +248,7 @@ qt_add_qml_module(ncp_ui
         FilmExporter.h FilmExporter.cpp
         FilmYearReview.h FilmYearReview.cpp
         ${NCP_DELIGHT_B_SOURCES} # delight-b
+        ${NCP_MEDIA_FINISH_SOURCES} # media-finish
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

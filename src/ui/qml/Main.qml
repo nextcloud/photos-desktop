@@ -764,6 +764,7 @@ ApplicationWindow {
         case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
         // testdata: Live Photo motion in the viewer.
+        case "viewer-gpu": return viewer.active && viewer.item ? viewer.item.gpuState() : "no viewer" // media-finish
         case "live-play": return viewer.active && viewer.item ? String(viewer.item.playLive()) : "no viewer"
         case "live-state": return viewer.active && viewer.item ? viewer.item.liveState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
@@ -987,6 +988,8 @@ ApplicationWindow {
         case "film-next": if (filmLoader.item) filmLoader.item.film.next(); return "next"
         case "film-style": if (filmLoader.item) filmLoader.item.film.style = argument; return "styled"
         case "film-music": if (filmLoader.item) filmLoader.item.film.soundtrack = argument; return "music"
+        case "film-choose-music": if (filmLoader.item) { filmLoader.item.film.muted = true; filmLoader.item.film.chooseMusic(App.fileUrl(argument)) } return "choosing" // media-finish (stays muted)
+        case "film-music-menu": if (filmLoader.item) filmLoader.item.openMusicMenu(); return "opened" // media-finish
         case "film-motion": if (filmLoader.item) filmLoader.item.film.reduceMotion = argument === "reduce"; return "motion"
         case "film-chrome": if (filmLoader.item) filmLoader.item.chromeVisible = argument !== "off"; return "chrome"
         case "film-export": {
@@ -1000,6 +1003,16 @@ ApplicationWindow {
                 filmLoader.item.exporter.codec = parts[2]
             filmLoader.item.exporter.start(parts[0] || "")
             return "exporting"
+        }
+        case "bandwidth": { // media-finish: "up|down none|automatic|limit [KB/s]", "metered 1|0|-1", or nothing: the summary
+            const parts = argument.split(" ")
+            if (parts[0] === "metered")
+                TransferLimits.simulateMetered(parseInt(parts[1]))
+            else if (parts[0] === "up" || parts[0] === "down") {
+                if (parts[2]) parts[0] === "up" ? TransferLimits.uploadLimit = parseInt(parts[2]) : TransferLimits.downloadLimit = parseInt(parts[2])
+                parts[0] === "up" ? TransferLimits.uploadMode = parts[1] : TransferLimits.downloadMode = parts[1]
+            }
+            return TransferLimits.summary
         }
         case "film-close": filmLoader.active = false; return "closed"
         case "year-review": navigate("yearReview", { year: parseInt(argument) }); return "opened"

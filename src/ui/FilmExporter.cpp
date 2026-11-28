@@ -11,6 +11,7 @@
 #include "VideoController.h"
 #include "core/Session.h"
 #include "domain/FilmScore.h"
+#include "media/FilmAudio.h" // media-finish
 #include "media/FilmFrameRenderer.h"
 #include "media/FilmScoreSynth.h"
 #include "media/ImagePipeline.h"
@@ -150,6 +151,10 @@ struct FilmExportJob : public QObject
     media::FilmFrameRenderer::Input input;
     std::vector<media::ImageKey> keys;
     QString scoreFile;
+    // media-finish: the user's own music, or (without music) the videos' own sound at their places.
+    QString musicFile;
+    bool clipSound = false;
+    QHash<int, QString> clipFiles;
     QString path;
     std::shared_ptr<QHash<int, ClipFrames>> clips = std::make_shared<QHash<int, ClipFrames>>();
     std::vector<QImage> cards;
@@ -257,7 +262,7 @@ struct FilmExportJob : public QObject
         if (cancelled)
             return;
         if (nextClip >= clipShots.size() || !session) {
-            render();
+            prepareSound();
             return;
         }
         const int shot = clipShots[nextClip];
@@ -293,6 +298,8 @@ struct FilmExportJob : public QObject
     void decodeClip(int shot, const QString &file)
     {
         const FilmShot &s = input.plan.shots()[size_t(shot)];
+        if (s.kind == FilmShot::Kind::Video)
+            clipFiles.insert(shot, file); // media-finish: its sound, for a film without music
         const double wanted = s.kind == FilmShot::Kind::LivePhoto ? s.clip : std::min(s.clip, FilmPlan::longestClip) + 0.1;
         auto *player = new QMediaPlayer(this);
         auto *sink = new QVideoSink(player);
@@ -355,6 +362,55 @@ struct FilmExportJob : public QObject
         player->play();
     }
 
+    // MARK: Sound (media-finish)
+
+    /// The film's sound, made on a worker thread before the frames: the style's score, the user's own music looped, or
+    /// without music the videos' own sound at their places (as the Apple app: no mixing of the two), faded in and out.
+    void prepareSound()
+    {
+        if (cancelled)
+            return;
+        owner->setProgress(0.4, FilmExporter::tr("Preparing sound…"));
+        const double duration = this->duration(); // frames-only exports (the time-lapse) have no plan
+        std::vector<std::pair<FilmSegment, QString>> clips;
+        if (clipSound) {
+            for (const auto &segment : input.plan.segments()) {
+                if (segment.kind == FilmSegment::Kind::Shot && clipFiles.contains(segment.index))
+                    clips.emplace_back(segment, clipFiles.value(segment.index));
+            }
+        }
+        QtConcurrent::run([score = scoreFile, music = musicFile, clips, duration]() -> QByteArray {
+            if (!score.isEmpty())
+                return FilmExporter::soundtrack(score, duration, audioRate);
+            if (!music.isEmpty()) {
+                const auto pcm = media::FilmAudio::decode(music, audioRate, 2, duration);
+                if (pcm.isEmpty())
+                    return {};
+                return media::FilmAudio::toInt16(media::FilmAudio::loop(pcm, duration), audioRate, media::FilmAudio::fadeIn,
+                                                 media::FilmAudio::fadeOut(duration));
+            }
+            if (clips.empty())
+                return {};
+            std::vector<float> mix(size_t(std::ceil(duration * audioRate)) * 2, 0.0f);
+            bool any = false;
+            for (const auto &[segment, file] : clips) {
+                const auto pcm = media::FilmAudio::decode(file, audioRate, 2, segment.duration);
+                if (pcm.isEmpty())
+                    continue;
+                media::FilmAudio::place(mix, audioRate, pcm, segment.start, segment.duration);
+                any = true;
+            }
+            return any ? media::FilmAudio::toInt16(mix, audioRate, media::FilmAudio::fadeIn, media::FilmAudio::fadeOut(duration))
+                       : QByteArray();
+        }).then(this, [this](const QByteArray &made) {
+            sound = made;
+            soundPrepared = true;
+            render();
+        });
+    }
+
+    bool soundPrepared = false;
+
     // MARK: Rendering
 
     void render()
@@ -377,8 +433,9 @@ struct FilmExportJob : public QObject
         videoInput = new QVideoFrameInput(format, this);
         capture.setVideoFrameInput(videoInput);
         connect(videoInput, &QVideoFrameInput::readyToSendVideoFrame, this, [this] { pump(); });
-        if (!scoreFile.isEmpty()) {
+        if (!soundPrepared && !scoreFile.isEmpty())
             sound = FilmExporter::soundtrack(scoreFile, duration(), audioRate);
+        if (!sound.isEmpty()) { // media-finish: also own music and the videos' sound
             audioFormat.setSampleRate(audioRate);
             audioFormat.setChannelCount(2);
             audioFormat.setSampleFormat(QAudioFormat::Int16);
@@ -437,7 +494,7 @@ struct FilmExportJob : public QObject
 #ifdef Q_OS_MACOS
     void renderWithAssetWriter()
     {
-        if (!scoreFile.isEmpty())
+        if (!soundPrepared && !scoreFile.isEmpty())
             sound = FilmExporter::soundtrack(scoreFile, duration(), audioRate);
         const bool hevc = owner->m_codec == u"hevc";
         worker = QThread::create([this, render = frameSource(), hevc] {
@@ -645,6 +702,14 @@ QString FilmExporter::outputFolder() const
 
 QString FilmExporter::soundNote() const
 {
+    // media-finish: own music, and the videos' own sound without music.
+    if (m_controller && m_controller->soundtrack() == u"own")
+        return tr("With your music “%1”.").arg(m_controller->ownMusicTitle());
+    if (m_controller && m_controller->soundtrack() == u"none") {
+        const auto &shots = m_controller->plan().shots();
+        const bool videos = std::any_of(shots.begin(), shots.end(), [](const FilmShot &shot) { return shot.isVideo(); });
+        return videos ? tr("No music; the videos keep their own sound.") : tr("The video has no music.");
+    }
     if (!m_controller || m_controller->soundtrack() != u"style")
         return tr("The video has no music.");
     for (const auto &style : m_controller->styles()) {
@@ -699,6 +764,10 @@ void FilmExporter::start(const QString &requestedPath)
         job->scoreFile = media::FilmScoreSynth::existingFile(FilmStyles::score(m_controller->filmStyle()));
     if (m_controller->soundtrack() == u"style" && job->scoreFile.isEmpty())
         job->scoreFile = media::FilmScoreSynth::file(FilmStyles::score(m_controller->filmStyle()));
+    // media-finish: the user's own music; without music the videos keep their sound.
+    if (m_controller->soundtrack() == u"own")
+        job->musicFile = m_controller->ownMusicFile();
+    job->clipSound = m_controller->soundtrack() == u"none";
 
     auto *pipeline = job->session ? job->session->pipeline() : nullptr;
     for (size_t i = 0; i < plan.shots().size(); ++i) {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Uploader.h"
+#include "Bandwidth.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -433,6 +434,16 @@ Response Uploader::send(Request request, const std::function<void(qint64)> &sent
     if (m_cancel && m_cancel->isCancelled())
         throw NetworkError(NetworkError::Kind::Cancelled);
     request.headers = m_dav.connection().standardHeaders() + request.headers;
+    // media-finish: the upload bandwidth limit (SPEC §8.1.2) for manual uploads and the backup alike; a limit changed
+    // in the middle applies at once (the limiter is asked for every piece).
+    std::unique_ptr<ThrottledDevice> throttled;
+    if (request.bodyDevice) {
+        throttled = std::make_unique<ThrottledDevice>(request.bodyDevice, Bandwidth::upload(), m_cancel);
+        const qint64 start = request.bodyDevice->pos();
+        throttled->open(QIODevice::ReadOnly);
+        throttled->seek(start);
+        request.bodyDevice = throttled.get();
+    }
     std::unique_ptr<QNetworkReply> reply(HttpClient::forCurrentThread().start(request));
     QByteArray data;
     QEventLoop loop;

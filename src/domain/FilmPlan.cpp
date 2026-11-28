@@ -142,6 +142,9 @@ FilmPlan FilmPlan::memory(const std::vector<FilmShot> &allShots, const Options &
 
     const QHash<int, StopRef> stopOf = options.flights ? stopIndexes(shots) : QHash<int, StopRef>();
     int flightsLeft = flightLimit;
+    // media-finish: the stop of the last located picture. A picture without a place between two stops (a video: the
+    // server reads no GPS from videos) must not swallow the flight between them.
+    std::optional<std::pair<StopRef, QString>> lastStop;
     const CalendarContext &calendar = options.calendar;
     for (size_t index = 0; index < shots.size(); ++index) {
         const FilmShot &shot = shots[index];
@@ -150,8 +153,8 @@ FilmPlan FilmPlan::memory(const std::vector<FilmShot> &allShots, const Options &
         const bool newChapter = !previous
                                 || calendar.startOfDay(calendar.fromSeconds(previous->date))
                                        != calendar.startOfDay(calendar.fromSeconds(shot.date));
-        if (flightsLeft > 0 && previous && stopOf.contains(int(index) - 1) && stopOf.contains(int(index))) {
-            const StopRef from = stopOf.value(int(index) - 1);
+        if (flightsLeft > 0 && previous && lastStop && stopOf.contains(int(index))) {
+            const StopRef from = lastStop->first;
             const StopRef to = stopOf.value(int(index));
             if (from.stop != to.stop && TravelRoute::distance(from.centre, to.centre) >= flightMinimumKilometres) {
                 flightsLeft -= 1;
@@ -159,7 +162,7 @@ FilmPlan FilmPlan::memory(const std::vector<FilmShot> &allShots, const Options &
                 segments.push_back(FilmSegment{.kind = FilmSegment::Kind::Flight,
                                                .from = from.centre,
                                                .to = to.centre,
-                                               .fromName = previous->place,
+                                               .fromName = lastStop->second,
                                                .toName = shot.place,
                                                .start = time,
                                                .duration = length,
@@ -168,6 +171,8 @@ FilmPlan FilmPlan::memory(const std::vector<FilmShot> &allShots, const Options &
                 time += length;
             }
         }
+        if (stopOf.contains(int(index)))
+            lastStop = std::pair(stopOf.value(int(index)), shot.place);
         int beats = shotBeats;
         const int factor = FilmStyles::favouriteFactor(style);
         if (shot.isFavorite && factor > 1 && double(beats * factor) * beat <= FilmStyles::longestFavourite(style))

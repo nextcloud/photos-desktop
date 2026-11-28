@@ -3,6 +3,8 @@
 
 import QtQuick
 import QtQuick.Controls
+import QtCore
+import QtQuick.Dialogs
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Shapes
@@ -40,11 +42,17 @@ FocusScope {
             exporter.cancel()
         closeRequested()
     }
+    /// media-finish: for the automation hook: opens the music menu.
+    function openMusicMenu() {
+        showChrome()
+        musicMenu.popup(musicButton, 0, musicButton.height)
+    }
     /// For the automation hook.
     function automationState() {
         return JSON.stringify({ loaded: film.loaded, playing: film.playing, time: film.time, duration: film.duration,
                                 segment: film.currentSegment, segments: film.segmentCount, style: film.style,
                                 soundtrack: film.soundtrack, music: film.musicSource.toString(), problem: film.problem,
+                                ownMusic: film.ownMusicTitle, analysingMusic: film.analysingMusic, cutToBeat: film.cutToBeat,
                                 reduceMotion: film.reduceMotion, exporting: exporter.running, progress: exporter.progress,
                                 phase: exporter.phase, exported: exporter.outputPath, exportError: exporter.error,
                                 finished: exporter.finished })
@@ -62,7 +70,10 @@ FocusScope {
         onPlanChanged: {
             if (loaded && player.startWhenLoaded && segmentCount > 0) {
                 player.startWhenLoaded = false
-                play()
+                // media-finish: with a screen reader the film starts paused (as the Apple app with VoiceOver), so the
+                // player's controls can be read first.
+                if (!film.screenReaderActive())
+                    play()
                 player.showChrome()
             }
         }
@@ -490,12 +501,34 @@ FocusScope {
             checked: film.soundtrack === "style"
             onTriggered: film.soundtrack = "style"
         }
+        // media-finish: the user's own music for this memory (cut to its beat).
+        MenuItem {
+            text: film.ownMusicTitle
+            visible: film.hasOwnMusic
+            height: visible ? implicitHeight : 0
+            checkable: true
+            checked: film.soundtrack === "own"
+            onTriggered: film.soundtrack = "own"
+        }
         MenuItem {
             text: qsTr("No Music")
             checkable: true
             checked: film.soundtrack === "none"
             onTriggered: film.soundtrack = "none"
         }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Choose Music…")
+            onTriggered: musicDialog.open()
+        }
+    }
+
+    FileDialog {
+        id: musicDialog
+        title: qsTr("Choose Music")
+        currentFolder: StandardPaths.writableLocation(StandardPaths.MusicLocation)
+        nameFilters: [qsTr("Audio files (*.mp3 *.m4a *.aac *.wav *.flac *.ogg *.opus)"), qsTr("All files (*)")]
+        onAccepted: film.chooseMusic(selectedFile)
     }
 
     // Bottom bar: previous, play/pause, next, the scrubber with elapsed and total time.

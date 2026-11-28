@@ -64,8 +64,15 @@ class FilmController : public QObject
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
     Q_PROPERTY(bool ended READ ended NOTIFY playingChanged)
     Q_PROPERTY(QString style READ style WRITE setStyle NOTIFY styleChanged)
-    /// "style" (the style's own score) or "none".
+    /// "style" (the style's own score), "own" (the user's music, media-finish) or "none" (the videos' own sound).
     Q_PROPERTY(QString soundtrack READ soundtrack WRITE setSoundtrack NOTIFY styleChanged)
+    /// media-finish: the user's own music for this memory (a copy in the app's data folder) and its name.
+    Q_PROPERTY(bool hasOwnMusic READ hasOwnMusic NOTIFY musicChanged)
+    Q_PROPERTY(QString ownMusicTitle READ ownMusicTitle NOTIFY musicChanged)
+    /// The own music is being read (its beat is looked for).
+    Q_PROPERTY(bool analysingMusic READ analysingMusic NOTIFY musicChanged)
+    /// The film is cut to the own music's beat (false: no clear beat, the style's steady rhythm).
+    Q_PROPERTY(bool cutToBeat READ cutToBeat NOTIFY musicChanged)
     Q_PROPERTY(QVariantList styles READ styles CONSTANT)
     Q_PROPERTY(QVariantMap look READ look NOTIFY styleChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY styleChanged)
@@ -114,6 +121,12 @@ public:
     double musicLength() const { return m_musicLength; }
     bool hasMusic() const { return !m_musicSource.isEmpty(); }
     bool muted() const { return m_muted; }
+    // media-finish
+    bool hasOwnMusic() const { return !m_ownMusic.isEmpty(); }
+    QString ownMusicTitle() const { return m_ownTitle; }
+    QString ownMusicFile() const { return m_ownMusic; }
+    bool analysingMusic() const { return m_analysing; }
+    bool cutToBeat() const { return m_soundtrack == u"own" && m_ownRhythm.has_value(); }
     void setMuted(bool muted);
     bool reduceMotion() const { return m_reduceMotion; }
     void setReduceMotion(bool reduce);
@@ -133,6 +146,13 @@ public:
 
     /// A memory as the memory models describe it: memoryId, title, subtitle, kind, fileIds, cover.
     Q_INVOKABLE void loadMemory(const QVariantMap &memory);
+    /// media-finish: "Choose Music…": a local audio file becomes this memory's music (copied into the app's data
+    /// folder), the film is cut to its beat when it has a clear one.
+    Q_INVOKABLE void chooseMusic(const QUrl &file);
+    /// media-finish: a screen reader is running (the film then starts paused, as the Apple app with VoiceOver): VoiceOver
+    /// on the Mac, the system's screen-reader flag on Windows (Narrator, NVDA, JAWS), Qt's AT-SPI bridge on Linux (Orca).
+    /// `NCP_SCREEN_READER=1`/`0` overrides it for testing.
+    Q_INVOKABLE static bool screenReaderActive();
     /// A time-lapse of a named person's face (Recognize).
     Q_INVOKABLE void loadThroughTheYears(const QString &person);
 
@@ -186,6 +206,8 @@ private:
     void updateLayers();
     void setTime(double time);
     void prepareMusic();
+    void analyseOwnMusic(); // media-finish
+    static QString musicFolder(); // media-finish
     void saveChoice();
     void restoreChoice();
     void stopClock();
@@ -216,6 +238,13 @@ private:
     QVariantList m_layers;
     QUrl m_musicSource;
     double m_musicLength = 0;
+    // media-finish: own music.
+    QString m_ownMusic;
+    QString m_ownTitle;
+    QString m_analysedMusic;
+    std::optional<domain::FilmRhythm> m_ownRhythm;
+    double m_ownLength = 0;
+    bool m_analysing = false;
     double m_time = 0;
     double m_anchor = 0;
     QElapsedTimer m_clock;

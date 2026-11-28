@@ -60,6 +60,8 @@ target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${PROJECT_VERSION
 add_subdirectory(src)
 # File-manager integration files (feat/qt-upload)
 add_subdirectory(shell)
+# Icons, metainfo and the icon renderer for the packages (feat/qt-packaging)
+add_subdirectory(packaging)
 
 if(NCP_BUILD_TESTS)
     enable_testing()

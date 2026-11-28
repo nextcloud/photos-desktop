@@ -94,7 +94,7 @@ void enqueue(AccountStore &store, const PendingOperation &op)
             album.title = album.name;
             album.location = op.payload.value(u"location").toString();
             db.run(u"INSERT OR IGNORE INTO album(id, kind, name, title, location, itemCount, lastModified) "
-                   "VALUES (?, 'own', ?, ?, ?, 0, ?)"_s,
+                   u"VALUES (?, 'own', ?, ?, ?, 0, ?)"_s,
                    {album.id(), album.name, album.title, album.location, now()});
             break;
         }
@@ -190,9 +190,9 @@ void Outbox::run()
                 // The oldest pending operation that is due and whose file has no older pending operation.
                 auto statement = store().db().prepare(
                     u"SELECT o.id, o.kind, o.payload, o.fileId, o.etag, o.attempts, o.lockedAttempts FROM operation o "
-                    "WHERE o.state = 'pending' AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= ?) "
-                    "AND NOT EXISTS (SELECT 1 FROM operation e WHERE e.state = 'pending' AND e.fileId = o.fileId "
-                    "AND e.fileId IS NOT NULL AND e.id < o.id) ORDER BY o.id LIMIT 1"_s);
+                    u"WHERE o.state = 'pending' AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= ?) "
+                    u"AND NOT EXISTS (SELECT 1 FROM operation e WHERE e.state = 'pending' AND e.fileId = o.fileId "
+                    u"AND e.fileId IS NOT NULL AND e.id < o.id) ORDER BY o.id LIMIT 1"_s);
                 statement.bind(1, now());
                 if (!statement.step())
                     break;

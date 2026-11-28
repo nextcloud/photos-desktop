@@ -264,7 +264,6 @@ CREATE INDEX IF NOT EXISTS backupFile_state ON backupFile(state);
 CREATE INDEX IF NOT EXISTS backupFile_sha ON backupFile(sha256);
 
 -- Full-text index of the library (SPEC SR-3): trigram tokens, rowid = fileId, kept by triggers.
-CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram remove_diacritics 1', columnsize = 0);
 CREATE TRIGGER IF NOT EXISTS media_search_insert AFTER INSERT ON media BEGIN
     INSERT INTO searchIndex(rowid, text) VALUES (NEW.fileId,
         concat_ws(' ', NEW.name, NEW.place, NEW.placeCountry, NEW.caption,
@@ -290,8 +289,15 @@ void AccountStore::migrate()
     if (version >= schemaVersion)
         return;
     m_db.transaction([&] {
-        if (version < 1)
+        if (version < 1) {
+            // Diacritic-insensitive trigrams need SQLite 3.45; older libraries get plain trigrams.
+            try {
+                m_db.exec(u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram remove_diacritics 1', columnsize = 0)"_s);
+            } catch (const SqlError &) {
+                m_db.exec(u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram', columnsize = 0)"_s);
+            }
             m_db.exec(QString::fromUtf16(schemaV1));
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }
@@ -329,8 +335,8 @@ std::optional<double> AccountStore::syncDouble(const QString &key)
 
 static const QString mediaColumns =
     u"fileId, path, name, mimeType, kind, size, etag, modifiedAt, uploadedAt, capturedAt, captureOffset, width, height, "
-    "latitude, longitude, altitude, place, placeCountry, isFavorite, permissions, mountType, ownerId, ownerDisplayName, "
-    "hasPreview, blurhash, livePhotoPeer, isLivePhotoVideo, caption, isArchived, duration"_s;
+    u"latitude, longitude, altitude, place, placeCountry, isFavorite, permissions, mountType, ownerId, ownerDisplayName, "
+    u"hasPreview, blurhash, livePhotoPeer, isLivePhotoVideo, caption, isArchived, duration"_s;
 
 static MediaItem readMedia(const Statement &s)
 {
@@ -376,17 +382,17 @@ void AccountStore::upsert(const std::vector<MediaItem> &items, const QSet<FileId
         auto statement = m_db.prepare(
             u"INSERT INTO media("_s + mediaColumns + u") VALUES ("_s + placeholders(30) +
             u") ON CONFLICT(fileId) DO UPDATE SET path=excluded.path, name=excluded.name, mimeType=excluded.mimeType, "
-            "kind=excluded.kind, size=excluded.size, etag=excluded.etag, modifiedAt=excluded.modifiedAt, "
-            "uploadedAt=excluded.uploadedAt, capturedAt=excluded.capturedAt, "
-            "captureOffset=coalesce(excluded.captureOffset, media.captureOffset), width=excluded.width, "
-            "height=excluded.height, latitude=excluded.latitude, longitude=excluded.longitude, altitude=excluded.altitude, "
-            "place=excluded.place, placeCountry=coalesce(excluded.placeCountry, media.placeCountry), "
-            "isFavorite=excluded.isFavorite, permissions=excluded.permissions, mountType=excluded.mountType, "
-            "ownerId=excluded.ownerId, ownerDisplayName=coalesce(excluded.ownerDisplayName, media.ownerDisplayName), "
-            "hasPreview=excluded.hasPreview, blurhash=coalesce(excluded.blurhash, media.blurhash), "
-            "livePhotoPeer=excluded.livePhotoPeer, isLivePhotoVideo=excluded.isLivePhotoVideo, "
-            "caption=coalesce(excluded.caption, media.caption), isArchived=excluded.isArchived, "
-            "duration=coalesce(excluded.duration, media.duration)"_s);
+            u"kind=excluded.kind, size=excluded.size, etag=excluded.etag, modifiedAt=excluded.modifiedAt, "
+            u"uploadedAt=excluded.uploadedAt, capturedAt=excluded.capturedAt, "
+            u"captureOffset=coalesce(excluded.captureOffset, media.captureOffset), width=excluded.width, "
+            u"height=excluded.height, latitude=excluded.latitude, longitude=excluded.longitude, altitude=excluded.altitude, "
+            u"place=excluded.place, placeCountry=coalesce(excluded.placeCountry, media.placeCountry), "
+            u"isFavorite=excluded.isFavorite, permissions=excluded.permissions, mountType=excluded.mountType, "
+            u"ownerId=excluded.ownerId, ownerDisplayName=coalesce(excluded.ownerDisplayName, media.ownerDisplayName), "
+            u"hasPreview=excluded.hasPreview, blurhash=coalesce(excluded.blurhash, media.blurhash), "
+            u"livePhotoPeer=excluded.livePhotoPeer, isLivePhotoVideo=excluded.isLivePhotoVideo, "
+            u"caption=coalesce(excluded.caption, media.caption), isArchived=excluded.isArchived, "
+            u"duration=coalesce(excluded.duration, media.duration)"_s);
         for (const auto &item : items) {
             if (skip.contains(item.fileId))
                 continue;
@@ -545,7 +551,7 @@ QSet<QString> AccountStore::tablesFor(const MediaFilter &filter)
 
 static const QString gridColumns =
     u"m.fileId, coalesce(m.capturedAt, m.modifiedAt), m.etag, m.mimeType, m.width, m.height, m.duration, m.kind, "
-    "m.isFavorite, m.livePhotoPeer IS NOT NULL AND m.kind = 'image', m.hasPreview"_s;
+    u"m.isFavorite, m.livePhotoPeer IS NOT NULL AND m.kind = 'image', m.hasPreview"_s;
 
 static GridItem readGrid(const Statement &s)
 {
@@ -592,7 +598,7 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
         auto statement = m_db.prepare(
             u"SELECT ci.fileId, m.fileId IS NOT NULL, "_s + gridColumns.mid(gridColumns.indexOf(u',') + 2) +
             u", c.item FROM "_s + join + u" LEFT JOIN media m ON m.fileId = ci.fileId "
-            "LEFT JOIN collectionMedia c ON c.fileId = ci.fileId WHERE "_s + where);
+            u"LEFT JOIN collectionMedia c ON c.fileId = ci.fileId WHERE "_s + where);
         statement.bind(1, filter.key);
         while (statement.step()) {
             GridItem item;
@@ -740,13 +746,13 @@ void AccountStore::replaceAlbums(AlbumKind kind, const std::vector<Album> &album
         QStringList keep;
         auto statement = m_db.prepare(
             u"INSERT INTO album(id, kind, name, title, ownerId, ownerDisplayName, location, albumDescription, coverFileId, "
-            "lastPhotoFileId, itemCount, dateStart, dateEnd, filters, collaborators, serverAlbumId, lastModified, fetchedAt) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
-            "ownerId=excluded.ownerId, ownerDisplayName=excluded.ownerDisplayName, location=excluded.location, "
-            "albumDescription=excluded.albumDescription, coverFileId=excluded.coverFileId, "
-            "lastPhotoFileId=excluded.lastPhotoFileId, itemCount=excluded.itemCount, dateStart=excluded.dateStart, "
-            "dateEnd=excluded.dateEnd, filters=excluded.filters, collaborators=excluded.collaborators, "
-            "serverAlbumId=excluded.serverAlbumId, lastModified=excluded.lastModified, fetchedAt=excluded.fetchedAt"_s);
+            u"lastPhotoFileId, itemCount, dateStart, dateEnd, filters, collaborators, serverAlbumId, lastModified, fetchedAt) "
+            u"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
+            u"ownerId=excluded.ownerId, ownerDisplayName=excluded.ownerDisplayName, location=excluded.location, "
+            u"albumDescription=excluded.albumDescription, coverFileId=excluded.coverFileId, "
+            u"lastPhotoFileId=excluded.lastPhotoFileId, itemCount=excluded.itemCount, dateStart=excluded.dateStart, "
+            u"dateEnd=excluded.dateEnd, filters=excluded.filters, collaborators=excluded.collaborators, "
+            u"serverAlbumId=excluded.serverAlbumId, lastModified=excluded.lastModified, fetchedAt=excluded.fetchedAt"_s);
         for (const auto &album : albums) {
             keep << album.id();
             statement.reset();
@@ -798,7 +804,7 @@ static Album readAlbum(const Statement &s)
 
 static const QString albumColumns =
     u"id, kind, name, title, ownerId, ownerDisplayName, location, albumDescription, coverFileId, lastPhotoFileId, "
-    "itemCount, dateStart, dateEnd, filters, collaborators, serverAlbumId, lastModified, publicToken"_s;
+    u"itemCount, dateStart, dateEnd, filters, collaborators, serverAlbumId, lastModified, publicToken"_s;
 
 std::vector<Album> AccountStore::albums(std::optional<AlbumKind> kind)
 {
@@ -844,7 +850,7 @@ void AccountStore::addAlbumItems(const QString &albumId, const std::vector<Album
 {
     m_db.transaction([&] {
         auto insert = m_db.prepare(u"INSERT OR REPLACE INTO albumItem(albumId, fileId, childName, origin, ownerPath, position) "
-                                   "VALUES (?,?,?,?,?,?)"_s);
+                                   u"VALUES (?,?,?,?,?,?)"_s);
         int position = 0;
         for (const auto &child : children) {
             insert.reset();
@@ -890,8 +896,8 @@ void AccountStore::replacePlaces(const std::vector<Place> &places)
     m_db.transaction([&] {
         QStringList keep;
         auto statement = m_db.prepare(u"INSERT INTO place(name, countryCode, itemCount, coverFileId) VALUES (?,?,?,?) "
-                                      "ON CONFLICT(name) DO UPDATE SET countryCode=excluded.countryCode, "
-                                      "itemCount=excluded.itemCount, coverFileId=excluded.coverFileId"_s);
+                                      u"ON CONFLICT(name) DO UPDATE SET countryCode=excluded.countryCode, "
+                                      u"itemCount=excluded.itemCount, coverFileId=excluded.coverFileId"_s);
         for (const auto &place : places) {
             keep << place.name;
             statement.reset();
@@ -939,7 +945,7 @@ AccountStore::Summary AccountStore::summary()
     Summary summary;
     auto statement = m_db.prepare(
         u"SELECT sum(kind = 'image'), sum(kind = 'video'), sum(isFavorite) FROM media WHERE isLivePhotoVideo = 0 "
-        "AND isArchived = 0"_s);
+        u"AND isArchived = 0"_s);
     if (statement.step()) {
         summary.photos = statement.integer(0);
         summary.videos = statement.integer(1);

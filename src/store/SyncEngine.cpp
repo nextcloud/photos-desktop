@@ -619,7 +619,7 @@ void SyncEngine::refreshAlbumContent(const QString &albumId, bool force)
         const bool pending = store()
                                  .db()
                                  .scalar(u"SELECT 1 FROM operation WHERE kind IN ('albumAdd','albumRemove') AND "
-                                         "json_extract(payload, '$.albumId') = ? LIMIT 1"_s,
+                                         u"json_extract(payload, '$.albumId') = ? LIMIT 1"_s,
                                          {albumId})
                                  .has_value();
         if (!pending)

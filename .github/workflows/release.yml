@@ -16,6 +16,8 @@ on:
         default: "0.1.0"
   push:
     tags: ["v*"]
+    # TEMPORARY (feat/qt-packaging): workflow_dispatch only works once this file is on main; drop before merging.
+    branches: [feat/qt-packaging]
 
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.version }}
@@ -43,7 +45,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
-          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="$INPUT"; fi
+          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="${INPUT:-0.1.0}"; fi
           if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
             echo "::error::'$version' is not a SemVer version"; exit 1
           fi

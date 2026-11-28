@@ -211,13 +211,15 @@ private Q_SLOTS:
     {
         LimitGuard guard;
         TinyServer server;
-        server.download = QByteArray(500'000, 'd');
+        server.download = QByteArray(4'000'000, 'd');
         QTemporaryDir dir;
         Request request;
         request.url = server.url();
         request.downloadTo = dir.filePath(u"original.mov"_s);
 
-        Bandwidth::download().setRate(500'000); // (500 000 − 125 000) / 500 000 = 0.75 s at least
+        // 2 MB/s: (4 000 000 − 500 000 burst) / 2 000 000 = 1.75 s; the socket's own buffers (data that arrived before it
+        // was read) take some of it off on a local connection, so at least a second.
+        Bandwidth::download().setRate(2'000'000);
         QElapsedTimer timer;
         timer.start();
         const auto response = HttpClient::forCurrentThread().send(request);
@@ -226,14 +228,14 @@ private Q_SLOTS:
         QFile file(request.downloadTo);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.size(), qint64(server.download.size()));
-        QVERIFY2(limited >= 600, qPrintable(QString::number(limited)));
+        QVERIFY2(limited >= 1000, qPrintable(QString::number(limited)));
 
         // Previews and other requests into memory are never limited.
         Request preview;
         preview.url = server.url();
         timer.restart();
         QCOMPARE(HttpClient::forCurrentThread().send(preview).data.size(), server.download.size());
-        QVERIFY2(timer.elapsed() < 400, qPrintable(QString::number(timer.elapsed())));
+        QVERIFY2(timer.elapsed() < 700, qPrintable(QString::number(timer.elapsed())));
     }
 };
 

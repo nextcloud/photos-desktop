@@ -4,6 +4,10 @@
 qt_add_executable(nextcloud-photos WIN32 MACOSX_BUNDLE main.cpp)
 if(WIN32)
     target_sources(nextcloud-photos PRIVATE nextcloud-photos.rc)
+    # packaging: the version resource follows NCP_VERSION_STRING (numeric part; MSI and Explorer show it).
+    string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ncp_numeric "${NCP_VERSION_STRING}")
+    set_source_files_properties(nextcloud-photos.rc PROPERTIES COMPILE_DEFINITIONS
+        "NCP_RC_VERSION=${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0;NCP_RC_VERSION_TEXT=\"${NCP_VERSION_STRING}\"")
 endif()
 set_target_properties(nextcloud-photos PROPERTIES
     OUTPUT_NAME "nextcloud-photos"

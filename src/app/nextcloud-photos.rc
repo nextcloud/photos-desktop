@@ -2,11 +2,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <winver.h>
 
+#ifndef NCP_RC_VERSION
+#define NCP_RC_VERSION 0,1,0,0
+#define NCP_RC_VERSION_TEXT "0.1.0"
+#endif
+
 IDI_ICON1 ICON "../../resources/icons/app-icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION NCP_RC_VERSION
+PRODUCTVERSION NCP_RC_VERSION
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -19,6 +24,8 @@ BEGIN
             VALUE "LegalCopyright", "Nextcloud GmbH and Nextcloud contributors, GPL-2.0-or-later"
             VALUE "OriginalFilename", "nextcloud-photos.exe"
             VALUE "ProductName", "Nextcloud Photos"
+            VALUE "FileVersion", NCP_RC_VERSION_TEXT
+            VALUE "ProductVersion", NCP_RC_VERSION_TEXT
         END
     END
     BLOCK "VarFileInfo"

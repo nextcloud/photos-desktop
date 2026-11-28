@@ -55,7 +55,9 @@ else()
         target_compile_options(ncp_settings INTERFACE -Werror)
     endif()
 endif()
-target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${PROJECT_VERSION}")
+# packaging: release builds pass the full version (SemVer, e.g. 0.2.0-beta.1) from the release workflow.
+set(NCP_VERSION_STRING "${PROJECT_VERSION}" CACHE STRING "Version shown by the app and compared by the updater")
+target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${NCP_VERSION_STRING}")
 
 add_subdirectory(src)
 # File-manager integration files (feat/qt-upload)

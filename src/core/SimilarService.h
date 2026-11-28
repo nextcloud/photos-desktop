@@ -18,6 +18,7 @@
 #include <QImage>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 
 #include <memory>
@@ -79,6 +80,8 @@ private:
     /// The prints of the library (shared with workers; replaced when the index changed).
     std::shared_ptr<const std::vector<store::CullStore::PrintRow>> m_prints;
     bool m_printsDirty = true;
+    /// Previews asked for by the indexer (a failure marks the photo as not analysable).
+    QSet<QString> m_requested;
 };
 
 } // namespace ncp::core

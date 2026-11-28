@@ -93,6 +93,19 @@ SimilarService::SimilarService(Session *session)
                     m_timer.start(interval);
                 }
             });
+    // A preview the server cannot make (and the pipeline gave up on) marks the photo as not analysable, so the
+    // index completes.
+    connect(session->pipeline(), &media::ImagePipeline::failed, this, [this](const QString &cacheKey, FileId fileId) {
+        if (!m_session || !m_requested.remove(cacheKey))
+            return;
+        if (const auto item = m_session->store().item(fileId)) {
+            try {
+                store::CullStore(m_session->store()).savePrint(fileId, item->etag, std::nullopt);
+            } catch (const store::SqlError &error) {
+                qCWarning(lcSimilar) << error.message();
+            }
+        }
+    });
     m_timer.start(interval * 2);
 }
 
@@ -146,8 +159,10 @@ void SimilarService::tick()
         m_running = false;
         if (!m_session)
             return;
-        for (const auto &key : outcome.wanted)
+        for (const auto &key : outcome.wanted) {
+            m_requested.insert(key.cacheKey());
             m_session->pipeline()->request(key, -1);
+        }
         const bool idle = outcome.analysed == 0 && outcome.wanted.isEmpty();
         m_idleTicks = idle ? m_idleTicks + 1 : 0;
         if (outcome.done != m_analysed || outcome.all != m_total) {

@@ -16,7 +16,7 @@ Rectangle {
     property string highlight: "library"
     property bool utilitiesOpen: false
     // Discover: a utility opened elsewhere (menu, link) shows its row.
-    onHighlightChanged: if (["folders", "tags", "archive"].indexOf(highlight) >= 0) utilitiesOpen = true
+    onHighlightChanged: if (sidebarLayout.utilityRows.indexOf(highlight) >= 0) utilitiesOpen = true // d8-quality: any utility row
 
     color: Theme.sidebarBackground
 
@@ -43,6 +43,59 @@ Rectangle {
         session: App.session
         kind: "own"
         limit: 8
+    }
+    SmartAlbumModel { id: smartAlbums; session: App.session }
+
+    // d8-quality: the editable sidebar (Apple §19.1), per account.
+    property alias layout: sidebarLayout
+    SidebarLayoutModel {
+        id: sidebarLayout
+        accountId: App.session ? App.session.accountId : ""
+    }
+    function editSidebar() { editDialog.open() }
+    readonly property var rowSpecs: ({
+        library: { text: qsTr("Library"), icon: "library" },
+        favorites: { text: qsTr("Favorites"), icon: "favorite" },
+        memories: { text: qsTr("Memories"), icon: "memories" },
+        people: { text: qsTr("People"), icon: "people" },
+        places: { text: qsTr("Places"), icon: "place" },
+        travel: { text: qsTr("Travel"), icon: "globe" },
+        thenNow: { text: qsTr("Then and Now"), icon: "thennow" },
+        stickers: { text: qsTr("Stickers"), icon: "sticker" },
+        prompts: { text: qsTr("Weekly Prompt"), icon: "prompt" },
+        family: { text: qsTr("Family Library"), icon: "family" },
+        folders: { text: qsTr("Folders"), icon: "folder" },
+        tags: { text: qsTr("Tags"), icon: "tag" },
+        archive: { text: qsTr("Archive"), icon: "archive" },
+        cleanup: { text: qsTr("Clean Up"), icon: "cleanup" },
+        insights: { text: qsTr("Insights"), icon: "insights" },
+        trash: { text: qsTr("Recently Deleted"), icon: "trash" },
+        backup: { text: qsTr("Backup"), icon: "upload" },
+        smartAlbums: { text: qsTr("Smart Albums"), icon: "search" },
+        albums: { text: qsTr("All Albums"), icon: "grid" },
+        shared: { text: qsTr("Shared"), icon: "shared" }
+    })
+    /// Whether the server and the session offer the row's page.
+    function rowAvailable(id) {
+        const features = App.session ? App.session.features : {}
+        switch (id) {
+        case "library": case "favorites": case "folders": case "archive": case "cleanup": case "insights": case "backup":
+            return true
+        case "people": return !!App.session && !!features.recognize
+        case "tags": return !!App.session && !!features.systemtags
+        case "trash": return !!App.session && !!features.trashbin
+        case "albums": case "shared": case "smartAlbums": return !!App.session && !!features.photosDAV
+        default: return !!App.session
+        }
+    }
+    function rowCount(id) {
+        if (id === "favorites")
+            return App.session && App.session.summary.favorites ? App.session.summary.favorites.toLocaleString(Qt.locale(), "f", 0) : ""
+        if (id === "backup") {
+            const n = (Backup.counts.pending || 0) + (Backup.counts.failed || 0)
+            return Backup.enabled && n > 0 ? n.toLocaleString(Qt.locale(), "f", 0) : ""
+        }
+        return ""
     }
 
     ColumnLayout {
@@ -89,6 +142,7 @@ Rectangle {
         // Search: the AutoSuggestBox position of Windows' NavigationView, KDE's search field, GNOME's sidebar search.
         TextField {
             id: searchField
+            Accessible.name: qsTr("Search") // d8-quality: the placeholder is not a name
             Layout.fillWidth: true
             Layout.margins: Theme.isWindows ? 12 : 10
             Layout.topMargin: Theme.isGnome ? 0 : (Theme.isWindows ? 12 : 10) // linux-polish: below the GNOME header bar
@@ -133,83 +187,36 @@ Rectangle {
                 width: parent.width
                 spacing: Theme.isGnome ? 2 : 1
 
-                SidebarRow {
-                    text: qsTr("Library")
-                    iconId: "library"
-                    selected: sidebar.highlight === "library"
-                    onClicked: sidebar.go("library", {})
-                }
-                SidebarRow {
-                    text: qsTr("Favorites")
-                    iconId: "favorite"
-                    selected: sidebar.highlight === "favorites"
-                    count: App.session && App.session.summary.favorites ? App.session.summary.favorites.toLocaleString(Qt.locale(), "f", 0) : ""
-                    onClicked: sidebar.go("favorites", {})
-                }
-                // Discover: memories (SPEC §6.3, Apple §7.12).
-                SidebarRow {
-                    text: qsTr("Memories")
-                    iconId: "memories"
-                    visible: !!App.session
-                    selected: sidebar.highlight === "memories"
-                    onClicked: sidebar.go("memories", {})
-                }
-                // Discover: People when the server has Recognize.
-                SidebarRow {
-                    text: qsTr("People")
-                    iconId: "people"
-                    visible: !!App.session && !!App.session.features.recognize
-                    selected: sidebar.highlight === "people"
-                    onClicked: sidebar.go("people", {})
-                }
-                // Places needs no server feature: the map comes from the photos' GPS data (Apple §19.1).
-                SidebarRow {
-                    text: qsTr("Places")
-                    iconId: "place"
-                    visible: !!App.session
-                    selected: sidebar.highlight === "places"
-                    onClicked: sidebar.go("places", {})
-                }
-                // delight-b: travel, then and now, stickers, weekly prompt, family library (SPEC §15.6, §15.8.2, §16.7).
+                // d8-quality: the first group and Utilities come from the editable layout (Apple §19.1).
                 Repeater {
-                    model: !App.session ? [] : [{ target: "travel", text: qsTr("Travel"), icon: "globe" },
-                                                { target: "thenNow", text: qsTr("Then and Now"), icon: "thennow" },
-                                                { target: "stickers", text: qsTr("Stickers"), icon: "sticker" },
-                                                { target: "prompts", text: qsTr("Weekly Prompt"), icon: "prompt" },
-                                                { target: "family", text: qsTr("Family Library"), icon: "family" }]
-                    delegate: SidebarRow {
-                        required property var modelData
-                        text: modelData.text
-                        iconId: modelData.icon
-                        selected: sidebar.highlight === modelData.target
-                        onClicked: sidebar.go(modelData.target, {})
-                    }
+                    model: sidebarLayout.pinnedRows
+                    delegate: LayoutRow { required property string modelData; rowId: modelData }
                 }
 
                 SectionCaption { text: qsTr("Albums"); visible: !!App.session && !!App.session.features.photosDAV }
+                // d8-quality: pinned albums first, then the top albums that are not pinned.
+                Repeater {
+                    model: !App.session ? [] : sidebarLayout.pinnedAlbums
+                    delegate: AlbumRow {
+                        required property string modelData
+                        readonly property var album: sidebarLayout.revision >= 0 && App.session ? App.session.album(modelData) : ({})
+                        albumId: modelData
+                        title: album.title || ""
+                        visible: title.length > 0
+                    }
+                }
                 Repeater {
                     model: topAlbums
-                    delegate: SidebarRow {
-                        id: albumRow
-                        required property string albumId
-                        required property string title
-                        text: title
-                        iconId: "album"
-                        selected: sidebar.highlight === albumId || albumDrop.active
-                        onClicked: sidebar.go("album", { albumId: albumId, title: title })
-                        // Files dropped on an album row: upload and add (SPEC §8.7; feat/qt-upload).
-                        UploadDropArea {
-                            id: albumDrop
-                            anchors.fill: parent
-                            showOverlay: false
-                            albumId: albumRow.albumId
-                            albumTitle: albumRow.title
-                        }
+                    delegate: AlbumRow {
+                        required property var model
+                        albumId: model.albumId
+                        title: model.title
+                        visible: sidebarLayout.revision >= 0 && !sidebarLayout.isAlbumPinned(albumId)
                     }
                 }
                 // Discover: smart albums kept on this device (Apple SR-5).
                 Repeater {
-                    model: SmartAlbumModel { session: App.session }
+                    model: sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("smartAlbums") ? smartAlbums : []
                     delegate: SidebarRow {
                         required property string smartAlbumId
                         required property string name
@@ -220,83 +227,27 @@ Rectangle {
                             sidebar.highlight = "smart:" + smartAlbumId
                             sidebar.navigateRequested("smartAlbum", { smartAlbumId: smartAlbumId })
                         }
+                        onContextMenuRequested: rowMenu.openFor("smartAlbums", this)
                     }
                 }
-                SidebarRow {
-                    text: qsTr("All Albums")
-                    iconId: "grid"
-                    visible: !!App.session && !!App.session.features.photosDAV
-                    selected: sidebar.highlight === "albums"
-                    onClicked: sidebar.go("albums", {})
-                }
-                SidebarRow {
-                    text: qsTr("Shared")
-                    iconId: "shared"
-                    visible: !!App.session && !!App.session.features.photosDAV
-                    selected: sidebar.highlight === "shared"
-                    onClicked: sidebar.go("shared", {})
-                }
+                LayoutRow { rowId: "albums"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("albums") }
+                LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
 
                 SectionCaption {
                     text: qsTr("Utilities")
                     collapsible: true
                     open: sidebar.utilitiesOpen
+                    visible: sidebarLayout.utilityRows.length > 0
                     onToggled: sidebar.utilitiesOpen = !sidebar.utilitiesOpen
                 }
-                // Discover: Folders and Tags.
-                SidebarRow {
-                    text: qsTr("Folders")
-                    iconId: "folder"
-                    visible: sidebar.utilitiesOpen
-                    selected: sidebar.highlight === "folders"
-                    onClicked: sidebar.go("folders", {})
-                }
-                SidebarRow {
-                    text: qsTr("Tags")
-                    iconId: "tag"
-                    visible: sidebar.utilitiesOpen && !!App.session && !!App.session.features.systemtags
-                    selected: sidebar.highlight === "tags"
-                    onClicked: sidebar.go("tags", {})
-                }
-                SidebarRow {
-                    text: qsTr("Archive")
-                    iconId: "archive"
-                    visible: sidebar.utilitiesOpen
-                    selected: sidebar.highlight === "archive"
-                    onClicked: sidebar.go("archive", {})
-                }
-                // core-finish: Clean up, Recently deleted
-                SidebarRow {
-                    text: qsTr("Clean Up")
-                    iconId: "cleanup"
-                    visible: sidebar.utilitiesOpen
-                    selected: sidebar.highlight === "cleanup"
-                    onClicked: sidebar.go("cleanup", {})
-                }
-                // photographer: Insights (Apple §16.5.1)
-                SidebarRow {
-                    text: qsTr("Insights")
-                    iconId: "insights"
-                    visible: sidebar.utilitiesOpen
-                    selected: sidebar.highlight === "insights"
-                    onClicked: sidebar.go("insights", {})
-                }
-                SidebarRow {
-                    text: qsTr("Recently Deleted")
-                    iconId: "trash"
-                    visible: sidebar.utilitiesOpen && !!App.session && !!App.session.features.trashbin
-                    selected: sidebar.highlight === "trash"
-                    onClicked: sidebar.go("trash", {})
-                }
-                // Backup and connected devices (D3, SPEC §8.1.5, §8.2).
-                SidebarRow {
-                    text: qsTr("Backup")
-                    iconId: "upload"
-                    visible: sidebar.utilitiesOpen || Backup.enabled
-                    selected: sidebar.highlight === "backup"
-                    count: Backup.enabled && ((Backup.counts.pending || 0) + (Backup.counts.failed || 0)) > 0
-                           ? ((Backup.counts.pending || 0) + (Backup.counts.failed || 0)).toLocaleString(Qt.locale(), "f", 0) : ""
-                    onClicked: sidebar.go("backup", {})
+                Repeater {
+                    model: sidebarLayout.utilityRows
+                    delegate: LayoutRow {
+                        required property string modelData
+                        rowId: modelData
+                        // Backup shows while it is on, also with Utilities collapsed.
+                        visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
+                    }
                 }
                 Repeater {
                     model: Backup.devices
@@ -419,6 +370,111 @@ Rectangle {
         }
     }
 
+    // d8-quality: a row of the editable layout, with its context menu (right click, the Menu key, Shift+F10).
+    component LayoutRow: SidebarRow {
+        property string rowId
+        readonly property bool available: sidebar.rowAvailable(rowId)
+        readonly property var spec: sidebar.rowSpecs[rowId] || ({ text: rowId, icon: "" })
+        text: spec.text
+        iconId: spec.icon
+        visible: available
+        selected: sidebar.highlight === rowId
+        count: sidebar.rowCount(rowId)
+        onClicked: sidebar.go(rowId, {})
+        onContextMenuRequested: rowMenu.openFor(rowId, this)
+    }
+
+    component AlbumRow: SidebarRow {
+        id: albumRow
+        property string albumId
+        property string title
+        text: title
+        iconId: "album"
+        selected: sidebar.highlight === albumId || albumDrop.active
+        onClicked: sidebar.go("album", { albumId: albumId, title: title })
+        onContextMenuRequested: albumMenu.openFor(albumId, this)
+        // Files dropped on an album row: upload and add (SPEC §8.7; feat/qt-upload).
+        UploadDropArea {
+            id: albumDrop
+            anchors.fill: parent
+            showOverlay: false
+            albumId: albumRow.albumId
+            albumTitle: albumRow.title
+        }
+    }
+
+    Menu {
+        id: rowMenu
+        property string rowId
+        function openFor(id, item) {
+            rowId = id
+            popup(item, item.width / 2, item.height / 2)
+        }
+        readonly property bool inAlbumGroup: sidebarLayout.albumGroupRows.indexOf(rowId) >= 0
+        MenuItem {
+            text: qsTr("Pin to Sidebar")
+            visible: !rowMenu.inAlbumGroup && !sidebarLayout.isPinned(rowMenu.rowId)
+            height: visible ? implicitHeight : 0
+            onTriggered: sidebarLayout.pin(rowMenu.rowId)
+        }
+        MenuItem {
+            text: qsTr("Move to Utilities")
+            visible: !rowMenu.inAlbumGroup && sidebarLayout.isPinned(rowMenu.rowId)
+            enabled: sidebarLayout.canUnpin(rowMenu.rowId)
+            height: visible ? implicitHeight : 0
+            onTriggered: sidebarLayout.unpin(rowMenu.rowId)
+        }
+        MenuItem {
+            text: qsTr("Move Up")
+            visible: !rowMenu.inAlbumGroup
+            height: visible ? implicitHeight : 0
+            enabled: sidebarLayout.revision >= 0 && sidebarLayout.canMove(rowMenu.rowId, -1)
+            onTriggered: sidebarLayout.move(rowMenu.rowId, -1)
+        }
+        MenuItem {
+            text: qsTr("Move Down")
+            visible: !rowMenu.inAlbumGroup
+            height: visible ? implicitHeight : 0
+            enabled: sidebarLayout.revision >= 0 && sidebarLayout.canMove(rowMenu.rowId, 1)
+            onTriggered: sidebarLayout.move(rowMenu.rowId, 1)
+        }
+        MenuItem {
+            text: qsTr("Hide from Sidebar")
+            enabled: sidebarLayout.canHide(rowMenu.rowId)
+            onTriggered: sidebarLayout.setHidden(rowMenu.rowId, true)
+        }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Edit Sidebar…"); onTriggered: editDialog.open() }
+        MenuItem {
+            text: qsTr("Restore Default Sidebar")
+            enabled: !sidebarLayout.isDefault
+            onTriggered: sidebarLayout.restoreDefaults()
+        }
+    }
+
+    Menu {
+        id: albumMenu
+        property string albumId
+        function openFor(id, item) {
+            albumId = id
+            popup(item, item.width / 2, item.height / 2)
+        }
+        MenuItem {
+            text: sidebarLayout.revision >= 0 && sidebarLayout.isAlbumPinned(albumMenu.albumId) ? qsTr("Unpin Album") : qsTr("Pin Album to Top")
+            onTriggered: sidebarLayout.isAlbumPinned(albumMenu.albumId) ? sidebarLayout.unpinAlbum(albumMenu.albumId)
+                                                                         : sidebarLayout.pinAlbum(albumMenu.albumId)
+        }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Edit Sidebar…"); onTriggered: editDialog.open() }
+    }
+
+    SidebarEditDialog {
+        id: editDialog
+        layout: sidebarLayout
+        specs: sidebar.rowSpecs
+        availableRow: id => sidebar.rowAvailable(id)
+    }
+
     component SectionCaption: Item {
         id: caption
         property alias text: label.text
@@ -427,6 +483,24 @@ Rectangle {
         signal toggled()
         Layout.fillWidth: true
         implicitHeight: Theme.isWindows ? 40 : 34
+        // d8-quality: a heading; a collapsible one is a button reachable by Tab, Space/Enter toggles it.
+        activeFocusOnTab: collapsible
+        Accessible.role: collapsible ? Accessible.Button : Accessible.Heading
+        Accessible.name: text
+        Accessible.description: collapsible ? (open ? qsTr("Expanded") : qsTr("Collapsed")) : ""
+        Accessible.onPressAction: if (collapsible) toggled()
+        Keys.onSpacePressed: if (collapsible) toggled()
+        Keys.onReturnPressed: if (collapsible) toggled()
+        Keys.onEnterPressed: if (collapsible) toggled()
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: 6
+            anchors.rightMargin: 6
+            radius: Theme.radius
+            color: "transparent"
+            border.width: caption.activeFocus && caption.collapsible ? 2 : 0
+            border.color: Theme.accent
+        }
         Label {
             id: label
             anchors.left: parent.left
@@ -440,6 +514,7 @@ Rectangle {
             visible: caption.collapsible
             iconId: caption.open ? "back" : "forward"
             rotation: caption.open ? -90 : 0
+            Behavior on rotation { NumberAnimation { duration: Motion.fast; easing.type: Motion.enterEasing } } // d8-quality
             size: 12
             color: Theme.secondaryText
             anchors.right: parent.right

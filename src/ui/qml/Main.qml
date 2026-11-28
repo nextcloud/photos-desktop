@@ -524,10 +524,41 @@ ApplicationWindow {
         viewer.model = model
         viewer.startIndex = index
         viewer.active = true
+        viewerZoom.zoom(true, model, index) // d8-quality
     }
 
     function closeViewer() {
         viewer.active = false
+    }
+
+    // d8-quality: the photo zooms out of its tile into the viewer and back (Apple §17.1.4, §17.4); a fade with Reduce
+    // Motion or when the photo has no tile on screen.
+    MotionViewerZoom {
+        id: viewerZoom
+        anchors.fill: parent
+        z: 10.5
+        stageColor: AmbientLook.backdrop("")
+        function tileRect(model, index) {
+            const grid = window.activeGrid
+            if (!grid || grid.model !== model || index < 0)
+                return Qt.rect(0, 0, 0, 0)
+            const r = grid.itemRect(index)
+            if (r.width <= 0 || r.y + r.height < 0 || r.y > grid.height)
+                return Qt.rect(0, 0, 0, 0)
+            const p = grid.mapToItem(viewerZoom, r.x, r.y)
+            return Qt.rect(p.x, p.y, r.width, r.height)
+        }
+        function zoom(opening, model, index) {
+            if (!model || !model.get)
+                return
+            const item = model.get(index)
+            const aspect = item.width > 0 && item.height > 0 ? item.width / item.height : 1
+            const source = model.previewSource ? model.previewSource(index, 1024) : ""
+            if (opening)
+                open(tileRect(model, index), source, aspect)
+            else
+                close(tileRect(model, index), source, aspect)
+        }
     }
 
     function openSettings() {
@@ -1028,6 +1059,12 @@ ApplicationWindow {
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
         }
         }
+        // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
+        if (name.startsWith("d8-") || name === "a11y-audit") {
+            const handled = d8Automation(name, argument)
+            if (handled !== "unknown")
+                return handled
+        }
         // organize: Import Library…, smart album builder, Rename…, place from photo, GPX, folder rules.
         if (organize) {
             const handled = organize.automation(name, argument, activeGrid ? activeGrid.selectedFileIds() : [])
@@ -1035,6 +1072,44 @@ ApplicationWindow {
                 return handled
         }
         return "unknown command"
+    }
+
+    // d8-quality: automation of the quality milestone (D8).
+    function d8Automation(name, argument) {
+        const sidebar = mainView ? mainView.sidebar : null
+        switch (name) {
+        case "a11y-audit": return AccessibilityAudit.run(window, argument, true)
+        case "d8-a11y-on": AccessibilityAudit.activate(); return "active"
+        case "d8-focus-next": { // Tab without a keyboard: moves the focus along the chain and says where it is
+            const steps = parseInt(argument) || 1
+            let item = window.activeFocusItem || window.contentItem
+            for (let i = 0; i < steps; ++i)
+                item = item.nextItemInFocusChain(true)
+            if (item) item.forceActiveFocus(Qt.TabFocusReason)
+            return item ? String(item) + " " + (item.text || item.Accessible.name || "") : "none"
+        }
+        case "d8-focus": { const f = window.activeFocusItem; return f ? String(f) + " " + (f.text || f.Accessible.name || "") : "none" }
+        case "d8-sidebar": {
+            if (!sidebar) return "no sidebar"
+            const parts = argument.split(" ")
+            const l = sidebar.layout
+            if (parts[0] === "pin") l.pin(parts[1])
+            else if (parts[0] === "unpin") l.unpin(parts[1])
+            else if (parts[0] === "hide") l.setHidden(parts[1], true)
+            else if (parts[0] === "show") l.setHidden(parts[1], false)
+            else if (parts[0] === "up") l.move(parts[1], -1)
+            else if (parts[0] === "down") l.move(parts[1], 1)
+            else if (parts[0] === "pin-album") l.pinAlbum(parts[1])
+            else if (parts[0] === "unpin-album") l.unpinAlbum(parts[1])
+            else if (parts[0] === "restore") l.restoreDefaults()
+            else if (parts[0] === "edit") sidebar.editSidebar()
+            else if (parts[0] === "utilities") sidebar.utilitiesOpen = parts[1] !== "off"
+            return l.toJson()
+        }
+        case "d8-motion": return JSON.stringify({ reduced: Motion.reduced, fast: Motion.fast, normal: Motion.normal, slow: Motion.slow,
+                                                  zoomRunning: viewerZoom.running })
+        }
+        return "unknown"
     }
 
     /// Files or links handed over by a second launch or the command line.
@@ -1107,6 +1182,8 @@ ApplicationWindow {
         active: false
         z: 10
         focus: active
+        // d8-quality: hidden while the photo zooms in, then shown (the zoom overlay hands over).
+        opacity: viewerZoom.running && viewerZoom.opening ? 0 : 1
         sourceComponent: Viewer {
             model: viewer.model
             startIndex: viewer.startIndex
@@ -1119,6 +1196,7 @@ ApplicationWindow {
                     if (index >= 0) {
                         window.activeGrid.selectIndex(index)
                         window.activeGrid.ensureVisible(index)
+                        Qt.callLater(viewerZoom.zoom, false, viewer.model, index) // d8-quality: back into its tile
                     }
                     window.activeGrid.forceActiveFocus()
                 }

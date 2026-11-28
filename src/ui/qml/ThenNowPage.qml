@@ -26,7 +26,7 @@ Page {
     ThenNowModel {
         id: thenNow
         session: App.session
-        reduceMotion: false
+        reduceMotion: Motion.reduced // d8-quality: the one Reduce Motion source (was always off)
         onCurrentChanged: { page.compareFrom = 0; page.compareTo = Math.max(0, page.years.length - 1) }
     }
     Component.onCompleted: if (aroundFileId > 0) thenNow.openAround(aroundFileId)
@@ -112,12 +112,30 @@ Page {
         cellHeight: cellWidth * 0.62 + 48
         model: thenNow.spots
         ScrollBar.vertical: ScrollBar {}
+        // d8-quality: keyboard (Tab into the grid, arrows, Return opens) and screen readers.
+        activeFocusOnTab: true
+        keyNavigationEnabled: true
+        Keys.onReturnPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
+        Keys.onEnterPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Spots")
         delegate: Item {
             id: spotCard
             required property var modelData
             required property int index
             width: spotGrid.cellWidth
             height: spotGrid.cellHeight
+            Accessible.role: Accessible.ListItem
+            Accessible.name: modelData.title + ", " + modelData.first.year + " – " + modelData.last.year
+            Accessible.onPressAction: thenNow.open(index)
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 4
+                color: "transparent"
+                radius: Theme.cardRadius
+                border.width: spotCard.GridView.isCurrentItem && spotGrid.activeFocus ? 2 : 0
+                border.color: Theme.accent
+            }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 8
@@ -139,6 +157,18 @@ Page {
                                 source: modelData.preview
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
+                            }
+                            // d8-quality: a scrim under the year (white text over a bright photo).
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 48
+                                gradient: Gradient {
+                                    GradientStop { position: 0; color: "transparent" }
+                                    GradientStop { position: 0.4; color: Qt.rgba(0, 0, 0, 0.55) }
+                                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.7) }
+                                }
                             }
                             Label {
                                 anchors.left: parent.left
@@ -192,10 +222,29 @@ Page {
         model: page.years
         ScrollBar.horizontal: ScrollBar {}
         readonly property int visibleCount: Math.max(2, Math.min(4, Math.floor(width / 360)))
+        // d8-quality: keyboard and screen readers, as the spots.
+        activeFocusOnTab: true
+        keyNavigationEnabled: true
+        Keys.onReturnPressed: if (currentIndex >= 0) page.openYear(currentIndex)
+        Keys.onEnterPressed: if (currentIndex >= 0) page.openYear(currentIndex)
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Years")
         delegate: Item {
             id: yearCard
             required property var modelData
             required property int index
+            Accessible.role: Accessible.ListItem
+            Accessible.name: String(modelData.year)
+            Accessible.onPressAction: page.openYear(index)
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -3
+                z: 2
+                color: "transparent"
+                radius: Theme.cardRadius + 3
+                border.width: yearCard.ListView.isCurrentItem && yearList.activeFocus ? 2 : 0
+                border.color: Theme.accent
+            }
             width: (yearList.width - (yearList.visibleCount - 1) * yearList.spacing) / yearList.visibleCount
             height: yearList.height - 16
             Rectangle { anchors.fill: parent; color: Theme.placeholder; radius: Theme.cardRadius }
@@ -299,6 +348,8 @@ Page {
                 YearBadge { anchors.left: parent.left; anchors.bottom: parent.bottom; text: page.years.length > 0 ? page.years[page.compareFrom].year : "" }
                 YearBadge { anchors.right: parent.right; anchors.bottom: parent.bottom; text: page.years.length > 0 ? page.years[page.compareTo].year : "" }
                 MouseArea {
+                    // d8-quality: the slider below does the same by keyboard.
+                    property string a11yKeyboardAlternative: "compareSlider"
                     anchors.fill: parent
                     cursorShape: Qt.SplitHCursor
                     onPressed: mouse => compareSlider.value = Math.max(0, Math.min(1, mouse.x / width))

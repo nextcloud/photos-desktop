@@ -24,6 +24,9 @@ ItemDelegate {
 
     hoverEnabled: true
     padding: 0
+    // d8-quality: a Tab stop (ItemDelegate takes no focus by default) with a name for screen readers.
+    focusPolicy: Qt.StrongFocus
+    Accessible.name: cardSubtitle.length > 0 ? cardTitle + ", " + cardSubtitle : cardTitle
     // A single click opens cards on every platform (they are links, not selectable files).
     onClicked: opened()
     Keys.onReturnPressed: opened()
@@ -53,6 +56,9 @@ ItemDelegate {
                 coverFileId: card.coverFileId
                 coverEtag: card.coverEtagValue
                 albumId: card.livingAlbumId
+                // d8-quality: the picture grows a little inside its frame under the pointer (Apple §17.7); not with Reduce Motion.
+                scale: card.hovered && Motion.moves ? 1.04 : 1
+                Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
             }
             Icon {
                 anchors.centerIn: parent

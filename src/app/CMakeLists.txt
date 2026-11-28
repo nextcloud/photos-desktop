@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 qt_add_executable(nextcloud-photos WIN32 MACOSX_BUNDLE main.cpp)
+if(WIN32)
+    target_sources(nextcloud-photos PRIVATE nextcloud-photos.rc)
+endif()
 set_target_properties(nextcloud-photos PROPERTIES
     OUTPUT_NAME "nextcloud-photos"
     MACOSX_BUNDLE_GUI_IDENTIFIER com.nextcloud.photos.desktop

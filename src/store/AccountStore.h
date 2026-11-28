@@ -55,6 +55,8 @@ struct MediaFilter
     Source source = Source::Timeline;
     Kind kind = Kind::All;
     bool favoritesOnly = false;
+    /// photographer: ratings and flags (`domain::CullFilter::fromString`, Apple §15.2); empty or "all" for none.
+    QString cull;
     /// Album id, place name, person name, tag id, folder path, search text or region.
     QString key;
     QList<FileId> ids;
@@ -73,7 +75,8 @@ public:
     QString path() const { return m_db.path(); }
     /// Creates or upgrades the schema. Run once, before other connections open the file.
     void migrate();
-    static constexpr int schemaVersion = 5; // 2: backup ledger (D3); 3: offline selections; 4: edit recipes (D5); 5: smart albums
+    static constexpr int schemaVersion = 6; // 2: backup ledger (D3); 3: offline selections; 4: edit recipes (D5); 5: smart albums
+                                            // 6: photographer (culling marks, similar photos, Insights)
 
     // Sync state (key/value)
     std::optional<QString> syncValue(const QString &key);

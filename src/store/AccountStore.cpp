@@ -4,6 +4,7 @@
 #include "AccountStore.h"
 
 #include "SearchStore.h"
+#include "CullStore.h" // photographer
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -330,6 +331,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // Discover: smart albums kept on this device (SPEC §7.7, Apple SR-5).
         if (version < 5)
             Discover::createSmartAlbumTable(m_db);
+        // photographer: culling marks from the import window, similar-photo fingerprints, Insights' EXIF facts.
+        if (version < 6)
+            CullStore::createSchema(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }
@@ -567,6 +571,10 @@ void AccountStore::updatePath(FileId fileId, const QString &path)
 
 QSet<QString> AccountStore::tablesFor(const MediaFilter &filter)
 {
+    // photographer: a ratings-and-flags filter follows the culling tags.
+    if (!filter.cull.isEmpty() && filter.cull != u"all")
+        return tablesFor(MediaFilter{filter.source, filter.kind, filter.favoritesOnly, {}, filter.key, filter.ids})
+               | QSet<QString>{u"tagItem"_s, u"tag"_s};
     switch (filter.source) {
     case MediaFilter::Source::Album:
         return {u"media"_s, u"albumItem"_s, u"collectionMedia"_s, u"album"_s};
@@ -620,6 +628,11 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
     }
     if (filter.favoritesOnly)
         conditions << u"m.isFavorite = 1"_s;
+    // photographer: ratings and flags (Apple §15.2), a condition of the query so 100 000 photos stay fast.
+    if (const auto cull = CullStore::condition(domain::CullFilter::fromString(filter.cull)); !cull.first.isEmpty()) {
+        conditions << cull.first;
+        args << cull.second;
+    }
     // Discover: search with filter chips (SPEC §7.7).
     if (filter.source == MediaFilter::Source::Query)
         return Discover::searchItems(m_db, filter.key);

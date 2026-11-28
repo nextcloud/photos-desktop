@@ -1,0 +1,382 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The one uploader (`net::Uploader`) against a small in-process WebDAV server: exact-path uploads that never
+// overwrite, checksums and modification times, chunked upload v2 that resumes from the chunks the server has, and the
+// backup's destination check (SPEC §8.1.4 layer 5) on top of it.
+
+#include "backup/BackupEngine.h"
+#include "net/Uploader.h"
+
+#include <QCryptographicHash>
+#include <QFile>
+#include <QMap>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrl>
+
+using namespace ncp;
+using namespace Qt::StringLiterals;
+
+namespace {
+
+/// Just enough of Nextcloud's WebDAV for uploads: files and folders below `/remote.php/dav/`, PROPFIND (depth 0/1),
+/// PUT (with `If-None-Match: *`), MKCOL, MOVE of `uploads/<uid>/<folder>/.file` (chunking v2), DELETE.
+class MockDav : public QObject
+{
+public:
+    struct Entry
+    {
+        bool folder = false;
+        QByteArray data;
+        qint64 fileId = 0;
+    };
+    struct Seen
+    {
+        QByteArray method;
+        QString path;
+        QMap<QByteArray, QByteArray> headers;
+    };
+
+    QMap<QString, Entry> entries; // decoded path below /remote.php/dav, without a trailing slash
+    QList<Seen> requests;
+    qint64 nextId = 100;
+
+    MockDav()
+    {
+        m_server.listen(QHostAddress::LocalHost);
+        connect(&m_server, &QTcpServer::newConnection, this, [this] {
+            while (auto *socket = m_server.nextPendingConnection()) {
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket] { read(socket); });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        addFolder(u"files/alice"_s);
+        addFolder(u"uploads/alice"_s);
+    }
+
+    QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
+    void addFolder(const QString &path) { entries.insert(path, {true, {}, nextId++}); }
+    void addFile(const QString &path, const QByteArray &data) { entries.insert(path, {false, data, nextId++}); }
+    int count(const QByteArray &method, const QString &contains = {}) const
+    {
+        return int(std::count_if(requests.begin(), requests.end(),
+                                 [&](const Seen &s) { return s.method == method && s.path.contains(contains); }));
+    }
+
+private:
+    void read(QTcpSocket *socket)
+    {
+        QByteArray &buffer = m_buffers[socket];
+        buffer += socket->readAll();
+        for (;;) {
+            const qsizetype end = buffer.indexOf("\r\n\r\n");
+            if (end < 0)
+                return;
+            const QList<QByteArray> lines = buffer.left(end).split('\n');
+            QMap<QByteArray, QByteArray> headers;
+            for (qsizetype i = 1; i < lines.size(); ++i) {
+                const QByteArray line = lines[i].trimmed();
+                const qsizetype colon = line.indexOf(':');
+                if (colon > 0)
+                    headers.insert(line.left(colon).trimmed().toLower(), line.mid(colon + 1).trimmed());
+            }
+            const qint64 length = headers.value("content-length", "0").toLongLong();
+            if (buffer.size() < end + 4 + length)
+                return;
+            const QList<QByteArray> requestLine = lines.first().trimmed().split(' ');
+            const QByteArray body = buffer.mid(end + 4, length);
+            buffer.remove(0, end + 4 + length);
+            respond(socket, requestLine.value(0), requestLine.value(1), headers, body);
+        }
+    }
+
+    static QString davPath(const QByteArray &target)
+    {
+        QString path = QUrl::fromPercentEncoding(QUrl(QString::fromUtf8(target)).path(QUrl::FullyEncoded).toUtf8());
+        path.remove(0, path.indexOf(u"/remote.php/dav/"_s) + 16);
+        while (path.endsWith(u'/'))
+            path.chop(1);
+        return path;
+    }
+
+    QString parentOf(const QString &path) const { return path.section(u'/', 0, -2); }
+
+    QByteArray propResponse(const QString &path, const Entry &entry) const
+    {
+        QByteArray href = "/remote.php/dav/" + QUrl::toPercentEncoding(path, "/") + (entry.folder ? "/" : "");
+        QByteArray props = "<oc:fileid>" + QByteArray::number(entry.fileId) + "</oc:fileid><d:getetag>\"e" +
+                           QByteArray::number(entry.fileId) + "-" + QByteArray::number(entry.data.size()) + "\"</d:getetag>";
+        if (entry.folder)
+            props += "<d:resourcetype><d:collection/></d:resourcetype>";
+        else
+            props += "<d:resourcetype/><oc:size>" + QByteArray::number(entry.data.size()) + "</oc:size><d:getcontentlength>" +
+                     QByteArray::number(entry.data.size()) + "</d:getcontentlength>";
+        return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop>" + props +
+               "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
+    }
+
+    void send(QTcpSocket *socket, int status, const QByteArray &body = {}, const QList<std::pair<QByteArray, QByteArray>> &headers = {})
+    {
+        QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
+        for (const auto &[name, value] : headers)
+            out += name + ": " + value + "\r\n";
+        out += "\r\n" + body;
+        socket->write(out);
+        socket->flush();
+    }
+
+    void respond(QTcpSocket *socket, const QByteArray &method, const QByteArray &target,
+                 const QMap<QByteArray, QByteArray> &headers, const QByteArray &body)
+    {
+        const QString path = davPath(target);
+        requests.append({method, path, headers});
+        if (method == "PROPFIND") {
+            const auto it = entries.constFind(path);
+            if (it == entries.constEnd())
+                return send(socket, 404);
+            QByteArray xml = "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\" "
+                             "xmlns:nc=\"http://nextcloud.org/ns\">";
+            xml += propResponse(path, *it);
+            if (headers.value("depth") == "1" && it->folder) {
+                for (auto child = entries.constBegin(); child != entries.constEnd(); ++child) {
+                    if (parentOf(child.key()) == path)
+                        xml += propResponse(child.key(), *child);
+                }
+            }
+            xml += "</d:multistatus>";
+            return send(socket, 207, xml, {{"Content-Type", "application/xml; charset=utf-8"}});
+        }
+        if (method == "MKCOL") {
+            if (entries.contains(path))
+                return send(socket, 405);
+            if (!entries.contains(parentOf(path)))
+                return send(socket, 409);
+            addFolder(path);
+            return send(socket, 201);
+        }
+        if (method == "PUT") {
+            if (headers.value("if-none-match") == "*" && entries.contains(path))
+                return send(socket, 412);
+            if (!entries.contains(parentOf(path)))
+                return send(socket, 409);
+            const bool existed = entries.contains(path);
+            addFile(path, body);
+            const QByteArray id = QByteArray::number(entries[path].fileId).rightJustified(8, '0') + "ocinstance";
+            return send(socket, existed ? 204 : 201, {}, {{"OC-FileId", id}, {"OC-ETag", "\"new\""}});
+        }
+        if (method == "MOVE") {
+            const QString destination = davPath(headers.value("destination"));
+            const QString folder = parentOf(path);
+            if (!entries.contains(folder))
+                return send(socket, 404);
+            if (headers.value("overwrite") == "F" && entries.contains(destination))
+                return send(socket, 412);
+            QByteArray data;
+            for (int index = 1;; ++index) {
+                const auto chunk = entries.constFind(folder + u'/' + QString::number(index));
+                if (chunk == entries.constEnd())
+                    break;
+                data += chunk->data;
+            }
+            if (headers.contains("oc-total-length") && headers.value("oc-total-length").toLongLong() != data.size())
+                return send(socket, 400);
+            for (auto it = entries.begin(); it != entries.end();) {
+                it = (it.key() == folder || it.key().startsWith(folder + u'/')) ? entries.erase(it) : std::next(it);
+            }
+            addFile(destination, data);
+            const QByteArray id = QByteArray::number(entries[destination].fileId).rightJustified(8, '0') + "ocinstance";
+            return send(socket, 201, {}, {{"OC-FileId", id}});
+        }
+        if (method == "DELETE") {
+            for (auto it = entries.begin(); it != entries.end();)
+                it = (it.key() == path || it.key().startsWith(path + u'/')) ? entries.erase(it) : std::next(it);
+            return send(socket, 204);
+        }
+        send(socket, 405);
+    }
+
+    QTcpServer m_server;
+    QHash<QTcpSocket *, QByteArray> m_buffers;
+};
+
+QString writeFile(const QTemporaryDir &dir, const QString &name, const QByteArray &data)
+{
+    const QString path = dir.filePath(name);
+    QFile file(path);
+    if (file.open(QIODevice::WriteOnly))
+        file.write(data);
+    return path;
+}
+
+QByteArray pattern(qint64 size)
+{
+    QByteArray data(size, Qt::Uninitialized);
+    for (qint64 i = 0; i < size; ++i)
+        data[i] = char('a' + (i * 7 + i / 1000) % 26);
+    return data;
+}
+
+QString hexSha(const QByteArray &data)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+}
+
+} // namespace
+
+class TestCaptureUpload : public QObject
+{
+    Q_OBJECT
+
+    net::ServerConnection connectionTo(const MockDav &dav) { return {dav.url(), u"alice"_s, u"alice"_s, u"secret"_s}; }
+
+private Q_SLOTS:
+    void uploadToPutsWithChecksumAndTime()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        const QByteArray data = "jpeg bytes";
+        const QString local = writeFile(dir, u"a.jpg"_s, data);
+        net::Uploader uploader(connectionTo(dav));
+        net::Uploader::Options options;
+        options.modifiedAt = 1'700'000'000;
+        options.sha256 = hexSha(data);
+        const auto uploaded = uploader.uploadTo(local, u"/Photos/a.jpg"_s, options);
+        QVERIFY(uploaded.fileId > 0);
+        QCOMPARE(uploaded.path, u"/Photos/a.jpg"_s);
+        QCOMPARE(uploaded.size, data.size());
+        QVERIFY(!uploaded.alreadyThere);
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/a.jpg"_s).data, data);
+        const auto put = dav.requests.last();
+        QCOMPARE(put.method, QByteArray("PUT"));
+        QCOMPARE(put.headers.value("if-none-match"), QByteArray("*"));
+        QCOMPARE(put.headers.value("oc-checksum"), "SHA256:" + hexSha(data).toLatin1());
+        QCOMPARE(put.headers.value("x-oc-mtime"), QByteArray("1700000000"));
+    }
+
+    void uploadToNeverOverwrites()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        dav.addFile(u"files/alice/Photos/a.jpg"_s, "other content, other size");
+        QTemporaryDir dir;
+        const QString local = writeFile(dir, u"a.jpg"_s, "mine");
+        net::Uploader uploader(connectionTo(dav));
+        try {
+            uploader.uploadTo(local, u"/Photos/a.jpg"_s, {});
+            QFAIL("a taken name must not be overwritten");
+        } catch (const net::NetworkError &error) {
+            QCOMPARE(error.kind(), net::NetworkError::Kind::PreconditionFailed);
+        }
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/a.jpg"_s).data, QByteArray("other content, other size"));
+        // The same size there: this upload's lost answer, taken as done.
+        dav.entries[u"files/alice/Photos/a.jpg"_s].data = "MINE";
+        const auto found = uploader.uploadTo(local, u"/Photos/a.jpg"_s, {});
+        QVERIFY(found.alreadyThere);
+        QCOMPARE(found.fileId, dav.entries.value(u"files/alice/Photos/a.jpg"_s).fileId);
+    }
+
+    void manualUploadRenames()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        dav.addFile(u"files/alice/Photos/a.jpg"_s, "x");
+        QTemporaryDir dir;
+        const QString local = writeFile(dir, u"a.jpg"_s, "y");
+        net::Uploader uploader(connectionTo(dav));
+        const auto uploaded = uploader.upload(local, u"/Photos"_s, u"a.jpg"_s, std::nullopt);
+        QCOMPARE(uploaded.path, u"/Photos/a (2).jpg"_s);
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/a.jpg"_s).data, QByteArray("x"));
+    }
+
+    void chunkedResumes()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        const QByteArray data = pattern(2500);
+        const QString local = writeFile(dir, u"v.mov"_s, data);
+        net::Uploader uploader(connectionTo(dav));
+        uploader.chunkThreshold = 1000;
+        uploader.chunkSize = 1000;
+        // An earlier attempt left the first chunk (and a short second one) in the upload folder.
+        const QString folder = net::Uploader::uploadFolderName(u"/Photos/v.mov"_s, data.size(),
+                                                               net::Uploader::effectiveChunkSize(data.size(), 1000), hexSha(data));
+        dav.addFolder(u"uploads/alice/"_s + folder);
+        dav.addFile(u"uploads/alice/"_s + folder + u"/1"_s, data.left(1000));
+        dav.addFile(u"uploads/alice/"_s + folder + u"/2"_s, data.mid(1000, 10));
+        net::Uploader::Options options;
+        options.sha256 = hexSha(data);
+        options.modifiedAt = 42;
+        const auto uploaded = uploader.uploadTo(local, u"/Photos/v.mov"_s, options);
+        QVERIFY(uploaded.fileId > 0);
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/v.mov"_s).data, data);
+        // Chunk 1 was not sent again; 2 (short) and 3 were.
+        QCOMPARE(dav.count("PUT", folder + u"/1"_s), 0);
+        QCOMPARE(dav.count("PUT", folder + u"/2"_s), 1);
+        QCOMPARE(dav.count("PUT", folder + u"/3"_s), 1);
+        const auto move = std::find_if(dav.requests.begin(), dav.requests.end(), [](const auto &r) { return r.method == "MOVE"; });
+        QVERIFY(move != dav.requests.end());
+        QCOMPARE(move->headers.value("overwrite"), QByteArray("F"));
+        QCOMPARE(move->headers.value("oc-checksum"), "SHA256:" + hexSha(data).toLatin1());
+        QCOMPARE(move->headers.value("x-oc-mtime"), QByteArray("42"));
+        QVERIFY(!dav.entries.contains(u"uploads/alice/"_s + folder));
+    }
+
+    void statAndExistingFile()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        dav.addFile(u"files/alice/Photos/a.jpg"_s, "12345");
+        net::Uploader uploader(connectionTo(dav));
+        QVERIFY(!uploader.stat(u"/Photos/missing.jpg"_s));
+        const auto facts = uploader.stat(u"/Photos/a.jpg"_s);
+        QVERIFY(facts);
+        QCOMPARE(facts->size, 5);
+        QVERIFY(facts->fileId > 0);
+        QVERIFY(uploader.existingFile(u"/Photos/a.jpg"_s, 5));
+        QVERIFY(!uploader.existingFile(u"/Photos/a.jpg"_s, 6));
+        uploader.ensureFolder(u"/Photos/2026/05"_s);
+        QVERIFY(dav.entries.value(u"files/alice/Photos/2026/05"_s).folder);
+    }
+
+    // MARK: Backup layer 5 on the one uploader
+
+    void backupDestinationCheck()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        dav.addFile(u"files/alice/Photos/IMG_1.JPG"_s, "same");    // same size as ours: already there
+        dav.addFile(u"files/alice/Photos/IMG_2.JPG"_s, "different"); // another photo with this name
+        QTemporaryDir dir;
+        const QString one = writeFile(dir, u"IMG_1.JPG"_s, "SAME");
+        const QString two = writeFile(dir, u"IMG_2.JPG"_s, "mine");
+        net::Uploader uploader(connectionTo(dav));
+        QSet<QString> reserved;
+
+        const auto first = backup::BackupEngine::uploadChecked(uploader, one, u"/Photos"_s, u"IMG_1.JPG"_s, 4, 1000, hexSha("SAME"), reserved);
+        QVERIFY(first.alreadyThere);
+        QCOMPARE(first.path, u"/Photos/IMG_1.JPG"_s);
+        QCOMPARE(dav.count("PUT"), 0);
+
+        const auto second = backup::BackupEngine::uploadChecked(uploader, two, u"/Photos"_s, u"IMG_2.JPG"_s, 4, 1000.7, hexSha("mine"), reserved);
+        QVERIFY(!second.alreadyThere);
+        QCOMPARE(second.path, u"/Photos/IMG_2 (2).JPG"_s);
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/IMG_2.JPG"_s).data, QByteArray("different"));
+        QCOMPARE(dav.requests.last().headers.value("x-oc-mtime"), QByteArray("1000"));
+        QCOMPARE(dav.requests.last().headers.value("oc-checksum"), "SHA256:" + hexSha("mine").toLatin1());
+        QVERIFY(reserved.contains(u"IMG_2 (2).JPG"_s));
+
+        // A name this pass reserved is skipped even before the server lists it.
+        reserved.insert(u"IMG_3.JPG"_s);
+        const QString three = writeFile(dir, u"IMG_3.JPG"_s, "abc");
+        const auto third = backup::BackupEngine::uploadChecked(uploader, three, u"/Photos"_s, u"IMG_3.JPG"_s, 3, 0, {}, reserved);
+        QCOMPARE(third.path, u"/Photos/IMG_3 (2).JPG"_s);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestCaptureUpload)
+#include "test_capture_upload.moc"

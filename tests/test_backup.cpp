@@ -9,7 +9,6 @@
 #include "backup/BackupNaming.h"
 #include "backup/BackupRemote.h"
 #include "backup/BackupSettings.h"
-#include "backup/BackupUploader.h"
 #include "backup/LocalFiles.h"
 #include "store/AccountStore.h"
 
@@ -516,18 +515,6 @@ private Q_SLOTS:
     }
 
     // MARK: Uploader and remote helpers
-
-    void uploaderHelpers()
-    {
-        QCOMPARE(BackupUploader::parseFileId("00000042ocabcdef"), 42);
-        QCOMPARE(BackupUploader::parseFileId(""), 0);
-        BackupUploader::Job job;
-        job.localPath = u"/a.jpg"_s;
-        job.size = 5;
-        job.sha256 = u"aa"_s;
-        QCOMPARE(BackupUploader::uploadFolderName(job, u"/Photos/a.jpg"_s), BackupUploader::uploadFolderName(job, u"/Photos/a.jpg"_s));
-        QVERIFY(BackupUploader::uploadFolderName(job, u"/Photos/a.jpg"_s) != BackupUploader::uploadFolderName(job, u"/Photos/b.jpg"_s));
-    }
 
     void candidateSearchBody()
     {

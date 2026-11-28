@@ -13,6 +13,7 @@
 #include "LocalFiles.h"
 #include "model/Model.h"
 #include "net/Client.h"
+#include "net/Uploader.h"
 #include "store/SyncEngine.h"
 
 #include <QMetaType>
@@ -30,7 +31,6 @@ class AccountStore;
 namespace ncp::backup {
 
 class BackupRemote;
-class BackupUploader;
 
 /// Progress for the UI (SPEC §8.1.5, Apple §7.18.7).
 struct BackupStatus
@@ -114,6 +114,14 @@ public:
     static constexpr double recheckSeconds = 7 * 24 * 3600;
     /// Files per reconciliation round (Apple §7.18.4).
     static constexpr int batchSize = 200;
+    /// Files above this size go in chunks (chunking v2, resumable); smaller ones in one PUT.
+    static constexpr qint64 chunkThreshold = 100LL * 1024 * 1024;
+    /// Layer 5 (destination check) and the upload of one file: the file at `<folder>/<fileName>` with the same size
+    /// is taken as this one (`alreadyThere`); a different file there gives "name (n).ext"; names in `reserved` (this
+    /// pass's other uploads) are skipped, and the chosen name is added. Throws `net::NetworkError`.
+    static net::UploadedFile uploadChecked(const net::Uploader &uploader, const QString &localPath, const QString &folder,
+                                           const QString &fileName, qint64 size, double captureTime, const QString &sha256,
+                                           QSet<QString> &reserved, const net::Uploader::Progress &progress = {});
     /// Back-off after a failure: 2^attempts minutes, at most 6 h.
     static double retryDelay(int attempts);
 
@@ -123,6 +131,9 @@ public Q_SLOTS:
     /// One pass. `force` (Back up now, Try again) asks the server again and retries failures at once.
     void runPass(bool force);
     void importFiles(const ncp::backup::ImportRequest &request);
+    /// "Back Up Now" on a selection (Apple §21.1.1): these files (`sourceId\nrelativePath`) go first in the next pass,
+    /// failed ones without waiting for their back-off; forgotten once uploaded.
+    void prioritize(const QStringList &keys);
     /// Forgets the rows of a removed source that are not on the server.
     void forgetSource(const QString &sourceId);
 
@@ -152,6 +163,9 @@ private:
     void reconcile(std::vector<Work *> &batch, bool force);
     Outcome upload(Work &work, const QString &folderBase);
     Outcome handleError(Work &work, const std::exception &error);
+    /// Layer 5 and the upload of one file through the app's one uploader (`net::Uploader`).
+    net::UploadedFile uploadFile(const QString &localPath, const QString &folder, const QString &fileName, qint64 size,
+                                 double captureTime, const QString &sha256, const net::Uploader::Progress &progress);
     void indexUploaded(FileId fileId);
     void finishPass();
     void refreshCounts();
@@ -165,7 +179,10 @@ private:
     std::unique_ptr<store::AccountStore> m_store;
     std::unique_ptr<BackupLedger> m_ledger;
     std::unique_ptr<BackupRemote> m_remote;
-    std::unique_ptr<BackupUploader> m_uploader;
+    std::unique_ptr<net::Uploader> m_uploader;
+    QSet<QString> m_createdFolders;
+    /// "Back Up Now" on a selection (Apple §21.1.1): `sourceId\nrelativePath` of files that go first.
+    QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;
     std::atomic<bool> m_cancelled{false};
     std::atomic<bool> m_paused{false};

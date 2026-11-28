@@ -6,9 +6,9 @@
 
 #include "BackupEngine.h"
 #include "BackupRemote.h"
-#include "BackupUploader.h"
 
 #include "net/PhotosApi.h"
+#include "net/Uploader.h"
 #include "store/AccountStore.h"
 
 #include <QDateTime>
@@ -84,7 +84,8 @@ void BackupEngine::open()
     m_store = std::make_unique<store::AccountStore>(m_databasePath);
     m_ledger = std::make_unique<BackupLedger>(m_store->db());
     m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
-    m_uploader = std::make_unique<BackupUploader>(net::DavClient(m_connection, m_cancel));
+    m_uploader = std::make_unique<net::Uploader>(m_connection, m_cancel);
+    m_uploader->chunkThreshold = chunkThreshold;
 }
 
 void BackupEngine::updateSettings(const BackupSettings &settings)
@@ -97,6 +98,12 @@ void BackupEngine::updateFeatures(const ServerFeatures &features)
     m_features = features;
     if (m_remote)
         m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
+}
+
+void BackupEngine::prioritize(const QStringList &keys)
+{
+    for (const auto &key : keys)
+        m_prioritized.insert(key);
 }
 
 void BackupEngine::forgetSource(const QString &sourceId)
@@ -338,13 +345,19 @@ void BackupEngine::runPass(bool force)
 
     // Failed files wait for their back-off unless the user asked.
     const double t = now();
+    auto isPrioritized = [this](const Work &w) { return m_prioritized.contains(w.entry.sourceId + u'\n' + w.entry.relativePath); };
     std::erase_if(work, [&](const Work &w) {
-        return !force && w.entry.state == LedgerState::Failed && t - w.entry.updatedAt < retryDelay(w.entry.attempts);
+        return !force && !isPrioritized(w) && w.entry.state == LedgerState::Failed &&
+               t - w.entry.updatedAt < retryDelay(w.entry.attempts);
     });
 
     try {
         hashLayer(work);
-        std::sort(work.begin(), work.end(), [](const Work &a, const Work &b) {
+        // Oldest first; what the user asked for with "Back Up Now" on a selection before everything else.
+        std::sort(work.begin(), work.end(), [&](const Work &a, const Work &b) {
+            const bool pa = isPrioritized(a), pb = isPrioritized(b);
+            if (pa != pb)
+                return pa;
             return a.entry.captureTime.value_or(a.entry.mtime) < b.entry.captureTime.value_or(b.entry.mtime);
         });
         const bool firstRun = !m_settings.firstRunConfirmed;
@@ -416,6 +429,7 @@ void BackupEngine::runPass(bool force)
 
 void BackupEngine::finishPass()
 {
+    m_prioritized.clear(); // a pass went through: the request is done
     refreshCounts();
     m_status.lastRun = now();
     m_status.currentName.clear();
@@ -457,21 +471,13 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     m_status.currentSize = entry.size;
     publish(true);
 
-    BackupUploader::Job job;
-    job.localPath = work.absolutePath;
-    job.folder = folder;
-    job.fileName = name;
-    job.size = entry.size;
-    job.captureTime = captured;
-    job.sha256 = entry.sha256;
-    job.reserved = m_reservedNames.value(folder);
     try {
-        const auto result = m_uploader->upload(job, [this](qint64 sent, qint64 total) {
-            m_status.currentSent = sent;
-            m_status.currentSize = total;
-            publish();
-        }, &m_cancelled);
-        m_reservedNames[folder].insert(result.path.section(u'/', -1));
+        const auto result = uploadFile(work.absolutePath, folder, name, entry.size, captured, entry.sha256,
+                                       [this](qint64 sent, qint64 total) {
+                                           m_status.currentSent = sent;
+                                           m_status.currentSize = total;
+                                           publish();
+                                       });
         entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
         entry.matchedBy = result.alreadyThere ? std::optional(MatchReason::ServerDestination) : std::nullopt;
         entry.serverPath = result.path;
@@ -481,6 +487,7 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
         entry.lastError.clear();
         entry.updatedAt = now();
         m_ledger->upsert(entry);
+        m_prioritized.remove(entry.sourceId + u'\n' + entry.relativePath);
         if (!result.alreadyThere) {
             ++m_status.uploadedThisPass;
             if (result.fileId > 0) {
@@ -493,15 +500,9 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
             const QString uploadedBase = BackupMatcher::baseName(result.path.section(u'/', -1));
             for (const auto &sidecar : work.sidecars) {
                 const QFileInfo sidecarInfo(sidecar);
-                BackupUploader::Job side;
-                side.localPath = sidecar;
-                side.folder = folder;
-                side.fileName = uploadedBase + u'.' + sidecarInfo.suffix().toLower();
-                side.size = sidecarInfo.size();
-                side.captureTime = captured;
-                side.sha256 = LocalFiles::sha256(sidecar, &m_cancelled);
                 try {
-                    m_uploader->upload(side);
+                    uploadFile(sidecar, folder, uploadedBase + u'.' + sidecarInfo.suffix().toLower(), sidecarInfo.size(),
+                               captured, LocalFiles::sha256(sidecar, &m_cancelled), {});
                 } catch (const NetworkError &error) {
                     qCInfo(lcBackup) << "sidecar upload failed:" << error.description();
                 }
@@ -513,6 +514,49 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     } catch (const NetworkError &error) {
         return handleError(work, error);
     }
+}
+
+net::UploadedFile BackupEngine::uploadFile(const QString &localPath, const QString &folder, const QString &fileName,
+                                           qint64 size, double captureTime, const QString &sha256,
+                                           const net::Uploader::Progress &progress)
+{
+    if (!m_createdFolders.contains(folder)) {
+        m_uploader->ensureFolder(folder);
+        m_createdFolders.insert(folder);
+    }
+    return uploadChecked(*m_uploader, localPath, folder, fileName, size, captureTime, sha256, m_reservedNames[folder], progress);
+}
+
+net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, const QString &localPath, const QString &folder,
+                                              const QString &fileName, qint64 size, double captureTime,
+                                              const QString &sha256, QSet<QString> &reserved,
+                                              const net::Uploader::Progress &progress)
+{
+    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already; different → the next
+    // free "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a
+    // name that was taken since (412), and the next pass looks again.
+    QString name = fileName;
+    for (int n = 2;; ++n) {
+        if (!reserved.contains(name)) {
+            const auto existing = uploader.stat(net::Uploader::joinPath(folder, name));
+            if (!existing)
+                break;
+            if (existing->size == size && existing->fileId > 0) {
+                net::UploadedFile found = *existing;
+                found.alreadyThere = true;
+                reserved.insert(name);
+                return found;
+            }
+        }
+        if (n > 999)
+            throw NetworkError(NetworkError::Kind::Conflict, u"No free file name"_s, 409);
+        name = BackupNaming::conflictName(fileName, n);
+    }
+    net::Uploader::Options options;
+    options.modifiedAt = qint64(std::floor(captureTime)); // the capture time, as the Apple app does
+    options.sha256 = sha256;
+    reserved.insert(name);
+    return uploader.uploadTo(localPath, net::Uploader::joinPath(folder, name), options, progress);
 }
 
 BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception &exception)
@@ -659,6 +703,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
     }
     const QString folder = request.folder.isEmpty() ? m_settings.folder : request.folder;
     m_reservedNames.clear();
+    m_createdFolders.clear();
     int done = 0;
     for (auto &w : work) {
         Q_EMIT importProgress(request.deviceId, done++, int(work.size()), w.entry.name());

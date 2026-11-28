@@ -9,7 +9,6 @@ add_library(ncp_backup STATIC
     BackupLedger.h BackupLedger.cpp
     LocalFiles.h LocalFiles.cpp
     BackupRemote.h BackupRemote.cpp
-    BackupUploader.h BackupUploader.cpp
     BackupEngine.h BackupEngine.cpp
     FolderWatcher.h FolderWatcher.cpp
     SystemConditions.h SystemConditions.cpp

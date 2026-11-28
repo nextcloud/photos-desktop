@@ -125,6 +125,13 @@ list(APPEND NCP_QML_FILES
     qml/FolderRulesSettings.qml)
 # packaging: Settings › About with the update check, the "Update available" banner (SPEC §8.10).
 list(APPEND NCP_QML_FILES qml/UpdatesAboutPage.qml qml/UpdatesBanner.qml)
+# Films: memory films, export as video, year in review, through the years (SPEC §7.1).
+list(APPEND NCP_QML_FILES
+    qml/FilmPlayer.qml
+    qml/FilmSegmentView.qml
+    qml/FilmYearReviewPage.qml
+    qml/FilmYearReviewCard.qml
+    qml/FilmMemoriesRows.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -195,6 +202,10 @@ qt_add_qml_module(ncp_ui
         BatchFixes.h BatchFixes.cpp
         GpxGeotagModel.h GpxGeotagModel.cpp
         FolderRuleModel.h FolderRuleModel.cpp
+        # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
+        FilmController.h FilmController.cpp
+        FilmExporter.h FilmExporter.cpp
+        FilmYearReview.h FilmYearReview.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -210,3 +221,12 @@ endif()
 
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
 add_subdirectory(adwaita)
+# Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with
+# AVFoundation there (Qt's Darwin backend takes no frames from the app).
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(ncp_ui PRIVATE FilmAssetWriter.h macos/FilmAssetWriterMac.mm)
+    set_source_files_properties(macos/FilmAssetWriterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
+        "-framework CoreMedia" "-framework CoreVideo")
+endif()

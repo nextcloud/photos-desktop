@@ -175,7 +175,12 @@ QtObject {
         "import-library": { win: 0xE896, gnome: "document-import-symbolic", kde: "document-import" },
         "route": { win: 0xE816, gnome: "mark-location-symbolic", kde: "routeplanning" },
         "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },
-        "smart-album": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" }
+        "smart-album": { win: 0xE71C, gnome: "funnel-symbolic", kde: "view-filter" },
+        // Films: play a memory as a film, its style, its sound.
+        "film": { win: 0xE8B2, gnome: "video-x-generic-symbolic", kde: "video-x-generic" },
+        "wand": { win: 0xE790, gnome: "applications-graphics-symbolic", kde: "draw-brush" },
+        "volume": { win: 0xE767, gnome: "audio-volume-high-symbolic", kde: "audio-volume-high" },
+        "mute": { win: 0xE74F, gnome: "audio-volume-muted-symbolic", kde: "audio-volume-muted" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

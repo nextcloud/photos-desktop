@@ -56,3 +56,6 @@ ncp_add_test(test_organize_store ncp_store) # organize
 ncp_add_test(test_library_import ncp_backup) # organize: Import Library…
 # packaging: updater (version comparison, package detection, feed parsing, Ed25519)
 ncp_add_test(test_updates ncp_core)
+# Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC §7.1).
+ncp_add_test(test_films ncp_domain)
+ncp_add_test(test_film_media ncp_media)

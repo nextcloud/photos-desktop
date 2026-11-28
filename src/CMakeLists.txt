@@ -47,6 +47,16 @@ target_sources(ncp_domain PRIVATE
     domain/BatchRename.h domain/BatchRename.cpp
     domain/SmartRule.h domain/SmartRule.cpp
     domain/FolderRule.h domain/FolderRule.cpp)
+# Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC §7.1, Apple §15.1, §16.6).
+target_sources(ncp_domain PRIVATE
+    domain/FilmCamera.h domain/FilmCamera.cpp
+    domain/FilmTravel.h domain/FilmTravel.cpp
+    domain/FilmPlan.h domain/FilmPlan.cpp
+    domain/FilmStyle.h domain/FilmStyle.cpp
+    domain/FilmScore.h domain/FilmScore.cpp
+    domain/FilmBeat.h domain/FilmBeat.cpp
+    domain/FilmYearReview.h domain/FilmYearReview.cpp
+    domain/FilmThroughYears.h domain/FilmThroughYears.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

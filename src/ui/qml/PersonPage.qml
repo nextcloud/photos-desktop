@@ -48,6 +48,13 @@ Page {
             primary: !page.isNamed
             onClicked: renameDialog.open()
         }
+        // Films: a time-lapse of this person's face (Apple §16.6 FS-1).
+        HeaderButton {
+            text: qsTr("Through the Years")
+            iconId: "film"
+            visible: page.isNamed
+            onClicked: window.playThroughTheYears(page.personName)
+        }
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"

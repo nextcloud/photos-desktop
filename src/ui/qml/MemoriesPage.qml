@@ -22,7 +22,7 @@ Page {
 
     function open(row) {
         window.navigate("memory", { memoryId: row.memoryId, title: row.title, subtitle: row.subtitle, fileIds: row.fileIds,
-                                    albumName: memories.albumName(row.memoryId) })
+                                    albumName: memories.albumName(row.memoryId), kind: row.kind })
     }
 
     header: PageHeader {
@@ -57,10 +57,15 @@ Page {
                 cardWidth: Math.min(content.width, 340)
             }
 
+            // Films: year in review and through the years (Apple §15.1 MF-3, §16.6 FS-1).
+            FilmMemoriesRows {
+                Layout.fillWidth: true
+            }
+
             Repeater {
                 model: [
                     { kind: "onthisday", title: qsTr("On This Day"), wide: true },
-                    { kind: "recap", title: qsTr("Year in Review"), wide: true },
+                    { kind: "recap", title: qsTr("Year Recap"), wide: true },
                     { kind: "trip", title: qsTr("Trips"), wide: false }
                 ]
                 delegate: ColumnLayout {
@@ -97,6 +102,7 @@ Page {
                                 coverFileId: cover
                                 coverEtagValue: coverEtag
                                 onOpened: page.open(memories.get(index))
+                                onPlayFilmRequested: window.playFilm(memories.get(index)) // Films
                             }
                         }
                     }

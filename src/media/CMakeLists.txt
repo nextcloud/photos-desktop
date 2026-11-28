@@ -6,7 +6,10 @@ add_library(ncp_media STATIC
     ImagePipeline.h ImagePipeline.cpp
     # core-finish: video streaming, WebP preview storage
     VideoStream.h VideoStream.cpp
-    PreviewStorage.h PreviewStorage.cpp)
+    PreviewStorage.h PreviewStorage.cpp
+    # Films: the score synthesiser and the frame renderer of the video export (SPEC §7.1)
+    FilmScoreSynth.h FilmScoreSynth.cpp
+    FilmFrameRenderer.h FilmFrameRenderer.cpp)
 target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(LIBHEIF_FOUND)
     target_link_libraries(ncp_media PRIVATE PkgConfig::LIBHEIF)

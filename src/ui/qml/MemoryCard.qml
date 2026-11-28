@@ -15,6 +15,8 @@ ItemDelegate {
     property var coverFileId: 0
     property string coverEtagValue
     signal opened()
+    // Films: "Play Film" in the card's context menu (Apple §15.1).
+    signal playFilmRequested()
 
     hoverEnabled: true
     padding: 0
@@ -24,6 +26,23 @@ ItemDelegate {
     Accessible.name: cardSubtitle.length > 0 ? cardTitle + ", " + cardSubtitle : cardTitle
 
     background: Item {}
+
+    // Films: the card's context menu.
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: cardMenu.popup()
+    }
+    Menu {
+        id: cardMenu
+        MenuItem {
+            text: qsTr("Open")
+            onTriggered: card.opened()
+        }
+        MenuItem {
+            text: qsTr("Play Film")
+            onTriggered: card.playFilmRequested()
+        }
+    }
 
     contentItem: Item {
         Rectangle {

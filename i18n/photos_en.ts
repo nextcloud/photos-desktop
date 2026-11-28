@@ -248,6 +248,50 @@
     </message>
 </context>
 <context>
+    <name>FilmMemoriesRows</name>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>FilmYearReviewCard</name>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n video(s)</source>
+        <translation>
+            <numerusform>%n video</numerusform>
+            <numerusform>%n videos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>FilmYearReviewPage</name>
+    <message numerus="yes">
+        <source>%n card(s)</source>
+        <translation>
+            <numerusform>%n card</numerusform>
+            <numerusform>%n cards</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved %n card(s).</source>
+        <translation>
+            <numerusform>Saved %n card.</numerusform>
+            <numerusform>Saved %n cards.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FolderRulesSettings</name>
     <message numerus="yes">
         <source>%1: %n item(s)</source>
@@ -1070,6 +1114,23 @@
         <translation>
             <numerusform>%n adjustment of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
             <numerusform>%n adjustments of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::FilmController</name>
+    <message numerus="yes">
+        <source>%n year(s) old</source>
+        <translation>
+            <numerusform>%n year old</numerusform>
+            <numerusform>%n years old</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n month(s) old</source>
+        <translation>
+            <numerusform>%n month old</numerusform>
+            <numerusform>%n months old</numerusform>
         </translation>
     </message>
 </context>

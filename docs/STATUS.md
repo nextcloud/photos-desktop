@@ -4,26 +4,26 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture and Linux polish merged).
+Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux polish, ambient (delight-a), organize, packaging and films merged).
 
 ## Platforms
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 28/28 suites | ✅ against the local test server (all pages below seen via the automation hook) |
-| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 22/22 suites (before the capture merge) | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
-| Windows 11 | 🟡 CI (MSVC 2022, Qt 6.10.1): the D0/D1 code built; the merged round 1 not yet through CI | 🟡 | ⬜ never run (CI only, owner's choice); a runnable zip is uploaded by CI once green |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 35/35 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 28/28 suites at ad7031b; CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
+| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ in CI (on the packaging branch) | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
 ## D0 — Foundation
 
 | Item | Status | Notes |
 |---|---|---|
-| Repo, CMake, licences, REUSE, CI (Linux/Windows/macOS + REUSE) | ✅ | Warnings not yet errors in CI |
+| Repo, CMake, licences, REUSE, CI (Linux/Windows/macOS + REUSE) | ✅ | Warnings are errors on Linux and macOS; Windows stays at warnings (C4702 from Qt headers) |
 | Networking, DAV/OCS, Photos API, initial-state scraper, feature detection | ✅ | Unit tests + local servers |
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
 | Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v6), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v7), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
@@ -81,7 +81,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture and Linu
 | Tags (pages, assign/unassign/create via outbox) | ✅ | |
 | Folders browser | ✅ / 🟡 | Offline fallback not exercised |
 | Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
-| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Server `smartAlbums` sync ⬜; ratings filter ✅ |
+| Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Rule builder (All/Any/None, negation, live count); camera conditions wait for an EXIF cache; server `smartAlbums` sync ⬜; ratings filter ✅ |
 | Command palette | ✅ | |
 | App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
 | Notifications (notify_push / polling) | 🟡 | Unit tests; Linux: freedesktop Notify call seen on the bus, tray balloon fallback; no notifications app on the test servers |
@@ -103,19 +103,39 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture and Linu
 | Item | Status | Notes |
 |---|---|---|
 | Recently deleted | ✅ | |
-| Metadata editing (date, location, batch) | ✅ | No map picker |
+| Metadata editing (date, location, batch), Rename… with patterns, location from a photo | ✅ | No map picker |
 | Clean up (duplicates, large videos, screenshots, similar shots) | ✅ | |
 | Culling (ratings, flags, culling view, loupe, focus/clipping overlays, compare) | ✅ | Ratings are the Apple app's tags (`★`…`★★★★★`, `Pick`, `Rejected`); rating keys in the import window not tried |
 | Similar photos, Insights | ✅ | |
-| Imports (Takeout, iCloud), folder rules, GPX | ⬜ | In progress (round 2) |
+| Import Library… (Google Takeout, iCloud Photos exports, folders; ZIP parts read in place) | 🟡 | Mac against :8089 with a fake Takeout; iCloud only in unit tests; uploads one at a time |
+| Folder rules (date folders, albums; lease shared with the Apple app, log) | ✅ | Mac against :8089 |
+| GPX/KML geotagging (clock offset, preview map, undo) | ✅ | Mac against :8089 |
 
-## D7–D9
+## D7 — Delight
 
-Not started: memory films and export, Year in Review film, through the years, film styles, then and now, travel globe,
-collages and cards, stickers, photo of the day, wallpaper and lock-screen shuffle, photo frame, Windows screensaver,
-postcards, family library, weekly prompts, add from phone, colour from the photo, living covers, guest mode (D7);
-motion polish, importance-aware cache in full, editable sidebar, accessibility audit, performance on the reference PCs,
-updater, package builds and store submissions (D8).
+| Item | Status | Notes |
+|---|---|---|
+| Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089; inline video, Live Photos and map flights unverified (no data) |
+| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter (ffprobe checked); Windows/Linux QMediaRecorder/FFmpeg path compiled only |
+| Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
+| Through the years | 🟡 | No Recognize on the test servers |
+| Own music, videos' sound in exports, start paused with a screen reader | ⬜ | |
+| Photo of the day | ✅ | |
+| Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux portal and Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
+| Photo frame (keeps the display awake) | ✅ | Mac |
+| Windows screensaver (`NextcloudPhotos.scr`) | 🟡 | Never run |
+| Add from phone (QR, upload-only link, one hour) | ✅ | :8089 |
+| Colour from the photo, living covers | ✅ | No Live Photo or depth covers |
+| Guest mode | ✅ | PIN path; system authentication not triggered |
+| Then and now, travel globe, collages and cards, stickers, postcards, family library, weekly prompts | ⬜ | Round 2: delight-b and edit2 still working |
+
+## D8–D9
+
+| Item | Status | Notes |
+|---|---|---|
+| Package builds: MSI, MSIX (unsigned), AppImage (zsync), Flatpak | 🟡 | Built and started in CI by the release workflow; signing, Store and Flathub submission ⬜ |
+| Updater (MSI and AppImage; signed feed or GitHub releases) | 🟡 | Seen on the Mac with a local feed; Windows install path unverified; no feed/key/release yet |
+| Motion polish, importance-aware cache in full, editable sidebar, accessibility audit, performance on the reference PCs | ⬜ | |
 
 ## Known small issues
 
@@ -130,4 +150,4 @@ updater, package builds and store submissions (D8).
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal).

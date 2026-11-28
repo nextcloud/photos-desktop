@@ -7,6 +7,7 @@
 
 #include "backup/BackupEngine.h"
 #include "backup/CaptureFreeUp.h"
+#include "backup/WatchBackend.h"
 #include "net/Uploader.h"
 
 #include <QCryptographicHash>
@@ -378,6 +379,19 @@ private Q_SLOTS:
         const QString three = writeFile(dir, u"IMG_3.JPG"_s, "abc");
         const auto third = backup::BackupEngine::uploadChecked(uploader, three, u"/Photos"_s, u"IMG_3.JPG"_s, 3, 0, {}, reserved);
         QCOMPARE(third.path, u"/Photos/IMG_3 (2).JPG"_s);
+    }
+
+    // MARK: Folder watching (SPEC §8.1.1)
+
+    void watchRelevantNames()
+    {
+        using backup::WatchBackend;
+        QVERIFY(WatchBackend::isRelevantName(u"IMG_1.JPG"_s));
+        QVERIFY(WatchBackend::isRelevantName(u"clip.mov"_s));
+        QVERIFY(!WatchBackend::isRelevantName(u"IMG_1.JPG.part"_s));
+        QVERIFY(!WatchBackend::isRelevantName(u"~$draft.jpg"_s));
+        QVERIFY(!WatchBackend::isRelevantName(u".DS_Store"_s));
+        QVERIFY(!WatchBackend::isRelevantName(QString()));
     }
 
     // MARK: Free up space (SPEC §8.1.6)

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notices changes in the watched folders (SPEC §8.1.1). QFileSystemWatcher is not recursive and does not scale to
-// big trees (one handle per folder; inotify's watch limit), so it watches each folder of small trees and big trees
-// are rescanned periodically; every source is rescanned daily. Follow-ups: ReadDirectoryChangesW (Windows, one
-// recursive handle) and fanotify/inotify with watch-limit handling (Linux).
+// Notices changes in the watched folders (SPEC §8.1.1). Linux and Windows watch natively and recursively
+// (`WatchBackend`: inotify, ReadDirectoryChangesW); when that is not possible (the inotify watch limit) and on the
+// Mac, QFileSystemWatcher watches each folder of small trees and big trees are rescanned periodically. Every source is
+// rescanned daily, and lost events (queue overflow) start a pass.
 
 #pragma once
 
@@ -14,6 +14,8 @@
 #include <QTimer>
 
 namespace ncp::backup {
+
+class WatchBackend;
 
 class FolderWatcher : public QObject
 {
@@ -28,6 +30,8 @@ public:
     void setRoots(const QStringList &roots, const QStringList &excludedRoots);
     QStringList watchedFolders() const { return m_watcher.directories(); }
     bool isPolling() const { return m_polling; }
+    /// Whether the platform's recursive watcher (inotify, ReadDirectoryChangesW) is in use.
+    bool isNative() const { return m_nativeActive; }
 
 Q_SIGNALS:
     /// Something changed (debounced): time for a pass.
@@ -35,6 +39,10 @@ Q_SIGNALS:
 
 private:
     void rebuild();
+    void fallBack();
+    WatchBackend *m_native = nullptr;
+    bool m_nativeActive = false;
+    bool m_nativeFailed = false;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QTimer m_rescan;

@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "WatchWindows.h"
+
+#ifdef Q_OS_WIN
+
+#include <QDir>
+#include <QLoggingCategory>
+#include <QPointer>
+#include <QThread>
+
+#include <vector>
+
+#include <windows.h>
+
+Q_LOGGING_CATEGORY(lcWatchWindows, "ncp.watch.windows")
+
+namespace ncp::backup {
+
+/// Reads one tree's changes until stopped. Signals go to the GUI thread queued.
+class WatchWindowsThread : public QThread
+{
+public:
+    WatchWindowsThread(const QString &root, WatchWindows *owner)
+        : m_root(root)
+        , m_owner(owner)
+    {
+        m_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    }
+
+    ~WatchWindowsThread() override
+    {
+        if (m_stop)
+            SetEvent(m_stop);
+        wait();
+        if (m_stop)
+            CloseHandle(m_stop);
+    }
+
+    bool open()
+    {
+        const std::wstring path = QDir::toNativeSeparators(m_root).toStdWString();
+        m_dir = CreateFileW(path.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
+        return m_dir != INVALID_HANDLE_VALUE && m_stop != nullptr;
+    }
+
+protected:
+    void run() override
+    {
+        OVERLAPPED overlapped{};
+        overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!overlapped.hEvent) {
+            CloseHandle(m_dir);
+            return;
+        }
+        // DWORD-aligned, at most 64 KB for network shares.
+        std::vector<DWORD> storage(16 * 1024);
+        auto *buffer = reinterpret_cast<BYTE *>(storage.data());
+        const DWORD bufferSize = DWORD(storage.size() * sizeof(DWORD));
+        const DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |
+                             FILE_NOTIFY_CHANGE_LAST_WRITE;
+        for (;;) {
+            ResetEvent(overlapped.hEvent);
+            if (!ReadDirectoryChangesW(m_dir, buffer, bufferSize, TRUE, filter, nullptr, &overlapped, nullptr)) {
+                qCWarning(lcWatchWindows) << "ReadDirectoryChangesW failed:" << GetLastError();
+                notify(&WatchBackend::overflowed);
+                break;
+            }
+            const HANDLE handles[2] = {overlapped.hEvent, m_stop};
+            const DWORD which = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+            if (which != WAIT_OBJECT_0) {
+                CancelIoEx(m_dir, &overlapped);
+                DWORD ignored = 0;
+                GetOverlappedResult(m_dir, &overlapped, &ignored, TRUE);
+                break;
+            }
+            DWORD bytes = 0;
+            if (!GetOverlappedResult(m_dir, &overlapped, &bytes, FALSE)) {
+                // The folder went away (drive unplugged) or access was lost: one more pass sorts it out.
+                notify(&WatchBackend::overflowed);
+                break;
+            }
+            if (bytes == 0) {
+                // The buffer overflowed: the system dropped the events.
+                notify(&WatchBackend::overflowed);
+                continue;
+            }
+            bool relevant = false;
+            for (DWORD offset = 0;;) {
+                const auto *info = reinterpret_cast<const FILE_NOTIFY_INFORMATION *>(buffer + offset);
+                const QString name = QString::fromWCharArray(info->FileName, int(info->FileNameLength / sizeof(WCHAR)));
+                if (WatchBackend::isRelevantName(name.section(u'\\', -1)))
+                    relevant = true;
+                if (info->NextEntryOffset == 0)
+                    break;
+                offset += info->NextEntryOffset;
+            }
+            if (relevant)
+                notify(&WatchBackend::changed);
+        }
+        CloseHandle(overlapped.hEvent);
+        CloseHandle(m_dir);
+        m_dir = INVALID_HANDLE_VALUE;
+    }
+
+private:
+    void notify(void (WatchBackend::*signal)())
+    {
+        QPointer<WatchWindows> owner = m_owner;
+        QMetaObject::invokeMethod(m_owner, [owner, signal] {
+            if (owner)
+                (owner.data()->*signal)();
+        }, Qt::QueuedConnection);
+    }
+
+    QString m_root;
+    WatchWindows *m_owner;
+    HANDLE m_dir = INVALID_HANDLE_VALUE;
+    HANDLE m_stop = nullptr;
+};
+
+WatchWindows::WatchWindows(QObject *parent)
+    : WatchBackend(parent)
+{
+}
+
+WatchWindows::~WatchWindows()
+{
+    stop();
+}
+
+void WatchWindows::stop()
+{
+    m_threads.clear(); // each thread stops and closes its handle
+}
+
+bool WatchWindows::watch(const QStringList &roots, const QStringList &excludedRoots)
+{
+    Q_UNUSED(excludedRoots) // changes inside them only cause a pass that skips them
+    stop();
+    for (const auto &root : roots) {
+        auto thread = std::make_unique<WatchWindowsThread>(root, this);
+        if (!thread->open()) {
+            qCInfo(lcWatchWindows) << "cannot watch" << root << GetLastError();
+            continue; // an unplugged drive: the daily and periodic passes cover it
+        }
+        thread->start(QThread::LowPriority);
+        m_threads.push_back(std::move(thread));
+    }
+    return true;
+}
+
+} // namespace ncp::backup
+
+#endif

@@ -238,6 +238,12 @@ private:
         QPointer<ImagePipeline> pipeline = m_pipeline;
         const QString root = m_directory;
         QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root, serverData] {
+#ifndef NDEBUG
+            // Debug builds: NCP_DEBUG_PREVIEW_DELAY_MS slows previews down to look at the loading state (BlurHash).
+            static const int debugDelay = qEnvironmentVariableIntValue("NCP_DEBUG_PREVIEW_DELAY_MS");
+            if (debugDelay > 0 && !serverData.isEmpty())
+                QThread::msleep(debugDelay);
+#endif
             if (!serverData.isEmpty())
                 writeFile(path, PreviewStorage::encodeForDisk(serverData));
             QImage image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());

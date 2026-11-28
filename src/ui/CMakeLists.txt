@@ -56,6 +56,7 @@ qt_add_qml_module(ncp_ui
         PreviewProvider.h PreviewProvider.cpp
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
         VideoController.h VideoController.cpp
+        BlurHashCache.h BlurHashCache.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

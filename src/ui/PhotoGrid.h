@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "BlurHashCache.h"
 #include "Models.h"
 #include "domain/Timeline.h"
 
@@ -195,6 +196,8 @@ private:
     int m_lastFirstVisible = -1;
     QMetaObject::Connection m_pipelineConnection;
     QPointer<QObject> m_pipelineObject;
+    // core-finish: BlurHash placeholders while previews load.
+    BlurHashCache m_blurHashes;
 };
 
 } // namespace ncp::ui

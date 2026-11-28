@@ -1,0 +1,328 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// "Send as postcard…" (SPEC §16.7.1, Apple §16.7.1): the card on the left (click turns it over), what it says on the
+/// right. Send uploads both sides into /Postcards and makes a public link whose note is the message; then the card can
+/// be e-mailed, its link copied, or the pictures saved.
+Page {
+    id: page
+    readonly property var grid: null
+    property var fileId: 0
+    readonly property alias postcard: card
+
+    background: Rectangle { color: Theme.contentBackground }
+
+    PostcardModel {
+        id: card
+        session: App.session
+        fileId: page.fileId
+        onInfo: text => window.showMessage(text)
+        onFailed: message => window.showMessage(message)
+        onSavedTo: folder => window.showMessage(qsTr("Saved the postcard in “%1”.").arg(folder.split("/").pop()), qsTr("Show in Folder"),
+                                               () => Qt.openUrlExternally(App.fileUrl(folder)))
+        onStateChanged: if (sent) flipper.flipped = true
+    }
+
+    function automation(argument) {
+        const parts = argument.split(" ")
+        const rest = parts.slice(1).join(" ")
+        switch (parts[0]) {
+        case "style": card.style = parts[1]; return card.style
+        case "message": card.message = rest.replace(/\\n/g, "\n"); return String(card.message.length)
+        case "to": card.recipient = rest; return card.recipient
+        case "greeting": card.greeting = rest; return card.greeting
+        case "stamp": card.stamp = parts[1]; return card.stamp
+        case "flip": flipper.flipped = !flipper.flipped; return String(flipper.flipped)
+        case "send": card.send(); return "sending"
+        case "email": card.email(); return "composing"
+        case "render": return String(card.renderToFiles(parts[1]))
+        case "state": return JSON.stringify({ busy: card.busy, sent: card.sent, link: card.link, folder: card.folder,
+                                              loading: card.loading, place: card.place, canAttach: card.canAttach })
+        }
+        return "unknown"
+    }
+
+    header: PageHeader {
+        title: Theme.isMac ? qsTr("Send as Postcard") : qsTr("Postcard")
+        subtitle: card.sent ? (card.link.length > 0 ? qsTr("Sent · link ready") : qsTr("Saved in %1").arg(card.folder))
+                            : card.place.length > 0 ? card.place : ""
+        showBack: page.StackView.view && page.StackView.view.depth > 1
+        onBackClicked: page.StackView.view.pop()
+
+        HeaderButton {
+            text: qsTr("Turn Over")
+            iconId: "rotate"
+            onClicked: flipper.flipped = !flipper.flipped
+        }
+        HeaderButton {
+            text: qsTr("Save Pictures…")
+            iconId: "download"
+            enabled: !card.loading
+            onClicked: saveDialog.open()
+        }
+        HeaderButton {
+            text: qsTr("E-mail…")
+            iconId: "mail"
+            enabled: !card.loading && !card.busy
+            onClicked: card.email()
+        }
+        HeaderButton {
+            text: card.sent ? qsTr("Sent") : qsTr("Send")
+            iconId: "postcard"
+            primary: true
+            enabled: !card.loading && !card.busy && !card.sent && !!App.session && !App.session.signedOut
+            onClicked: card.send()
+        }
+    }
+
+    FolderDialog {
+        id: saveDialog
+        title: qsTr("Save Postcard")
+        onAccepted: card.saveTo(selectedFolder)
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Item {
+            id: stage
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            readonly property real fitWidth: Math.min(width - 2 * Theme.margin - 20, (height - 2 * Theme.margin - 40) * card.aspect)
+
+            Flipable {
+                id: flipper
+                property bool flipped: false
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -10
+                width: stage.fitWidth
+                height: width / Math.max(0.1, card.aspect)
+
+                front: CardSide { source: card.frontSource }
+                back: CardSide {
+                    source: card.backSource
+                    // The rubber stamp of a sent card.
+                    Label {
+                        visible: card.sent
+                        anchors.left: parent.left
+                        anchors.leftMargin: parent.width * 0.12
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: parent.height * 0.12
+                        rotation: -16
+                        text: qsTr("SENT")
+                        color: "#c8302c"
+                        opacity: 0.82
+                        font.pixelSize: parent.height * 0.13
+                        font.weight: Font.Black
+                        font.letterSpacing: 4
+                        padding: 8
+                        background: Rectangle { color: "transparent"; border.color: "#c8302c"; border.width: 5; radius: 6 }
+                    }
+                }
+
+                transform: Rotation {
+                    id: rotation
+                    origin.x: flipper.width / 2
+                    origin.y: flipper.height / 2
+                    axis { x: 0; y: 1; z: 0 }
+                    angle: flipper.flipped ? 180 : 0
+                    Behavior on angle { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: flipper.flipped = !flipper.flipped
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Turns the card over")
+            }
+
+            BusyIndicator {
+                anchors.centerIn: parent
+                running: card.loading || card.busy
+                visible: running
+            }
+
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                text: qsTr("Click the card to turn it over.")
+                color: Theme.secondaryText
+                font: Theme.smallFont
+            }
+        }
+
+        Rectangle {
+            Layout.fillHeight: true
+            implicitWidth: 1
+            color: Theme.separator
+        }
+
+        ScrollView {
+            Layout.fillHeight: true
+            Layout.preferredWidth: Theme.isWindows ? 330 : 300
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                width: parent.width
+                spacing: Theme.spacing
+
+                Item { implicitHeight: 4 }
+                Caption { text: qsTr("Front") }
+                GridLayout {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 6
+                    rowSpacing: 6
+                    Repeater {
+                        model: ["classic", "edgeToEdge", "airmail", "vintage"]
+                        delegate: Button {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            text: postcard.styleTitle(modelData)
+                            checkable: true
+                            checked: postcard.style === modelData
+                            highlighted: checked
+                            onClicked: { postcard.style = modelData; flipper.flipped = false }
+                        }
+                    }
+                }
+                TextField {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Lettering, e.g. Greetings from Lisbon")
+                    text: postcard.greeting
+                    onTextEdited: { postcard.greeting = text; flipper.flipped = false }
+                }
+
+                Caption { text: qsTr("Message") }
+                ScrollView {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 150
+                    TextArea {
+                        id: messageArea
+                        placeholderText: qsTr("Write something nice…")
+                        wrapMode: TextEdit.Wrap
+                        text: postcard.message
+                        onTextChanged: if (text !== postcard.message) { postcard.message = text; flipper.flipped = true }
+                    }
+                }
+                Label {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    font: Theme.smallFont
+                    color: postcard.message.length > postcard.maximumMessageLength ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                    text: qsTr("%1 of %2").arg(postcard.message.length).arg(postcard.maximumMessageLength)
+                }
+                TextField {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("To (a name)")
+                    text: postcard.recipient
+                    onTextEdited: { postcard.recipient = text; flipper.flipped = true }
+                }
+
+                Caption { text: qsTr("Stamp") }
+                Flow {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: postcard.stampDesigns
+                        delegate: Button {
+                            required property string modelData
+                            text: ({ photo: qsTr("Photo"), heart: qsTr("Heart"), mountain: qsTr("Mountain"),
+                                     wave: qsTr("Wave"), star: qsTr("Star") })[modelData]
+                            checkable: true
+                            checked: postcard.stamp === modelData
+                            highlighted: checked
+                            onClicked: { postcard.stamp = modelData; flipper.flipped = true }
+                        }
+                    }
+                }
+
+                Caption { text: qsTr("Sharing"); visible: postcard.sent }
+                Label {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    visible: postcard.sent
+                    wrapMode: Text.Wrap
+                    color: Theme.secondaryText
+                    text: postcard.link.length > 0 ? postcard.link : qsTr("The card is in your files, without a public link.")
+                }
+                RowLayout {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    visible: postcard.sent && postcard.link.length > 0
+                    Button {
+                        text: qsTr("Copy Link")
+                        icon.name: Theme.iconName("copy")
+                        icon.source: Theme.iconSource("copy")
+                        onClicked: { App.copyText(postcard.link); window.showMessage(qsTr("Copied the postcard's link.")) }
+                    }
+                    Button {
+                        text: qsTr("Open Link")
+                        onClicked: Qt.openUrlExternally(postcard.link)
+                    }
+                }
+                Label {
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: Theme.smallFont
+                    color: Theme.secondaryText
+                    text: postcard.canAttach ? qsTr("E-mail attaches both sides of the card.")
+                                             : qsTr("E-mail opens your mail app with the text and the link; the pictures are saved for you to attach.")
+                }
+                Item { implicitHeight: 12 }
+            }
+        }
+    }
+
+    component CardSide: Item {
+        property alias source: image.source
+        anchors.fill: parent
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -1
+            color: "transparent"
+            border.color: Theme.separator
+        }
+        Image {
+            id: image
+            anchors.fill: parent
+            cache: false
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+        }
+    }
+
+    component Caption: Label {
+        Layout.leftMargin: 16
+        Layout.topMargin: 6
+        font: Theme.captionFont
+        color: Theme.secondaryText
+    }
+}

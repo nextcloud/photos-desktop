@@ -59,3 +59,8 @@ ncp_add_test(test_updates ncp_core)
 # Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC §7.1).
 ncp_add_test(test_films ncp_domain)
 ncp_add_test(test_film_media ncp_media)
+# delight-b: then and now, travel, collages, stickers, postcards, prompts, family library.
+ncp_add_test(test_thennow ncp_domain)
+ncp_add_test(test_collage ncp_domain)
+ncp_add_test(test_family ncp_store)
+ncp_add_test(test_stickers ncp_core)

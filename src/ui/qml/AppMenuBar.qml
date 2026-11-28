@@ -23,6 +23,11 @@ MenuBar {
         MenuItem { action: bar.commands.importFromDevice } // D3
         MenuItem { action: bar.commands.importLibrary } // organize
         MenuItem { action: bar.commands.newSmartAlbum } // organize
+        // delight-b: collage, postcard, sticker
+        MenuSeparator {}
+        MenuItem { action: bar.commands.createCollage }
+        MenuItem { action: bar.commands.sendPostcard }
+        MenuItem { action: bar.commands.makeSticker }
         MenuSeparator { visible: !Theme.isMac }
         MenuItem { action: bar.commands.quit; visible: !Theme.isMac; height: visible ? implicitHeight : 0 }
     }

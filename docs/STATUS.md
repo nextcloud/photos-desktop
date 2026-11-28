@@ -4,13 +4,13 @@ What is built and how it was verified, against [SPEC.md](SPEC.md). Updated with 
 
 Legend: ✅ built and verified (how is said) · 🟡 built, not fully verified · ⬜ not built yet.
 
-Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux polish, ambient (delight-a), organize, packaging and films merged).
+Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux polish, ambient (delight-a), organize, packaging, films and creative/family (delight-b) merged).
 
 ## Platforms
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 35/35 suites | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 39/39 suites | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 28/28 suites at ad7031b; CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 page and dialog in the GNOME (light/dark) and KDE looks; real Wayland/Plasma sessions not run |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ in CI (on the packaging branch) | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -23,7 +23,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | 🟡 | Debug login verified; browser flow and certificate dialog not run |
 | Accounts (add, switch, remove with revocation, remote wipe) | 🟡 | Remove/wipe not exercised |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v7), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v8), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | 🟡 | JSON verified, registry unverified |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
@@ -127,7 +127,13 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Add from phone (QR, upload-only link, one hour) | ✅ | :8089 |
 | Colour from the photo, living covers | ✅ | No Live Photo or depth covers |
 | Guest mode | ✅ | PIN path; system authentication not triggered |
-| Then and now, travel globe, collages and cards, stickers, postcards, family library, weekly prompts | ⬜ | Round 2: delight-b and edit2 still working |
+| Collages | ✅ | Export (3000 px) and Save to Nextcloud verified; no PDF, no "Create Card" from a memory in the UI yet |
+| Postcards (send as link with note, e-mail, save) | 🟡 | Send verified on :8089; the Linux e-mail portal compile-checked only; Windows/Mac use mailto |
+| Stickers (book in the Apple format, manual cut-out, clipboard) | 🟡 | Mac; Windows AI cut-out is a stub; no person-pack UI |
+| Then and now (spots, compare, time-lapse) | 🟡 | "Same view" by greyscale signatures (no ML); no video export of the time-lapse |
+| Travel globe and countries | 🟡 | Qt Quick 3D globe with a flat-map fallback; countries via an opt-in Nominatim lookup (the test server has no country codes) |
+| Weekly prompts | ✅ / 🟡 | Album add verified; reminder only while the app runs |
+| Family library (suggestions, move/copy) | 🟡 | Day/place rule, copy and move verified; members rule untested (no Recognize) |
 
 ## D8–D9
 
@@ -150,4 +156,4 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal).
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions.

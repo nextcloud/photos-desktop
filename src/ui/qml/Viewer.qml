@@ -478,6 +478,15 @@ FocusScope {
                             // core-finish: date and location
                             MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
                             MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
+                            // delight-b: postcard, sticker, then and now (SPEC §16.7.1, §15.8.2, §15.6)
+                            MenuSeparator {}
+                            MenuItem { action: window.commands.sendPostcard }
+                            MenuItem { action: window.commands.makeSticker }
+                            MenuItem {
+                                text: qsTr("Then and Now")
+                                enabled: !viewer.isVideo
+                                onTriggered: window.openDelightPage("ThenNowPage.qml", { aroundFileId: viewer.currentFileId })
+                            }
                             MenuSeparator {}
                             MenuItem { text: qsTr("Open in Browser"); onTriggered: App.session.openInBrowser(viewer.currentFileId) }
                             MenuItem { text: qsTr("Copy Link"); onTriggered: App.copyText(App.session.webUrl(viewer.currentFileId)) }

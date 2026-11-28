@@ -11,6 +11,7 @@ Menu {
     MenuItem { action: window.commands.upload }
     MenuItem { action: window.commands.uploadFolder }
     MenuItem { action: window.commands.exportSelection }
+    MenuItem { action: window.commands.createCollage } // delight-b
     MenuItem { action: window.commands.importFromDevice; visible: enabled; height: visible ? implicitHeight : 0 } // D3
     MenuItem { action: window.commands.openPublicLink }
     MenuItem { action: window.commands.addFromPhone } // delight-a

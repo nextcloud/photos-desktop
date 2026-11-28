@@ -153,6 +153,30 @@
     </message>
 </context>
 <context>
+    <name>CollagePage</name>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>This layout shows the first %n photo(s).</source>
+        <translation>
+            <numerusform>This layout shows the first %n photo.</numerusform>
+            <numerusform>This layout shows the first %n photos.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) in the collage.</source>
+        <translation>
+            <numerusform>%n photo in the collage.</numerusform>
+            <numerusform>%n photos in the collage.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>CollectionPage</name>
     <message numerus="yes">
         <source>%n item(s)</source>
@@ -248,6 +272,37 @@
     </message>
 </context>
 <context>
+    <name>FamilyPage</name>
+    <message numerus="yes">
+        <source>Moved %n photo(s) to “%1”.</source>
+        <translation>
+            <numerusform>Moved %n photo to “%1”.</numerusform>
+            <numerusform>Moved %n photos to “%1”.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied %n photo(s) to “%1”.</source>
+        <translation>
+            <numerusform>Copied %n photo to “%1”.</numerusform>
+            <numerusform>Copied %n photos to “%1”.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n</source>
+        <translation>
+            <numerusform>Move %n</numerusform>
+            <numerusform>Move %n</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copy %n</source>
+        <translation>
+            <numerusform>Copy %n</numerusform>
+            <numerusform>Copy %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FilmMemoriesRows</name>
     <message numerus="yes">
         <source>%n photo(s)</source>
@@ -322,6 +377,68 @@
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>GlobeModel</name>
+    <message numerus="yes">
+        <source>%n countries</source>
+        <translation>
+            <numerusform>%n countries</numerusform>
+            <numerusform>%n countries</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n places</source>
+        <translation>
+            <numerusform>%n places</numerusform>
+            <numerusform>%n places</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n trips</source>
+        <translation>
+            <numerusform>%n trips</numerusform>
+            <numerusform>%n trips</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>GlobePage</name>
+    <message numerus="yes">
+        <source>%n place(s) have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap&apos;s Nominatim service to find it; the answers are kept on this computer.</source>
+        <translation>
+            <numerusform>%n place have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap&apos;s Nominatim service to find it; the answers are kept on this computer.</numerusform>
+            <numerusform>%n places have no country. Their approximate location (rounded to about 1 km) is sent to OpenStreetMap&apos;s Nominatim service to find it; the answers are kept on this computer.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) with a location</source>
+        <translation>
+            <numerusform>%n photo with a location</numerusform>
+            <numerusform>%n photos with a location</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n countries</source>
+        <translation>
+            <numerusform>%n countries</numerusform>
+            <numerusform>%n countries</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n place(s) have no country yet.</source>
+        <translation>
+            <numerusform>%n place have no country yet.</numerusform>
+            <numerusform>%n places have no country yet.</numerusform>
         </translation>
     </message>
 </context>
@@ -718,6 +835,37 @@
     </message>
 </context>
 <context>
+    <name>PromptPage</name>
+    <message numerus="yes">
+        <source>Added %n photo(s) to “%1”.</source>
+        <translation>
+            <numerusform>Added %n photo to “%1”.</numerusform>
+            <numerusform>Added %n photos to “%1”.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Add %n Photo(s)</source>
+        <translation>
+            <numerusform>Add %n Photo</numerusform>
+            <numerusform>Add %n Photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) added</source>
+        <translation>
+            <numerusform>%n photo added</numerusform>
+            <numerusform>%n photos added</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>PublicAlbumWindow</name>
     <message numerus="yes">
         <source>Exported %n item(s).</source>
@@ -837,6 +985,23 @@
     </message>
 </context>
 <context>
+    <name>StickerBookPage</name>
+    <message numerus="yes">
+        <source>%n sticker(s)</source>
+        <translation>
+            <numerusform>%n sticker</numerusform>
+            <numerusform>%n stickers</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n sticker(s).</source>
+        <translation>
+            <numerusform>Imported %n sticker.</numerusform>
+            <numerusform>Imported %n stickers.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>TagsDialog</name>
     <message numerus="yes">
         <source>%n selected item(s)</source>
@@ -860,6 +1025,23 @@
         <translation>
             <numerusform>%n photo</numerusform>
             <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ThenNowPage</name>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n place(s) photographed in different years</source>
+        <translation>
+            <numerusform>%n place photographed in different years</numerusform>
+            <numerusform>%n places photographed in different years</numerusform>
         </translation>
     </message>
 </context>
@@ -1114,6 +1296,44 @@
         <translation>
             <numerusform>%n adjustment of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
             <numerusform>%n adjustments of people or subjects have no effect on this computer: it cannot find them in photos. They stay in the edit and show on devices that can.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::ui::FamilyModel</name>
+    <message numerus="yes">
+        <source>%n photo(s) from %1</source>
+        <translation>
+            <numerusform>%n photo from %1</numerusform>
+            <numerusform>%n photos from %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) from %1 on %2</source>
+        <translation>
+            <numerusform>%n photo from %1 on %2</numerusform>
+            <numerusform>%n photos from %1 on %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>These %n photo(s) show your family</source>
+        <translation>
+            <numerusform>These %n photo show your family</numerusform>
+            <numerusform>These %n photos show your family</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moving %n photo(s)…</source>
+        <translation>
+            <numerusform>Moving %n photo…</numerusform>
+            <numerusform>Moving %n photos…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %n photo(s)…</source>
+        <translation>
+            <numerusform>Copying %n photo…</numerusform>
+            <numerusform>Copying %n photos…</numerusform>
         </translation>
     </message>
 </context>

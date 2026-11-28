@@ -57,6 +57,17 @@ target_sources(ncp_domain PRIVATE
     domain/FilmBeat.h domain/FilmBeat.cpp
     domain/FilmYearReview.h domain/FilmYearReview.cpp
     domain/FilmThroughYears.h domain/FilmThroughYears.cpp)
+# delight-b: then and now, travel globe, collages, postcards, stickers, weekly prompts, family library (SPEC §15.6,
+# §15.8.2, §15.8.3, §16.7).
+target_sources(ncp_domain PRIVATE
+    domain/GlobeGeo.h domain/GlobeGeo.cpp
+    domain/GlobeTravel.h domain/GlobeTravel.cpp
+    domain/ThenNow.h domain/ThenNow.cpp
+    domain/CollageLayout.h domain/CollageLayout.cpp
+    domain/PostcardRules.h domain/PostcardRules.cpp
+    domain/StickerSubjects.h domain/StickerSubjects.cpp
+    domain/PromptWeeks.h domain/PromptWeeks.cpp
+    domain/FamilySuggestions.h domain/FamilySuggestions.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -99,6 +110,8 @@ target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
 target_sources(ncp_store PRIVATE store/CullStore.h store/CullStore.cpp)
 # organize: smart album rules, folder rules, library import journal (SPEC §15.7, §16.4).
 target_sources(ncp_store PRIVATE store/OrganizeStore.h store/OrganizeStore.cpp)
+# delight-b: the family library's decisions and queries (SPEC §16.7.2).
+target_sources(ncp_store PRIVATE store/FamilyStore.h store/FamilyStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

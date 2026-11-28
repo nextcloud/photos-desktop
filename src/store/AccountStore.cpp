@@ -6,6 +6,7 @@
 #include "SearchStore.h"
 #include "CullStore.h" // photographer
 #include "OrganizeStore.h" // organize
+#include "FamilyStore.h" // delight-b
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -338,6 +339,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // organize: smart album rules, folder rules and their log, the library import journal (SPEC §15.7, §16.4).
         if (version < 7)
             Organize::createTables(m_db);
+        // delight-b: the family library's decisions (SPEC §16.7.2).
+        if (version < 8)
+            FamilyStore::createTables(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }

@@ -132,6 +132,33 @@ list(APPEND NCP_QML_FILES
     qml/FilmYearReviewPage.qml
     qml/FilmYearReviewCard.qml
     qml/FilmMemoriesRows.qml)
+# delight-b: collages, postcards, stickers, then and now, travel globe, weekly prompts, family library (SPEC §15.6,
+# §15.8.2, §15.8.3, §16.7).
+list(APPEND NCP_QML_FILES
+    qml/CollagePage.qml
+    qml/PostcardPage.qml
+    qml/StickerBookPage.qml
+    qml/ThenNowPage.qml
+    qml/GlobePage.qml
+    qml/GlobeFlatMap.qml
+    qml/PromptPage.qml
+    qml/FamilyPage.qml)
+# The 3D globe only when Qt Quick 3D is there (an optional component); the flat map otherwise.
+if(TARGET Qt6::Quick3D)
+    list(APPEND NCP_QML_FILES qml/GlobeView3D.qml)
+endif()
+set(NCP_DELIGHT_B_SOURCES
+    CollageImageLoader.h CollageImageLoader.cpp
+    CollageImageStore.h CollageImageStore.cpp
+    CollageModel.h CollageModel.cpp
+    PostcardRenderer.h PostcardRenderer.cpp
+    PostcardMail.h PostcardMail.cpp
+    PostcardModel.h PostcardModel.cpp
+    StickerBookModel.h StickerBookModel.cpp
+    ThenNowModel.h ThenNowModel.cpp
+    GlobeModel.h GlobeModel.cpp
+    PromptModel.h PromptModel.cpp
+    FamilyModel.h FamilyModel.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -206,6 +233,7 @@ qt_add_qml_module(ncp_ui
         FilmController.h FilmController.cpp
         FilmExporter.h FilmExporter.cpp
         FilmYearReview.h FilmYearReview.cpp
+        ${NCP_DELIGHT_B_SOURCES} # delight-b
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -229,4 +257,8 @@ if(APPLE)
     set_source_files_properties(macos/FilmAssetWriterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
+endif()
+# delight-b: the 3D travel globe (QML only; the module is loaded at run time).
+if(TARGET Qt6::Quick3D)
+    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_QUICK3D)
 endif()

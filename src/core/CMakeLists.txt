@@ -57,3 +57,5 @@ set(NCP_UPDATE_PUBLIC_KEY "" CACHE STRING "Base64 Ed25519 public key the update 
 target_sources(ncp_core PRIVATE UpdateLogic.h UpdateLogic.cpp UpdateSignature.h UpdateSignature.cpp Updates.h Updates.cpp)
 target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FEED_URL}" NCP_UPDATE_PUBLIC_KEY="${NCP_UPDATE_PUBLIC_KEY}")
 target_link_libraries(ncp_core PUBLIC Qt6::Network)
+# delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
+target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)

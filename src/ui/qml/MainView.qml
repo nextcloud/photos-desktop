@@ -16,8 +16,21 @@ Item {
 
     function navigate(target, args) {
         args = args || {}
-        const drill = target === "album" || target === "place"
-        if (drill && pages.depth > 0 && (destination === "albums" || destination === "shared" || destination === "places")) {
+        // Discover: the search page stays while its words change (its chips are kept).
+        if (target === "search" && pages.currentItem && pages.currentItem.isSearchPage) {
+            if (args.filtersJson)
+                pages.currentItem.search.setFiltersJson(args.filtersJson)
+            else
+                pages.currentItem.text = args.text || ""
+            if (args.submit)
+                pages.currentItem.submit()
+            sidebar.highlight = "search"
+            return
+        }
+        const drill = target === "album" || target === "place" || target === "memory"
+        const drillsFromHere = target === "memory" ? (destination === "memories" || destination === "library")
+                                                   : (destination === "albums" || destination === "shared" || destination === "places")
+        if (drill && pages.depth > 0 && drillsFromHere) {
             pages.push(pageFor(target, args))
         } else {
             destination = target
@@ -25,7 +38,11 @@ Item {
             pages.clear()
             pages.push(pageFor(target, args))
         }
-        if (drill)
+        if (target === "memory")
+            sidebar.highlight = "memories"
+        else if (target === "smartAlbum")
+            sidebar.highlight = "smart:" + args.smartAlbumId
+        else if (drill)
             sidebar.highlight = target === "album" && args.albumId ? args.albumId : (target === "place" ? "places" : target)
         else
             sidebar.highlight = target === "library" && args.kind ? "library" : target
@@ -50,11 +67,25 @@ Item {
             return placesPage.createObject(pages)
         case "place":
             return collectionPage.createObject(pages, { title: args.name, source: "place", key: args.name, placeName: args.name })
+        // Discover: the Archive behind authentication, search with chips, memories, smart albums.
         case "archive":
-            return collectionPage.createObject(pages, { title: qsTr("Archive"), source: "archive",
-                                                        emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.") })
-        case "search":
-            return collectionPage.createObject(pages, { title: qsTr("Search"), source: "search", key: args.text || "", isSearch: true })
+            return archivePage.createObject(pages)
+        case "search": {
+            const page = searchPage.createObject(pages, { text: args.text || "" })
+            if (args.filtersJson)
+                page.search.setFiltersJson(args.filtersJson)
+            if (args.submit)
+                page.submit()
+            return page
+        }
+        case "memories":
+            return memoriesPage.createObject(pages)
+        case "memory":
+            return memoryPage.createObject(pages, { memoryId: args.memoryId || "", memoryTitle: args.title || "",
+                                                    memorySubtitle: args.subtitle || "", fileIds: args.fileIds || "",
+                                                    albumName: args.albumName || "" })
+        case "smartAlbum":
+            return smartAlbumPage.createObject(pages, { smartAlbumId: args.smartAlbumId || "" })
         }
         return libraryPage.createObject(pages)
     }
@@ -63,10 +94,21 @@ Item {
         sidebar.focusSearch()
     }
 
+    // Discover: the search page empties the field when its words became chips.
+    function setSearchText(text) {
+        sidebar.setSearchText(text)
+    }
+
     Component { id: libraryPage; LibraryPage {} }
     Component { id: collectionPage; CollectionPage {} }
     Component { id: albumsPage; AlbumsPage {} }
     Component { id: placesPage; PlacesPage {} }
+    // Discover
+    Component { id: archivePage; ArchivePage {} }
+    Component { id: searchPage; SearchPage {} }
+    Component { id: memoriesPage; MemoriesPage {} }
+    Component { id: memoryPage; MemoryPage {} }
+    Component { id: smartAlbumPage; SmartAlbumPage {} }
 
     SplitView {
         anchors.fill: parent

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -38,7 +39,8 @@ ApplicationWindow {
                         { title: qsTr("Account"), icon: "account" },
                         { title: qsTr("Library"), icon: "library" },
                         { title: qsTr("Storage"), icon: "download" },
-                        { title: qsTr("Server"), icon: "info" }
+                        { title: qsTr("Server"), icon: "info" },
+                        { title: qsTr("Privacy"), icon: "lock" } // Discover: app lock (SPEC §10)
                     ]
                     delegate: SidebarRow {
                         required property var modelData
@@ -112,6 +114,17 @@ ApplicationWindow {
                         checked: window.commands.squareTiles.checked
                         onToggled: window.commands.squareTiles.trigger()
                     }
+                    // Discover: the memories strip at the top of the Library.
+                    CheckBox {
+                        text: qsTr("Show memories in the Library")
+                        checked: discoverSettings.showMemories
+                        onToggled: discoverSettings.showMemories = checked
+                        Settings {
+                            id: discoverSettings
+                            category: "library"
+                            property bool showMemories: true
+                        }
+                    }
                     Button {
                         text: qsTr("Sync Now")
                         onClicked: App.session.syncNow()
@@ -172,10 +185,21 @@ ApplicationWindow {
                     }
                 }
 
+                // Discover: Privacy (SPEC §10).
+                PrivacySettings {
+                    visible: settings.page === 4
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
                 Item { implicitHeight: 16 }
             }
         }
     }
+
+    // Discover: the lock screen covers this window too (SPEC §10).
+    LockScreen {}
 
     Dialog {
         id: clearDialog

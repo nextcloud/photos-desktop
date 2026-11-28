@@ -8,6 +8,7 @@ import QtQuick.Controls
 Menu {
     MenuItem { action: window.commands.newAlbum }
     MenuItem { action: window.commands.exportSelection }
+    MenuItem { action: window.commands.commandPalette } // Discover
     MenuSeparator {}
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }
@@ -15,6 +16,7 @@ Menu {
     MenuItem { action: window.commands.fullScreen }
     MenuSeparator {}
     MenuItem { action: window.commands.settings }
+    MenuItem { action: window.commands.lockNow; visible: AppLock.enabled; height: visible ? implicitHeight : 0 } // Discover
     MenuItem {
         text: qsTr("Keyboard Shortcuts")
         visible: Theme.isGnome

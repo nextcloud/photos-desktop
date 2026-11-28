@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import Nextcloud.Photos
+
+/// A memory as a card (Apple §7.12): the cover filling the card, the title and dates on a soft shade at the bottom.
+ItemDelegate {
+    id: card
+
+    property string cardTitle
+    property string cardSubtitle
+    property var coverFileId: 0
+    property string coverEtagValue
+    signal opened()
+
+    hoverEnabled: true
+    padding: 0
+    onClicked: opened()
+    Keys.onReturnPressed: opened()
+    Keys.onEnterPressed: opened()
+    Accessible.name: cardSubtitle.length > 0 ? cardTitle + ", " + cardSubtitle : cardTitle
+
+    background: Item {}
+
+    contentItem: Item {
+        Rectangle {
+            id: frame
+            anchors.fill: parent
+            radius: Theme.cardRadius
+            color: Theme.placeholder
+            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: mask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+            Image {
+                anchors.fill: parent
+                visible: card.coverFileId > 0
+                source: card.coverFileId > 0 ? "image://photos/" + card.coverFileId + "/1024?etag=" + encodeURIComponent(card.coverEtagValue) : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                sourceSize: Qt.size(Math.max(256, card.width * 2), Math.max(256, card.height * 2))
+                opacity: status === Image.Ready ? 1 : 0
+                scale: card.hovered ? 1.03 : 1
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+                Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: parent.height * 0.6
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.62) }
+                }
+            }
+            Column {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 12
+                spacing: 2
+                Label {
+                    width: parent.width
+                    text: card.cardTitle
+                    color: "white"
+                    font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.25)
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+                Label {
+                    width: parent.width
+                    visible: text.length > 0
+                    text: card.cardSubtitle
+                    color: Qt.rgba(1, 1, 1, 0.85)
+                    font: Theme.smallFont
+                    elide: Text.ElideRight
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: card.visualFocus ? 2 : 0
+                border.color: Theme.accent
+            }
+        }
+        Rectangle {
+            id: mask
+            visible: false
+            width: frame.width
+            height: frame.height
+            radius: Theme.cardRadius
+            layer.enabled: true
+        }
+    }
+}

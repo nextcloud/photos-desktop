@@ -131,7 +131,9 @@ QtObject {
         "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
         "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },
         "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
-        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" }
+        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
+        // Discover: app lock and the Archive (SPEC §10).
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Nextcloud.Photos
+import Nextcloud.Photos.Core
+
+/// Settings › Privacy (SPEC §10, Apple §7.25, §8): app lock, lock after, on screen lock, the app PIN, notifications.
+ColumnLayout {
+    id: privacy
+    spacing: 10
+
+    Label {
+        text: qsTr("Privacy")
+        font: Theme.headingFont
+    }
+
+    CheckBox {
+        id: lockBox
+        text: qsTr("Lock Nextcloud Photos")
+        checked: AppLock.enabled
+        onToggled: {
+            if (!AppLock.setEnabled(checked)) {
+                // Without the system's authentication a PIN is needed first.
+                checked = false
+                pinDialog.openSet(true, false)
+            }
+        }
+    }
+    Label {
+        Layout.fillWidth: true
+        Layout.leftMargin: 28
+        wrapMode: Text.Wrap
+        color: Theme.secondaryText
+        font: Theme.smallFont
+        text: AppLock.systemAuthAvailable
+              ? qsTr("Unlock with %1. While locked, no window shows your photos and notifications hide their content.")
+                    .arg(AppLock.systemAuthName)
+              : qsTr("Unlock with your app PIN. While locked, no window shows your photos and notifications hide their content.")
+    }
+
+    RowLayout {
+        Layout.leftMargin: 28
+        enabled: AppLock.enabled
+        spacing: 12
+        Label { text: qsTr("Lock after") }
+        ComboBox {
+            id: timeoutBox
+            readonly property var seconds: [0, 60, 300, 900]
+            model: [qsTr("Immediately"), qsTr("1 minute"), qsTr("5 minutes"), qsTr("15 minutes")]
+            currentIndex: Math.max(0, seconds.indexOf(AppLock.timeout))
+            onActivated: index => AppLock.timeout = seconds[index]
+        }
+    }
+    Label {
+        Layout.fillWidth: true
+        Layout.leftMargin: 28
+        wrapMode: Text.Wrap
+        color: Theme.secondaryText
+        font: Theme.smallFont
+        text: qsTr("The app locks when all its windows have been minimised or hidden for this long.")
+    }
+    CheckBox {
+        Layout.leftMargin: 28
+        visible: AppLock.screenLockDetectable
+        enabled: AppLock.enabled
+        text: qsTr("Lock when the screen locks")
+        checked: AppLock.lockOnScreenLock
+        onToggled: AppLock.lockOnScreenLock = checked
+    }
+
+    Label {
+        Layout.topMargin: 8
+        text: qsTr("App PIN")
+        font: Theme.sectionFont
+    }
+    Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.secondaryText
+        text: AppLock.systemAuthAvailable
+              ? qsTr("Optional: a PIN of this app as another way to unlock.")
+              : qsTr("Unlocks the app and the Archive on this computer. Stored only as a protected hash in the system's keychain.")
+    }
+    RowLayout {
+        spacing: 8
+        Button {
+            text: AppLock.hasPin ? qsTr("Change PIN…") : qsTr("Set PIN…")
+            onClicked: pinDialog.openSet(false, false)
+        }
+        Button {
+            visible: AppLock.hasPin
+            text: qsTr("Remove PIN")
+            onClicked: AppLock.removePin()
+        }
+        Button {
+            visible: AppLock.enabled
+            text: qsTr("Lock Now")
+            onClicked: AppLock.lockNow()
+        }
+    }
+
+    Label {
+        Layout.topMargin: 8
+        text: qsTr("Notifications")
+        font: Theme.sectionFont
+    }
+    CheckBox {
+        text: qsTr("Hide photo content in notifications")
+        checked: AppLock.hideNotificationContent
+        onToggled: AppLock.hideNotificationContent = checked
+    }
+
+    PinDialog {
+        id: pinDialog
+    }
+}

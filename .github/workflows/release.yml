@@ -79,7 +79,9 @@ jobs:
           New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           $commit = git -C $env:VCPKG_INSTALLATION_ROOT rev-parse HEAD
           "key=vcpkg-x64-windows-$commit-$($env:VCPKG_PACKAGES -replace '[^A-Za-z0-9]', '_')" >> $env:GITHUB_OUTPUT
-      - uses: actions/cache@v4
+      - name: vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.vcpkg-key.outputs.key }}
@@ -90,10 +92,16 @@ jobs:
           vcpkg install @packages --clean-after-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/lib/pkgconfig" | Select-Object -ExpandProperty Name
+      # Saved right away (not at the end of the job), so a later failing step does not cost the next run the build.
+      - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
 
       - name: QtKeychain cache
         id: keychain-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\deps
           key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-msvc2022
@@ -107,6 +115,11 @@ jobs:
             -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF -DCMAKE_INSTALL_PREFIX="$env:GITHUB_WORKSPACE/deps"
           cmake --build qtkeychain-build
           cmake --install qtkeychain-build
+      - if: steps.keychain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}\deps
+          key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-msvc2022
 
       - name: Configure
         shell: pwsh
@@ -133,6 +146,8 @@ jobs:
           # SQLite, libheif/libde265, LibRaw, Exiv2 and their dependencies; QtKeychain.
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" $deploy/
           Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" $deploy/
+          # windeployqt takes qt6keychain.dll for a Qt library (the name) and looks for it next to Qt's own.
+          Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" "$env:QT_ROOT_DIR/bin/"
           windeployqt --release --qmldir src/ui/qml --no-compiler-runtime $deploy/nextcloud-photos.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The C++ runtime next to the app (app-local deployment), so no VC++ redistributable is needed.
@@ -290,7 +305,6 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           QML_SOURCES_PATHS: ${{ github.workspace }}/src/ui/qml
-          LD_LIBRARY_PATH: ${{ github.workspace }}/deps/lib
           # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §8.10).
           LDAI_UPDATE_INFORMATION: "gh-releases-zsync|nextcloud|photos-desktop|latest|Nextcloud_Photos-*-x86_64.AppImage.zsync"
         run: |
@@ -299,6 +313,7 @@ jobs:
           curl -fsSLo linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
           chmod +x linuxdeploy linuxdeploy-plugin-qt
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/deps/lib:$QT_ROOT_DIR/lib"
           # X11 and Wayland, and offscreen for headless use and the smoke test.
           ls "$QT_ROOT_DIR/plugins/platforms"
           export EXTRA_PLATFORM_PLUGINS="$(cd "$QT_ROOT_DIR/plugins/platforms" && ls libqwayland*.so libqoffscreen.so | paste -sd ';')"
@@ -360,6 +375,7 @@ jobs:
           ls flatpak_app/files/share/icons/hicolor/*/apps/
       - name: Smoke test
         run: |
-          flatpak-builder --disable-rofiles-fuse --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --version | tee version.txt
+          flatpak install --user -y --noninteractive --bundle "NextcloudPhotos-$VERSION.flatpak"
+          flatpak run com.nextcloud.photos --version | tee version.txt
           grep -F "$VERSION" version.txt
-          QT_QPA_PLATFORM=offscreen NCP_PROFILE=smoke timeout 90 flatpak-builder --disable-rofiles-fuse --run flatpak_app packaging/linux/com.nextcloud.photos.yml nextcloud-photos --self-test
+          timeout 90 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=NCP_PROFILE=smoke com.nextcloud.photos --self-test

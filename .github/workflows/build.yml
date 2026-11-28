@@ -73,7 +73,16 @@ jobs:
             try { $p = Start-Process -FilePath $exe.FullName -ArgumentList "-o", "$out,txt" -NoNewWindow -Wait -PassThru }
             catch { Write-Host "$($exe.Name): cannot start: $_"; continue }
             Write-Host ("{0}: exit code {1} (0x{1:X8})" -f $exe.Name, $p.ExitCode)
-            if ($p.ExitCode -ne 0 -and (Test-Path $out)) { Get-Content $out | Select-Object -Last 25 }
+            if ($p.ExitCode -ne 0 -and (Test-Path $out)) {
+              Get-Content $out | Select-Object -Last 25
+              # Each test function on its own, with stdout and stderr, to find one that ends the process.
+              foreach ($function in (& $exe.FullName -functions | ForEach-Object { $_.Trim() -replace '\(\)$', '' })) {
+                $log = Join-Path $env:RUNNER_TEMP "$($exe.BaseName)-$function.txt"
+                cmd /c "`"$($exe.FullName)`" $function -v2 > `"$log`" 2>&1"
+                $code = $LASTEXITCODE
+                if ($code -ne 0) { Write-Host ("  {0}: exit code {1} (0x{1:X8})" -f $function, $code); Get-Content $log | Select-Object -Last 30 }
+              }
+            }
           }
       - name: Deploy (windeployqt)
         shell: pwsh

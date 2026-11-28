@@ -381,6 +381,7 @@ jobs:
       - name: Smoke test
         run: |
           flatpak install --user -y --noninteractive --bundle "NextcloudPhotos-$VERSION.flatpak"
-          flatpak run com.nextcloud.photos --version | tee version.txt
+          # No display in the container: offscreen (QApplication needs a platform plugin even for --version).
+          flatpak run --env=QT_QPA_PLATFORM=offscreen com.nextcloud.photos --version | tee version.txt
           grep -F "$VERSION" version.txt
           timeout 90 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=NCP_PROFILE=smoke com.nextcloud.photos --self-test

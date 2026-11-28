@@ -6,7 +6,7 @@
 // menu, both calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed
 // by `cmake --install` on Linux).
 //
-// Windows (not built here; plan): the MSI installs a "Send to" shortcut (`%APPDATA%\Microsoft\Windows\SendTo\
+// Windows (not built here; plan): the MSI installs a "Send to" shortcut (`%APPDATA%/Microsoft/Windows/SendTo/
 // Nextcloud Photos.lnk`, target `nextcloud-photos.exe --upload`) and the `IExplorerCommand` handler DLL of `shell/
 // windows` (SPEC §8.4); the MSIX declares the same with `desktop4:FileExplorerContextMenus` and a share target. Creating
 // the .lnk from the app would need IShellLinkW (COM), so the app does not offer it; `available` is false there.

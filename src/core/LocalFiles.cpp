@@ -5,7 +5,6 @@
 
 #include "media/Decoders.h"
 
-#include <QCollator>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -65,13 +64,51 @@ bool isHidden(const QString &name)
     return name.startsWith(u'.');
 }
 
+/// "IMG_2" before "IMG_10", case-insensitive. Own comparison: QCollator's numeric mode depends on the platform's
+/// collation backend (ICU or not) and is not available everywhere.
+int naturalCompare(const QString &a, const QString &b)
+{
+    qsizetype i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i].isDigit() && b[j].isDigit()) {
+            qsizetype ei = i, ej = j;
+            while (ei < a.size() && a[ei].isDigit())
+                ++ei;
+            while (ej < b.size() && b[ej].isDigit())
+                ++ej;
+            // Compare the numbers by value: skip leading zeros, then length, then digits.
+            qsizetype zi = i, zj = j;
+            while (zi < ei - 1 && a[zi] == u'0')
+                ++zi;
+            while (zj < ej - 1 && b[zj] == u'0')
+                ++zj;
+            if (ei - zi != ej - zj)
+                return ei - zi < ej - zj ? -1 : 1;
+            for (qsizetype k = 0; k < ei - zi; ++k) {
+                if (a[zi + k] != b[zj + k])
+                    return a[zi + k] < b[zj + k] ? -1 : 1;
+            }
+            i = ei;
+            j = ej;
+            continue;
+        }
+        const QChar ca = a[i].toCaseFolded(), cb = b[j].toCaseFolded();
+        if (ca != cb)
+            return ca < cb ? -1 : 1;
+        ++i;
+        ++j;
+    }
+    if (i < a.size())
+        return 1;
+    if (j < b.size())
+        return -1;
+    return 0;
+}
+
 void sortNaturally(QStringList &names)
 {
-    QCollator collator;
-    collator.setNumericMode(true);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(names.begin(), names.end(), [&collator](const QString &a, const QString &b) {
-        const int order = collator.compare(QFileInfo(a).fileName(), QFileInfo(b).fileName());
+    std::sort(names.begin(), names.end(), [](const QString &a, const QString &b) {
+        const int order = naturalCompare(QFileInfo(a).fileName(), QFileInfo(b).fileName());
         return order != 0 ? order < 0 : a < b;
     });
 }

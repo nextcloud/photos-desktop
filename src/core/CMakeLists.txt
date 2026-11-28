@@ -39,3 +39,6 @@ endif()
 # Backup and device import (D3).
 target_sources(ncp_core PRIVATE BackupModel.h BackupModel.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_backup)
+
+# capture: the Upload dialog's requests (SPEC §8.4).
+target_sources(ncp_core PRIVATE CaptureUploadRouter.h CaptureUploadRouter.cpp)

@@ -431,6 +431,8 @@ ApplicationWindow {
         case "upload-album": { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) }
         case "transfers": uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
         case "open-local": uploadController.openLocal([argument]); return "opened"
+        // capture: upload dialog, folder browser, backup in the Library, free up space (`capture <command> [argument]`).
+        case "capture": return uploadController.captureAutomation(argument)
         case "close-local": uploadController.closeLocal(); return "closed"
         case "cancel-uploads": Uploads.cancelAll(); return "cancelled"
         case "retry-uploads": Uploads.retryFailed(); for (let i = 0; i < Uploads.count; ++i) Uploads.retry(i); return "retried"

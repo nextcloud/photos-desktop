@@ -1,0 +1,182 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The backup engine (SPEC §8.1): one pass walks the sources, brings the ledger up to date (SHA-256, capture time),
+// runs the duplicate protection (layers 1–5, §8.1.4) and uploads what the server does not have. Lives on its own
+// thread (the "hashing/backup thread" of §4.4); every call blocks that thread only. Device imports (§8.2) go through
+// the same ledger, matcher and uploader. Ported in spirit from photos-apple: PhotosBackup/BackupEngine*.swift.
+
+#pragma once
+
+#include "BackupLedger.h"
+#include "BackupSettings.h"
+#include "LocalFiles.h"
+#include "model/Model.h"
+#include "net/Client.h"
+#include "store/SyncEngine.h"
+
+#include <QMetaType>
+#include <QMutex>
+#include <QObject>
+#include <QStringList>
+
+#include <atomic>
+#include <memory>
+
+namespace ncp::store {
+class AccountStore;
+}
+
+namespace ncp::backup {
+
+class BackupRemote;
+class BackupUploader;
+
+/// Progress for the UI (SPEC §8.1.5, Apple §7.18.7).
+struct BackupStatus
+{
+    enum class Phase {
+        Off,
+        Idle,
+        Scanning,
+        Reconciling,
+        /// First run: the reconciliation is through, the user confirms "Already on your server: N · Will upload: M".
+        AwaitingConfirmation,
+        Uploading,
+        Paused,
+        UpToDate,
+        /// The pass ran to its end, but some files could not be uploaded.
+        Incomplete,
+        Failed
+    };
+    Phase phase = Phase::Idle;
+    int done = 0;
+    int total = 0;
+    /// The file being uploaded or checked.
+    QString currentName;
+    QString currentPath;
+    /// Bytes of the current file sent so far (chunked uploads).
+    qint64 currentSent = 0;
+    qint64 currentSize = 0;
+    /// Pause reason or error for the user.
+    QString message;
+    /// Problems only the user can fix (the pass stopped): "unauthorized", "insufficientStorage", "forbidden".
+    QString blocker;
+    int uploadedThisPass = 0;
+    /// First run summary.
+    int alreadyOnServer = 0;
+    int willUpload = 0;
+    BackupLedger::Counts counts;
+    double lastRun = 0;
+
+    bool isRunning() const { return phase == Phase::Scanning || phase == Phase::Reconciling || phase == Phase::Uploading; }
+};
+
+/// A device import (SPEC §8.2): the chosen files of a card or camera.
+struct ImportRequest
+{
+    QString deviceId;
+    QString root;
+    QStringList relativePaths;
+    /// Destination base folder (subfolders from the backup settings apply below it).
+    QString folder;
+    /// Optional album to add the imported photos to (created when missing).
+    QString albumName;
+    bool deleteAfterUpload = false;
+};
+
+struct ImportResult
+{
+    QString deviceId;
+    int uploaded = 0;
+    int alreadyThere = 0;
+    int failed = 0;
+    int deleted = 0;
+    QString error;
+};
+
+class BackupEngine : public QObject
+{
+    Q_OBJECT
+public:
+    BackupEngine(QString databasePath, net::ServerConnection connection, ServerFeatures features, QStringList excludedRoots);
+    ~BackupEngine() override;
+
+    /// From any thread.
+    void cancel();
+    /// The model's pause conditions (user pause, metered network, battery, offline); checked before each upload.
+    void setPaused(bool paused, const QString &reason);
+    bool isPaused() const { return m_paused.load(); }
+
+    /// Not-yet-checked files are re-asked after this long (Apple §7.18.3).
+    static constexpr double recheckSeconds = 7 * 24 * 3600;
+    /// Files per reconciliation round (Apple §7.18.4).
+    static constexpr int batchSize = 200;
+    /// Back-off after a failure: 2^attempts minutes, at most 6 h.
+    static double retryDelay(int attempts);
+
+public Q_SLOTS:
+    void updateSettings(const ncp::backup::BackupSettings &settings);
+    void updateFeatures(const ncp::ServerFeatures &features);
+    /// One pass. `force` (Back up now, Try again) asks the server again and retries failures at once.
+    void runPass(bool force);
+    void importFiles(const ncp::backup::ImportRequest &request);
+    /// Forgets the rows of a removed source that are not on the server.
+    void forgetSource(const QString &sourceId);
+
+Q_SIGNALS:
+    void statusChanged(const ncp::backup::BackupStatus &status);
+    /// The ledger changed (lists in the UI).
+    void ledgerChanged();
+    void uploaded(qint64 fileId, const QString &path);
+    void importProgress(const QString &deviceId, int done, int total, const QString &currentName);
+    void importFinished(const ncp::backup::ImportResult &result);
+    void unauthorized();
+
+private:
+    struct Work
+    {
+        LedgerEntry entry;
+        QString absolutePath;
+        QStringList sidecars;
+    };
+    enum class Outcome { Continue, Stop };
+
+    void open();
+    void publish(bool force = false);
+    std::optional<Work> evaluate(const LocalFile &file, const LedgerEntry *row, const BackupSource &source,
+                                 bool *unstable);
+    void hashLayer(std::vector<Work> &work);
+    void reconcile(std::vector<Work *> &batch, bool force);
+    Outcome upload(Work &work, const QString &folderBase);
+    Outcome handleError(Work &work, const std::exception &error);
+    void indexUploaded(FileId fileId);
+    void finishPass();
+    void refreshCounts();
+    bool cancelled() const { return m_cancelled.load(); }
+
+    QString m_databasePath;
+    net::ServerConnection m_connection;
+    ServerFeatures m_features;
+    QStringList m_excludedRoots;
+    BackupSettings m_settings;
+    std::unique_ptr<store::AccountStore> m_store;
+    std::unique_ptr<BackupLedger> m_ledger;
+    std::unique_ptr<BackupRemote> m_remote;
+    std::unique_ptr<BackupUploader> m_uploader;
+    net::CancelTokenPtr m_cancel;
+    std::atomic<bool> m_cancelled{false};
+    std::atomic<bool> m_paused{false};
+    mutable QMutex m_mutex;
+    QString m_pauseReason;
+    BackupStatus m_status;
+    qint64 m_lastPublish = 0;
+    QHash<QString, QSet<QString>> m_reservedNames;
+};
+
+} // namespace ncp::backup
+
+Q_DECLARE_METATYPE(ncp::backup::BackupStatus)
+Q_DECLARE_METATYPE(ncp::backup::BackupSettings)
+Q_DECLARE_METATYPE(ncp::backup::ImportRequest)
+Q_DECLARE_METATYPE(ncp::backup::ImportResult)

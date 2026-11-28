@@ -111,7 +111,7 @@ private:
     void renderTexture();
     void loadBaseMap();
     void lookUpNext();
-    QHash<int, QString> cachedCountries() const;
+    QHash<int, QString> cachedCountries(const domain::GlobeTravel &history) const;
 
     QPointer<core::Session> m_session;
     bool m_loading = false;

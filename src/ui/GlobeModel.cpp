@@ -251,19 +251,17 @@ void GlobeModel::reload()
         }
     }).then(this, [this](const std::shared_ptr<domain::GlobeTravel> &history) {
         m_loading = false;
-        m_history = std::make_shared<domain::GlobeTravel>(history->assigningCountries(cachedCountries()));
+        m_history = std::make_shared<domain::GlobeTravel>(history->assigningCountries(cachedCountries(*history)));
         rebuild();
         loadBaseMap();
     });
 }
 
-QHash<int, QString> GlobeModel::cachedCountries() const
+QHash<int, QString> GlobeModel::cachedCountries(const domain::GlobeTravel &history) const
 {
     QHash<int, QString> codes;
-    if (!m_history)
-        return codes;
     QSettings settings;
-    for (const auto &place : m_history->placesWithoutCountry()) {
+    for (const auto &place : history.placesWithoutCountry()) {
         const QString code = settings.value(countryCacheKey(place.coordinate)).toString();
         if (!code.isEmpty())
             codes.insert(place.id, code);
@@ -612,7 +610,7 @@ void GlobeModel::lookUpNext()
     if (m_lookups.empty()) {
         Q_EMIT lookupChanged();
         if (m_history) {
-            m_history = std::make_shared<domain::GlobeTravel>(m_history->assigningCountries(cachedCountries()));
+            m_history = std::make_shared<domain::GlobeTravel>(m_history->assigningCountries(cachedCountries(*m_history)));
             rebuild();
         }
         return;

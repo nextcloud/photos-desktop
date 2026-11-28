@@ -237,7 +237,7 @@ Page {
                     valueRole: "id"
                     model: [{ id: "square", text: qsTr("Square") }, { id: "portrait", text: qsTr("Portrait 4:5") },
                             { id: "landscape", text: qsTr("Landscape 3:2") }, { id: "story", text: qsTr("Story 9:16") }]
-                    Component.onCompleted: currentIndex = indexOfValue(collage.format)
+                    currentIndex: indexOfValue(collage.format)
                     onActivated: collage.format = currentValue
                 }
 

@@ -764,6 +764,7 @@ ApplicationWindow {
         case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
         // testdata: Live Photo motion in the viewer.
+        case "viewer-gpu": return viewer.active && viewer.item ? viewer.item.gpuState() : "no viewer" // media-finish
         case "live-play": return viewer.active && viewer.item ? String(viewer.item.playLive()) : "no viewer"
         case "live-state": return viewer.active && viewer.item ? viewer.item.liveState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"

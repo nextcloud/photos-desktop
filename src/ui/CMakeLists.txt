@@ -176,7 +176,7 @@ endforeach()
 
 file(GLOB NCP_ICON_FILES ${PROJECT_SOURCE_DIR}/resources/icons/ui/*.svg)
 # media-finish: bandwidth limits, own music and the GPU viewer for edited photos.
-set(NCP_MEDIA_FINISH_SOURCES TransferLimits.h TransferLimits.cpp)
+set(NCP_MEDIA_FINISH_SOURCES TransferLimits.h TransferLimits.cpp EditViewerGpu.h EditViewerGpu.cpp)
 list(APPEND NCP_QML_FILES qml/TransferLimitsSettings.qml)
 set(NCP_RESOURCES ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.svg)
 set_source_files_properties(${PROJECT_SOURCE_DIR}/resources/icons/app-icon.svg PROPERTIES QT_RESOURCE_ALIAS icons/app-icon.svg)

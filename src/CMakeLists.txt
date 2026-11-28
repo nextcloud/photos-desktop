@@ -17,7 +17,9 @@ add_library(ncp_net STATIC
     net/Http.h net/Http.cpp
     net/Client.h net/Client.cpp
     net/PhotosApi.h net/PhotosApi.cpp
-    net/Login.h net/Login.cpp)
+    net/Login.h net/Login.cpp
+    # core-finish: trash bin
+    net/Trashbin.h net/Trashbin.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC

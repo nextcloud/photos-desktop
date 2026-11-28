@@ -131,7 +131,11 @@ QtObject {
         "map": { win: 0xE826, gnome: "map-symbolic", kde: "map-flat" },
         "sidebar": { win: 0xE700, gnome: "sidebar-show-symbolic", kde: "sidebar-show" },
         "logout": { win: 0xF3B1, gnome: "system-log-out-symbolic", kde: "system-log-out" },
-        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" }
+        "image-missing": { win: 0xE7BA, gnome: "image-missing-symbolic", kde: "image-missing" },
+        // core-finish: Recently deleted, Clean up, date and location
+        "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
+        "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
+        "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

@@ -283,6 +283,10 @@ ApplicationWindow {
         case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
         case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
         case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
+        case "page": {
+            const current = mainView && mainView.stack.currentItem
+            return current && current.automation ? String(current.automation(argument)) : "no page automation"
+        }
         case "settings-page": openSettings(); settingsWindow.item.page = parseInt(argument) || 0; return "opened"
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",

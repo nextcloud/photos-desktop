@@ -5,6 +5,7 @@
 
 #include "core/AppModel.h"
 #include "ui/PreviewProvider.h"
+#include "ui/TrashModel.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -170,6 +171,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(&model));
     engine.addImageProvider(u"local"_s, new ncp::ui::LocalImageProvider);
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
+    engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));

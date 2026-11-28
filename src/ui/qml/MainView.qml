@@ -55,6 +55,9 @@ Item {
                                                         emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.") })
         case "search":
             return collectionPage.createObject(pages, { title: qsTr("Search"), source: "search", key: args.text || "", isSearch: true })
+        // core-finish: Utilities › Recently deleted
+        case "trash":
+            return trashPage.createObject(pages)
         }
         return libraryPage.createObject(pages)
     }
@@ -67,6 +70,7 @@ Item {
     Component { id: collectionPage; CollectionPage {} }
     Component { id: albumsPage; AlbumsPage {} }
     Component { id: placesPage; PlacesPage {} }
+    Component { id: trashPage; TrashPage {} } // core-finish
 
     SplitView {
         anchors.fill: parent

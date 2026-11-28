@@ -20,6 +20,7 @@
 // delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC §8.8, §16.8)
 #include "ui/AmbientWallpaper.h"
 #include "ui/GuestModeController.h"
+#include "ui/TransferLimits.h" // media-finish
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -267,6 +268,9 @@ int main(int argc, char *argv[])
                      [](bool on) { ncp::platform::Autostart::setEnabled(on); });
     if (backup.startAtLogin() && !ncp::platform::Autostart::isEnabled())
         ncp::platform::Autostart::setEnabled(true);
+
+    // media-finish: bandwidth limits apply from the start, not only once the settings were opened.
+    ncp::ui::TransferLimits::instance();
 
     // packaging: updates for MSI and AppImage builds (SPEC §8.10), never installed while transfers run.
     ncp::core::Updates updates;

@@ -1001,6 +1001,16 @@ ApplicationWindow {
             filmLoader.item.exporter.start(parts[0] || "")
             return "exporting"
         }
+        case "bandwidth": { // media-finish: "up|down none|automatic|limit [KB/s]", "metered 1|0|-1", or nothing: the summary
+            const parts = argument.split(" ")
+            if (parts[0] === "metered")
+                TransferLimits.simulateMetered(parseInt(parts[1]))
+            else if (parts[0] === "up" || parts[0] === "down") {
+                if (parts[2]) parts[0] === "up" ? TransferLimits.uploadLimit = parseInt(parts[2]) : TransferLimits.downloadLimit = parseInt(parts[2])
+                parts[0] === "up" ? TransferLimits.uploadMode = parts[1] : TransferLimits.downloadMode = parts[1]
+            }
+            return TransferLimits.summary
+        }
         case "film-close": filmLoader.active = false; return "closed"
         case "year-review": navigate("yearReview", { year: parseInt(argument) }); return "opened"
         // delight-b: open its pages; the page in front answers "page <command>".

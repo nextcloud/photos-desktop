@@ -90,6 +90,8 @@ target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
 target_sources(ncp_net PRIVATE net/InsightsApi.h net/InsightsApi.cpp)
 # delight-a: the upload-only link of "Add from Phone" (SPEC §8.9).
 target_sources(ncp_net PRIVATE net/PhoneUploadShare.h net/PhoneUploadShare.cpp)
+# media-finish: upload and download bandwidth limits (SPEC §8.1.2).
+target_sources(ncp_net PRIVATE net/Bandwidth.h net/Bandwidth.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC

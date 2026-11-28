@@ -84,6 +84,10 @@ int main(int argc, char *argv[])
     // The Mac build is for development: its data stays apart from the native Apple app's.
     QApplication::setApplicationName(u"nextcloud-photos-qt"_s);
 #endif
+    // A profile of its own (data, caches, settings, single-instance socket) for parallel development and tests.
+    const QString profile = qEnvironmentVariable("NCP_PROFILE");
+    if (!profile.isEmpty())
+        QApplication::setApplicationName(QApplication::applicationName() + u'-' + profile);
     QApplication app(argc, argv);
     QApplication::setWindowIcon(QIcon(u":/qt/qml/Nextcloud/Photos/icons/app-icon.svg"_s));
 
@@ -100,7 +104,8 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     // Single instance (SPEC §4.4): a second launch hands its arguments over and exits.
-    const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME"));
+    const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME")) +
+                               (profile.isEmpty() ? QString() : u'-' + profile);
     {
         QLocalSocket socket;
         socket.connectToServer(serverName);

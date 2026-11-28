@@ -270,6 +270,13 @@ ApplicationWindow {
         case "scroll": if (activeGrid) activeGrid.scrollToFraction(parseFloat(argument) || 0); return "scrolled"
         case "settings": openSettings(); return "opened"
         case "resize": { const wh = argument.split("x"); width = parseInt(wh[0]); height = parseInt(wh[1]); return "resized" }
+        case "geometry": {
+            if (!activeGrid)
+                return "no grid"
+            const p = activeGrid.mapToItem(null, 0, 0)
+            return JSON.stringify({ x: p.x, y: p.y, w: activeGrid.width, h: activeGrid.height, columns: activeGrid.columns,
+                                    window: [width, height] })
+        }
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,

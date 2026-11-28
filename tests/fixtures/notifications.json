@@ -1,0 +1,6 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[
+{"notification_id":12,"app":"photos","user":"admin","datetime":"2026-11-28T08:00:00+00:00","object_type":"onthisday","object_id":"2026-11-28","subject":"On this day","message":"Photos from 3 years ago","link":"","actions":[]},
+{"notification_id":15,"app":"files_sharing","user":"admin","datetime":"2026-11-28T09:00:00+00:00","object_type":"remote_share","object_id":"7","subject":"Anna shared a folder with you","message":"","link":"","actions":[]},
+{"notification_id":14,"app":"photos","user":"admin","datetime":"2026-11-28T08:30:00+00:00","object_type":"album","object_id":42,"subject":"Anna added 3 photos to Summer","message":"","link":"","actions":[]},
+{"notification_id":9,"app":"photos","user":"admin","datetime":"2026-11-27T08:00:00+00:00","object_type":"onthisday","object_id":"2026-11-27","subject":"On this day","message":"","link":"","actions":[]}
+]}}

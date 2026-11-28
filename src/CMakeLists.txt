@@ -26,6 +26,8 @@ add_library(ncp_net STATIC
     net/Client.h net/Client.cpp
     net/PhotosApi.h net/PhotosApi.cpp
     net/Login.h net/Login.cpp)
+# Discover: notifications list and notify_push messages (SPEC §5.5).
+target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -42,6 +44,10 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/core/CMakeLists.txt)
     add_subdirectory(core)
+endif()
+# Discover: the platform library (system authentication, notifications, Linux desktop search).
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/platform/CMakeLists.txt)
+    add_subdirectory(platform)
 endif()
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ui/CMakeLists.txt)
     add_subdirectory(ui)

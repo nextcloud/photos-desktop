@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# KRunner D-Bus runner (SPEC §8.6); installed to share/krunner/dbusplugins/.
+[Desktop Entry]
+Name=Nextcloud Photos
+Comment=Albums, places and searches of Nextcloud Photos
+Icon=com.nextcloud.photos
+Type=Service
+X-KDE-ServiceTypes=Plasma/Runner
+X-KDE-PluginInfo-Author=Nextcloud
+X-KDE-PluginInfo-Email=support@nextcloud.com
+X-KDE-PluginInfo-Name=com.nextcloud.photos
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=GPL-2.0-or-later
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-API-Minimum-Version=2.0
+X-Plasma-DBusRunner-Service=com.nextcloud.photos.SearchProvider
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true

@@ -25,6 +25,10 @@ qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 
 find_package(SQLite3 REQUIRED)
+# CMake 4.3 renamed the imported target; accept both.
+if(NOT TARGET SQLite3::SQLite3 AND TARGET SQLite::SQLite3)
+    add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
+endif()
 find_package(Qt6Keychain QUIET)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)

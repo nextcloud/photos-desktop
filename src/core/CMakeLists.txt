@@ -39,3 +39,6 @@ endif()
 # Backup and device import (D3).
 target_sources(ncp_core PRIVATE BackupModel.h BackupModel.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_backup)
+
+# delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
+target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)

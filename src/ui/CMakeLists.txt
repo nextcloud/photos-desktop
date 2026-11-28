@@ -83,14 +83,16 @@ list(APPEND NCP_QML_FILES
 # §15.8.2, §15.8.3, §16.7).
 list(APPEND NCP_QML_FILES
     qml/CollagePage.qml
-    qml/PostcardPage.qml)
+    qml/PostcardPage.qml
+    qml/StickerBookPage.qml)
 set(NCP_DELIGHT_B_SOURCES
     CollageImageLoader.h CollageImageLoader.cpp
     CollageImageStore.h CollageImageStore.cpp
     CollageModel.h CollageModel.cpp
     PostcardRenderer.h PostcardRenderer.cpp
     PostcardMail.h PostcardMail.cpp
-    PostcardModel.h PostcardModel.cpp)
+    PostcardModel.h PostcardModel.cpp
+    StickerBookModel.h StickerBookModel.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

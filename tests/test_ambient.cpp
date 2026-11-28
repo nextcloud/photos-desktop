@@ -362,7 +362,7 @@ private Q_SLOTS:
         QFETCH(int, length);
         const QByteArray message = fixture(u"qr/message-%1.txt"_s.arg(length));
         QCOMPARE(message.size(), length);
-        const QStringList rows = QString::fromLatin1(fixture(u"qr/matrix-%1.txt"_s.arg(length))).split(u'\n', Qt::SkipEmptyParts);
+        const QStringList rows = QString::fromLatin1(fixture(u"qr/matrix-%1.txt"_s.arg(length))).remove(u'\r').split(u'\n', Qt::SkipEmptyParts);
         const int mask = maskOf(rows);
         QVERIFY(mask >= 0);
         const auto code = PhoneUploadQr::encode(message, mask);

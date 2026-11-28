@@ -4,3 +4,6 @@
 # Signed test data must stay byte for byte as signed (no CRLF conversion on Windows checkouts).
 tests/fixtures/update-feed.json -text
 tests/fixtures/update-feed.json.sig -text
+
+# Test fixtures are compared byte for byte (QR matrices, parser input, golden renders): never convert line endings.
+tests/fixtures/** -text

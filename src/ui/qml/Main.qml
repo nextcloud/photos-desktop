@@ -180,6 +180,80 @@ ApplicationWindow {
             text: qsTr("Shared Albums"); shortcut: "Ctrl+8"; enabled: !!App.session
             onTriggered: window.navigate("shared")
         }
+
+        // MARK: Editing (D5)
+        readonly property Action editPhoto: Action {
+            text: qsTr("Edit")
+            icon.name: Theme.iconName("edit")
+            icon.source: Theme.iconSource("edit")
+            enabled: !editorLoader.active && window.editTargets.length === 1
+            onTriggered: window.openEditor(window.editTargets[0])
+        }
+        readonly property Action rotateRight: Action {
+            text: qsTr("Rotate Right")
+            icon.name: Theme.iconName("rotate")
+            icon.source: Theme.iconSource("rotate")
+            shortcut: "Ctrl+R"
+            enabled: window.editTargets.length > 0
+            onTriggered: editorLoader.active ? editorLoader.item.model.rotate(true) : App.session.edits.rotate(window.editTargets, true)
+        }
+        readonly property Action rotateLeft: Action {
+            text: qsTr("Rotate Left")
+            icon.name: Theme.iconName("rotate-left")
+            icon.source: Theme.iconSource("rotate-left")
+            shortcut: "Ctrl+Alt+R"
+            enabled: window.editTargets.length > 0
+            onTriggered: editorLoader.active ? editorLoader.item.model.rotate(false) : App.session.edits.rotate(window.editTargets, false)
+        }
+        readonly property Action copyEdits: Action {
+            text: qsTr("Copy Edits")
+            shortcut: "Ctrl+Shift+C"
+            enabled: editorLoader.active || (window.editTargets.length === 1 && window.editsRevision >= 0
+                                             && App.session.edits.hasLook(window.editTargets[0]))
+            onTriggered: editorLoader.active ? editorLoader.item.model.copyEdits() : App.session.edits.copyEdits(window.editTargets[0])
+        }
+        readonly property Action pasteEdits: Action {
+            text: qsTr("Paste Edits")
+            shortcut: "Ctrl+Shift+V"
+            enabled: !!App.session && !!App.session.edits && App.session.edits.canPaste && window.editTargets.length > 0
+            onTriggered: editorLoader.active ? editorLoader.item.model.pasteEdits() : App.session.edits.pasteEdits(window.editTargets)
+        }
+        readonly property Action revertEdits: Action {
+            text: qsTr("Revert to Original")
+            enabled: !editorLoader.active && window.editsRevision >= 0 && window.editTargets.some(id => App.session.edits.hasEdit(id))
+            onTriggered: window.editTargets.forEach(id => App.session.edits.revert(id))
+        }
+    }
+
+    // Editing (D5): the photos edit commands act on (the editor's, the viewer's, or the grid's selection; photos only).
+    readonly property int editsRevision: App.session && App.session.edits ? App.session.edits.revision : -1
+    readonly property var editTargets: {
+        if (!App.session || !App.session.edits)
+            return []
+        if (editorLoader.active)
+            return [editorLoader.fileId]
+        if (viewer.active && viewer.item)
+            return viewer.item.currentFileId && !viewer.item.isVideo ? [viewer.item.currentFileId] : []
+        if (!activeGrid || selectionCount === 0 || !activeGrid.model)
+            return []
+        const result = []
+        const indices = activeGrid.selectedIndices()
+        for (let i = 0; i < indices.length; ++i) {
+            const entry = activeGrid.model.get(indices[i])
+            if (!entry.isVideo)
+                result.push(entry.fileId)
+        }
+        return result
+    }
+    function openEditor(fileId) {
+        if (!fileId || !App.session)
+            return
+        const details = App.session.item(fileId)
+        if (details.isVideo)
+            return
+        editorLoader.fileId = fileId
+        editorLoader.title = details.name || ""
+        editorLoader.active = true
     }
 
     // Selection facts for the commands.
@@ -277,6 +351,44 @@ ApplicationWindow {
             return JSON.stringify({ x: p.x, y: p.y, w: activeGrid.width, h: activeGrid.height, columns: activeGrid.columns,
                                     window: [width, height] })
         }
+        // Editing (D5)
+        case "edit": {
+            if (argument.startsWith("id:"))
+                openEditor(parseInt(argument.substring(3)))
+            else if (argument.length > 0 && activeGrid && activeGrid.model)
+                openEditor(activeGrid.model.fileIdAt(parseInt(argument)))
+            else if (editTargets.length > 0)
+                openEditor(editTargets[0])
+            return editorLoader.active ? String(editorLoader.fileId) : "no photo"
+        }
+        case "edit-tab": if (editorLoader.item) editorLoader.item.tab = parseInt(argument) || 0; return "ok"
+        case "edit-set": {
+            const parts = argument.split(" ")
+            if (!editorLoader.item) return "no editor"
+            if (parts[0] === "filter") editorLoader.item.model.filter = parts[1]
+            else if (parts[0] === "aspect") editorLoader.item.model.setAspect(parts[1])
+            else if (parts[0] === "auto") editorLoader.item.model.autoEnhance = parts[1] === "1"
+            else if (parts[0] === "curve") {
+                const m = editorLoader.item.model
+                m.beginChange(); m.addCurvePoint(0, parseFloat(parts[1]), parseFloat(parts[2])); m.endChange("Curves")
+            }
+            else editorLoader.item.model.setValue(parts[0], parseFloat(parts[1]))
+            return "ok"
+        }
+        case "edit-rotate": if (editorLoader.item) editorLoader.item.model.rotate(argument !== "left"); return "ok"
+        case "edit-original": if (editorLoader.item) editorLoader.item.model.showOriginal = argument === "1"; return "ok"
+        case "edit-undo": if (editorLoader.item) editorLoader.item.model.undo(); return "ok"
+        case "edit-done": if (editorLoader.item) editorLoader.item.done(); return "ok"
+        case "edit-cancel": if (editorLoader.item) editorLoader.active = false; return "ok"
+        case "edit-json": return editorLoader.item ? editorLoader.item.model.recipeJson() : App.session.edits.recipeJson(parseInt(argument))
+        case "edit-revert": App.session.edits.revert(parseInt(argument)); return "ok"
+        case "edit-refresh": App.session.edits.refresh(true); return "ok"
+        case "edit-command": if (commandSet[argument] && commandSet[argument].enabled) { commandSet[argument].trigger(); return "triggered" } return "disabled"
+        case "edit-apply": App.session.edits.applyToFile(parseInt(argument)); return "ok"
+        case "edit-copy-file": App.session.edits.saveAsCopy(parseInt(argument)); return "ok"
+        case "edit-restore": App.session.edits.restoreOriginal(parseInt(argument)); return "ok"
+        case "edit-state": return editorLoader.item ? JSON.stringify({ ready: editorLoader.item.model.ready, history: editorLoader.item.model.history,
+                                                                       modified: editorLoader.item.model.modified }) : "no editor"
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,
@@ -335,6 +447,33 @@ ApplicationWindow {
                 }
             }
             onInfoToggled: window.infoVisible = !window.infoVisible
+        }
+    }
+
+    // Editing (D5): the photo editor, over the viewer.
+    Loader {
+        id: editorLoader
+        property var fileId: 0
+        property string title: ""
+        anchors.fill: parent
+        active: false
+        z: 15
+        focus: active
+        sourceComponent: Editor {
+            fileId: editorLoader.fileId
+            title: editorLoader.title
+            onClosed: (saved, action) => {
+                const id = editorLoader.fileId
+                editorLoader.active = false
+                if (action === "copy")
+                    App.session.edits.saveAsCopy(id)
+                else if (action === "apply")
+                    App.session.edits.applyToFile(id)
+                if (viewer.active && viewer.item)
+                    viewer.item.forceActiveFocus()
+                else if (window.activeGrid)
+                    window.activeGrid.forceActiveFocus()
+            }
         }
     }
 

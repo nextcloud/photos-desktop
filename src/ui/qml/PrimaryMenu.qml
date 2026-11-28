@@ -9,6 +9,12 @@ Menu {
     MenuItem { action: window.commands.newAlbum }
     MenuItem { action: window.commands.exportSelection }
     MenuSeparator {}
+    // Editing (D5)
+    MenuItem { action: window.commands.editPhoto }
+    MenuItem { action: window.commands.rotateRight }
+    MenuItem { action: window.commands.copyEdits }
+    MenuItem { action: window.commands.pasteEdits }
+    MenuSeparator {}
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }
     MenuItem { action: window.commands.toggleSidebar }

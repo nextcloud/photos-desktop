@@ -29,6 +29,19 @@ MenuBar {
         MenuItem { action: bar.commands.info }
         MenuItem { action: bar.commands.search }
     }
+    // Editing (D5)
+    Menu {
+        title: qsTr("&Image")
+        MenuItem { action: bar.commands.editPhoto }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.rotateRight }
+        MenuItem { action: bar.commands.rotateLeft }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.copyEdits }
+        MenuItem { action: bar.commands.pasteEdits }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.revertEdits }
+    }
     Menu {
         title: qsTr("&View")
         MenuItem { action: bar.commands.zoomIn }

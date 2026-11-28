@@ -25,6 +25,10 @@ FocusScope {
     readonly property var details: currentFileId && App.session ? App.session.item(currentFileId) : ({})
     readonly property bool isVideo: !!current.isVideo
     readonly property string title: details.timestamp ? App.formatDate(details.timestamp, true) : ""
+    // Editing (D5): an edited photo shows its rendition (from the previews; the original file is not edited).
+    readonly property int editsRevision: App.session && App.session.edits ? App.session.edits.revision : 0
+    readonly property bool edited: editsRevision >= 0 && !!currentFileId && !!App.session && !!App.session.edits
+                                   && App.session.edits.hasEdit(currentFileId)
 
     property bool chromeVisible: true
     property real zoom: 1
@@ -123,8 +127,11 @@ FocusScope {
 
                 Item {
                     id: photoFrame
-                    readonly property real naturalWidth: viewer.details.width || 1600
-                    readonly property real naturalHeight: viewer.details.height || 1200
+                    readonly property size editedSize: viewer.edited
+                        ? App.session.edits.editedSize(viewer.currentFileId, viewer.details.width || 1600, viewer.details.height || 1200)
+                        : Qt.size(viewer.details.width || 1600, viewer.details.height || 1200)
+                    readonly property real naturalWidth: editedSize.width
+                    readonly property real naturalHeight: editedSize.height
                     readonly property real fitScale: Math.min(stage.width / naturalWidth, stage.height / naturalHeight)
                     width: naturalWidth * fitScale * viewer.zoom
                     height: naturalHeight * fitScale * viewer.zoom
@@ -135,7 +142,7 @@ FocusScope {
                     Image {
                         id: tile
                         anchors.fill: parent
-                        source: viewer.currentFileId ? viewer.model.previewSource(viewer.currentIndex, 256) : ""
+                        source: viewer.currentFileId ? (viewer.editsRevision, viewer.model.previewSource(viewer.currentIndex, 256)) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
@@ -144,7 +151,7 @@ FocusScope {
                     Image {
                         id: medium
                         anchors.fill: parent
-                        source: viewer.currentFileId ? viewer.model.previewSource(viewer.currentIndex, 1024) : ""
+                        source: viewer.currentFileId ? (viewer.editsRevision, viewer.model.previewSource(viewer.currentIndex, 1024)) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
@@ -155,7 +162,7 @@ FocusScope {
                         id: large
                         anchors.fill: parent
                         readonly property bool wanted: photoFrame.width * Screen.devicePixelRatio > 1100 || viewer.zoom > 1.2
-                        source: viewer.currentFileId && wanted ? viewer.model.previewSource(viewer.currentIndex, 4096) : ""
+                        source: viewer.currentFileId && wanted ? (viewer.editsRevision, viewer.model.previewSource(viewer.currentIndex, 4096)) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
@@ -165,7 +172,7 @@ FocusScope {
                     Image {
                         id: original
                         anchors.fill: parent
-                        source: viewer.originalPath.length > 0 && !viewer.isVideo
+                        source: viewer.originalPath.length > 0 && !viewer.isVideo && !viewer.edited
                                 ? "image://local/" + encodeURIComponent(viewer.originalPath) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
@@ -386,6 +393,13 @@ FocusScope {
                         }
                     }
                     ViewerButton {
+                        // Editing (D5)
+                        visible: !viewer.isVideo
+                        iconId: "edit"
+                        text: qsTr("Edit")
+                        onClicked: window.openEditor(viewer.currentFileId)
+                    }
+                    ViewerButton {
                         iconId: viewer.current.isFavorite ? "favorite-filled" : "favorite"
                         text: viewer.current.isFavorite ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
                         onClicked: viewer.toggleFavorite()
@@ -483,6 +497,8 @@ FocusScope {
         case Qt.Key_Delete:
         case Qt.Key_Backspace: window.confirmDelete([viewer.currentFileId]); break
         case Qt.Key_I: if (!(event.modifiers & Qt.ControlModifier)) viewer.infoToggled(); else return; break
+        case Qt.Key_Return:
+        case Qt.Key_Enter: if (!viewer.isVideo) window.openEditor(viewer.currentFileId); break // Editing (D5)
         default: return
         }
         event.accepted = true

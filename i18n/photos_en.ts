@@ -98,6 +98,81 @@
     </message>
 </context>
 <context>
+    <name>CullCompare</name>
+    <message numerus="yes">
+        <source>Compare %n photo(s)</source>
+        <translation>
+            <numerusform>Compare %n photo</numerusform>
+            <numerusform>Compare %n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The photo with the focus is picked and the other %n photo(s) are rejected.</source>
+        <translation>
+            <numerusform>The photo with the focus is picked and the other %n photo are rejected.</numerusform>
+            <numerusform>The photo with the focus is picked and the other %n photos are rejected.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Kept 1, rejected %n</source>
+        <translation>
+            <numerusform>Kept 1, rejected %n</numerusform>
+            <numerusform>Kept 1, rejected %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CullServices</name>
+    <message numerus="yes">
+        <source>Delete %n rejected photo(s)?</source>
+        <translation>
+            <numerusform>Delete %n rejected photo?</numerusform>
+            <numerusform>Delete %n rejected photos?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n rejected photo(s).</source>
+        <translation>
+            <numerusform>Deleted %n rejected photo.</numerusform>
+            <numerusform>Deleted %n rejected photos.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CullSimilarSection</name>
+    <message numerus="yes">
+        <source>%n series of similar shots</source>
+        <translation>
+            <numerusform>%n series of similar shots</numerusform>
+            <numerusform>%n series of similar shots</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n shot(s)</source>
+        <translation>
+            <numerusform>%n shot</numerusform>
+            <numerusform>%n shots</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Other Shot(s)…</source>
+        <translation>
+            <numerusform>Delete %n Other Shot…</numerusform>
+            <numerusform>Delete %n Other Shots…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>CullView</name>
+    <message numerus="yes">
+        <source>%n Star(s)</source>
+        <translation>
+            <numerusform>%n Star</numerusform>
+            <numerusform>%n Stars</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FoldersPage</name>
     <message numerus="yes">
         <source>%n folder(s)</source>
@@ -121,6 +196,26 @@
         <translation>
             <numerusform>Import %n Selected</numerusform>
             <numerusform>Import %n Selected</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>InsightsChart</name>
+    <message numerus="yes">
+        <source>%1: %n photo(s)</source>
+        <translation>
+            <numerusform>%1: %n photo</numerusform>
+            <numerusform>%1: %n photos</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>InsightsPage</name>
+    <message numerus="yes">
+        <source>%n photo(s) with camera data</source>
+        <translation>
+            <numerusform>%n photo with camera data</numerusform>
+            <numerusform>%n photos with camera data</numerusform>
         </translation>
     </message>
 </context>
@@ -203,7 +298,7 @@
     <name>Memories</name>
     <message numerus="yes">
         <source>%n year(s) ago</source>
-<comment>Title of an On this day memory.</comment>
+        <comment>Title of an On this day memory.</comment>
         <translation>
             <numerusform>%n year ago</numerusform>
             <numerusform>%n years ago</numerusform>
@@ -411,6 +506,30 @@
     </message>
 </context>
 <context>
+    <name>SimilarPage</name>
+    <message numerus="yes">
+        <source>%n similar photo(s)</source>
+        <translation>
+            <numerusform>%n similar photo</numerusform>
+            <numerusform>%n similar photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n other shot(s) of this moment will be deleted.</source>
+        <translation>
+            <numerusform>%n other shot of this moment will be deleted.</numerusform>
+            <numerusform>%n other shots of this moment will be deleted.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n item(s).</source>
+        <translation>
+            <numerusform>Deleted %n item.</numerusform>
+            <numerusform>Deleted %n items.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SmartAlbumPage</name>
     <message numerus="yes">
         <source>%n item(s)</source>
@@ -586,6 +705,23 @@
         <translation>
             <numerusform>%n online only</numerusform>
             <numerusform>%n online only</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::core::CullService</name>
+    <message numerus="yes">
+        <source>%n Star(s)</source>
+        <translation>
+            <numerusform>%n Star</numerusform>
+            <numerusform>%n Stars</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s): %1</source>
+        <translation>
+            <numerusform>%n photo: %1</numerusform>
+            <numerusform>%n photos: %1</numerusform>
         </translation>
     </message>
 </context>

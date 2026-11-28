@@ -15,6 +15,8 @@
 #include <QDBusReply>
 #include <QDBusUnixFileDescriptor>
 #include <QFile>
+#include <QTimer>
+#include <QUuid>
 #include <QVariantMap>
 
 #include <memory>
@@ -46,6 +48,40 @@ std::unique_ptr<QDBusInterface> portal()
     return std::make_unique<QDBusInterface>(u"org.freedesktop.portal.Desktop"_s, u"/org/freedesktop/portal/desktop"_s,
                                             u"org.freedesktop.portal.Email"_s, QDBusConnection::sessionBus());
 }
+
+/// linux-pass: the portal answers ComposeEmail at once and says later (the request's Response) whether a mail app
+/// took the mail; without a mail app it answers 2.
+class PortalResponse : public QObject
+{
+    Q_OBJECT
+public:
+    PortalResponse(QObject *context, std::function<void(uint)> done)
+        : QObject(context)
+        , m_done(std::move(done))
+    {
+        QTimer::singleShot(10 * 60'000, this, &QObject::deleteLater); // never answered: forget it
+    }
+
+public Q_SLOTS:
+    void response(uint code, const QVariantMap &)
+    {
+        if (auto done = std::exchange(m_done, nullptr))
+            done(code);
+        deleteLater();
+    }
+
+private:
+    std::function<void(uint)> m_done;
+};
+
+/// The request object the portal creates for `token` (watched before the call, so no answer is missed).
+QString requestPath(const QString &token)
+{
+    QString sender = QDBusConnection::sessionBus().baseService();
+    sender.remove(0, 1); // the leading ':'
+    sender.replace(u'.', u'_');
+    return u"/org/freedesktop/portal/desktop/request/"_s + sender + u'/' + token;
+}
 } // namespace
 #endif
 
@@ -58,7 +94,8 @@ bool canAttach()
 #endif
 }
 
-Result compose(const QString &subject, const QString &body, const QStringList &attachments)
+Result compose(const QString &subject, const QString &body, const QStringList &attachments, QObject *context,
+               std::function<void()> portalFailed)
 {
 #ifdef NCP_HAVE_LINUX_DBUS
     qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
@@ -75,15 +112,36 @@ Result compose(const QString &subject, const QString &body, const QStringList &a
         QVariantMap options{{u"subject"_s, subject}, {u"body"_s, body}};
         if (!fds.isEmpty())
             options.insert(u"attachment_fds"_s, QVariant::fromValue(fds));
+        PortalResponse *watcher = nullptr;
+        if (context && portalFailed) {
+            const QString token = u"ncp_"_s + QUuid::createUuid().toString(QUuid::Id128).left(12);
+            options.insert(u"handle_token"_s, token);
+            watcher = new PortalResponse(context, [portalFailed](uint code) {
+                if (code == 2) { // 1: the user cancelled
+                    qCInfo(lcPostcardMail) << "the portal found no mail app";
+                    portalFailed();
+                }
+            });
+            QDBusConnection::sessionBus().connect(u"org.freedesktop.portal.Desktop"_s, requestPath(token),
+                                                  u"org.freedesktop.portal.Request"_s, u"Response"_s, watcher,
+                                                  SLOT(response(uint, QVariantMap)));
+        }
         const QDBusMessage reply = interface->call(u"ComposeEmail"_s, QString(), options);
         if (reply.type() != QDBusMessage::ErrorMessage)
             return Result::Composed;
+        delete watcher;
         qCWarning(lcPostcardMail) << "portal:" << reply.errorMessage();
     }
 #else
     Q_UNUSED(attachments)
+    Q_UNUSED(context)
+    Q_UNUSED(portalFailed)
 #endif
     return QDesktopServices::openUrl(QUrl(mailtoUrl(subject, body))) ? Result::OpenedWithoutAttachments : Result::Failed;
 }
 
 } // namespace ncp::ui::PostcardMail
+
+#ifdef NCP_HAVE_LINUX_DBUS
+#include "PostcardMail.moc"
+#endif

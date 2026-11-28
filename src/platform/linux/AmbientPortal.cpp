@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
@@ -52,10 +53,11 @@ void AmbientPortal::response(uint code, const QVariantMap &)
     if (m_answered)
         return;
     m_answered = true;
-    // 0 success, 1 cancelled by the user, 2 other.
+    // 0 success, 1 cancelled by the user, 2 other; 3 (ours) the portal has no wallpaper service.
     m_done(code == 0, code == 0 ? QString()
-                                : code == 1 ? QCoreApplication::translate("AmbientDesktop", "The picture was not changed.")
-                                            : QCoreApplication::translate("AmbientDesktop", "The desktop did not accept the picture."));
+                      : code == 1 ? QCoreApplication::translate("AmbientDesktop", "The picture was not changed.")
+                      : code == 3 ? QCoreApplication::translate("AmbientDesktop", "The desktop's wallpaper service is not available.")
+                                  : QCoreApplication::translate("AmbientDesktop", "The desktop did not accept the picture."));
     deleteLater();
 }
 
@@ -81,8 +83,13 @@ void AmbientPortal::setWallpaper(const QString &file, const QString &setOn, QObj
     QObject::connect(watcher, &QDBusPendingCallWatcher::finished, receiver, [receiver, watcher] {
         watcher->deleteLater();
         const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
-        if (reply.isError())
-            QMetaObject::invokeMethod(receiver, "response", Q_ARG(uint, 2u), Q_ARG(QVariantMap, QVariantMap()));
+        if (reply.isError()) {
+            // linux-pass: a portal without a Wallpaper backend (GTK's, under KDE without Plasma's) or none at all.
+            const auto type = reply.error().type();
+            const bool missing = type == QDBusError::UnknownMethod || type == QDBusError::UnknownInterface ||
+                                 type == QDBusError::UnknownObject || type == QDBusError::ServiceUnknown;
+            QMetaObject::invokeMethod(receiver, "response", Q_ARG(uint, missing ? 3u : 2u), Q_ARG(QVariantMap, QVariantMap()));
+        }
     });
     // A portal that never answers: give up after a minute (the picture may still have been set).
     QTimer::singleShot(60'000, receiver, [receiver] {

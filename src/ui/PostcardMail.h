@@ -9,8 +9,11 @@
 
 #pragma once
 
+#include <QObject>
 #include <QString>
 #include <QStringList>
+
+#include <functional>
 
 namespace ncp::ui {
 
@@ -24,7 +27,10 @@ enum class Result {
 };
 /// Whether this desktop can attach files to a new mail (the Linux portal).
 bool canAttach();
-Result compose(const QString &subject, const QString &body, const QStringList &attachments);
+/// `portalFailed` is called later when the Linux portal took the mail but found no mail app to give it to (`context`
+/// ends the wait).
+Result compose(const QString &subject, const QString &body, const QStringList &attachments, QObject *context = nullptr,
+               std::function<void()> portalFailed = {});
 /// The `mailto:` URL of a mail without recipient (exposed for tests).
 QString mailtoUrl(const QString &subject, const QString &body);
 } // namespace PostcardMail

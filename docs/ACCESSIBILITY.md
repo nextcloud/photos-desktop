@@ -48,6 +48,16 @@ unnamed interactive element; the grid's tiles appear as list items ("Photo, Satu
 488"), Clean Up's tiles as check boxes with their checked state, the sidebar rows as list items with "selected", the
 Utilities heading as a button, the page as a named page tab, Edit Sidebar… as a dialog with a list ("Library, shown").
 
+### The audit in the Linux looks (devel, Xvfb)
+
+GNOME and KDE looks, Library, Memories, People, Albums, Clean Up, Insights, Backup and Settings › Storage: no unnamed,
+role or keyboard findings (the GNOME header bar's window buttons declare the window manager's keys, as libadwaita's are
+not in the Tab order either). Remaining contrast findings there:
+
+- Memory cards: Qt 6.10 does not hand the audit the cards' gradient scrims (an empty `QJSValue`), so their white text
+  is measured against the scrim's default white: a false finding (the same cards pass on the Mac's Qt 6.12).
+- KDE: Breeze's placeholder text in the sidebar's search field is 3.7:1 (the platform style's colour).
+
 ### Not run
 
 Narrator and NVDA (Windows) and Orca's speech itself could not be run (no Windows machine; no audio session on the
@@ -75,7 +85,8 @@ in the Mac's look; AT-SPI on Linux (GNOME look) without unnamed interactive elem
   boxes (Space selects, Ctrl+Space adds, Return opens) with a focus ring. Then and Now's spot grid and year list take
   focus and move with the arrow keys (Return opens). Delete or Backspace on an editor slider resets it (as a double
   click on its name does). Edit Sidebar… works fully by keyboard (Space shows/hides, Ctrl+Up/Down moves).
-- **Contrast**: white text on the accent (selected rows on the Mac, the avatar, badges, the grid's selection tick,
+- **Contrast**: accent-coloured text on white (Nextcloud blue, 4.2:1) uses `Theme.accentText` (5.9:1) where the audit
+  found it (People's "Add name", Backup settings' summary). White text on the accent (selected rows on the Mac, the avatar, badges, the grid's selection tick,
   map cluster counts) was 2.6:1 in dark mode and 4.2:1 in light mode: a darker `Theme.accentFill` gives 5:1. Tertiary
   text was 3:1 in light mode: now 4.7:1 (alpha 0.55). Counts and secondary text on the Mac's selected rows and in the
   palette's selected entry are white (3.8:1 before). Memory cards, Year in Review and Then and Now: darker scrims where

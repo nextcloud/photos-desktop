@@ -31,6 +31,8 @@ QtObject {
     /// d8-quality: the accent as a fill behind white text or symbols (selected rows, badges): 5:1 against white in both
     /// modes (the lighter `accent` is for text and icons on the window's background; white on it is 2.6:1 in dark mode).
     readonly property color accentFill: dark ? "#1a73b8" : "#0071b0"
+    /// d8-quality: the accent for text on the window's background: Nextcloud blue is 4.2:1 on white, this 5.9:1.
+    readonly property color accentText: dark ? accent : "#00679e"
     readonly property color text: palette.windowText
     readonly property color secondaryText: Qt.rgba(text.r, text.g, text.b, 0.62)
     // d8-quality: 0.55 (was 0.42) so that text in it keeps 4.5:1 in light mode too (it was 3:1).

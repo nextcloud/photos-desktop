@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJSValue>
+#include <QPalette>
 #include <QQmlListReference>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -251,7 +252,9 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
                     && role != QAccessible::StaticText
                     && role != QAccessible::Window && role != QAccessible::Dialog)
                     report(u"unnamed"_s, pathOf(item), {{u"role"_s, roleName(role)}});
-                if (isInteractive(role) && role != QAccessible::ScrollBar && !reachable(item) && keyboardAlternative(item).isEmpty())
+                // A page in the stack is a "page tab" without being one to press.
+                const bool page = role == QAccessible::PageTab && typeName(item).endsWith(u"Page"_s);
+                if (isInteractive(role) && role != QAccessible::ScrollBar && !page && !reachable(item) && keyboardAlternative(item).isEmpty())
                     report(u"keyboard"_s, pathOf(item), {{u"role"_s, roleName(role)}, {u"text"_s, name}});
             }
             for (int i = 0; i < iface->childCount(); ++i)
@@ -271,7 +274,8 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
         if (window->contentItem())
             collect(window->contentItem());
 
-        const QColor windowColor = window->color();
+        // A frameless (client-side decorated) window is transparent: its content background is the palette's base.
+        const QColor windowColor = window->color().alpha() > 0 ? window->color() : QGuiApplication::palette().base().color();
         for (int index = 0; index < painted.size(); ++index) {
             QQuickItem *item = painted.at(index);
             if (!effectivelyVisible(item) || !item->isEnabled())
@@ -324,15 +328,31 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
                 QQuickItem *under = painted.at(below);
                 if (!covers(under, centre) || item->isAncestorOf(under))
                     continue;
+                // The client-side decorations' corner mask and window background are drawn through a layer effect.
+                if (pathOf(under).contains(u"Csd"_s))
+                    continue;
                 if (isPictureItem(under)) {
                     overPicture = true;
                     break;
                 }
-                if (const QJSValue gradient = under->property("gradient").value<QJSValue>();
-                    under->inherits("QQuickRectangle") && !gradient.isUndefined() && !gradient.isNull()) {
+                QObject *gradientObject = nullptr;
+                if (under->inherits("QQuickRectangle")) {
+                    // A QJSValue holding the Gradient (Qt 6.12); some versions hand out the object directly.
+                    const QVariant value = under->property("gradient");
+                    gradientObject = value.value<QObject *>();
+                    if (!gradientObject && value.isValid())
+                        gradientObject = qvariant_cast<QJSValue>(value).toQObject();
+                    // Qt 6.10 hands out an empty QJSValue; the Gradient declared inline is the Rectangle's child.
+                    if (!gradientObject) {
+                        for (QObject *child : under->children())
+                            if (child->inherits("QQuickGradient"))
+                                gradientObject = child;
+                    }
+                }
+                if (gradientObject) {
                     // A gradient scrim (vertical): its colour where the text is, interpolated between the stops.
                     QColor at(0, 0, 0, 0);
-                    if (QObject *object = gradient.toQObject()) {
+                    if (QObject *object = gradientObject) {
                         const QQmlListReference stops(object, "stops");
                         const double y = under->mapFromScene(centre).y() / std::max(1.0, under->height());
                         double previousPosition = 0;

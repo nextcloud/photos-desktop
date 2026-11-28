@@ -184,7 +184,7 @@ Page {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.isNamed ? tile.name : qsTr("Add name")
-                color: tile.isNamed ? Theme.text : Theme.accent
+                color: tile.isNamed ? Theme.text : Theme.accentText // d8-quality: 4.5:1 on white
                 font.weight: tile.isNamed ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
             }

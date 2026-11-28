@@ -3,6 +3,8 @@
 
 #include "EditRenderer.h"
 
+#include "EditFittedData.h"
+
 #include <QPainter>
 #include <QPainterPath>
 #include <QThread>
@@ -229,9 +231,9 @@ GrayImage GrayImage::scaled(int w, int h) const
 // MARK: - Blur
 
 namespace {
-std::vector<float> gaussianKernel(double sigma)
+std::vector<float> gaussianKernel(double sigma, double extent = 3)
 {
-    const int radius = std::max(1, int(std::ceil(sigma * 3)));
+    const int radius = std::max(1, int(std::ceil(sigma * extent)));
     std::vector<float> kernel(size_t(radius) * 2 + 1);
     double sum = 0;
     for (int i = -radius; i <= radius; ++i) {
@@ -245,11 +247,11 @@ std::vector<float> gaussianKernel(double sigma)
 }
 
 /// Separable blur of `channels` floats per pixel, edges clamped.
-void blurChannels(std::vector<float> &data, int w, int h, int channels, double sigma)
+void blurChannels(std::vector<float> &data, int w, int h, int channels, double sigma, double extent = 3)
 {
     if (sigma < 0.3 || w <= 0 || h <= 0)
         return;
-    const auto kernel = gaussianKernel(sigma);
+    const auto kernel = gaussianKernel(sigma, extent);
     const int radius = int(kernel.size() / 2);
     std::vector<float> temp(data.size());
     parallelRows(h, [&](int y0, int y1) {
@@ -367,54 +369,125 @@ EditRenderer::Pixel EditRenderer::exposure(Pixel p, double ev)
             linearToSrgb(srgbToLinear(p.b) * factor)};
 }
 
+namespace {
+inline EditRenderer::Pixel toLinear(EditRenderer::Pixel p)
+{
+    return {srgbToLinear(p.r), srgbToLinear(p.g), srgbToLinear(p.b)};
+}
+
+inline EditRenderer::Pixel toSrgb(EditRenderer::Pixel p)
+{
+    return {linearToSrgb(p.r), linearToSrgb(p.g), linearToSrgb(p.b)};
+}
+
+inline float smoothStep(float t)
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
+
+/// Linear interpolation between the tables of the two amounts around `amount` (grid `first`, `first + step`, …).
+struct TableBlend
+{
+    const float *lower = nullptr;
+    const float *upper = nullptr;
+    float fraction = 0;
+};
+
+TableBlend blendTables(const float *tables, int count, int size, double first, double step, double amount)
+{
+    const double position = std::clamp((amount - first) / step, 0.0, double(count - 1));
+    const int index = std::min(count - 2, int(position));
+    return {tables + size_t(index) * size_t(size), tables + size_t(index + 1) * size_t(size), float(position - index)};
+}
+
+/// One value of a highlight/shadow table: out = F(sqrt(max), c / max), bilinear.
+float toneLookup(const float *table, float c, float sqrtMax, float maxValue)
+{
+    constexpr int n = fitted::toneSize;
+    const float gm = std::clamp(sqrtMax, 0.0f, 1.0f) * (n - 1);
+    const float r = (maxValue > 1e-9f ? std::clamp(c / maxValue, 0.0f, 1.0f) : 0.0f) * (n - 1);
+    const int i0 = std::min(n - 2, int(gm)), j0 = std::min(n - 2, int(r));
+    const float fi = gm - float(i0), fj = r - float(j0);
+    const auto at = [&](int i, int j) { return table[size_t(i) * n + size_t(j)]; };
+    return (at(i0, j0) * (1 - fj) + at(i0, j0 + 1) * fj) * (1 - fi) + (at(i0 + 1, j0) * (1 - fj) + at(i0 + 1, j0 + 1) * fj) * fi;
+}
+
+EditRenderer::Pixel toneMap(EditRenderer::Pixel p, const TableBlend &blend)
+{
+    const float m = std::max({p.r, p.g, p.b});
+    const float mc = std::clamp(m, 0.0f, 1.0f);
+    const float sm = std::sqrt(mc);
+    const auto map = [&](float c) {
+        const float a = toneLookup(blend.lower, c, sm, mc);
+        const float b = toneLookup(blend.upper, c, sm, mc);
+        return a + (b - a) * blend.fraction;
+    };
+    return {map(p.r), map(p.g), map(p.b)};
+}
+
+/// T(x, amount) of the vibrance model, bilinear in the 17 × 33 table.
+float vibranceT(float x, float amount)
+{
+    constexpr int na = fitted::vibranceAmounts, nx = fitted::vibranceSamples;
+    const float ai = std::clamp((amount + 1) * 0.5f * (na - 1), 0.0f, float(na - 1) - 1e-4f);
+    const float xi = std::clamp(x, 0.0f, 1.0f) * (nx - 1);
+    const int i0 = std::min(na - 2, int(ai)), j0 = std::min(nx - 2, int(xi));
+    const float fa = ai - float(i0), fx = xi - float(j0);
+    const auto at = [](int i, int j) { return fitted::vibranceCurve[size_t(i) * nx + size_t(j)]; };
+    const float v0 = at(i0, j0) * (1 - fx) + at(i0, j0 + 1) * fx;
+    const float v1 = at(i0 + 1, j0) * (1 - fx) + at(i0 + 1, j0 + 1) * fx;
+    return v0 * (1 - fa) + v1 * fa;
+}
+} // namespace
+
 EditRenderer::Pixel EditRenderer::colorControls(Pixel p, double contrast, double brightness, double saturation)
 {
-    const float luma = luma709(p.r, p.g, p.b);
-    const float s = float(saturation);
-    const float c = float(contrast);
-    const float b = float(brightness);
+    // CIColorControls works on linear light: saturation as a mix with Rec. 709 luma, contrast around 0.5, brightness
+    // added (measured against the Apple app: exact to the float).
+    const Pixel l = toLinear(p);
+    const float luma = luma709(l.r, l.g, l.b);
+    const float s = float(saturation), c = float(contrast), b = float(brightness);
     const auto apply = [&](float v) { return ((luma + (v - luma) * s) - 0.5f) * c + 0.5f + b; };
-    return {apply(p.r), apply(p.g), apply(p.b)};
+    return toSrgb({apply(l.r), apply(l.g), apply(l.b)});
 }
 
 EditRenderer::Pixel EditRenderer::highlightShadow(Pixel p, double highlights, double shadows)
 {
-    const double y = std::clamp(double(luma709(p.r, p.g, p.b)), 0.0, 1.0);
-    double y1 = y;
-    if (shadows != 0) {
-        const double gamma = shadows > 0 ? 1 / (1 + 0.8 * shadows) : 1 + 0.8 * -shadows;
-        const double w = (1 - y) * (1 - y);
-        y1 = (1 - w) * y + w * std::pow(y, gamma);
-    }
-    if (highlights != 1) {
-        const double amount = std::clamp(1 - highlights, 0.0, 1.0);
-        const double gamma = 1 / (1 + amount);
-        const double w = y * y;
-        y1 = (1 - w) * y1 + w * (1 - std::pow(std::max(0.0, 1 - y1), gamma));
-    }
-    if (y > 1e-4) {
-        const float k = float(y1 / y);
-        return {p.r * k, p.g * k, p.b * k};
-    }
-    const float d = float(y1 - y);
-    return {p.r + d, p.g + d, p.b + d};
+    // CIHighlightShadowAdjust maps each channel by itself and the brightest channel (out = F(c, max), sRGB); F is a
+    // table per amount fitted to the Apple app's renders (EditFittedData). Shadows first, then highlights.
+    if (shadows != 0)
+        p = toneMap(p, blendTables(fitted::shadowTables, 17, fitted::toneSize * fitted::toneSize, -1, 0.125, shadows));
+    if (highlights != 1)
+        p = toneMap(p, blendTables(fitted::highlightTables, 9, fitted::toneSize * fitted::toneSize, 0, 0.125, highlights));
+    return p;
 }
 
 EditRenderer::Pixel EditRenderer::vibrance(Pixel p, double amount)
 {
-    const float mx = std::max({p.r, p.g, p.b});
-    const float mn = std::min({p.r, p.g, p.b});
-    const double saturation = mx > 1e-5f ? std::clamp(double(mx - mn) / mx, 0.0, 1.0) : 0;
-    double protect = 1;
-    if (amount > 0 && mx - mn > 1e-5f) {
-        const auto hsl = ColorMixer::hsl(clamp01(p.r), clamp01(p.g), clamp01(p.b));
-        const double hue = hsl[0];
-        const double skin = hue <= 50 ? std::max(0.0, 1 - std::abs(hue - 25) / 25) : 0;
-        protect = 1 - 0.5 * skin;
+    // CIVibrance, as measured: in linear light every channel moves away from the channels' mean m by one factor k.
+    // k keeps the colour inside 0…1 softly: k = min(T(x)/x, T(y)/y) with x = (m − min)/m, y = (max − m)/(1 − m) and
+    // T a fitted response over (amount, x). Skin tones (a wedge in the chroma plane) get a smaller amount.
+    const Pixel l = toLinear(p);
+    const float m = (l.r + l.g + l.b) / 3;
+    const float mn = std::min({l.r, l.g, l.b}), mx = std::max({l.r, l.g, l.b});
+    if (m <= 1e-6f || mx - mn <= 1e-7f || m >= 1)
+        return p;
+    const float dr = (l.r - m) / m, dg = (l.g - m) / m, db = (l.b - m) / m;
+    const float u = dr - (dg + db) / 2, v = (dg - db) * 0.8660254f;
+    const float x = std::clamp((m - mn) / m, 1e-6f, 1.0f);
+    const float y = std::clamp((mx - m) / (1 - m), 1e-6f, 1.0f);
+    const float *s = fitted::vibranceSkin;
+    float skin = s[0] * std::clamp(std::hypot(u, v) * s[1], 0.0f, 1.0f);
+    for (int i = 0; i < 2; ++i) {
+        const float angle = s[2 + 3 * i], offset = s[3 + 3 * i], soft = std::abs(s[4 + 3 * i]);
+        skin *= smoothStep((u * std::cos(angle) + v * std::sin(angle) - offset) / soft + 0.5f);
     }
-    const float factor = float(1 + amount * (1 - saturation) * protect);
-    const float luma = luma709(p.r, p.g, p.b);
-    return {luma + (p.r - luma) * factor, luma + (p.g - luma) * factor, luma + (p.b - luma) * factor};
+    skin *= 1 - smoothStep((x - s[8]) / std::abs(s[9]) + 0.5f);
+    skin *= 1 - smoothStep((std::max({p.r, p.g, p.b}) - s[10]) / std::abs(s[11]) + 0.5f);
+    const float a = float(amount) * (1 - skin);
+    const float k = std::min(vibranceT(x, a) / x, vibranceT(y, a) / y);
+    return toSrgb({m + k * (l.r - m), m + k * (l.g - m), m + k * (l.b - m)});
 }
 
 namespace {
@@ -455,8 +528,9 @@ std::array<double, 2> whitePoint(double temperature, double tint)
                 nu = -nu;
                 nv = -nv;
             }
-            // +v is green; a positive tint moves the white towards magenta.
-            const double offset = -tint / 3000.0;
+            // +v is green. As CITemperatureAndTint measures: a positive target tint renders greener (the neutral
+            // assumed magenta is corrected).
+            const double offset = tint / 3000.0;
             uv[0] += nu * offset;
             uv[1] += nv * offset;
         }
@@ -517,44 +591,35 @@ EditRenderer::Pixel EditRenderer::temperatureTint(Pixel p, double neutralTempera
 
 EditRenderer::Pixel EditRenderer::filter(Pixel p, Filter filter)
 {
+    // The CIPhotoEffect looks as 11³ tables fitted to the Apple app's renders (EditFittedData), trilinear on sRGB.
     if (filter == Filter::None)
         return p;
-    const float r = clamp01(p.r), g = clamp01(p.g), b = clamp01(p.b);
-    const float luma = luma709(r, g, b);
-    const auto saturate = [&](float v, float s) { return luma + (v - luma) * s; };
-    const auto contrast = [](float v, float c) { return (v - 0.5f) * c + 0.5f; };
-    switch (filter) {
-    case Filter::None:
-        break;
-    case Filter::Vivid: // CIPhotoEffectChrome: exaggerated colour
-        return {contrast(saturate(r, 1.3f), 1.08f), contrast(saturate(g, 1.3f), 1.08f), contrast(saturate(b, 1.3f), 1.08f)};
-    case Filter::VividWarm: // CIPhotoEffectTransfer: warm colours emphasised
-        return {contrast(saturate(r, 1.2f) * 1.06f + 0.01f, 1.05f), contrast(saturate(g, 1.2f), 1.05f),
-                contrast(saturate(b, 1.2f) * 0.9f, 1.05f)};
-    case Filter::VividCool: // CIPhotoEffectProcess: cool colours emphasised
-        return {contrast(saturate(r, 1.15f) * 0.92f, 1.03f), contrast(saturate(g, 1.15f), 1.03f),
-                contrast(saturate(b, 1.15f) * 1.08f + 0.01f, 1.03f)};
-    case Filter::Dramatic: // CIPhotoEffectFade: diminished colour, faded blacks and whites
-        return {0.06f + 0.88f * saturate(r, 0.55f), 0.06f + 0.88f * saturate(g, 0.55f), 0.06f + 0.88f * saturate(b, 0.55f)};
-    case Filter::Mono: { // CIPhotoEffectMono: black and white, low contrast
-        const float v = 0.03f + 0.94f * contrast(luma, 0.92f);
-        return {v, v, v};
+    constexpr int n = fitted::lutSize;
+    const float *lut = fitted::filterLuts + size_t(int(filter) - 1) * n * n * n * 3;
+    const float fr = clamp01(p.r) * (n - 1), fg = clamp01(p.g) * (n - 1), fb = clamp01(p.b) * (n - 1);
+    const int r0 = std::min(n - 2, int(fr)), g0 = std::min(n - 2, int(fg)), b0 = std::min(n - 2, int(fb));
+    const float tr = fr - float(r0), tg = fg - float(g0), tb = fb - float(b0);
+    std::array<float, 3> out{};
+    for (int c = 0; c < 3; ++c) {
+        const auto at = [&](int r, int g, int b) { return lut[((size_t(b) * n + size_t(g)) * n + size_t(r)) * 3 + size_t(c)]; };
+        const float c00 = at(r0, g0, b0) * (1 - tr) + at(r0 + 1, g0, b0) * tr;
+        const float c10 = at(r0, g0 + 1, b0) * (1 - tr) + at(r0 + 1, g0 + 1, b0) * tr;
+        const float c01 = at(r0, g0, b0 + 1) * (1 - tr) + at(r0 + 1, g0, b0 + 1) * tr;
+        const float c11 = at(r0, g0 + 1, b0 + 1) * (1 - tr) + at(r0 + 1, g0 + 1, b0 + 1) * tr;
+        out[size_t(c)] = (c00 * (1 - tg) + c10 * tg) * (1 - tb) + (c01 * (1 - tg) + c11 * tg) * tb;
     }
-    case Filter::Silvertone: { // CIPhotoEffectTonal: black and white, contrast kept
-        const float v = contrast(luma, 1.05f);
-        return {v, v, v};
-    }
-    case Filter::Noir: { // CIPhotoEffectNoir: black and white, exaggerated contrast
-        const float v = std::pow(clamp01(contrast(luma, 1.5f)), 1.1f);
-        return {v, v, v};
-    }
-    }
-    return p;
+    return {out[0], out[1], out[2]};
 }
 
-double EditRenderer::vignetteFactor(double d, double intensity)
+double EditRenderer::vignetteFactor(double rho, double intensity)
 {
-    return std::max(0.0, 1 - intensity * 0.5 * std::pow(std::clamp(d, 0.0, 1.0), 2.2));
+    // CIVignette (radius 2): linear light × base(rho)^intensity, base measured (EditFittedData), 0 from rho = 2 on.
+    constexpr int n = fitted::vignetteSamples;
+    const double position = std::clamp(rho, 0.0, 2.0) / 2.0 * (n - 1);
+    const int index = std::min(n - 2, int(position));
+    const double t = position - index;
+    const double base = fitted::vignetteProfile[index] * (1 - t) + fitted::vignetteProfile[index + 1] * t;
+    return base <= 0 ? 0.0 : std::pow(base, intensity);
 }
 
 // MARK: - Steps
@@ -680,19 +745,19 @@ void EditRenderer::applySharpness(FloatImage &image, double sharpness)
 {
     if (sharpness <= 0)
         return;
-    // CISharpenLuminance (radius 1.69 px): the luma's detail above a small blur, added back × sharpness.
-    GrayImage luma{image.width, image.height, std::vector<float>(size_t(image.width) * size_t(image.height))};
-    for (size_t i = 0; i < luma.values.size(); ++i)
-        luma.values[i] = luma709(image.rgb[i * 3], image.rgb[i * 3 + 1], image.rgb[i * 3 + 2]);
-    GrayImage blurred = luma;
-    gaussianBlur(blurred, 1.0);
+    // CISharpenLuminance as measured: an unsharp mask of every channel in linear light, Gaussian σ 1.70 px,
+    // out = c + sharpness × (c − blur(c)).
+    FloatImage linear = image;
+    for (float &v : linear.rgb)
+        v = srgbToLinear(v);
+    FloatImage blurred = linear;
+    // Core Image's kernel reaches 4 σ (measured: a shorter one leaves visible differences at strong edges).
+    blurChannels(blurred.rgb, blurred.width, blurred.height, 3, sharpenSigma, 4);
     const float amount = float(sharpness);
-    for (size_t i = 0; i < luma.values.size(); ++i) {
-        const float detail = (luma.values[i] - blurred.values[i]) * amount;
-        image.rgb[i * 3] += detail;
-        image.rgb[i * 3 + 1] += detail;
-        image.rgb[i * 3 + 2] += detail;
-    }
+    parallelRows(image.height, [&](int y0, int y1) {
+        for (size_t i = size_t(y0) * size_t(image.width) * 3; i < size_t(y1) * size_t(image.width) * 3; ++i)
+            image.rgb[i] = linearToSrgb(linear.rgb[i] + amount * (linear.rgb[i] - blurred.rgb[i]));
+    });
 }
 
 void EditRenderer::applyVignette(FloatImage &image, double intensity)
@@ -700,13 +765,12 @@ void EditRenderer::applyVignette(FloatImage &image, double intensity)
     if (intensity <= 0)
         return;
     const double cx = image.width / 2.0, cy = image.height / 2.0;
-    const double half = std::hypot(cx, cy);
+    const double half = std::min(image.width, image.height) / 2.0;
     parallelRows(image.height, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
             float *px = image.pixel(0, y);
             for (int x = 0; x < image.width; ++x, px += 3) {
-                const double d = std::hypot(x + 0.5 - cx, y + 0.5 - cy) / half;
-                const float f = float(vignetteFactor(d, intensity));
+                const float f = float(vignetteFactor(std::hypot(x + 0.5 - cx, y + 0.5 - cy) / half, intensity));
                 for (int c = 0; c < 3; ++c)
                     px[c] = linearToSrgb(srgbToLinear(px[c]) * f);
             }
@@ -722,18 +786,23 @@ void EditRenderer::applyNoiseReduction(FloatImage &image, double luminance, doub
     if (color > 0) {
         const double radius = std::min(1.0, color) * 0.0025 * longEdge;
         if (radius >= 0.5) {
+            // Core Image blurs linear light.
             FloatImage blurred = image;
+            for (float &v : blurred.rgb)
+                v = srgbToLinear(v);
             gaussianBlur(blurred, radius);
-            // CIColorBlendMode (W3C "color"): hue and saturation of the blurred picture, luminosity of the original.
+            // CIColorBlendMode (W3C "color") in linear light: hue and saturation of the blurred picture, luminosity
+            // of the original.
             parallelRows(image.height, [&](int y0, int y1) {
                 for (int y = y0; y < y1; ++y) {
                     float *px = image.pixel(0, y);
                     const float *bl = blurred.pixel(0, y);
                     for (int x = 0; x < image.width; ++x, px += 3, bl += 3) {
                         const auto lum = [](float r, float g, float b) { return 0.3f * r + 0.59f * g + 0.11f * b; };
-                        const float l = lum(px[0], px[1], px[2]);
-                        const float d = l - lum(bl[0], bl[1], bl[2]);
-                        float c[3] = {bl[0] + d, bl[1] + d, bl[2] + d};
+                        const float pr = srgbToLinear(px[0]), pg = srgbToLinear(px[1]), pb = srgbToLinear(px[2]);
+                        const float br = bl[0], bg = bl[1], bb = bl[2];
+                        const float d = lum(pr, pg, pb) - lum(br, bg, bb);
+                        float c[3] = {br + d, bg + d, bb + d};
                         const float cl = lum(c[0], c[1], c[2]);
                         const float n = std::min({c[0], c[1], c[2]});
                         const float m = std::max({c[0], c[1], c[2]});
@@ -743,55 +812,77 @@ void EditRenderer::applyNoiseReduction(FloatImage &image, double luminance, doub
                             if (m > 1 && m - cl > 1e-6f)
                                 v = cl + (v - cl) * (1 - cl) / (m - cl);
                         }
-                        px[0] = c[0];
-                        px[1] = c[1];
-                        px[2] = c[2];
+                        px[0] = linearToSrgb(c[0]);
+                        px[1] = linearToSrgb(c[1]);
+                        px[2] = linearToSrgb(c[2]);
                     }
                 }
             });
         }
     }
     if (luminance > 0) {
-        // CINoiseReduction (noiseLevel n × 0.06, sharpness 0.6 − n × 0.3): changes of luma below the noise level are
-        // smoothed (5 × 5, weighted by how far below), then edges above it sharpened a little.
-        const float level = float(std::min(1.0, luminance) * 0.06);
-        const float sharp = float(0.6 - std::min(1.0, luminance) * 0.3);
-        const int w = image.width, h = image.height;
-        std::vector<float> luma(size_t(w) * size_t(h));
-        for (size_t i = 0; i < luma.size(); ++i)
-            luma[i] = luma709(image.rgb[i * 3], image.rgb[i * 3 + 1], image.rgb[i * 3 + 2]);
-        std::vector<float> smooth(luma.size());
-        parallelRows(h, [&](int y0, int y1) {
-            for (int y = y0; y < y1; ++y) {
-                for (int x = 0; x < w; ++x) {
-                    const float center = luma[size_t(y) * size_t(w) + size_t(x)];
-                    float sum = 0, weights = 0;
-                    for (int dy = -2; dy <= 2; ++dy) {
-                        const int yy = std::clamp(y + dy, 0, h - 1);
-                        for (int dx = -2; dx <= 2; ++dx) {
-                            const int xx = std::clamp(x + dx, 0, w - 1);
-                            const float v = luma[size_t(yy) * size_t(w) + size_t(xx)];
-                            const float closeness = std::max(0.0f, 1 - std::abs(v - center) / level);
-                            const float wgt = closeness * closeness * std::exp(-float(dx * dx + dy * dy) / 4.5f);
-                            sum += v * wgt;
-                            weights += wgt;
-                        }
-                    }
-                    smooth[size_t(y) * size_t(w) + size_t(x)] = weights > 0 ? sum / weights : center;
-                }
-            }
-        });
-        GrayImage blurred{w, h, smooth};
-        gaussianBlur(blurred, 1.0);
-        for (size_t i = 0; i < luma.size(); ++i) {
-            const float edge = smooth[i] - blurred.values[i];
-            const float target = smooth[i] + (std::abs(edge) > level ? sharp * 0.5f * edge : 0.0f);
-            const float d = target - luma[i];
-            image.rgb[i * 3] += d;
-            image.rgb[i * 3 + 1] += d;
-            image.rgb[i * 3 + 2] += d;
-        }
+        const double n = std::min(1.0, luminance);
+        denoiseLuminance(image, n * 0.06, 0.6 - n * 0.3);
     }
+}
+
+void EditRenderer::denoiseLuminance(FloatImage &image, double noiseLevel, double sharpness)
+{
+    // CINoiseReduction as measured against the Apple app: in linear light every channel is blurred over 5 × 5
+    // (Gaussian σ 1.3). Where the detail (picture minus blur, the mean of the channels' absolute values) is below the
+    // noise level the blur is kept; above it the detail comes back sharpened by 1 + sharpness, with a soft step from
+    // 1.04 × level − 0.024 to 1.04 × level.
+    if (noiseLevel <= 0 || image.isNull())
+        return;
+    const float t1 = float(1.0405 * noiseLevel), t0 = std::max(0.0f, t1 - 0.0238f);
+    const float gain = float(1 + sharpness);
+    const int w = image.width, h = image.height;
+    FloatImage linear = image;
+    for (float &v : linear.rgb)
+        v = srgbToLinear(v);
+    static const std::array<float, 5> kernel = [] {
+        std::array<float, 5> k{};
+        float sum = 0;
+        for (int i = -2; i <= 2; ++i)
+            sum += k[size_t(i + 2)] = std::exp(-float(i * i) / (2 * 1.3f * 1.3f));
+        for (float &v : k)
+            v /= sum;
+        return k;
+    }();
+    FloatImage temp(w, h), blurred(w, h);
+    parallelRows(h, [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int c = 0; c < 3; ++c) {
+                    float sum = 0;
+                    for (int k = -2; k <= 2; ++k)
+                        sum += kernel[size_t(k + 2)] * linear.pixel(std::clamp(x + k, 0, w - 1), y)[c];
+                    temp.pixel(x, y)[c] = sum;
+                }
+    });
+    parallelRows(h, [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int c = 0; c < 3; ++c) {
+                    float sum = 0;
+                    for (int k = -2; k <= 2; ++k)
+                        sum += kernel[size_t(k + 2)] * temp.pixel(x, std::clamp(y + k, 0, h - 1))[c];
+                    blurred.pixel(x, y)[c] = sum;
+                }
+    });
+    parallelRows(h, [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const float *l = linear.pixel(x, y);
+                const float *b = blurred.pixel(x, y);
+                const float detail = (std::abs(l[0] - b[0]) + std::abs(l[1] - b[1]) + std::abs(l[2] - b[2])) / 3;
+                const float keep = (t1 > t0 ? smoothStep((detail - t0) / (t1 - t0)) : (detail >= t1 ? 1.0f : 0.0f)) * gain;
+                float *out = image.pixel(x, y);
+                for (int c = 0; c < 3; ++c)
+                    out[c] = linearToSrgb(b[c] + keep * (l[c] - b[c]));
+            }
+        }
+    });
 }
 
 void EditRenderer::applyAutoEnhance(FloatImage &image)
@@ -878,7 +969,7 @@ void EditRenderer::applyRawApproximation(FloatImage &image, const RawAdjustments
         applyAdjustments(image, t, false);
     }
     if (raw.noiseReduction && *raw.noiseReduction > 0)
-        applyNoiseReduction(image, *raw.noiseReduction * 0.04 / 0.06, 0);
+        denoiseLuminance(image, std::min(1.0, *raw.noiseReduction) * 0.04, 0.4);
     if (raw.colorNoiseReduction && *raw.colorNoiseReduction > 0)
         applyNoiseReduction(image, 0, *raw.colorNoiseReduction);
 }
@@ -889,8 +980,14 @@ std::optional<GrayImage> EditRenderer::skyMask(const FloatImage &source)
 {
     if (source.isNull())
         return std::nullopt;
+    // The work picture as Core Image makes it: scaled in linear light, then back to sRGB.
     const double scale = std::min(1.0, 192.0 / std::max(source.width, source.height));
-    const FloatImage small = source.scaled(int(std::round(source.width * scale)), int(std::round(source.height * scale)));
+    FloatImage linear = source;
+    for (float &v : linear.rgb)
+        v = srgbToLinear(v);
+    FloatImage small = linear.scaled(int(std::round(source.width * scale)), int(std::round(source.height * scale)));
+    for (float &v : small.rgb)
+        v = std::round(clamp01(linearToSrgb(v)) * 255) / 255;
     const int w = small.width, h = small.height;
     std::vector<float> luma(size_t(w) * size_t(h));
     for (size_t i = 0; i < luma.size(); ++i)
@@ -941,14 +1038,49 @@ std::optional<GrayImage> EditRenderer::skyMask(const FloatImage &source)
     }
     if (double(count) < 0.02 * double(luma.size()))
         return std::nullopt;
+    // Holes: what is not sky and does not reach the bottom edge through other such pixels lies inside the sky (a
+    // textured cloud, a bird) and is sky too (EditMasks.skyMask of the Apple app).
+    std::vector<uint8_t> ground(luma.size());
+    for (int x = 0; x < w; ++x) {
+        const size_t index = size_t(h - 1) * size_t(w) + size_t(x);
+        if (!sky[index]) {
+            ground[index] = 1;
+            stack.push_back(int(index));
+        }
+    }
+    while (!stack.empty()) {
+        const int index = stack.back();
+        stack.pop_back();
+        const int x = index % w, y = index / w;
+        const std::array<std::pair<int, int>, 4> neighbours{{{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}}};
+        for (const auto &[nx, ny] : neighbours) {
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+                continue;
+            const size_t n = size_t(ny) * size_t(w) + size_t(nx);
+            if (sky[n] || ground[n])
+                continue;
+            ground[n] = 1;
+            stack.push_back(int(n));
+        }
+    }
+    for (size_t i = 0; i < sky.size(); ++i)
+        if (!ground[i])
+            sky[i] = 1;
+    // Softened by a 3 × 3 average of the samples inside the picture, in 8-bit steps as the Apple app stores it.
     GrayImage mask{w, h, std::vector<float>(luma.size())};
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            float sum = 0;
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx)
-                    sum += sky[size_t(std::clamp(y + dy, 0, h - 1)) * size_t(w) + size_t(std::clamp(x + dx, 0, w - 1))];
-            mask.values[size_t(y) * size_t(w) + size_t(x)] = sum / 9;
+            int sum = 0, samples = 0;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+                        continue;
+                    ++samples;
+                    sum += sky[size_t(ny) * size_t(w) + size_t(nx)] ? 255 : 0;
+                }
+            }
+            mask.values[size_t(y) * size_t(w) + size_t(x)] = float(sum / std::max(1, samples)) / 255.0f;
         }
     }
     return mask;
@@ -961,8 +1093,49 @@ std::optional<GrayImage> DefaultMaskProvider::mask(MaskTarget target, const Floa
     auto small = EditRenderer::skyMask(source);
     if (!small)
         return std::nullopt;
-    // Scaled up smoothly (the Apple app follows the picture's edges; a plain smooth scale here).
-    return small->scaled(source.width, source.height);
+    return EditRenderer::upsampleMask(*small, source);
+}
+
+GrayImage EditRenderer::upsampleMask(const GrayImage &small, const FloatImage &guide)
+{
+    // Scaled up along the picture's own edges, as CIEdgePreserveUpsampleFilter (spatial σ 3, luma σ 0.15): a joint
+    // bilateral upsampling, each pixel a weighted mean of the small mask around it, weighted by distance and by how
+    // close the small picture's luma there is to the pixel's own.
+    if (small.width == guide.width && small.height == guide.height)
+        return small;
+    const int w = guide.width, h = guide.height, sw = small.width, sh = small.height;
+    std::vector<float> fullLuma(size_t(w) * size_t(h));
+    for (size_t i = 0; i < fullLuma.size(); ++i)
+        fullLuma[i] = luma709(clamp01(guide.rgb[i * 3]), clamp01(guide.rgb[i * 3 + 1]), clamp01(guide.rgb[i * 3 + 2]));
+    const GrayImage smallLuma = GrayImage{w, h, fullLuma}.scaled(sw, sh);
+    GrayImage out{w, h, std::vector<float>(size_t(w) * size_t(h))};
+    constexpr float spatialSigma = 3, lumaSigma = 0.15f;
+    constexpr int radius = 2;
+    const float sx = float(sw) / float(w), sy = float(sh) / float(h);
+    parallelRows(h, [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            const float cy = (float(y) + 0.5f) * sy - 0.5f;
+            for (int x = 0; x < w; ++x) {
+                const float cx = (float(x) + 0.5f) * sx - 0.5f;
+                const float own = fullLuma[size_t(y) * size_t(w) + size_t(x)];
+                float sum = 0, weights = 0;
+                for (int j = int(std::floor(cy)) - radius + 1; j <= int(std::floor(cy)) + radius; ++j) {
+                    const int jj = std::clamp(j, 0, sh - 1);
+                    for (int i = int(std::floor(cx)) - radius + 1; i <= int(std::floor(cx)) + radius; ++i) {
+                        const int ii = std::clamp(i, 0, sw - 1);
+                        const float dx = float(i) - cx, dy = float(j) - cy;
+                        const float dl = smallLuma.values[size_t(jj) * size_t(sw) + size_t(ii)] - own;
+                        const float wgt = std::exp(-(dx * dx + dy * dy) / (2 * spatialSigma * spatialSigma) -
+                                                   dl * dl / (2 * lumaSigma * lumaSigma));
+                        sum += wgt * small.values[size_t(jj) * size_t(sw) + size_t(ii)];
+                        weights += wgt;
+                    }
+                }
+                out.values[size_t(y) * size_t(w) + size_t(x)] = weights > 0 ? sum / weights : 0;
+            }
+        }
+    });
+    return out;
 }
 
 std::shared_ptr<MaskProvider> DefaultMaskProvider::shared()
@@ -998,8 +1171,11 @@ void EditRenderer::applyMasks(FloatImage &image, const std::vector<MaskAdjustmen
         applyAdjustments(adjusted, mask.adjustments, true);
         for (size_t i = 0; i < m.values.size(); ++i) {
             const float a = invert ? 1 - m.values[i] : m.values[i];
-            for (int c = 0; c < 3; ++c)
-                image.rgb[i * 3 + size_t(c)] = a * adjusted.rgb[i * 3 + size_t(c)] + (1 - a) * image.rgb[i * 3 + size_t(c)];
+            // CIBlendWithRedMask mixes linear light.
+            for (int c = 0; c < 3; ++c) {
+                float &v = image.rgb[i * 3 + size_t(c)];
+                v = linearToSrgb(a * srgbToLinear(adjusted.rgb[i * 3 + size_t(c)]) + (1 - a) * srgbToLinear(v));
+            }
         }
     }
 }
@@ -1241,37 +1417,67 @@ FloatImage EditRenderer::applyGeometry(const FloatImage &input, const PhotoEdits
 {
     FloatImage image = input;
     if (edits.straighten != 0 && !image.isNull()) {
-        // Turned counterclockwise (as seen) around the centre, then the largest centred rectangle of the picture's
-        // aspect: s = 1 / (|cos a| + |sin a| × long / short).
+        // As Core Image does it (y up, origin at the picture's bottom left): turned counterclockwise around the origin,
+        // the turned picture's bounds rounded out to whole pixels, the largest rectangle of the picture's aspect
+        // (s = 1 / (|cos a| + |sin a| × long / short)) centred in them, and the whole pixels that rectangle touches;
+        // pixels it covers in part keep that part as alpha.
         const double angle = edits.straighten * pi / 180;
         const double w = image.width, h = image.height;
-        const double s = 1 / (std::abs(std::cos(angle)) + std::abs(std::sin(angle)) * std::max(w, h) / std::min(w, h));
-        const int ow = std::max(1, int(std::round(w * s))), oh = std::max(1, int(std::round(h * s)));
-        FloatImage out(ow, oh);
-        const bool hasAlpha = !image.alpha.empty();
-        if (hasAlpha)
-            out.alpha.resize(size_t(ow) * size_t(oh));
         const double c = std::cos(angle), sn = std::sin(angle);
-        parallelRows(oh, [&](int y0, int y1) {
-            for (int y = y0; y < y1; ++y) {
+        const double s = 1 / (std::abs(c) + std::abs(sn) * std::max(w, h) / std::min(w, h));
+        const std::array<std::array<double, 2>, 4> corners{{{0, 0}, {w * c, w * sn}, {-h * sn, h * c}, {w * c - h * sn, w * sn + h * c}}};
+        double minX = 1e300, maxX = -1e300, minY = 1e300, maxY = -1e300;
+        for (const auto &p : corners) {
+            minX = std::min(minX, p[0]);
+            maxX = std::max(maxX, p[0]);
+            minY = std::min(minY, p[1]);
+            maxY = std::max(maxY, p[1]);
+        }
+        const double midX = (std::floor(minX + 1e-9) + std::ceil(maxX - 1e-9)) / 2;
+        const double midY = (std::floor(minY + 1e-9) + std::ceil(maxY - 1e-9)) / 2;
+        const double left = midX - w * s / 2, right = midX + w * s / 2, bottom = midY - h * s / 2, top = midY + h * s / 2;
+        const int x0 = int(std::floor(left + 1e-9)), x1 = int(std::ceil(right - 1e-9));
+        const int y0 = int(std::floor(bottom + 1e-9)), y1 = int(std::ceil(top - 1e-9));
+        const int ow = std::max(1, x1 - x0), oh = std::max(1, y1 - y0);
+        FloatImage out(ow, oh);
+        const bool hadAlpha = !image.alpha.empty();
+        out.alpha.assign(size_t(ow) * size_t(oh), 1.0f);
+        const auto coverage = [](double from, double to, double a, double b) {
+            return std::clamp(std::min(to, b) - std::max(from, a), 0.0, 1.0);
+        };
+        parallelRows(oh, [&](int r0, int r1) {
+            for (int row = r0; row < r1; ++row) {
+                const double py = y1 - row - 0.5; // y up
+                const double cy = coverage(y1 - row - 1, y1 - row, bottom, top);
                 for (int x = 0; x < ow; ++x) {
-                    const double dx = x + 0.5 - ow / 2.0, dy = y + 0.5 - oh / 2.0;
-                    const double fx = std::clamp(w / 2 + dx * c - dy * sn - 0.5, 0.0, w - 1);
-                    const double fy = std::clamp(h / 2 + dx * sn + dy * c - 0.5, 0.0, h - 1);
-                    const int x0 = int(fx), y0i = int(fy);
-                    const int x1 = std::min(image.width - 1, x0 + 1), y1i = std::min(image.height - 1, y0i + 1);
-                    const float tx = float(fx - x0), ty = float(fy - y0i);
-                    float *o = out.pixel(x, y);
-                    for (int ch = 0; ch < 3; ++ch) {
-                        const float a = image.pixel(x0, y0i)[ch] * (1 - tx) + image.pixel(x1, y0i)[ch] * tx;
-                        const float b = image.pixel(x0, y1i)[ch] * (1 - tx) + image.pixel(x1, y1i)[ch] * tx;
-                        o[ch] = a * (1 - ty) + b * ty;
+                    const double px = x0 + x + 0.5;
+                    // Back into the picture (turned by −a), then y down for our rows.
+                    const double sx = px * c + py * sn;
+                    const double sy = h - (-px * sn + py * c);
+                    // Bilinear, transparent outside the picture (the turned picture's corners can reach into the
+                    // rectangle by a fraction of a pixel after the rounding).
+                    const double fx = sx - 0.5, fy = sy - 0.5;
+                    const int ix = int(std::floor(fx)), iy = int(std::floor(fy));
+                    const float tx = float(fx - ix), ty = float(fy - iy);
+                    float sum[3] = {0, 0, 0};
+                    float weight = 0, alphaSum = 0;
+                    for (int k = 0; k < 4; ++k) {
+                        const int xx = ix + (k & 1), yy = iy + (k >> 1);
+                        if (xx < 0 || yy < 0 || xx >= image.width || yy >= image.height)
+                            continue;
+                        const float wk = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty);
+                        const float ak = hadAlpha ? image.alpha[size_t(yy) * size_t(image.width) + size_t(xx)] : 1.0f;
+                        const float *src = image.pixel(xx, yy);
+                        for (int ch = 0; ch < 3; ++ch)
+                            sum[ch] += src[ch] * wk * ak;
+                        weight += wk * ak;
+                        alphaSum += wk * ak;
                     }
-                    if (hasAlpha) {
-                        const auto al = [&](int xx, int yy) { return image.alpha[size_t(yy) * size_t(image.width) + size_t(xx)]; };
-                        out.alpha[size_t(y) * size_t(ow) + size_t(x)] =
-                            (al(x0, y0i) * (1 - tx) + al(x1, y0i) * tx) * (1 - ty) + (al(x0, y1i) * (1 - tx) + al(x1, y1i) * tx) * ty;
-                    }
+                    float *o = out.pixel(x, row);
+                    for (int ch = 0; ch < 3; ++ch)
+                        o[ch] = weight > 1e-6f ? sum[ch] / weight : 0.0f;
+                    const float alpha = float(cy * coverage(x0 + x, x0 + x + 1, left, right)) * alphaSum;
+                    out.alpha[size_t(row) * size_t(ow) + size_t(x)] = alpha;
                 }
             }
         });

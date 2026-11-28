@@ -6,6 +6,8 @@
 add_library(ncp_edit STATIC
     EditRecipe.h EditRecipe.cpp
     EditRenderer.h EditRenderer.cpp
+    EditColor.h EditColor.cpp
+    EditFittedData.h EditFittedData.cpp
     RecipeSync.h RecipeSync.cpp
     EditFiles.h EditFiles.cpp
     EditLibrary.h EditLibrary.cpp)

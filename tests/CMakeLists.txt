@@ -23,6 +23,7 @@ ncp_add_test(test_deeplink ncp_domain)
 ncp_add_test(test_offline ncp_store)
 # Editing (D5)
 ncp_add_test(test_edit ncp_edit)
+ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple app (SPEC §7.3)
 ncp_add_test(test_media ncp_media) # core-finish
 ncp_add_test(test_outbox ncp_store) # core-finish
 ncp_add_test(test_diagnostics ncp_core) # core-finish

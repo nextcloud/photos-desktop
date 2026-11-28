@@ -7,10 +7,11 @@
 // filter, sharpness, vignette, geometry.
 //
 // Curves, the colour mixer, noise-reduction radii, the fill of removed objects, the sky mask and the geometry follow
-// the format exactly. The Core Image filters the Apple app uses (CIColorControls, CIHighlightShadowAdjust, CIVibrance,
-// CITemperatureAndTint, CISharpenLuminance, CIVignette, CIPhotoEffect*, autoAdjustmentFilters) are approximated with the
-// formulas documented at each function below. Golden renders from the Apple app are not available yet (SPEC §7.3);
-// the constants are chosen to look alike and are the place to tune once they are.
+// the format exactly. The Core Image filters the Apple app uses are matched to golden renders made by the Apple app's
+// own renderer (tests/fixtures/edit-golden, tools/golden-renders): colour controls, exposure, white balance, the
+// sharpening and noise-reduction kernels, the vignette and the straighten frame as measured formulas; vibrance,
+// highlights/shadows and the photo effects as fitted tables (EditFittedData). Auto-enhance stays an approximation of
+// our own (the format leaves it to each platform).
 //
 // Ported from photos-apple: PhotosMedia/Editing/PhotoEditing.swift, EditRendering.swift, NoiseReduction.swift,
 // EditMasks.swift (sky heuristic), Inpainting.swift (DiffusionFill).
@@ -113,6 +114,8 @@ public:
     static void applyRetouch(FloatImage &image, const std::vector<RetouchStroke> &strokes);
     /// EDIT-FORMAT §4.3: colour first (blurred hue/saturation under the original's luminosity), then luminance.
     static void applyNoiseReduction(FloatImage &image, double luminance, double color);
+    /// CINoiseReduction with its own parameters (noise level, sharpness).
+    static void denoiseLuminance(FloatImage &image, double noiseLevel, double sharpness);
     /// The platform's auto-enhance (Core Image's autoAdjustmentFilters): levels from the histogram, lifted shadows of
     /// dark pictures, a little vibrance for dull ones. Decided on the picture as it is at this step.
     static void applyAutoEnhance(FloatImage &image);
@@ -154,11 +157,15 @@ public:
                                                     double targetTint);
     /// The look of a photo effect (an approximation of Core Image's CIPhotoEffect LUTs).
     static Pixel filter(Pixel p, Filter filter);
-    /// The vignette's factor (linear light) at a distance `d` from the centre (0 centre … 1 corner).
-    static double vignetteFactor(double d, double intensity);
+    /// The vignette's factor (linear light) at `rho`, the distance from the centre over half the shorter side.
+    static double vignetteFactor(double rho, double intensity);
+    /// CISharpenLuminance's blur (its default radius 1.69, measured σ 1.70 px).
+    static constexpr double sharpenSigma = 1.7015;
 
     /// EDIT-FORMAT §4.6 sky heuristic on a copy with a long edge of 192 px; nothing when less than 2 % is sky.
     static std::optional<GrayImage> skyMask(const FloatImage &source);
+    /// A mask found on a small copy scaled up to `guide`'s size along its edges (CIEdgePreserveUpsampleFilter).
+    static GrayImage upsampleMask(const GrayImage &small, const FloatImage &guide);
     /// The basic fill of EDIT-FORMAT §4.9: `image` (side × side) with the pixels where `holes` is set pulled in from
     /// the surroundings (push–pull over an image pyramid).
     static FloatImage pushPullFill(const FloatImage &image, const std::vector<uint8_t> &holes);

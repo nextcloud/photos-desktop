@@ -149,7 +149,14 @@ QtObject {
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
         // Discover: app lock and the Archive (SPEC §10).
-        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" }
+        "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
+        // photographer: culling, similar photos, Insights (Apple §15.2, §15.5, §16.5)
+        "star": { win: 0xE734, gnome: "starred-symbolic", kde: "rating" },
+        "pick": { win: 0xE930, gnome: "emblem-ok-symbolic", kde: "emblem-checked" },
+        "reject": { win: 0xEA39, gnome: "action-unavailable-symbolic", kde: "dialog-cancel" },
+        "culling": { win: 0xE8B9, gnome: "view-paged-symbolic", kde: "view-preview" },
+        "similar": { win: 0xE8F4, gnome: "edit-copy-symbolic", kde: "edit-copy" },
+        "insights": { win: 0xE9D2, gnome: "power-profile-performance-symbolic", kde: "office-chart-bar" }
     })
 
     /// For controls' `icon.name`: the theme icon on Linux, nothing elsewhere.

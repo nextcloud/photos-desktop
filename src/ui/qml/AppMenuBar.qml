@@ -25,6 +25,8 @@ MenuBar {
     }
     Menu {
         title: qsTr("&Edit")
+        MenuItem { action: bar.commands.undoRating } // photographer
+        MenuSeparator {}
         MenuItem { action: bar.commands.selectAll }
         MenuItem { action: bar.commands.deselectAll }
         MenuSeparator {}
@@ -46,6 +48,18 @@ MenuBar {
         MenuItem { action: bar.commands.pasteEdits }
         MenuSeparator {}
         MenuItem { action: bar.commands.revertEdits }
+        // photographer: culling, compare, similar photos, external editors (Apple §15.2, §15.5, §16.5.2)
+        MenuSeparator {}
+        CullFlagMenu { targets: () => window.cull ? window.cull.targets() : [] }
+        CullRatingMenu { targets: () => window.cull ? window.cull.targets() : [] }
+        MenuItem { action: bar.commands.autoAdvance }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.cullingView }
+        MenuItem { action: bar.commands.compare }
+        MenuItem { action: bar.commands.showSimilar }
+        CullEditMenu { target: () => window.cull ? window.cull.photoTarget() : 0 }
+        MenuSeparator {}
+        MenuItem { action: bar.commands.deleteRejected }
     }
     Menu {
         title: qsTr("&View")
@@ -69,6 +83,7 @@ MenuBar {
         MenuItem { action: bar.commands.goShared }
         // Discover
         MenuItem { action: bar.commands.goMemories }
+        MenuItem { action: bar.commands.goInsights } // photographer
         MenuSeparator {}
         MenuItem { action: bar.commands.commandPalette }
     }

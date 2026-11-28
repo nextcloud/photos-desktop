@@ -82,8 +82,10 @@ Page {
 
     header: PageHeader {
         title: qsTr("Clean Up")
-        subtitle: cleanup.loading && cleanup.totalBytes === 0 ? qsTr("Looking…")
-                 : cleanup.totalBytes > 0 ? qsTr("Up to %1 can be freed").arg(App.formatBytes(cleanup.totalBytes))
+        // photographer: the similar shots count too (a file of a series may also be a large video: rare, counted twice).
+        readonly property real freeable: cleanup.totalBytes + similarShots.plan.bytes
+        subtitle: cleanup.loading && freeable === 0 ? qsTr("Looking…")
+                 : freeable > 0 ? qsTr("Up to %1 can be freed").arg(App.formatBytes(freeable))
                  : qsTr("Nothing to clean up")
         HeaderButton {
             text: qsTr("Look Again")
@@ -162,6 +164,18 @@ Page {
                 }
             }
 
+            // photographer: similar shots (series of one scene; classic fingerprints, SPEC §7.1 row §15.5).
+            Section {
+                iconId: "similar"
+                title: qsTr("Similar Shots")
+                summary: similarShots.summary
+                bytes: similarShots.plan.bytes
+                CullSimilarSection {
+                    id: similarShots
+                    onDeleteRequested: (ids, bytes) => page.confirmDelete(ids, bytes)
+                }
+            }
+
             // Large videos
             Section {
                 iconId: "video"
@@ -237,6 +251,7 @@ Page {
         Component.onCompleted: { const ok = standardButton(Dialog.Ok); if (ok) ok.text = qsTr("Delete") }
         onAccepted: {
             cleanup.deleteFiles(ids)
+            similarShots.model.reload() // photographer
             window.showMessage(qsTr("Deleted %n item(s).", "", ids.length))
         }
     }

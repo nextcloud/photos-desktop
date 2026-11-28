@@ -36,3 +36,8 @@ ncp_add_test(test_search ncp_domain)
 ncp_add_test(test_applock ncp_core)
 ncp_add_test(test_discover_store ncp_store)
 ncp_add_test(test_notifications ncp_net)
+
+# photographer: culling, loupe analysis, similar photos, Insights, their store.
+ncp_add_test(test_cull ncp_domain)
+ncp_add_test(test_cull_store ncp_store)
+ncp_add_test(test_cull_editors ncp_core)

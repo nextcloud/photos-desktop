@@ -27,6 +27,11 @@ Item {
             sidebar.highlight = "search"
             return
         }
+        // photographer: "Show Similar" is pushed over the page it came from (Back returns there).
+        if (target === "similar" && pages.depth > 0) {
+            pages.push(pageFor(target, args))
+            return
+        }
         const drill = target === "album" || target === "place" || target === "memory"
         const drillsFromHere = target === "memory" ? (destination === "memories" || destination === "library")
                                                    : (destination === "albums" || destination === "shared" || destination === "places")
@@ -103,6 +108,11 @@ Item {
             return trashPage.createObject(pages)
         case "cleanup":
             return cleanupPage.createObject(pages)
+        // photographer: Utilities › Insights, "Show Similar"
+        case "insights":
+            return insightsPage.createObject(pages)
+        case "similar":
+            return similarPage.createObject(pages, { fileId: args.fileId || 0 })
         }
         return libraryPage.createObject(pages)
     }
@@ -128,6 +138,8 @@ Item {
     Component { id: backupPage; BackupPage {} } // D3
     Component { id: trashPage; TrashPage {} } // core-finish
     Component { id: cleanupPage; CleanupPage {} } // core-finish
+    Component { id: insightsPage; InsightsPage {} } // photographer
+    Component { id: similarPage; SimilarPage {} } // photographer
     Component { id: archivePage; ArchivePage {} }
     Component { id: searchPage; SearchPage {} }
     Component { id: memoriesPage; MemoriesPage {} }

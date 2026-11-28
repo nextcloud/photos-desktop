@@ -25,6 +25,12 @@ target_sources(ncp_domain PRIVATE
     domain/CommandPalette.h domain/CommandPalette.cpp
     domain/Memories.h domain/Memories.cpp
     domain/AppLockPolicy.h domain/AppLockPolicy.cpp)
+# photographer: culling, loupe analysis, similar photos, Insights (SPEC §7.1 rows §15.2, §15.5, §16.5).
+target_sources(ncp_domain PRIVATE
+    domain/Culling.h domain/Culling.cpp
+    domain/CullLoupe.h domain/CullLoupe.cpp
+    domain/Similar.h domain/Similar.cpp
+    domain/Insights.h domain/Insights.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -43,6 +49,8 @@ target_sources(ncp_net PRIVATE net/Sharing.h net/Sharing.cpp)
 target_sources(ncp_net PRIVATE net/Trashbin.h net/Trashbin.cpp)
 # Discover: notifications list and notify_push messages (SPEC §5.5).
 target_sources(ncp_net PRIVATE net/Notifications.h net/Notifications.cpp)
+# photographer: EXIF for Insights (SPEC §7.1 row §16.5).
+target_sources(ncp_net PRIVATE net/InsightsApi.h net/InsightsApi.cpp)
 target_link_libraries(ncp_net PUBLIC ncp_model Qt6::Network PRIVATE ncp_settings)
 
 add_library(ncp_store STATIC
@@ -59,6 +67,8 @@ target_sources(ncp_store PRIVATE store/OfflineStore.h store/OfflineStore.cpp sto
 target_sources(ncp_store PRIVATE store/OutboxScheduler.h store/OutboxScheduler.cpp)
 # Discover: search chips, vocabulary, memory rows, smart albums (SPEC §7.7, §7.12).
 target_sources(ncp_store PRIVATE store/SearchStore.h store/SearchStore.cpp)
+# photographer: culling marks, similar-photo prints, Insights' EXIF facts (schema migration 6).
+target_sources(ncp_store PRIVATE store/CullStore.h store/CullStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

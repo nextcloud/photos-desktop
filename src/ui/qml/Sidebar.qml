@@ -220,6 +220,14 @@ Rectangle {
                     selected: sidebar.highlight === "cleanup"
                     onClicked: sidebar.go("cleanup", {})
                 }
+                // photographer: Insights (Apple §16.5.1)
+                SidebarRow {
+                    text: qsTr("Insights")
+                    iconId: "insights"
+                    visible: sidebar.utilitiesOpen
+                    selected: sidebar.highlight === "insights"
+                    onClicked: sidebar.go("insights", {})
+                }
                 SidebarRow {
                     text: qsTr("Recently Deleted")
                     iconId: "trash"

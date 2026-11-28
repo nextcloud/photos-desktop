@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SearchModels.h"
+#include "domain/CacheImportance.h" // d8-quality
+#include "store/CacheImportanceStore.h" // d8-quality
 #include "domain/SmartRule.h" // organize
 
 #include "domain/FuzzyMatch.h"
@@ -245,6 +247,16 @@ void MemoryModel::reload()
     }).then(this, [this, generation](std::vector<Row> rows) {
         if (generation != m_generation)
             return;
+        // d8-quality: memory covers rank high in the preview cache (Apple §18.2.2); rewritten only when they changed.
+        if (m_session) {
+            QList<FileId> covers;
+            for (const Row &row : rows)
+                covers.append(row.memory.cover);
+            try {
+                store::CacheImportanceStore(m_session->store().db()).setRole(domain::CacheImportance::MemoryCover, covers);
+            } catch (const store::SqlError &) {
+            }
+        }
         beginResetModel();
         m_rows = std::move(rows);
         m_loaded = true;

@@ -109,6 +109,7 @@ public:
     Q_INVOKABLE void deleteItems(const QVariantList &fileIds);
     Q_INVOKABLE void archiveItems(const QVariantList &fileIds, bool archive);
     Q_INVOKABLE void noteViewed(qint64 fileId);
+    Q_INVOKABLE void noteAlbumOpened(const QString &albumId); // d8-quality
     Q_INVOKABLE QString webUrl(qint64 fileId) const;
     Q_INVOKABLE void openInBrowser(qint64 fileId) const;
     /// Exports originals into a folder (keeps names; adds " (2)" on collisions).
@@ -178,6 +179,7 @@ private:
     QString m_dataDirectory;
     QString m_cacheDirectory;
     QString m_databasePath;
+    qint64 m_viewing = 0; // d8-quality: the photo the viewer shows (viewed after a second)
     ServerFeatures m_features;
     std::unique_ptr<store::AccountStore> m_store;
     QThread m_syncThread;

@@ -4,6 +4,9 @@
 #include "ImagePipeline.h"
 #include "Decoders.h"
 #include "PreviewStorage.h"
+#include "CacheMemoryPressure.h"
+#include "domain/CacheImportance.h"
+#include "store/CacheImportanceStore.h"
 #include "net/PhotosApi.h"
 #include "store/AccountStore.h"
 
@@ -11,11 +14,14 @@
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QNetworkReply>
 #include <QSaveFile>
+#include <QSettings>
+#include <QStorageInfo>
 #include <QThreadStorage>
 #include <QThreadPool>
 #include <QTimer>
@@ -146,8 +152,49 @@ public:
 
     void trim()
     {
-        trimDirectory(m_directory + u"/previews"_s, m_pipeline ? m_diskLimit : qint64(4) << 30);
+        trimPreviews(m_directory + u"/previews"_s, m_diskLimit);
         trimDirectory(m_directory + u"/originals"_s, qint64(1) << 30);
+    }
+
+    /// d8-quality: previews by importance and age within per-size pools (Apple §18.2.3, `CacheEviction::plan`).
+    void trimPreviews(const QString &root, qint64 limit)
+    {
+        QElapsedTimer timer;
+        timer.start();
+        QHash<FileId, quint8> tiers;
+        if (const auto provider = m_pipeline ? m_pipeline->importanceProvider() : nullptr) {
+            try {
+                tiers = provider();
+            } catch (const std::exception &error) {
+                qCWarning(lcMedia) << "cache importance:" << error.what();
+            }
+        }
+        std::vector<domain::CacheEviction::File> files;
+        QStringList paths;
+        QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            it.next();
+            const QFileInfo info = it.fileInfo();
+            // previews/<bucket>/<shard>/<fileId>-<etag hash>.img
+            const int bucket = info.dir().absolutePath().section(u'/', -2, -2).toInt();
+            const FileId fileId = info.fileName().section(u'-', 0, 0).toLongLong();
+            files.push_back({info.size(), info.lastModified().toSecsSinceEpoch(), domain::cachePoolForBucket(bucket),
+                             tiers.value(fileId), false, false});
+            paths.append(info.filePath());
+        }
+        const auto plan = domain::CacheEviction::plan(files, domain::CachePoolBudgets(limit));
+        for (const int index : plan.removals)
+            QFile::remove(paths.at(index));
+        qCInfo(lcMedia).nospace() << "preview cache: " << files.size() << " files, " << plan.removals.size() << " removed, "
+                                  << plan.remaining / (1024 * 1024) << " MB of " << limit / (1024 * 1024) << " MB, "
+                                  << tiers.size() << " important photos, " << timer.elapsed() << " ms";
+        if (m_pipeline) {
+            QHash<FileId, quint8> important;
+            for (auto i = tiers.cbegin(); i != tiers.cend(); ++i)
+                if (i.value() >= 3)
+                    important.insert(i.key(), i.value());
+            m_pipeline->setLastTiers(std::move(important));
+        }
     }
 
     qint64 m_diskLimit = qint64(4) << 30;
@@ -332,6 +379,11 @@ private:
             }
             if (status >= 200 && status < 300 && !data.isEmpty()) {
                 decodeAndDeliver(key, path, key.bucket, false, data);
+                // d8-quality: trim after every 2000 downloads (Apple §18.2.3), besides at start and every half hour.
+                if (++m_downloadsSinceTrim >= 2000) {
+                    m_downloadsSinceTrim = 0;
+                    QTimer::singleShot(5000, this, &PipelineWorker::trim);
+                }
             } else if ((status == 404 || status == 415 || status == 500) && key.publicToken.isEmpty()) {
                 // No preview on the server (e.g. HEIC without a provider): make one from the original.
                 startOriginal(key);
@@ -404,20 +456,25 @@ private:
     QHash<QString, QPointer<QNetworkReply>> m_inflight;
     quint64 m_sequence = 0;
     int m_running = 0;
+    int m_downloadsSinceTrim = 0;
     QTimer *m_trimTimer = nullptr;
 };
 
 ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection connection, QObject *parent)
     : QObject(parent)
     , m_directory(std::move(cacheDirectory))
-    , m_diskLimit(qint64(4) << 30)
+    , m_diskLimit(effectiveDiskLimit(m_directory))
 {
     qRegisterMetaType<ImageKey>();
     qRegisterMetaType<MediaItem>();
     qRegisterMetaType<FileId>("ncp::FileId");
-    // Memory cache in KiB: 768 MB of decoded previews.
-    m_memory.setMaxCost(768 * 1024);
+    // d8-quality: 320 MB of decoded previews (SPEC §12: < 600 MB resident while scrolling); was a QCache of 768 MB.
     m_worker = new PipelineWorker(this, m_directory, std::move(connection));
+    m_worker->m_diskLimit = m_diskLimit;
+    connect(CacheMemoryPressure::instance(), &CacheMemoryPressure::pressure, this, [this](int level) {
+        const qint64 freed = relieveMemory(level);
+        qCInfo(lcMedia) << "memory pressure" << level << "- gave back" << freed / (1024 * 1024) << "MB of decoded previews";
+    });
     m_worker->moveToThread(&m_thread);
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     connect(this, &ImagePipeline::requestQueued, m_worker, &PipelineWorker::request);
@@ -522,8 +579,7 @@ void ImagePipeline::insert(const ImageKey &key, const QImage &image)
 {
     {
         QMutexLocker lock(&m_mutex);
-        const qint64 cost = std::max<qint64>(1, image.sizeInBytes() / 1024);
-        m_memory.insert(key.cacheKey(), new QImage(image), cost);
+        m_memory.insert(key.cacheKey(), image, key.fileId);
         auto &buckets = m_bucketsByFile[key.fileId];
         if (!buckets.contains(key.bucket))
             buckets.append(key.bucket);
@@ -570,6 +626,83 @@ void ImagePipeline::setDiskLimit(qint64 bytes)
 {
     m_diskLimit = bytes;
     QMetaObject::invokeMethod(m_worker, [worker = m_worker, bytes] { worker->m_diskLimit = bytes; });
+}
+
+// MARK: d8-quality — the importance-aware cache (Apple §18.2)
+
+void ImagePipeline::setImportanceProvider(ImportanceProvider provider)
+{
+    QMutexLocker lock(&m_mutex);
+    m_importance = std::move(provider);
+}
+
+ImagePipeline::ImportanceProvider ImagePipeline::importanceProvider() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_importance;
+}
+
+ImagePipeline::ImportanceProvider ImagePipeline::importanceFromIndex(const QString &databasePath)
+{
+    return [databasePath]() -> QHash<FileId, quint8> {
+        // The pipeline's own read-only connection (called on its thread only).
+        store::Database db(databasePath, store::Database::Mode::ReadOnly);
+        return store::CacheImportanceStore(db).tiers();
+    };
+}
+
+qint64 ImagePipeline::diskLimitSetting()
+{
+    return QSettings().value(u"cache/previewLimitBytes"_s, 0).toLongLong();
+}
+
+void ImagePipeline::setDiskLimitSetting(qint64 bytes)
+{
+    QSettings settings;
+    if (bytes <= 0)
+        settings.remove(u"cache/previewLimitBytes"_s);
+    else
+        settings.setValue(u"cache/previewLimitBytes"_s,
+                          std::clamp(bytes, domain::previewCacheLimitMin, domain::previewCacheLimitMax));
+}
+
+qint64 ImagePipeline::effectiveDiskLimit(const QString &cacheDirectory)
+{
+    if (const qint64 setting = diskLimitSetting(); setting > 0)
+        return std::clamp(setting, domain::previewCacheLimitMin, domain::previewCacheLimitMax);
+    QDir().mkpath(cacheDirectory);
+    const QStorageInfo volume(cacheDirectory);
+    return domain::defaultPreviewCacheLimit(volume.isValid() ? volume.bytesAvailable() : -1);
+}
+
+void ImagePipeline::setViewerFocus(FileId fileId)
+{
+    QMutexLocker lock(&m_mutex);
+    m_viewerFocus = fileId;
+}
+
+void ImagePipeline::setLastTiers(QHash<FileId, quint8> tiers)
+{
+    QMutexLocker lock(&m_mutex);
+    m_protected = QSet<FileId>(tiers.keyBegin(), tiers.keyEnd());
+}
+
+qint64 ImagePipeline::relieveMemory(int level)
+{
+    QMutexLocker lock(&m_mutex);
+    domain::MemoryPressurePolicy::Focus focus;
+    if (m_viewerFocus)
+        focus.current = m_viewerFocus;
+    const qint64 freed = m_memory.relieve(level >= 1 ? domain::MemoryPressurePolicy::Level::Critical
+                                                     : domain::MemoryPressurePolicy::Level::Warning,
+                                          m_protected, focus);
+    return freed;
+}
+
+qint64 ImagePipeline::memoryBytes() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_memory.bytes();
 }
 
 qint64 ImagePipeline::diskUsage() const

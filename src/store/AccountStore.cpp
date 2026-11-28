@@ -7,6 +7,7 @@
 #include "CullStore.h" // photographer
 #include "OrganizeStore.h" // organize
 #include "FamilyStore.h" // delight-b
+#include "CacheImportanceStore.h" // d8-quality
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -342,6 +343,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // delight-b: the family library's decisions (SPEC §16.7.2).
         if (version < 8)
             FamilyStore::createTables(m_db);
+        // d8-quality: the importance-aware cache (Apple §18.2): view counts, roles, albums opened.
+        if (version < 11)
+            CacheImportanceStore::createTables(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }
@@ -1038,8 +1042,7 @@ AccountStore::Summary AccountStore::summary()
 
 void AccountStore::noteViewed(FileId fileId)
 {
-    m_db.run(u"INSERT OR REPLACE INTO recentlyViewed(fileId, viewedAt) VALUES (?, ?)"_s,
-             {fileId, double(QDateTime::currentSecsSinceEpoch())});
+    CacheImportanceStore(m_db).noteViewed(fileId); // d8-quality: with a count (Apple §18.2.1)
 }
 
 } // namespace ncp::store

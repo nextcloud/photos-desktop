@@ -168,6 +168,19 @@ list(APPEND NCP_QML_FILES
     qml/EditLivePanel.qml
     qml/EditPresetsPanel.qml
     qml/EditBatchDialog.qml)
+# d8-quality: motion tokens and the viewer zoom (Apple §17), the cache settings (§18), the editable sidebar (§19), the
+# accessibility audit and the performance probes (SPEC §11, §12).
+list(APPEND NCP_QML_FILES
+    qml/Motion.qml
+    qml/MotionViewerZoom.qml
+    qml/CacheSettingsSection.qml
+    qml/SidebarEditDialog.qml)
+set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set(NCP_D8_SOURCES
+    CacheSettingsModel.h CacheSettingsModel.cpp
+    SidebarLayoutModel.h SidebarLayoutModel.cpp
+    PhotoGridAccessible.h PhotoGridAccessible.cpp
+    AccessibilityAudit.h AccessibilityAudit.cpp)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -245,6 +258,7 @@ qt_add_qml_module(ncp_ui
         FilmExporter.h FilmExporter.cpp
         FilmYearReview.h FilmYearReview.cpp
         ${NCP_DELIGHT_B_SOURCES} # delight-b
+        ${NCP_D8_SOURCES} # d8-quality
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

@@ -197,6 +197,14 @@ int main(int argc, char *argv[])
                     if (name == u"screenshot") {
                         const QImage image = window->grabWindow();
                         socket->write(image.save(argument) ? "ok\n" : "error: could not save\n");
+                    } else if (name == u"screenshot-secondary") {
+                        // The other visible window (Settings), for screenshots of secondary windows.
+                        QQuickWindow *other = nullptr;
+                        for (QWindow *candidate : QGuiApplication::topLevelWindows()) {
+                            if (auto *quick = qobject_cast<QQuickWindow *>(candidate); quick && quick != window && quick->isVisible())
+                                other = quick;
+                        }
+                        socket->write(other && other->grabWindow().save(argument) ? "ok\n" : "error: no other window\n");
                     } else {
                         QVariant result;
                         QMetaObject::invokeMethod(window, "automation", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, name),

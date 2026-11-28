@@ -83,6 +83,8 @@ ItemDelegate {
         MenuSeparator {}
         MenuItem {
             text: qsTr("Add Account…")
+            visible: App.canAddAccount // core-finish: policy disable_multiaccount
+            height: visible ? implicitHeight : 0
             onTriggered: addAccountDialog.open()
         }
         MenuItem {

@@ -7,7 +7,9 @@ add_library(ncp_model STATIC model/Model.h model/Model.cpp)
 target_include_directories(ncp_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ncp_model PUBLIC Qt6::Core PRIVATE ncp_settings)
 
-add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp)
+add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp
+    # core-finish: log redaction, clean-up rules
+    domain/Redaction.h domain/Redaction.cpp)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

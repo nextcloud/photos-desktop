@@ -27,7 +27,9 @@ set(NCP_QML_FILES
     qml/NewAlbumDialog.qml
     qml/AboutDialog.qml
     qml/ShortcutsDialog.qml
-    qml/SettingsWindow.qml)
+    qml/SettingsWindow.qml
+    # core-finish
+    qml/AdvancedSettingsPage.qml)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
@@ -57,6 +59,7 @@ qt_add_qml_module(ncp_ui
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
         VideoController.h VideoController.cpp
         BlurHashCache.h BlurHashCache.cpp
+        DiagnosticsController.h DiagnosticsController.cpp
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

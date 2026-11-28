@@ -1,0 +1,9 @@
+{
+    "serverUrl": "https://cloud.example.com/nextcloud",
+    "username": "alice",
+    "disable_multiaccount": true,
+    "enforce_passcode_lock": "1",
+    "disable_log": false,
+    "disable_backup": 1,
+    "map_tile_url": "https://tiles.example.com/{z}/{x}/{y}.png"
+}

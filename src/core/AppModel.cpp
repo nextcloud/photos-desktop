@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "AppModel.h"
+#include "Diagnostics.h"
 #include "Secrets.h"
 
 #include "net/Login.h"
@@ -22,6 +23,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QUrlQuery>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcApp, "ncp.app")
@@ -34,8 +36,18 @@ AppModel::AppModel(QObject *parent)
     : QObject(parent)
     , m_desktop(detectDesktop())
 {
+    // core-finish: policies and the redacted diagnostics log (SPEC §5.1.8, §4.5).
+    m_policy = Policy::load();
+    Diagnostics::install(dataRoot() + u"/logs"_s, m_policy.disableLog);
+    connect(this, &AppModel::accountsChanged, this, [this] {
+        QStringList secrets;
+        for (const auto &account : std::as_const(m_accounts))
+            secrets << account.userId << account.loginName << account.displayName << account.host();
+        Diagnostics::setSecrets(secrets);
+    });
     net::TrustStore::instance().setStoragePath(dataRoot() + u"/trusted-certificates.json"_s);
     loadAccounts();
+    Q_EMIT accountsChanged();
 }
 
 AppModel::~AppModel()
@@ -232,6 +244,11 @@ void AppModel::startLogin(const QString &address)
         setLogin(LoginFailed, tr("Enter the address of your Nextcloud, for example cloud.example.com."));
         return;
     }
+    // core-finish: the organisation's server only (policy serverUrl).
+    if (!m_policy.allowsServer(*url)) {
+        setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
+        return;
+    }
     m_loginAddress = address;
     m_loginUrl.clear();
     m_loginCancel = std::make_shared<net::CancelToken>();
@@ -281,6 +298,14 @@ void AppModel::startLogin(const QString &address)
             return;
         }
         m_loginUrl = result.flow->loginUrl.toString();
+        // core-finish: the organisation's user name is proposed on the login page (policy username).
+        if (!m_policy.username.isEmpty()) {
+            QUrl login(m_loginUrl);
+            QUrlQuery query(login);
+            query.addQueryItem(u"user"_s, m_policy.username);
+            login.setQuery(query);
+            m_loginUrl = login.toString();
+        }
         setLogin(LoginWaiting);
         QDesktopServices::openUrl(result.flow->loginUrl);
         const auto flow = *result.flow;
@@ -306,6 +331,19 @@ void AppModel::startLogin(const QString &address)
 void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &typed)
 {
     qCInfo(lcApp) << "finishing login at" << credentials.serverUrl;
+    // core-finish: policies refuse other servers (also from login links) and second accounts.
+    if (!m_policy.allowsServer(credentials.serverUrl)) {
+        setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
+        return;
+    }
+    if (m_policy.disableMultiaccount) {
+        for (const auto &existing : std::as_const(m_accounts)) {
+            if (!existing.serverUrl.isEmpty() && QUrl(existing.serverUrl).host().compare(credentials.serverUrl.host(), Qt::CaseInsensitive) != 0) {
+                setLogin(LoginFailed, tr("Your organisation allows only one account in this app."));
+                return;
+            }
+        }
+    }
     setLogin(LoginFinishing);
     net::Credentials secured = credentials;
     if (credentials.serverUrl.host().toLower() == typed.host().toLower())
@@ -335,6 +373,15 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
         if (!Secrets::write(account.id(), secured.appPassword, &error)) {
             setLogin(LoginFailed, tr("The password could not be stored in the system's keychain: %1").arg(error));
             return;
+        }
+        // core-finish: one account only (policy disable_multiaccount); logging in again to it is fine.
+        if (m_policy.disableMultiaccount) {
+            for (const auto &existing : std::as_const(m_accounts)) {
+                if (existing.id() != account.id()) {
+                    setLogin(LoginFailed, tr("Your organisation allows only one account in this app."));
+                    return;
+                }
+            }
         }
         bool replaced = false;
         for (auto &existing : m_accounts) {

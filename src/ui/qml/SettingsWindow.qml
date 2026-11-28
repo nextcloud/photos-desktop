@@ -38,7 +38,8 @@ ApplicationWindow {
                         { title: qsTr("Account"), icon: "account" },
                         { title: qsTr("Library"), icon: "library" },
                         { title: qsTr("Storage"), icon: "download" },
-                        { title: qsTr("Server"), icon: "info" }
+                        { title: qsTr("Server"), icon: "info" },
+                        { title: qsTr("Advanced"), icon: "settings" } // core-finish
                     ]
                     delegate: SidebarRow {
                         required property var modelData
@@ -170,6 +171,11 @@ ApplicationWindow {
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
                     }
+                }
+
+                // core-finish: diagnostics log and export, managed policies
+                AdvancedSettingsPage {
+                    visible: settings.page === 4
                 }
 
                 Item { implicitHeight: 16 }

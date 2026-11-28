@@ -4,7 +4,10 @@
 add_library(ncp_core STATIC
     Secrets.h Secrets.cpp
     Session.h Session.cpp
-    AppModel.h AppModel.cpp)
+    AppModel.h AppModel.cpp
+    # core-finish: diagnostics log, policies
+    Diagnostics.h Diagnostics.cpp
+    Policy.h Policy.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)

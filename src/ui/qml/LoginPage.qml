@@ -71,6 +71,9 @@ Pane {
                 Layout.fillWidth: true
                 placeholderText: qsTr("cloud.example.com")
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                // core-finish: the organisation's server is fixed (policy serverUrl).
+                text: App.policy.serverUrl || ""
+                readOnly: (App.policy.serverUrl || "").length > 0
                 enabled: page.state !== App.LoginChecking && page.state !== App.LoginFinishing
                 focus: true
                 onAccepted: connect()

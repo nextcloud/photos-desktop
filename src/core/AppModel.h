@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "Policy.h"
 #include "Session.h"
 #include "net/Login.h"
 
@@ -31,6 +32,9 @@ class AppModel : public QObject
     Q_PROPERTY(QString desktop READ desktop CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QVariantList desktopClientAccounts READ desktopClientAccounts CONSTANT)
+    // core-finish: policies (SPEC §5.1.8)
+    Q_PROPERTY(QVariantMap policy READ policyMap CONSTANT)
+    Q_PROPERTY(bool canAddAccount READ canAddAccount NOTIFY accountsChanged)
 
 public:
     enum LoginState { LoginIdle, LoginChecking, LoginWaiting, LoginFinishing, LoginFailed, LoginCertificate };
@@ -72,6 +76,12 @@ public:
     Q_INVOKABLE QString formatDate(double unixSeconds, bool withTime = false) const;
     Q_INVOKABLE QString formatDuration(double seconds) const;
 
+    // core-finish: policies (SPEC §5.1.8)
+    const Policy &policy() const { return m_policy; }
+    QVariantMap policyMap() const { return m_policy.toMap(); }
+    /// False when the organisation allows one account only and there is one.
+    bool canAddAccount() const { return !m_policy.disableMultiaccount || m_accounts.isEmpty(); }
+
     static QString dataRoot();
     static QString cacheRoot();
 
@@ -101,6 +111,7 @@ private:
     QString m_certificateHost;
     net::CancelTokenPtr m_loginCancel;
     QString m_desktop;
+    Policy m_policy; // core-finish
 };
 
 } // namespace ncp::core

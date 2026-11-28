@@ -277,6 +277,13 @@ ApplicationWindow {
             return JSON.stringify({ x: p.x, y: p.y, w: activeGrid.width, h: activeGrid.height, columns: activeGrid.columns,
                                     window: [width, height] })
         }
+        // core-finish: sync, viewer video state, diagnostics export
+        case "sync": if (App.session) App.session.syncNow(); return "syncing"
+        case "command": if (commands[argument]) { commands[argument].trigger(); return "triggered" } return "no such command"
+        case "video": return viewer.active && viewer.item ? viewer.item.videoState() : "no viewer"
+        case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
+        case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
+        case "settings-page": openSettings(); settingsWindow.item.page = parseInt(argument) || 0; return "opened"
         case "state":
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
                                     count: activeGrid && activeGrid.model ? activeGrid.model.count : -1,

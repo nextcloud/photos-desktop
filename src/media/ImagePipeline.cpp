@@ -4,6 +4,7 @@
 #include "ImagePipeline.h"
 #include "Decoders.h"
 #include "PreviewStorage.h"
+#include "VideoPoster.h"
 #include "net/PhotosApi.h"
 #include "store/AccountStore.h"
 
@@ -14,6 +15,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QNetworkInformation>
 #include <QNetworkReply>
 #include <QSaveFile>
 #include <QThreadStorage>
@@ -91,6 +93,9 @@ public:
             // Keep large previews that are nearly done; drop small ones.
             reply->abort();
         }
+        // media-finish: a poster nobody waits for any more stops reading.
+        if (const auto token = m_posterCancels.value(cacheKey))
+            token->cancel();
     }
 
     void retain(const QSet<QString> &keep)
@@ -351,6 +356,11 @@ private:
             if (const auto resolve = m_pipeline->pathResolver())
                 key.path = resolve(key.fileId);
         }
+        // media-finish: a video without a server preview gets a poster frame made here.
+        if (key.mimeType.startsWith(u"video/") && key.fileId > 0) {
+            startPoster(key);
+            return;
+        }
         if (key.path.isEmpty() || key.mimeType.startsWith(u"video/")) {
             if (m_pipeline)
                 Q_EMIT m_pipeline->failed(key.cacheKey(), key.fileId, tr("No preview."));
@@ -396,6 +406,77 @@ private:
         });
     }
 
+    /// media-finish: a poster frame (SPEC §4.6, Apple §20.1) from a local copy, else from byte ranges of the original
+    /// (at most `VideoPoster::maxRemoteBytes`), stored like a server preview under every bucket up to its size.
+    void startPoster(const ImageKey &key)
+    {
+        const QString cacheKey = key.cacheKey();
+        const QString memo = QString::number(key.fileId) + u'/' + key.etag;
+        if (m_posterUnreadable.contains(memo) || m_posterCancels.contains(cacheKey) || !m_pipeline) {
+            if (m_pipeline && !m_posterCancels.contains(cacheKey))
+                Q_EMIT m_pipeline->failed(cacheKey, key.fileId, tr("No preview."));
+            pump();
+            return;
+        }
+        QString local = m_pipeline->cachedOriginal(key.fileId, key.etag);
+        if (local.isEmpty()) {
+            if (const auto resolve = m_pipeline->localCopyResolver())
+                local = resolve(key.fileId, key.etag);
+        }
+        if (local.isEmpty() && (key.path.isEmpty() || m_pipeline->isConstrained())) {
+            Q_EMIT m_pipeline->failed(cacheKey, key.fileId, tr("No preview."));
+            pump();
+            return;
+        }
+        auto cancel = std::make_shared<net::CancelToken>();
+        m_posterCancels.insert(cacheKey, cancel);
+        net::Request request;
+        if (local.isEmpty()) {
+            request.url = m_connection.originalUrl(key.path);
+            request.headers = m_connection.standardHeaders();
+        }
+        QPointer<ImagePipeline> pipeline = m_pipeline;
+        const QString root = m_directory;
+        m_posterPool.start([this, pipeline, key, cacheKey, memo, local, request, cancel, root] {
+            const int size = VideoPoster::renderBucket(key.bucket);
+            VideoPoster::Result result;
+            if (!local.isEmpty()) {
+                result = VideoPoster::fromFile(local, size, cancel);
+            } else {
+                VideoPoster::RangeReader reader(request, -1, VideoPoster::maxRemoteBytes, cancel);
+                result = VideoPoster::fromRemote(reader, key.path, size);
+            }
+            QImage delivered;
+            if (!result.image.isNull()) {
+                const int renderedAt = std::max(result.image.width(), result.image.height());
+                for (const int bucket : VideoPoster::storedBuckets(renderedAt, key.bucket)) {
+                    ImageKey stored = key;
+                    stored.bucket = bucket;
+                    const QImage scaled = bucket >= renderedAt ? result.image
+                                                               : result.image.scaled(bucket, bucket, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    writeFile(CachePaths::preview(root, stored), PreviewStorage::encodeImage(scaled));
+                    if (bucket == key.bucket)
+                        delivered = scaled;
+                }
+            }
+            qCDebug(lcMedia) << "poster" << key.fileId << (local.isEmpty() ? "remote" : "local") << "bytes" << result.bytesRead
+                             << (delivered.isNull() ? result.detail : u"ok"_s);
+            QMetaObject::invokeMethod(this, [this, pipeline, key, cacheKey, memo, delivered, result] {
+                m_posterCancels.remove(cacheKey);
+                if (result.failure == VideoPoster::Failure::Unreadable)
+                    m_posterUnreadable.insert(memo);
+                if (pipeline) {
+                    if (delivered.isNull())
+                        Q_EMIT pipeline->failed(cacheKey, key.fileId, tr("No preview."));
+                    else
+                        pipeline->insert(key, delivered);
+                }
+                pump();
+            });
+        });
+        pump();
+    }
+
     QPointer<ImagePipeline> m_pipeline;
     QString m_directory;
     net::ServerConnection m_connection;
@@ -405,6 +486,20 @@ private:
     quint64 m_sequence = 0;
     int m_running = 0;
     QTimer *m_trimTimer = nullptr;
+    // media-finish: posters run on their own two threads (a frame can take seconds; previews must not wait for it).
+    QThreadPool m_posterPool;
+    QHash<QString, net::CancelTokenPtr> m_posterCancels;
+    QSet<QString> m_posterUnreadable;
+
+public:
+    ~PipelineWorker() override
+    {
+        for (const auto &token : std::as_const(m_posterCancels))
+            token->cancel();
+        m_posterPool.waitForDone();
+    }
+
+    void initPosterPool() { m_posterPool.setMaxThreadCount(2); }
 };
 
 ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection connection, QObject *parent)
@@ -418,6 +513,13 @@ ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection conne
     // Memory cache in KiB: 768 MB of decoded previews.
     m_memory.setMaxCost(768 * 1024);
     m_worker = new PipelineWorker(this, m_directory, std::move(connection));
+    m_worker->initPosterPool();
+    // media-finish: no video byte ranges for posters on a metered connection.
+    if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Metered)) {
+        auto *info = QNetworkInformation::instance();
+        m_constrained = info->isMetered();
+        connect(info, &QNetworkInformation::isMeteredChanged, this, [this](bool metered) { m_constrained = metered; });
+    }
     m_worker->moveToThread(&m_thread);
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     connect(this, &ImagePipeline::requestQueued, m_worker, &PipelineWorker::request);
@@ -465,6 +567,18 @@ QImage ImagePipeline::bestCached(FileId fileId, const QString &etag, int bucket)
         }
     }
     return fallback ? *fallback : QImage();
+}
+
+void ImagePipeline::setLocalCopyResolver(LocalCopyResolver resolver)
+{
+    QMutexLocker lock(&m_mutex);
+    m_localCopyResolver = std::move(resolver);
+}
+
+ImagePipeline::LocalCopyResolver ImagePipeline::localCopyResolver() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_localCopyResolver;
 }
 
 void ImagePipeline::setRenditionHook(std::shared_ptr<RenditionHook> hook)

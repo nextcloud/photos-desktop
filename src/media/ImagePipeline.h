@@ -92,6 +92,15 @@ public:
     /// A resolver reading the account's index (`media.path`) with a read-only connection per thread.
     static PathResolver pathsFromIndex(const QString &databasePath);
 
+    // media-finish: poster frames of videos without a server preview (VideoPoster). A local copy of the original (an
+    // offline file, the desktop client's copy) is read instead of byte ranges; called on a worker thread.
+    using LocalCopyResolver = std::function<QString(FileId, const QString &etag)>;
+    void setLocalCopyResolver(LocalCopyResolver resolver);
+    LocalCopyResolver localCopyResolver() const;
+    /// A metered connection: no byte ranges of videos are read for posters (as the Apple app in Low Data Mode).
+    void setConstrained(bool constrained) { m_constrained = constrained; }
+    bool isConstrained() const { return m_constrained; }
+
     // Edit renditions (D5)
     void setRenditionHook(std::shared_ptr<RenditionHook> hook);
     std::shared_ptr<RenditionHook> renditionHook() const;
@@ -132,6 +141,8 @@ private:
     std::atomic<qint64> m_diskLimit;
     std::shared_ptr<RenditionHook> m_renditionHook; // guarded by m_mutex
     PathResolver m_pathResolver;                     // guarded by m_mutex (testdata)
+    LocalCopyResolver m_localCopyResolver;           // guarded by m_mutex (media-finish)
+    std::atomic<bool> m_constrained = false;         // media-finish
 };
 
 /// Disk paths of the caches (shared with the worker and tests).

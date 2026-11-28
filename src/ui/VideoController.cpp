@@ -22,6 +22,9 @@ namespace ncp::ui {
 VideoController::VideoController(QObject *parent)
     : QObject(parent)
 {
+    // media-finish: NCP_VIDEO_AUTOPLAY=0 keeps the viewer's videos still (automation: posters, and never a sound).
+    if (qEnvironmentVariable("NCP_VIDEO_AUTOPLAY") == u"0")
+        m_autoPlay = false;
 }
 
 VideoController::~VideoController()

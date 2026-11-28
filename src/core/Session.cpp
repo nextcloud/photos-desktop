@@ -19,6 +19,7 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QSaveFile>
+#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcSession, "ncp.session")
@@ -29,6 +30,30 @@ namespace ncp::core {
 
 using store::OutboxQueue::enqueue;
 using store::PendingOperation;
+
+// media-finish: the local copies a video's poster frame is read from (an offline original, the desktop client's copy),
+// looked up on the pipeline's worker threads with a read-only connection per thread.
+static media::ImagePipeline::LocalCopyResolver posterLocalCopies(const QString &databasePath, const QString &offlineDirectory,
+                                                                 const store::DesktopClient::Copies &copies)
+{
+    return [databasePath, offlineDirectory, copies](FileId fileId, const QString &etag) -> QString {
+        static QThreadStorage<QHash<QString, std::shared_ptr<store::AccountStore>>> readers;
+        try {
+            auto &map = readers.localData();
+            auto reader = map.value(databasePath);
+            if (!reader) {
+                reader = std::make_shared<store::AccountStore>(databasePath, store::Database::Mode::ReadOnly);
+                map.insert(databasePath, reader);
+            }
+            if (const QString offline = OfflineFiles::localFile(*reader, offlineDirectory, fileId, etag, true); !offline.isEmpty())
+                return offline;
+            const auto item = reader->anyItem(fileId);
+            return item && item->etag == etag ? copies.localCopy(*item) : QString();
+        } catch (const store::SqlError &) {
+            return {};
+        }
+    };
+}
 
 Session::Session(Account account, QString appPassword, QString dataDirectory, QString cacheDirectory, QObject *parent)
     : QObject(parent)
@@ -56,6 +81,7 @@ Session::Session(Account account, QString appPassword, QString dataDirectory, QS
     m_offline = new OfflineFiles(*m_store, m_databasePath, m_dataDirectory + u"/Offline"_s, m_connection, this);
     connect(m_offline, &OfflineFiles::message, this, &Session::message);
     connect(m_offline, &OfflineFiles::unauthorized, this, &Session::unauthorized);
+    m_pipeline->setLocalCopyResolver(posterLocalCopies(m_databasePath, m_offline->directory(), {})); // media-finish
     // Editing (D5): edit recipes; the pipeline delivers edited renditions through them.
     m_edits = new edit::EditLibrary(m_databasePath, m_connection, m_cacheDirectory, m_pipeline, this);
     connect(m_edits, &edit::EditLibrary::message, this, &Session::message);
@@ -139,6 +165,7 @@ void Session::start()
     QtConcurrent::run([server, user] { return store::DesktopClient::Copies::forAccount(server, user); })
         .then(this, [this](const store::DesktopClient::Copies &copies) {
             m_desktopCopies = copies;
+            m_pipeline->setLocalCopyResolver(posterLocalCopies(m_databasePath, m_offline->directory(), copies)); // media-finish
             Q_EMIT desktopClientChanged();
         });
     m_edits->start(); // Editing (D5)

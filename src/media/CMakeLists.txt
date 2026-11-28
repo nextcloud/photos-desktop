@@ -11,6 +11,17 @@ add_library(ncp_media STATIC
     FilmScoreSynth.h FilmScoreSynth.cpp
     FilmFrameRenderer.h FilmFrameRenderer.cpp)
 target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
+# media-finish: poster frames of videos without a server preview (AVFoundation on the Mac, Qt Multimedia elsewhere).
+target_sources(ncp_media PRIVATE VideoPoster.h VideoPoster.cpp)
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(ncp_media PRIVATE macos/VideoPosterMac.mm)
+    set_source_files_properties(macos/VideoPosterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(ncp_media PRIVATE "-framework Foundation" "-framework AVFoundation" "-framework CoreMedia"
+        "-framework CoreGraphics" "-framework UniformTypeIdentifiers")
+else()
+    target_link_libraries(ncp_media PRIVATE Qt6::Multimedia)
+endif()
 if(LIBHEIF_FOUND)
     target_link_libraries(ncp_media PRIVATE PkgConfig::LIBHEIF)
     target_compile_definitions(ncp_media PRIVATE NCP_HAVE_LIBHEIF)

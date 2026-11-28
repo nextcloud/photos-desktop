@@ -1,0 +1,28 @@
+{
+  "url": "https://api.github.com/repos/nextcloud/photos-desktop/releases/1",
+  "html_url": "https://github.com/nextcloud/photos-desktop/releases/tag/v0.3.1",
+  "tag_name": "v0.3.1",
+  "name": "Nextcloud Photos 0.3.1",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "Nextcloud_Photos-0.3.1-x86_64.AppImage",
+      "size": 98765432,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/Nextcloud_Photos-0.3.1-x86_64.AppImage"
+    },
+    {
+      "name": "NextcloudPhotos-0.3.1-x64.msix",
+      "size": 70000000,
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/NextcloudPhotos-0.3.1-x64.msix"
+    },
+    {
+      "name": "NextcloudPhotos-0.3.1-x64.msi",
+      "size": 71234567,
+      "digest": "sha256:CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/NextcloudPhotos-0.3.1-x64.msi"
+    }
+  ]
+}

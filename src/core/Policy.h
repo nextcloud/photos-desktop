@@ -32,6 +32,9 @@ struct Policy
     bool disableBackup = false;
     /// Tiles of the map from this server (`{z}/{x}/{y}` template).
     QString mapTileUrl;
+    /// packaging: the update feed (SPEC §8.10) and whether the app may look for updates at all.
+    QString updateUrl;
+    bool disableUpdateCheck = false;
 
     bool isEmpty() const;
     /// Whether a login to this server is allowed (same scheme-less host, port and path as `serverUrl`).

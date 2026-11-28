@@ -36,3 +36,8 @@ ncp_add_test(test_search ncp_domain)
 ncp_add_test(test_applock ncp_core)
 ncp_add_test(test_discover_store ncp_store)
 ncp_add_test(test_notifications ncp_net)
+
+# delight-b: then and now, travel, collages, stickers, postcards, prompts, family library.
+ncp_add_test(test_thennow ncp_domain)
+ncp_add_test(test_collage ncp_domain)
+ncp_add_test(test_family ncp_store)

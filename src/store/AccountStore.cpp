@@ -4,6 +4,7 @@
 #include "AccountStore.h"
 
 #include "SearchStore.h"
+#include "FamilyStore.h" // delight-b
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -330,6 +331,9 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // Discover: smart albums kept on this device (SPEC §7.7, Apple SR-5).
         if (version < 5)
             Discover::createSmartAlbumTable(m_db);
+        // delight-b: the family library's decisions (SPEC §16.7.2).
+        if (version < 10)
+            FamilyStore::createTables(m_db);
         m_db.setUserVersion(schemaVersion);
     });
 }

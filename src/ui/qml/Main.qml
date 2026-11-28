@@ -317,6 +317,7 @@ ApplicationWindow {
     // Selection facts for the commands.
     property int selectionCount: activeGrid ? activeGrid.selectionCount : 0
     property bool selectionAllFavorite: {
+        modelRevision // linux-polish: re-evaluated when the items change (a second toggle did nothing before)
         if (!activeGrid || selectionCount === 0 || !activeGrid.model)
             return false
         const indices = activeGrid.selectedIndices()
@@ -325,6 +326,14 @@ ApplicationWindow {
                 return false
         }
         return true
+    }
+    property int modelRevision: 0
+    Connections {
+        target: window.activeGrid ? window.activeGrid.model : null
+        ignoreUnknownSignals: true
+        function onDataChanged() { window.modelRevision++ }
+        function onModelReset() { window.modelRevision++ }
+        function onLayoutChanged() { window.modelRevision++ }
     }
     property bool infoVisible: false
     readonly property bool viewerActive: viewer.active
@@ -855,6 +864,7 @@ ApplicationWindow {
         modal: true
         title: fileIds.length > 1 ? qsTr("Delete %n items?", "", fileIds.length) : qsTr("Delete this item?")
         standardButtons: Dialog.Cancel | Dialog.Yes
+        contentWidth: 380 // linux-polish: a fixed width ends the dialog's implicitWidth binding loop
         Label {
             width: 380
             wrapMode: Text.Wrap

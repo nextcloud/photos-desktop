@@ -31,12 +31,12 @@ Item {
         const drillsFromHere = target === "memory" ? (destination === "memories" || destination === "library")
                                                    : (destination === "albums" || destination === "shared" || destination === "places")
         if (drill && pages.depth > 0 && drillsFromHere) {
-            pages.push(pageFor(target, args))
+            pages.push(owned(pageFor(target, args)))
         } else {
             destination = target
             params = args
             pages.clear()
-            pages.push(pageFor(target, args))
+            pages.push(owned(pageFor(target, args)))
         }
         if (target === "memory")
             sidebar.highlight = "memories"
@@ -46,6 +46,14 @@ Item {
             sidebar.highlight = target === "album" && args.albumId ? args.albumId : (target === "place" ? "places" : target)
         else
             sidebar.highlight = target === "library" && args.kind ? "library" : target === "map" ? "places" : target
+    }
+
+    // linux-polish: StackView does not destroy pages pushed as objects. Without this every page left by navigation or
+    // Back stayed alive with its models, timers and open dialogs (an album's share dialog stayed on screen over the
+    // next page).
+    function owned(page) {
+        page.StackView.removed.connect(() => page.destroy())
+        return page
     }
 
     function pageFor(target, args) {

@@ -216,13 +216,18 @@ FocusScope {
                     TabBar {
                         id: tabs
                         Layout.fillWidth: true
+                        // linux-polish: GNOME's toggle group sits inset in the panel.
+                        Layout.margins: Theme.isGnome ? 8 : 0
+                        // linux-polish: the five tabs share the panel's width (Breeze's wide tabs ran past the panel and
+                        // over the photo, "Color" was out of reach).
+                        clip: true
                         currentIndex: editor.tab
                         onCurrentIndexChanged: editor.tab = currentIndex
-                        TabButton { text: qsTr("Adjust") }
-                        TabButton { text: qsTr("Crop") }
-                        TabButton { text: qsTr("Filters") }
-                        TabButton { text: qsTr("Curves") }
-                        TabButton { text: qsTr("Color") }
+                        EditorTab { text: qsTr("Adjust") }
+                        EditorTab { text: qsTr("Crop") }
+                        EditorTab { text: qsTr("Filters") }
+                        EditorTab { text: qsTr("Curves") }
+                        EditorTab { text: qsTr("Color") }
                     }
 
                     StackLayout {
@@ -636,4 +641,11 @@ FocusScope {
     }
 
     Component.onCompleted: forceActiveFocus()
+
+    // linux-polish: a tab of the editor's panel, a fifth of its width.
+    component EditorTab: TabButton {
+        width: Math.floor((tabs.availableWidth - 4 * Math.max(0, tabs.spacing)) / 5)
+        leftPadding: 2
+        rightPadding: 2
+    }
 }

@@ -22,7 +22,9 @@ add_library(ncp_store STATIC
     store/Sqlite.h store/Sqlite.cpp
     store/AccountStore.h store/AccountStore.cpp
     store/SyncEngine.h store/SyncEngine.cpp
-    store/Outbox.h store/Outbox.cpp)
+    store/Outbox.h store/Outbox.cpp
+    # core-finish: outbox parallelism
+    store/OutboxScheduler.h store/OutboxScheduler.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

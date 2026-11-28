@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Outbox.h"
+#include "OutboxScheduler.h"
 
 #include <QDateTime>
 #include <QJsonDocument>
@@ -139,6 +140,15 @@ Outbox::Outbox(QString databasePath, net::ServerConnection connection)
     , m_connection(std::move(connection))
     , m_cancel(std::make_shared<net::CancelToken>())
 {
+    m_pool.setMaxThreadCount(OutboxScheduler::maxConcurrent);
+    // HTTP clients are per thread; keep the pool's threads (and their connections) while the queue is busy.
+    m_pool.setExpiryTimeout(60'000);
+}
+
+Outbox::~Outbox()
+{
+    m_cancel->cancel();
+    m_pool.waitForDone();
 }
 
 AccountStore &Outbox::store()
@@ -173,92 +183,153 @@ void Outbox::report()
 
 void Outbox::run()
 {
-    if (m_running) {
-        m_again = true;
+    if (m_cancel->isCancelled())
         return;
-    }
     if (now() < m_backoffUntil) {
         schedule(m_backoffUntil - now());
         return;
     }
-    m_running = true;
-    m_cancel->reset();
     try {
-        do {
-            m_again = false;
-            while (!m_cancel->isCancelled()) {
-                // The oldest pending operation that is due and whose file has no older pending operation.
-                auto statement = store().db().prepare(
-                    u"SELECT o.id, o.kind, o.payload, o.fileId, o.etag, o.attempts, o.lockedAttempts FROM operation o "
-                    u"WHERE o.state = 'pending' AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= ?) "
-                    u"AND NOT EXISTS (SELECT 1 FROM operation e WHERE e.state = 'pending' AND e.fileId = o.fileId "
-                    u"AND e.fileId IS NOT NULL AND e.id < o.id) ORDER BY o.id LIMIT 1"_s);
-                statement.bind(1, now());
-                if (!statement.step())
-                    break;
-                Row row;
-                row.id = statement.int64(0);
-                const auto kind = PendingOperation::kindFromName(statement.text(1));
-                row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
-                row.operation.fileId = statement.int64(3);
-                row.operation.etag = statement.text(4);
-                row.operation.path = row.operation.payload.value(u"path").toString();
-                row.attempts = statement.integer(5);
-                row.lockedAttempts = statement.integer(6);
-                if (!kind) {
-                    finish(row.id);
-                    continue;
-                }
-                row.operation.kind = *kind;
+        // Every pending operation in order; the scheduler picks what may go now (SPEC §5.4.5).
+        QList<OutboxScheduler::Entry> entries;
+        QHash<qint64, Row> rows;
+        std::optional<double> nextDue;
+        const double time = now();
+        auto statement = store().db().prepare(
+            u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt FROM operation "
+            u"WHERE state = 'pending' ORDER BY id"_s);
+        QList<qint64> unknown;
+        while (statement.step()) {
+            Row row;
+            row.id = statement.int64(0);
+            const auto kind = PendingOperation::kindFromName(statement.text(1));
+            if (!kind) {
+                unknown.append(row.id);
+                continue;
+            }
+            row.operation.kind = *kind;
+            row.operation.payload = QJsonDocument::fromJson(statement.text(2).toUtf8()).object();
+            row.operation.fileId = statement.isNull(3) ? 0 : statement.int64(3);
+            row.operation.etag = statement.text(4);
+            row.operation.path = row.operation.payload.value(u"path").toString();
+            row.attempts = statement.integer(5);
+            row.lockedAttempts = statement.integer(6);
+            const auto nextAttempt = statement.optReal(7);
+            OutboxScheduler::Entry entry;
+            entry.id = row.id;
+            entry.fileId = row.operation.fileId;
+            entry.due = !nextAttempt || *nextAttempt <= time;
+            if (!entry.due && !m_inFlight.contains(row.id))
+                nextDue = std::min(nextDue.value_or(*nextAttempt), *nextAttempt);
+            const QString albumId = row.operation.payload.value(u"albumId").toString();
+            using K = PendingOperation::Kind;
+            switch (row.operation.kind) {
+            case K::AlbumCreate:
+                entry.albums = {u"own:"_s + row.operation.payload.value(u"name").toString()};
+                entry.albumStructural = true;
+                break;
+            case K::AlbumRename:
+                entry.albums = {albumId, u"own:"_s + row.operation.payload.value(u"newName").toString()};
+                entry.albumStructural = true;
+                break;
+            case K::AlbumDelete:
+            case K::AlbumUpdate:
+                entry.albums = {albumId};
+                entry.albumStructural = true;
+                break;
+            case K::AlbumAdd:
+            case K::AlbumRemove:
+                entry.albums = {albumId};
+                break;
+            default:
+                break;
+            }
+            entries.append(entry);
+            rows.insert(row.id, row);
+        }
+        for (const qint64 id : unknown)
+            finish(id); // written by a newer version or damaged: it must not stay in the queue for ever
+        for (const qint64 id : OutboxScheduler::pick(entries, m_inFlight)) {
+            const Row row = rows.value(id);
+            m_inFlight.insert(id);
+            qCDebug(lcOutbox) << "sending" << PendingOperation::kindName(row.operation.kind) << "in flight:" << m_inFlight.size();
+            m_pool.start([this, row] {
+                std::optional<NetworkError> error;
+                QString other;
                 try {
                     execute(row.operation);
-                    finish(row.id);
-                    m_backoffStep = 0;
-                } catch (const NetworkError &error) {
-                    using EK = NetworkError::Kind;
-                    if (error.kind() == EK::Cancelled)
-                        break;
-                    if (error.kind() == EK::Unauthorized) {
-                        Q_EMIT unauthorized();
-                        break;
-                    }
-                    if (error.kind() == EK::Locked) {
-                        // Holds back only this file; given up after 8 answers of 423.
-                        const int locked = row.lockedAttempts + 1;
-                        if (locked >= 8) {
-                            store().db().run(u"UPDATE operation SET state = 'failed', lastError = ? WHERE id = ?"_s,
-                                             {error.description(), row.id});
-                            undo(row.operation);
-                        } else {
-                            store().db().run(u"UPDATE operation SET lockedAttempts = ?, nextAttemptAt = ? WHERE id = ?"_s,
-                                             {locked, now() + 30 * locked, row.id});
-                        }
-                        continue;
-                    }
-                    if (error.isTransient()) {
-                        // A connection problem pauses the whole queue, up to an hour.
-                        m_backoffStep = std::min(m_backoffStep + 1, 12);
-                        const double delay = std::min(3600.0, std::pow(2.0, m_backoffStep));
-                        m_backoffUntil = now() + delay;
-                        store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
-                                         {error.description(), row.id});
-                        schedule(delay);
-                        break;
-                    }
-                    // Refused for good: 403/404/409… The optimistic change is undone.
-                    qCWarning(lcOutbox) << "operation failed:" << PendingOperation::kindName(row.operation.kind)
-                                        << error.description();
-                    store().db().run(u"UPDATE operation SET state = 'failed', attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
-                                     {error.description(), row.id});
-                    undo(row.operation);
+                } catch (const NetworkError &e) {
+                    error = e;
+                } catch (const std::exception &e) {
+                    other = QString::fromUtf8(e.what());
                 }
-            }
-        } while (m_again && !m_cancel->isCancelled() && now() >= m_backoffUntil);
+                QMetaObject::invokeMethod(this, [this, row, error, other] { completed(row, error, other); }, Qt::QueuedConnection);
+            });
+        }
+        // A file held back after 423 is tried again when its time comes.
+        if (m_inFlight.isEmpty() && nextDue)
+            schedule(*nextDue - now());
     } catch (const SqlError &error) {
         qCWarning(lcOutbox) << "database error:" << error.message();
     }
-    m_running = false;
     report();
+}
+
+void Outbox::completed(const Row &row, const std::optional<NetworkError> &error, const QString &otherError)
+{
+    m_inFlight.remove(row.id);
+    try {
+        if (!error && otherError.isEmpty()) {
+            finish(row.id);
+            m_backoffStep = 0;
+        } else if (!error) {
+            qCWarning(lcOutbox) << "operation failed:" << PendingOperation::kindName(row.operation.kind) << otherError;
+            store().db().run(u"UPDATE operation SET state = 'failed', attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
+                             {otherError, row.id});
+            undo(row.operation);
+        } else {
+            using EK = NetworkError::Kind;
+            if (error->kind() == EK::Cancelled) {
+                report();
+                return;
+            }
+            if (error->kind() == EK::Unauthorized) {
+                Q_EMIT unauthorized();
+                report();
+                return;
+            }
+            if (error->kind() == EK::Locked) {
+                // Holds back only this file; given up after 8 answers of 423.
+                const int locked = row.lockedAttempts + 1;
+                if (locked >= 8) {
+                    store().db().run(u"UPDATE operation SET state = 'failed', lastError = ? WHERE id = ?"_s,
+                                     {error->description(), row.id});
+                    undo(row.operation);
+                } else {
+                    store().db().run(u"UPDATE operation SET lockedAttempts = ?, nextAttemptAt = ? WHERE id = ?"_s,
+                                     {locked, now() + 30 * locked, row.id});
+                }
+            } else if (error->isTransient()) {
+                // A connection problem pauses the whole queue, up to an hour (operations in flight finish).
+                if (now() >= m_backoffUntil) {
+                    m_backoffStep = std::min(m_backoffStep + 1, 12);
+                    m_backoffUntil = now() + std::min(3600.0, std::pow(2.0, m_backoffStep));
+                }
+                store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
+                                 {error->description(), row.id});
+            } else {
+                // Refused for good: 403/404/409… The optimistic change is undone.
+                qCWarning(lcOutbox) << "operation failed:" << PendingOperation::kindName(row.operation.kind)
+                                    << error->description();
+                store().db().run(u"UPDATE operation SET state = 'failed', attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
+                                 {error->description(), row.id});
+                undo(row.operation);
+            }
+        }
+    } catch (const SqlError &sqlError) {
+        qCWarning(lcOutbox) << "database error:" << sqlError.message();
+    }
+    run();
 }
 
 void Outbox::finish(qint64 id)
@@ -393,6 +464,7 @@ void Outbox::retryFailed()
 {
     store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0 WHERE state = 'failed'"_s);
     m_backoffUntil = 0;
+    m_cancel->reset();
     run();
 }
 

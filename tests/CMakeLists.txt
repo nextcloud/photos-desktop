@@ -13,3 +13,4 @@ ncp_add_test(test_dav ncp_net)
 ncp_add_test(test_timeline ncp_domain)
 ncp_add_test(test_store ncp_store)
 ncp_add_test(test_media ncp_media) # core-finish
+ncp_add_test(test_outbox ncp_store) # core-finish

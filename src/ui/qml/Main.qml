@@ -281,6 +281,15 @@ ApplicationWindow {
             enabled: AppLock.enabled && !AppLock.locked
             onTriggered: AppLock.lockNow()
         }
+
+        // photographer: culling, compare, similar photos, Insights (Apple §15.2, §15.5, §16.5; CullServices.qml).
+        readonly property Action cullingView: cullServices.cullingViewAction
+        readonly property Action compare: cullServices.compareAction
+        readonly property Action showSimilar: cullServices.showSimilarAction
+        readonly property Action undoRating: cullServices.undoAction
+        readonly property Action autoAdvance: cullServices.autoAdvanceAction
+        readonly property Action deleteRejected: cullServices.deleteRejectedAction
+        readonly property Action goInsights: cullServices.insightsAction
     }
 
     // Editing (D5): the photos edit commands act on (the editor's, the viewer's, or the grid's selection; photos only).
@@ -328,6 +337,7 @@ ApplicationWindow {
     }
     property bool infoVisible: false
     readonly property bool viewerActive: viewer.active
+    readonly property var cull: cullServices // photographer
     property bool sidebarVisible: true
 
     QtObject {
@@ -655,6 +665,8 @@ ApplicationWindow {
             page.openCluster(c.regionKey, c.cover, c.count)
             return "opened " + c.count
         }
+        // photographer: culling, compare, similar photos, Insights, "Edit in…" (CullServices.automation).
+        case "cull": return cullServices.automation(argument)
         case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
         case "places-mode": MapSettings.placesMode = argument; navigate("places"); return MapSettings.placesMode
         case "settings-page": openSettings(); if (settingsWindow.item) settingsWindow.item.page = argument; return "shown"
@@ -810,6 +822,14 @@ ApplicationWindow {
     DiscoverServices {
         id: discover
         anchors.fill: parent
+    }
+
+    // photographer: culling view, Compare, "Show Similar", "Edit in…", the culling confirmation (SPEC §7.1 rows
+    // §15.2, §15.5, §16.5).
+    CullServices {
+        id: cullServices
+        anchors.fill: parent
+        z: 12
     }
 
     MessageBanner {

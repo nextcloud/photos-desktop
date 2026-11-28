@@ -3,6 +3,8 @@
 
 #include "PhotoGrid.h"
 
+#include "core/CullService.h" // photographer
+
 #include "media/ImagePipeline.h"
 
 #include <QGuiApplication>
@@ -115,6 +117,11 @@ void PhotoGrid::connectPipeline()
         disconnect(m_offlineConnection);
     if (m_model && m_model->session())
         m_offlineConnection = connect(m_model->session()->offline(), &core::OfflineFiles::filesChanged, this, [this] { polish(); });
+    // photographer: rating and flag badges follow the culling marks.
+    if (m_cullConnection)
+        disconnect(m_cullConnection);
+    if (m_model && m_model->session())
+        m_cullConnection = connect(core::CullService::of(m_model->session()), &core::CullService::marksChanged, this, [this] { polish(); });
     polish();
 }
 
@@ -444,6 +451,49 @@ QImage PhotoGrid::badgeImage(const QString &name)
         arrow.lineTo(9, 12);
         arrow.lineTo(11.8, 9.2);
         p.drawPath(arrow);
+    } else if (name.startsWith(u"cull:")) {
+        // photographer: the flag and the stars in a dark pill (Apple §15.2: top leading corner, stars hidden on small
+        // tiles). "cull:<flag>:<rating>:<withStars>".
+        const auto parts = name.split(u':');
+        const int flag = parts.value(1).toInt();
+        const int rating = parts.value(3) == u"1" ? parts.value(2).toInt() : 0;
+        QFont font = QGuiApplication::font();
+        font.setPointSizeF(font.pointSizeF() * 0.8);
+        font.setWeight(QFont::DemiBold);
+        const QFontMetricsF metrics(font);
+        const QString stars = rating > 0 ? QString(rating, QChar(0x2605)) : QString();
+        const double flagWidth = flag ? 14 : 0;
+        const double starsWidth = stars.isEmpty() ? 0 : metrics.horizontalAdvance(stars) + (flag ? 3 : 0);
+        canvas(flagWidth + starsWidth + 10, 18);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 120));
+        p.drawRoundedRect(QRectF(0, 0, image.width() / dpr, 18), 9, 9);
+        double x = 5;
+        if (flag == 1) {
+            p.setBrush(QColor(0x34, 0xc7, 0x59));
+            p.drawEllipse(QRectF(x, 2, 14, 14));
+            QPainterPath tick;
+            tick.moveTo(x + 3.8, 9.2);
+            tick.lineTo(x + 6.2, 11.6);
+            tick.lineTo(x + 10.4, 6.6);
+            p.setPen(QPen(Qt::white, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(tick);
+        } else if (flag == 2) {
+            p.setBrush(QColor(0xff, 0x45, 0x3a));
+            p.drawEllipse(QRectF(x, 2, 14, 14));
+            p.setPen(QPen(Qt::white, 1.7, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(x + 4.5, 6.5), QPointF(x + 9.5, 11.5));
+            p.drawLine(QPointF(x + 9.5, 6.5), QPointF(x + 4.5, 11.5));
+        }
+        x += flagWidth + (flag ? 3 : 0);
+        if (!stars.isEmpty()) {
+            p.setFont(font);
+            p.setPen(QColor(0xff, 0xcc, 0x00));
+            p.drawText(QPointF(x, 9 + (metrics.ascent() - metrics.descent()) / 2), stars);
+        }
     } else if (name.startsWith(u"duration:")) {
         const QString text = name.mid(9);
         QFont font = QGuiApplication::font();
@@ -474,6 +524,7 @@ void PhotoGrid::updatePolish()
     }
     auto *pipeline = m_model->session()->pipeline();
     const auto *offline = m_model->session()->offline();
+    const auto *cull = core::CullService::of(m_model->session()); // photographer
     const double top = viewportTop();
     const double bottom = top + height();
     const int b = bucket();
@@ -523,6 +574,11 @@ void PhotoGrid::updatePolish()
         tile.favorite = item.isFavorite;
         tile.live = item.isLivePhoto;
         tile.offline = offline && offline->contains(item.fileId);
+        if (cull) { // photographer
+            const auto mark = cull->mark(item.fileId);
+            tile.cullRating = mark.rating;
+            tile.cullFlag = mark.flag == domain::CullFlag::Pick ? 1 : mark.flag == domain::CullFlag::Reject ? 2 : 0;
+        }
         if (item.isVideo && item.duration > 0) {
             const int s = int(std::round(item.duration));
             tile.duration = s >= 3600 ? u"%1:%2:%3"_s.arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
@@ -637,7 +693,18 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                 root->appendChildNode(node);
             }
         };
+        // photographer: rejected tiles are dimmed (Apple §15.2).
+        if (tile.cullFlag == 2) {
+            auto *dim = win->createRectangleNode();
+            dim->setRect(tile.rect);
+            dim->setColor(QColor(0, 0, 0, 110));
+            root->appendChildNode(dim);
+        }
         const bool small = tile.rect.width() < 60;
+        const bool culled = tile.cullFlag != 0 || (tile.cullRating > 0 && tile.rect.width() >= 56);
+        if (culled) // photographer: flag and stars in the top leading corner
+            addBadge(u"cull:%1:%2:%3"_s.arg(tile.cullFlag).arg(tile.cullRating).arg(tile.rect.width() >= 56 ? 1 : 0),
+                     tile.rect.topLeft() + QPointF(5, 5));
         if (!small) {
             if (tile.favorite)
                 addBadge(u"heart"_s, tile.rect.bottomLeft() + QPointF(5, -22));
@@ -648,7 +715,7 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                                                            image.height() / image.devicePixelRatio() + 3));
             }
             if (tile.live)
-                addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, 5));
+                addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, culled ? 26 : 5));
             if (tile.offline && !tile.selected)
                 addBadge(u"offline"_s, tile.rect.topRight() + QPointF(-23, 5));
         }

@@ -13,6 +13,8 @@ Page {
     id: page
 
     property string kind: "all"
+    /// photographer: ratings and flags (`domain::CullFilter`: "all", "picks", "rating:3"…; Apple §15.2).
+    property string cullFilter: "all"
     property alias grid: gridView.grid
     readonly property bool favoritesOnly: kind === "favorites"
 
@@ -24,6 +26,14 @@ Page {
         source: "timeline"
         kind: page.kind === "favorites" ? "all" : page.kind
         favoritesOnly: page.favoritesOnly
+        cullFilter: page.cullFilter // photographer
+    }
+
+    /// For the automation hook (`page cull-filter <filter>`).
+    function automation(command) {
+        const parts = command.split(" ")
+        if (parts[0] === "cull-filter") { page.cullFilter = parts[1] || "all"; return page.cullFilter }
+        return "unknown"
     }
 
     readonly property string kindTitle: kind === "photos" ? qsTr("Photos") : kind === "videos" ? qsTr("Videos")
@@ -52,7 +62,7 @@ Page {
             iconId: "filter"
             primary: true
             checkable: false
-            highlighted: page.kind !== "all"
+            highlighted: page.kind !== "all" || page.cullFilter !== "all"
             onClicked: filterMenu.popup(filterButton, 0, filterButton.height)
             Menu {
                 id: filterMenu
@@ -60,6 +70,30 @@ Page {
                 MenuItem { text: qsTr("Photos"); checkable: true; checked: page.kind === "photos"; onTriggered: page.kind = "photos" }
                 MenuItem { text: qsTr("Videos"); checkable: true; checked: page.kind === "videos"; onTriggered: page.kind = "videos" }
                 MenuItem { text: qsTr("Favorites"); checkable: true; checked: page.kind === "favorites"; onTriggered: page.kind = "favorites" }
+                // photographer: Ratings and Flags (Apple §15.2, §19.2), a condition of the grid query.
+                Menu {
+                    title: qsTr("Ratings and Flags")
+                    MenuItem { text: qsTr("All Items"); checkable: true; checked: page.cullFilter === "all"; onTriggered: page.cullFilter = "all" }
+                    MenuItem { text: qsTr("Picks"); checkable: true; checked: page.cullFilter === "picks"; onTriggered: page.cullFilter = "picks" }
+                    MenuItem { text: qsTr("Unflagged"); checkable: true; checked: page.cullFilter === "unflagged"; onTriggered: page.cullFilter = "unflagged" }
+                    MenuItem { text: qsTr("Hide Rejected"); checkable: true; checked: page.cullFilter === "notRejected"; onTriggered: page.cullFilter = "notRejected" }
+                    MenuItem { text: qsTr("Rejected"); checkable: true; checked: page.cullFilter === "rejected"; onTriggered: page.cullFilter = "rejected" }
+                    MenuSeparator {}
+                    Repeater {
+                        model: 5
+                        delegate: MenuItem {
+                            required property int index
+                            text: index === 4 ? "★★★★★" : qsTr("%1 or More").arg("★".repeat(index + 1))
+                            checkable: true
+                            checked: page.cullFilter === "rating:" + (index + 1)
+                            onTriggered: page.cullFilter = "rating:" + (index + 1)
+                        }
+                    }
+                    MenuItem { text: qsTr("Unrated"); checkable: true; checked: page.cullFilter === "unrated"; onTriggered: page.cullFilter = "unrated" }
+                    MenuSeparator {}
+                    MenuItem { action: window.commands.autoAdvance }
+                    MenuItem { action: window.commands.deleteRejected }
+                }
                 MenuSeparator {}
                 MenuItem { action: window.commands.squareTiles }
             }

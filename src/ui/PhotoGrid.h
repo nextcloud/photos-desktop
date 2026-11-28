@@ -136,6 +136,8 @@ private:
         bool favorite = false;
         bool live = false;
         bool offline = false; // share-offline: kept on this computer (SPEC §7.19)
+        int cullRating = 0;   // photographer: stars and flag (0 none, 1 pick, 2 rejected), Apple §15.2
+        int cullFlag = 0;
         QString duration;
         int width = 0, height = 0;
     };
@@ -200,6 +202,7 @@ private:
     int m_lastFirstVisible = -1;
     QMetaObject::Connection m_pipelineConnection;
     QMetaObject::Connection m_offlineConnection; // share-offline
+    QMetaObject::Connection m_cullConnection;    // photographer
     QPointer<QObject> m_pipelineObject;
     // core-finish: BlurHash placeholders while previews load.
     BlurHashCache m_blurHashes;

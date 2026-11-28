@@ -28,6 +28,10 @@ class MediaModel : public QAbstractListModel
     Q_PROPERTY(QString key READ key WRITE setKey NOTIFY filterChanged)
     Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY filterChanged)
     Q_PROPERTY(bool favoritesOnly READ favoritesOnly WRITE setFavoritesOnly NOTIFY filterChanged)
+    // photographer: ratings and flags filter (`domain::CullFilter::fromString`), and source "ids" in the key's order
+    // ("Show Similar": most alike first).
+    Q_PROPERTY(QString cullFilter READ cullFilter WRITE setCullFilter NOTIFY filterChanged)
+    Q_PROPERTY(bool keepOrder READ keepOrder WRITE setKeepOrder NOTIFY filterChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY countChanged)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY countChanged)
@@ -48,6 +52,10 @@ public:
     void setKind(const QString &kind);
     bool favoritesOnly() const { return m_favoritesOnly; }
     void setFavoritesOnly(bool value);
+    QString cullFilter() const { return m_cullFilter; } // photographer
+    void setCullFilter(const QString &filter);
+    bool keepOrder() const { return m_keepOrder; }
+    void setKeepOrder(bool value);
     int count() const { return int(m_items ? m_items->size() : 0); }
     bool loaded() const { return m_loaded; }
     int photoCount() const;
@@ -84,6 +92,8 @@ private:
     QString m_key;
     QString m_kind = QStringLiteral("all");
     bool m_favoritesOnly = false;
+    QString m_cullFilter; // photographer
+    bool m_keepOrder = false;
     std::shared_ptr<const Items> m_items;
     QHash<FileId, int> m_indexByFile;
     QTimer m_debounce;

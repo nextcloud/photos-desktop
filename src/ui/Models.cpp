@@ -111,6 +111,25 @@ void MediaModel::setFavoritesOnly(bool value)
     schedule();
 }
 
+// photographer: ratings and flags, and ids in the key's order.
+void MediaModel::setCullFilter(const QString &filter)
+{
+    if (m_cullFilter == filter)
+        return;
+    m_cullFilter = filter;
+    Q_EMIT filterChanged();
+    schedule();
+}
+
+void MediaModel::setKeepOrder(bool value)
+{
+    if (m_keepOrder == value)
+        return;
+    m_keepOrder = value;
+    Q_EMIT filterChanged();
+    schedule();
+}
+
 store::MediaFilter MediaModel::filter() const
 {
     using S = store::MediaFilter::Source;
@@ -124,6 +143,7 @@ store::MediaFilter MediaModel::filter() const
                                            {u"ids"_s, S::Ids}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
+    filter.cull = m_cullFilter; // photographer
     if (filter.source == S::Ids) {
         for (const auto &part : QStringView(m_key).split(u','))
             filter.ids.append(part.toLongLong());
@@ -171,9 +191,19 @@ void MediaModel::reload()
     const auto generation = ++m_generation;
     const QString path = m_session->databasePath();
     const auto filter = this->filter();
-    auto future = QtConcurrent::run([path, filter]() -> std::shared_ptr<const Items> {
+    const bool keepOrder = m_keepOrder && filter.source == store::MediaFilter::Source::Ids; // photographer
+    auto future = QtConcurrent::run([path, filter, keepOrder]() -> std::shared_ptr<const Items> {
         try {
-            return std::make_shared<const Items>(readerFor(path).gridItems(filter));
+            auto items = readerFor(path).gridItems(filter);
+            if (keepOrder) {
+                QHash<FileId, int> position;
+                for (int i = 0; i < int(filter.ids.size()); ++i)
+                    position.insert(filter.ids[i], i);
+                std::stable_sort(items.begin(), items.end(), [&](const store::GridItem &a, const store::GridItem &b) {
+                    return position.value(a.fileId) < position.value(b.fileId);
+                });
+            }
+            return std::make_shared<const Items>(std::move(items));
         } catch (const store::SqlError &error) {
             qCWarning(lcModels) << "query failed:" << error.message();
             return nullptr;

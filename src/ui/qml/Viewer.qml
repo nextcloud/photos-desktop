@@ -460,6 +460,12 @@ FocusScope {
                                 enabled: !viewer.isVideo && viewer.originalPath.length === 0
                                 onTriggered: App.session.requestOriginal(viewer.currentFileId)
                             }
+                            // photographer: ratings, flags, similar photos, external editors (Apple §15.2, §15.5)
+                            CullRatingMenu { targets: () => [viewer.currentFileId] }
+                            CullFlagMenu { targets: () => [viewer.currentFileId] }
+                            MenuItem { action: window.commands.showSimilar }
+                            CullEditMenu { target: () => viewer.isVideo ? 0 : viewer.currentFileId; enabled: !viewer.isVideo }
+                            MenuSeparator {}
                             // core-finish: date and location
                             MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
                             MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
@@ -479,6 +485,15 @@ FocusScope {
                         }
                     }
                 }
+            }
+
+            // photographer: the photo's rating and flag in a corner (Apple §15.2).
+            CullMarkBadge {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: 16
+                mark: window.cull ? (window.cull.actions.revision, viewer.currentFileId ? window.cull.actions.mark(viewer.currentFileId) : ({})) : ({})
+                size: 15
             }
 
             // Loading the original
@@ -508,6 +523,11 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        // photographer: P X U 0–5 rate the photo shown, then the next one with auto-advance (Apple §15.2).
+        if (window.cull && window.cull.viewerKey(event, viewer)) {
+            event.accepted = true
+            return
+        }
         switch (event.key) {
         case Qt.Key_Left: viewer.previous(); break
         case Qt.Key_Right: viewer.next(); break

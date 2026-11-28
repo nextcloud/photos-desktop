@@ -69,11 +69,32 @@ ApplicationWindow {
         color: Theme.secondaryText
     }
 
+    // photographer: culling keys in the import (SPEC §8.2, Apple §15.2) on the tile under the pointer or clicked last:
+    // P and 1–5 select it, X deselects it; the marks are given to the files once they are on the server.
+    property string cullPath: ""
+    function cullKey(text) {
+        if (cullPath.length === 0 || !window.cull)
+            return false
+        const mark = window.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
+        const key = text.toLowerCase()
+        if (key === "x")
+            Backup.setImportSelected(cullPath, false)
+        else if (key === "p" || (key >= "1" && key <= "5"))
+            Backup.setImportSelected(cullPath, true)
+        importHud.show(mark.length > 0 ? mark : qsTr("No Mark"))
+        return true
+    }
+
     ListView {
         id: days
         anchors.fill: parent
         anchors.margins: Theme.margin
         clip: true
+        focus: true
+        Keys.onPressed: event => {
+            if (window.cull && window.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
+                event.accepted = true
+        }
         spacing: 16
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
@@ -139,6 +160,19 @@ ApplicationWindow {
                             color: Theme.accent
                             Label { id: newLabel; anchors.centerIn: parent; color: "white"; font: Theme.smallFont; text: qsTr("New") }
                         }
+                        // photographer: the culling mark given here.
+                        Label {
+                            readonly property string markText: window.cull
+                                ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
+                            visible: markText.length > 0
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 28
+                            text: markText
+                            color: "#ffcc00"
+                            padding: 3
+                            background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.6) }
+                        }
                         CheckBox {
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -158,12 +192,19 @@ ApplicationWindow {
                         MouseArea {
                             anchors.fill: parent
                             z: -1
-                            onClicked: Backup.setImportSelected(tile.modelData.relativePath, !tile.modelData.selected)
+                            onClicked: {
+                                Backup.setImportSelected(tile.modelData.relativePath, !tile.modelData.selected)
+                                importWindow.cullPath = tile.modelData.relativePath // photographer
+                                days.forceActiveFocus()
+                            }
                         }
                         ToolTip.visible: hover.hovered
                         ToolTip.delay: 600
                         ToolTip.text: tile.modelData.name
-                        HoverHandler { id: hover }
+                        HoverHandler {
+                            id: hover
+                            onHoveredChanged: if (hovered) importWindow.cullPath = tile.modelData.relativePath // photographer
+                        }
                     }
                 }
             }
@@ -232,5 +273,11 @@ ApplicationWindow {
         }
     }
 
-    onClosing: Backup.closeImport()
+    CullHud { id: importHud; z: 5 } // photographer
+
+    onClosing: {
+        Backup.closeImport()
+        if (window.cull)
+            window.cull.actions.applyPendingMarks() // photographer
+    }
 }

@@ -20,6 +20,9 @@ Menu {
     MenuItem { action: window.commands.copyEdits }
     MenuItem { action: window.commands.pasteEdits }
     MenuItem { action: window.commands.commandPalette } // Discover
+    // photographer: culling view, Insights (Apple §15.2, §16.5)
+    MenuItem { action: window.commands.cullingView }
+    MenuItem { action: window.commands.goInsights }
     MenuSeparator {}
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }

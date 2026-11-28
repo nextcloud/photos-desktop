@@ -67,6 +67,8 @@ Item {
                 contextMenu.index = index
                 contextMenu.popup(grid, x, y)
             }
+            // photographer: P X U 0–5 rate the selection, C compares (Apple §15.2); before the grid's own keys.
+            Keys.onPressed: event => { if (window.cull && window.cull.gridKey(event, grid)) event.accepted = true }
         }
     }
 
@@ -249,6 +251,22 @@ Item {
                 }
             }
         }
+        // photographer: ratings and flags, culling view, compare, similar photos, external editors (Apple §15.2, §15.5).
+        CullRatingMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
+        CullFlagMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
+        MenuItem { action: window.commands.cullingView }
+        MenuItem {
+            action: window.commands.compare
+            visible: contextMenu.selected >= 2
+            height: visible ? implicitHeight : 0
+        }
+        MenuItem {
+            action: window.commands.showSimilar
+            visible: contextMenu.selected === 1
+            height: visible ? implicitHeight : 0
+        }
+        CullEditMenu { target: () => window.cull ? window.cull.photoTarget() : 0; enabled: contextMenu.selected === 1 }
+        MenuSeparator {}
         // Discover: tags on the selection.
         MenuItem {
             text: qsTr("Tags…")

@@ -47,6 +47,10 @@ message(STATUS "QtKeychain: ${Qt6Keychain_FOUND}  libheif: ${LIBHEIF_FOUND}  Lib
 add_library(ncp_settings INTERFACE)
 if(MSVC)
     target_compile_options(ncp_settings INTERFACE /W4 /permissive- /utf-8 /Zc:__cplusplus)
+    # win-verify: C4702 (unreachable code) comes from Qt's headers (qjsengine.h, qvariant.h, qmetatype.h) as the
+    # optimiser inlines them; it is a code-generation warning that /external:W0 does not reach. Off, so that the app's
+    # own warnings can be errors on Windows too.
+    target_compile_options(ncp_settings INTERFACE /wd4702)
     if(NCP_WARNINGS_AS_ERRORS)
         target_compile_options(ncp_settings INTERFACE /WX)
     endif()

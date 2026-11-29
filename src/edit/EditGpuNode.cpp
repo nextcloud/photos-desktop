@@ -107,9 +107,33 @@ bool EditGpuNode::available(QQuickWindow *window)
     return true;
 }
 
+namespace {
+/// win-verify: the textures carry data, not colours: Qt Quick premultiplies straight-alpha images on upload, which
+/// zeroed the masks (four masks in the four channels, the alpha channel 0 below three masks) and bent the tables of
+/// the atlas. Marked as premultiplied, the bytes go up as they are, as in the direct QRhi path (test_editgpu).
+QImage asIs(const QImage &image)
+{
+    QImage raw = image;
+    switch (image.format()) {
+    case QImage::Format_RGBA8888:
+        raw.reinterpretAsFormat(QImage::Format_RGBA8888_Premultiplied);
+        break;
+    case QImage::Format_RGBA16FPx4:
+        raw.reinterpretAsFormat(QImage::Format_RGBA16FPx4_Premultiplied);
+        break;
+    case QImage::Format_RGBA32FPx4:
+        raw.reinterpretAsFormat(QImage::Format_RGBA32FPx4_Premultiplied);
+        break;
+    default:
+        break;
+    }
+    return raw;
+}
+} // namespace
+
 void EditGpuNode::setSource(QQuickWindow *window, const QImage &image)
 {
-    m_material.source.reset(window->createTextureFromImage(image));
+    m_material.source.reset(window->createTextureFromImage(asIs(image)));
     if (m_material.source)
         m_material.source->setFiltering(QSGTexture::Linear);
     markDirty(DirtyMaterial);
@@ -118,10 +142,10 @@ void EditGpuNode::setSource(QQuickWindow *window, const QImage &image)
 void EditGpuNode::setPlan(QQuickWindow *window, const EditGpuPlan &plan)
 {
     m_material.uniforms = plan.uniforms();
-    m_material.atlas.reset(window->createTextureFromImage(plan.atlas()));
+    m_material.atlas.reset(window->createTextureFromImage(asIs(plan.atlas())));
     if (m_material.atlas)
         m_material.atlas->setFiltering(QSGTexture::Nearest);
-    m_material.masks.reset(window->createTextureFromImage(plan.maskImage()));
+    m_material.masks.reset(window->createTextureFromImage(asIs(plan.maskImage())));
     if (m_material.masks)
         m_material.masks->setFiltering(QSGTexture::Linear);
     markDirty(DirtyMaterial);

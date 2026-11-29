@@ -82,7 +82,7 @@ bool setWindowsDesktop(const QString &file, QString *error)
     return true;
 }
 
-/// Windows refuses this to apps without package identity (the MSI build): then the lock screen is left alone.
+/// Where Windows refuses this (a managed PC), the lock screen is left alone.
 bool setWindowsLockScreen(const QString &file, QString *error)
 {
     try {
@@ -92,7 +92,7 @@ bool setWindowsLockScreen(const QString &file, QString *error)
         winrt::Windows::System::UserProfile::LockScreen::SetImageFileAsync(storageFile).get();
         return true;
     } catch (const winrt::hresult_error &) {
-        *error = QCoreApplication::translate("AmbientDesktop", "Windows lets only Store installations change the lock screen.");
+        *error = QCoreApplication::translate("AmbientDesktop", "Windows did not let the app change the lock screen.");
     } catch (...) {
         *error = QCoreApplication::translate("AmbientDesktop", "The lock screen picture could not be changed.");
     }
@@ -110,8 +110,10 @@ Support support()
     result.note = QCoreApplication::translate("AmbientDesktop", "macOS does not let apps change the lock screen; the desktop picture is changed.");
 #elif defined(Q_OS_WIN)
     result.desktop = true;
+    // win-verify: LockScreen.SetImageFileAsync works without package identity too (the MSI build; checked on Windows
+    // Server 2022 by tests/test_win_platform.cpp). Where Windows refuses it (a managed PC) the desktop is changed.
     result.lockScreen = true;
-    result.note = QCoreApplication::translate("AmbientDesktop", "Windows lets only Store installations change the lock screen; other installations change the desktop.");
+    result.note = QCoreApplication::translate("AmbientDesktop", "Where your organisation manages the lock screen, only the desktop is changed.");
 #elif defined(NCP_HAVE_LINUX_DBUS)
     result.desktop = true;
     result.lockScreen = true;

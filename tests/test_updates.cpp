@@ -128,6 +128,16 @@ private Q_SLOTS:
         QCOMPARE(missing->version, u"0.2.0"_s);
         QVERIFY(missing->url.isEmpty());
 
+        // win-verify: plain HTTP to this computer only for a local test feed.
+        const QJsonObject local{{u"version"_s, u"9.0.0"_s},
+                                {u"packages"_s, QJsonObject{{u"msi-x64"_s, QJsonObject{{u"url"_s, u"http://localhost:8765/new.msi"_s},
+                                                                                       {u"sha256"_s, QString(64, u'a')}}}}}};
+        QVERIFY(parseFeed(local, u"msi-x64"_s)->url.isEmpty());
+        QCOMPARE(parseFeed(local, u"msi-x64"_s, true)->url, u"http://localhost:8765/new.msi"_s);
+        QVERIFY(isLocalHttp(u"http://127.0.0.1:8765/feed.json"_s));
+        QVERIFY(!isLocalHttp(u"http://localhost.example.com/feed.json"_s));
+        QVERIFY(!isLocalHttp(u"https://localhost/feed.json"_s));
+
         QVERIFY(!parseFeed(QJsonObject(), u"msi-x64"_s));
         QVERIFY(!parseFeed(QJsonObject{{u"version"_s, u"soon"_s}}, u"msi-x64"_s));
     }

@@ -11,10 +11,12 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageWriter>
 #include <QLocale>
 #include <QLoggingCategory>
+#include <QProcess>
 #include <QScreen>
 #include <QSettings>
 #include <QtConcurrent/QtConcurrentRun>
@@ -116,6 +118,18 @@ QString AmbientWallpaper::screensaverAlbumTitle() const
 QString AmbientWallpaper::screensaverAlbumId() const
 {
     return QSettings().value(u"screensaver/albumId"_s).toString();
+}
+
+bool AmbientWallpaper::openScreensaverSettings() const
+{
+#ifdef Q_OS_WIN
+    const QString saver = QCoreApplication::applicationDirPath() + u"/NextcloudPhotos.scr"_s;
+    if (!QFileInfo::exists(saver))
+        return false;
+    return QProcess::startDetached(u"rundll32.exe"_s, {u"desk.cpl,InstallScreenSaver"_s, QDir::toNativeSeparators(saver)});
+#else
+    return false;
+#endif
 }
 
 void AmbientWallpaper::setSession(core::Session *session)

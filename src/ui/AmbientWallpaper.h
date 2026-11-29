@@ -82,6 +82,10 @@ public:
     Q_INVOKABLE void setScreensaverAlbum(const QString &albumId, const QString &title);
     Q_INVOKABLE QString screensaverAlbumTitle() const;
     Q_INVOKABLE QString screensaverAlbumId() const;
+    /// win-verify: Windows lists screen savers from its system folder only; this makes `NextcloudPhotos.scr` next to the
+    /// app the current one and opens Windows' screen saver settings (`desk.cpl,InstallScreenSaver`, as "Install" in
+    /// Explorer's menu of a .scr does). False where there is no screen saver (other systems, a build without it).
+    Q_INVOKABLE bool openScreensaverSettings() const;
 
 Q_SIGNALS:
     void sessionChanged();

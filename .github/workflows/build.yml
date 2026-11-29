@@ -58,11 +58,61 @@ jobs:
       - name: Install SQLite (vcpkg)
         run: vcpkg install "sqlite3[fts5]:x64-windows"
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_WARNINGS_AS_ERRORS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
       - name: Build
         run: cmake --build build
       - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -E "^test_(win_|film_export|editgpu|poster|editlive|film_audio)"
+      # win-verify: the Windows-only code on the runner's desktop (folder and device watching, registry policies, screen
+      # reader, memory, tray, Hello, wallpaper, lock screen, the screen saver), the GPU editor on Direct3D 11 (WARP) and
+      # the FFmpeg backend (poster frames, Long Exposure, film and then-and-now exports). Skips count as failures here.
+      - name: Windows verification tests
+        shell: pwsh
+        env:
+          NCP_REQUIRE_GPU: "1"
+          NCP_REQUIRE_MEDIA_BACKEND: "1"
+          QSG_RHI_BACKEND: d3d11
+          QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+          QSG_INFO: "1"
+        run: |
+          $env:NCP_TEST_OUTPUT_DIR = Join-Path $env:RUNNER_TEMP "test-output"
+          # Each test with its full QTest log (ctest does not show the output of Qt's Windows test programs).
+          $failed = @()
+          $windowed = @("test_win_platform", "test_win_screensaver", "test_editgpu")
+          foreach ($name in "test_editgpu", "test_editlive", "test_poster", "test_film_audio", "test_film_export", "test_win_watch",
+                            "test_win_policy", "test_win_platform", "test_win_screensaver") {
+            $exe = Get-ChildItem build -Recurse -Filter "$name.exe" | Select-Object -First 1
+            $log = Join-Path $env:RUNNER_TEMP "$name.log"
+            $env:QT_QPA_PLATFORM = if ($windowed -contains $name) { "windows" } else { "offscreen" }
+            $p = Start-Process $exe.FullName -ArgumentList "-o", "`"$log,txt`"" -WorkingDirectory build/tests -NoNewWindow -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); $failed += "$name (timeout)" }
+            elseif ($p.ExitCode -ne 0) { $failed += "$name ($($p.ExitCode))" }
+            Write-Host "::group::$name (exit code $($p.ExitCode))"
+            Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch "^QDEBUG" } | Write-Host
+            Write-Host "::endgroup::"
+          }
+          if ($failed) { Write-Host "::error::failed: $($failed -join ', ')"; exit 1 }
+          # The exported videos as FFmpeg's own prober sees them.
+          $ffprobe = (Get-Command ffprobe -ErrorAction SilentlyContinue).Source
+          if (-not $ffprobe) {
+            $choco = choco install ffmpeg -y --no-progress 2>&1
+            $ffprobe = Get-ChildItem "C:\ProgramData\chocolatey\bin\ffprobe.exe", "C:\ProgramData\chocolatey\lib\ffmpeg\tools" -Recurse -Filter ffprobe.exe -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+            if (-not $ffprobe) { $choco | Select-Object -Last 15 | Write-Host }
+          }
+          Write-Host "ffprobe: $ffprobe"
+          if (-not $ffprobe) { Write-Host "::warning::no ffprobe: the exported videos were checked by the tests only"; exit 0 }
+          foreach ($video in Get-ChildItem $env:NCP_TEST_OUTPUT_DIR -Filter *.mp4) {
+            $info = & $ffprobe -v error -show_entries "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,sample_rate,channels" -of json $video.FullName | ConvertFrom-Json
+            $streams = ($info.streams | ForEach-Object { "$($_.codec_type) $($_.codec_name) $($_.width)x$($_.height) $($_.pix_fmt) $($_.sample_rate) $($_.channels)" }) -join "; "
+            Write-Host ("{0}: {1:N2} s; {2}" -f $video.Name, [double]$info.format.duration, $streams)
+            if (-not ($info.streams | Where-Object codec_type -eq video)) { Write-Host "::error::$($video.Name) has no video stream"; exit 1 }
+            & $ffprobe -v error -i $video.FullName -f null - 2>&1 | Out-Null
+            $decode = & $ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 $video.FullName
+            Write-Host "  decoded video frames: $decode"
+            if ([int]$decode -lt 30) { Write-Host "::error::$($video.Name): only $decode frames decode"; exit 1 }
+          }
       - name: Failed tests (exit codes)
         if: failure()
         shell: pwsh
@@ -89,6 +139,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build/deploy | Out-Null
           Copy-Item (Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Select-Object -First 1).FullName build/deploy/
+          # win-verify: the screen saver ships next to the app (SPEC §8.8).
+          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotos.scr | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName build/deploy/
+          Copy-Item resources/icons/app-icon.ico build/deploy/nextcloud-photos.ico
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/sqlite3.dll" build/deploy/
           windeployqt --release --qmldir src/ui/qml --no-translations build/deploy/nextcloud-photos.exe
           # win-shell: the Explorer command handler (IExplorerCommand of the MSIX's context menu).
@@ -103,6 +156,131 @@ jobs:
           name: nextcloud-photos-windows-x64
           path: build/deploy
           retention-days: 14
+
+  # win-verify: the deployed build as users get it (SPEC §8.10, §8.8): the app's window and tray on the runner's
+  # desktop, the screen saver from the installed folder, and the updater's MSI path end to end: an older MSI built
+  # here is installed, the installed app finds a newer one in a local feed (NCP_UPDATE_URL, plain HTTP to 127.0.0.1)
+  # and installs it itself with msiexec; then the installed version is checked.
+  windows-integration:
+    name: Windows (installed app, updater)
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextcloud-photos-windows-x64
+          path: deploy
+      - name: WiX
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Two MSIs (0.0.1 and 0.0.2)
+        shell: pwsh
+        run: |
+          $deploy = (Resolve-Path deploy).Path
+          foreach ($version in "0.0.1", "0.0.2") {
+            wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=$deploy -d Version=$version -o "msi/NextcloudPhotos-$version-x64.msi"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Get-ChildItem msi | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) } | Write-Host
+      - name: Install 0.0.1, start the app, check the tray and the screen saver
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "install-0.0.1.log"
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$((Resolve-Path msi/NextcloudPhotos-0.0.1-x64.msi).Path)`"", "/qn", "/l*v", "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; Write-Host "::error::msiexec /i failed: $($p.ExitCode)"; exit 1 }
+          $dir = (Get-ItemProperty "HKCU:\Software\Nextcloud GmbH\Nextcloud Photos").InstallDir
+          Write-Host "Installed to $dir"
+          "INSTALL_DIR=$dir" >> $env:GITHUB_ENV
+          if (-not (Test-Path (Join-Path $dir "NextcloudPhotos.scr"))) { Write-Host "::error::the screen saver is not installed"; exit 1 }
+          # Nothing from the build machine: only Windows' own folders on PATH.
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = "1"
+          $exe = Join-Path $dir "nextcloud-photos.exe"
+          function Run($file, $arguments) {
+            $out = Join-Path $env:RUNNER_TEMP "run.out"
+            $p = Start-Process $file -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+            return @{ code = $p.ExitCode; text = (Get-Content $out -Raw) }
+          }
+          $selfTest = Run $exe "--self-test"
+          Write-Host $selfTest.text
+          if ($selfTest.code -ne 0) { Write-Host "::error::--self-test failed: $($selfTest.code)"; exit 1 }
+          # The installed screen saver, full screen for a few seconds (no album chosen: black).
+          $report = Join-Path $env:RUNNER_TEMP "scr.json"
+          $env:NCP_SCREENSAVER_REPORT = $report
+          $scr = Start-Process (Join-Path $dir "NextcloudPhotos.scr") -ArgumentList "/s" -PassThru -NoNewWindow
+          if (-not $scr.WaitForExit(30000)) { $scr.Kill(); Write-Host "::error::the screen saver did not end"; exit 1 }
+          Remove-Item Env:NCP_SCREENSAVER_REPORT
+          Write-Host "screen saver: exit $($scr.ExitCode), $(Get-Content $report -Raw -ErrorAction SilentlyContinue)"
+          if ($scr.ExitCode -ne 0 -or -not (Test-Path $report)) { Write-Host "::error::the installed screen saver failed"; exit 1 }
+          # The notification area, asked through the automation hook of the running app.
+          $env:NCP_AUTOMATION = "1"; $env:NCP_PROFILE = "trayci"
+          $running = Start-Process $exe -PassThru
+          $tray = ""
+          for ($i = 0; $i -lt 60 -and -not $tray.StartsWith("ok"); $i++) { Start-Sleep -Milliseconds 500; $tray = "$((Run $exe '--automation tray').text)".Trim() }
+          $running.Kill()
+          Write-Host "tray: $tray"
+          if ($tray -notmatch "\[tray available\]") { Write-Host "::error::no notification area for the tray icon"; exit 1 }
+      - name: The installed app updates itself to 0.0.2
+        shell: pwsh
+        run: |
+          # The feed and the newer installer on a local server.
+          $feedDir = Join-Path $env:RUNNER_TEMP "feed"
+          New-Item -ItemType Directory -Force $feedDir | Out-Null
+          Copy-Item msi/NextcloudPhotos-0.0.2-x64.msi (Join-Path $feedDir "new.msi")
+          $msi = Get-Item (Join-Path $feedDir "new.msi")
+          $feed = @{ version = "99.0.0"; packages = @{ "msi-x64" = @{ url = "http://127.0.0.1:8765/new.msi"; sha256 = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower(); size = $msi.Length } } }
+          $feed | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $feedDir "feed.json")
+          $server = Start-Process python -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "`"$feedDir`"" -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $env:NCP_AUTOMATION = "1"; $env:NCP_PROFILE = "updateci"
+          $env:NCP_UPDATE_URL = "http://127.0.0.1:8765/feed.json"
+          $exe = Join-Path $env:INSTALL_DIR "nextcloud-photos.exe"
+          function Ask($command) {
+            $out = Join-Path $env:RUNNER_TEMP "ask.out"
+            Start-Process $exe -ArgumentList "--automation", "`"$command`"" -Wait -NoNewWindow -RedirectStandardOutput $out | Out-Null
+            $text = "$(Get-Content $out -Raw)".Trim()
+            if ($text.StartsWith("ok ")) { return $text.Substring(3) | ConvertFrom-Json }
+            return $null
+          }
+          $app = Start-Process $exe -PassThru
+          $state = $null
+          for ($i = 0; $i -lt 60 -and -not $state; $i++) { Start-Sleep -Milliseconds 500; $state = Ask "updates" }
+          Write-Host "before: $($state | ConvertTo-Json -Compress)"
+          if ($state.kind -ne "msi" -or -not $state.supported) { Write-Host "::error::the installed app is not seen as an MSI installation"; exit 1 }
+          Ask "updates check" | Out-Null
+          for ($i = 0; $i -lt 60 -and $state.state -ne "available"; $i++) { Start-Sleep -Milliseconds 500; $state = Ask "updates" }
+          Write-Host "after the check: $($state | ConvertTo-Json -Compress)"
+          if ($state.available -ne "99.0.0" -or -not $state.canInstall) { Write-Host "::error::the update was not offered"; exit 1 }
+          Ask "updates install" | Out-Null
+          # The app downloads the installer, checks its SHA-256, starts msiexec and quits.
+          if (-not $app.WaitForExit(120000)) { Write-Host "::error::the app did not quit for the installer: $((Ask 'updates') | ConvertTo-Json -Compress)"; $app.Kill(); exit 1 }
+          Write-Host "the app quit for the installer"
+          function Installed() {
+            return @(Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
+              Get-ItemProperty | Where-Object DisplayName -eq "Nextcloud Photos" | ForEach-Object { $_.DisplayVersion })
+          }
+          $versions = @()
+          for ($i = 0; $i -lt 180; $i++) {
+            Start-Sleep -Seconds 1
+            $versions = @(Installed)
+            if ($versions.Count -eq 1 -and $versions[0] -eq "0.0.2") { Start-Sleep -Seconds 5; $versions = @(Installed); break }
+          }
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA "nextcloud-photos-updateci") -Recurse -Filter "*.msi.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_ -Tail 30 }
+          $server.Kill()
+          Write-Host "installed: $($versions -join ', ')"
+          if ($versions.Count -ne 1 -or $versions[0] -ne "0.0.2") { Write-Host "::error::expected only 0.0.2 installed"; exit 1 }
+          $out = Join-Path $env:RUNNER_TEMP "upgraded.out"
+          $check = Start-Process $exe -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          Get-Content $out
+          if ($check.ExitCode -ne 0) { Write-Host "::error::the upgraded app does not start"; exit 1 }
+      - name: Uninstall
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($msi in Get-ChildItem msi -Filter *.msi -ErrorAction SilentlyContinue) { Start-Process msiexec -ArgumentList "/x", "`"$($msi.FullName)`"", "/qn" -Wait | Out-Null }
 
   macos:
     name: macOS (development build)

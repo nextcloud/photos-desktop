@@ -10,22 +10,22 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 56/56 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 61/61 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 47/47 suites before the last merges, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; also real GNOME Shell 50 and KWin 6 Wayland sessions (headless) |
-| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 52/52 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
+| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ all suites in CI, plus Windows-only tests on a real desktop session (watching, policies, platform layer, screensaver, D3D11/WARP GPU, FFmpeg exports) and an installed-app job (MSI install, `.scr`, tray, self-upgrade to a newer MSI) | 🟡 never run by a person (owner's choice) |
 
 ## D0 — Foundation
 
 | Item | Status | Notes |
 |---|---|---|
-| Repo, CMake, licences, REUSE, CI (Linux/Windows/macOS + REUSE) | ✅ | Warnings are errors on Linux and macOS; Windows stays at warnings (C4702 from Qt headers) |
+| Repo, CMake, licences, REUSE, CI (Linux/Windows/macOS + REUSE) | ✅ | Warnings are errors on Linux, macOS and Windows (C4702 from Qt headers off) |
 | Networking, DAV/OCS, Photos API, initial-state scraper, feature detection | ✅ | Unit tests + local servers |
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | ✅ | Browser flow end to end (headless Chromium), trust dialog over a self-signed HTTPS front, desktop client 4.x accounts offered |
 | Accounts (add, switch, remove with revocation, remote wipe) | ✅ | Revocation and remote wipe verified on :8089 (wipe locally, then confirm) |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
 | Store, migrations (v11), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
-| Policies (registry / policy.json) | ✅ / 🟡 | `policy.json` on Linux, all keys enforced (disable_backup, enforce_passcode_lock, map_tile_url were only listed before); registry unverified |
+| Policies (registry / policy.json) | ✅ | `policy.json` on Linux, all keys enforced; registry (HKCU/HKLM, any case, machine over user) verified on Windows CI |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
 | Translations (English plurals; Transifex resource ⬜) | 🟡 | `tools/fill-english-plurals.py` after `update_translations` |
 
@@ -66,10 +66,10 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Sources, exclusions, online-only, desktop-client folders | 🟡 | macOS verified; Windows attributes and paths unverified |
 | Ledger, 5 dedup layers, first-run summary | ✅ | 33 unit tests; test server: 4 matched, 2 uploaded, 0 duplicates; hash layer (companion) untested |
 | Uploads (PUT, chunked resume) | ✅ | One uploader (`net::Uploader`) for manual uploads and backup; chunked resume unit-tested, ≥ 100 MB not run against a server; fixed: a pass no longer starts inside a running pass (double uploads) |
-| Folder watching | ✅ / 🟡 | inotify and the poll fallback verified on Linux (watch-limit fallback not run); ReadDirectoryChangesW (Windows) not run; Mac keeps QFileSystemWatcher |
+| Folder watching | ✅ / 🟡 | inotify and the poll fallback verified on Linux (watch-limit fallback not run); ReadDirectoryChangesW verified on Windows CI (create, rename, delete, subfolders, overflow, root removed); Mac keeps QFileSystemWatcher |
 | Backup page, Settings › Backup, "not backed up yet" | ✅ | Not-backed-up photos in the Library timeline with badges, Back Up Now on a selection (Mac) |
-| Device import (cards, cameras, phones) | 🟡 | UDisks2 with a loop-mounted card, polling fallback and gphoto2 import verified on Linux; gphoto2 Directory Browse on the Mac; WPD and Windows notifications unverified; no real device |
-| Tray, keep running, start at login | ✅ / 🟡 | macOS; Linux XDG autostart, tray via StatusNotifierItem on KWin 6 (GNOME has none without the AppIndicator extension); Windows unverified |
+| Device import (cards, cameras, phones) | 🟡 | UDisks2 with a loop-mounted card, polling fallback and gphoto2 import verified on Linux; gphoto2 Directory Browse on the Mac; Windows volume notifications and DCIM detection verified with a VHD on CI; WPD only without a device; no real device |
+| Tray, keep running, start at login | ✅ / 🟡 | macOS; Linux XDG autostart, tray via StatusNotifierItem on KWin 6 (GNOME has none without the AppIndicator extension); Windows tray, menu, balloon and start at login on CI |
 | Free up space, bandwidth limit, back up a selection | ✅ | Free up space (Mac, to the trash, server re-checked per file); back up a selection; bandwidth limit for uploads, backup and file downloads (automatic on metered connections) |
 
 ## D4 — Discover
@@ -83,7 +83,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Memories, On this day, strip, Save as Album | ✅ | Ported engine with Apple test cases |
 | Search with chips, suggestions, rule-based parser; smart albums on this device | ✅ | Rule builder (All/Any/None, negation, live count); camera and lens conditions over Insights' EXIF; synced through `/.nextcloud-photos/smart-albums.json` with the Apple app (records and tombstones kept; Apple-only conditions kept but match nothing here); ratings filter ✅ |
 | Command palette | ✅ | |
-| App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello unverified |
+| App lock and Archive (PIN; Touch ID / Windows Hello) | 🟡 | PIN seen; Touch ID not triggered; Hello "not available" path on CI (no real Hello); lock on session lock (Windows hook, simulated) |
 | Notifications (notify_push / polling) | ✅ / 🟡 | Polling with the Notifications app on :8089, activation opens the page; GNOME Shell shows them; notify_push not run |
 | KRunner / GNOME search providers | ✅ | Called with gdbus on Linux: results and activation verified |
 
@@ -93,7 +93,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 |---|---|---|
 | Recipes v1/v2, storage, sync, conflicts, revert | ✅ | Unit tests + local server; Apple-made recipes shown |
 | CPU renderer | ✅ | 79 golden renders from the Apple app (`test_editgolden`): every case mean ΔE ≤ 1.0; 12 cases have a raised max with a reason; auto-enhance informational. Filters and some tones use tables fitted to Apple's output (`EditFittedData.cpp`, decision pending) |
-| GPU renderer | ✅ / 🟡 | Editor live preview and viewer (QRhi shader; needs GL 3.3/ES 3); compared with the CPU via Metal (viewer mean ΔE 0.14–0.51) and Linux GL (editor); viewer on Linux GL ✅ (ΔE 0.29); D3D11 not run |
+| GPU renderer | ✅ / 🟡 | Editor live preview and viewer (QRhi shader; needs GL 3.3/ES 3); compared with the CPU via Metal (viewer mean ΔE 0.14–0.51) and Linux GL (editor); viewer on Linux GL ✅ (ΔE 0.29); D3D11/WARP editor and scene-graph node ✅ (mean ΔE ≤ 0.04; mask upload bug fixed on all platforms) |
 | Editor (Adjust, Crop, Filters, Curves, Color, Masks, Remove brush, Presets shared with the Apple app, batch apply) | ✅ | RAW and Live panels ✅ (real RAW files and Live Photos on :8089; long exposure reads frames through AVFoundation on the Mac) |
 | Apply to file, Restore Original, Save as Copy, Image ▸ Rotate | ✅ | |
 | External editors ("Edit in…") | 🟡 | Save-and-upload path tested; a real third-party editor not launched; Windows/Linux editor discovery unverified |
@@ -116,14 +116,14 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Memory films (plan, Ken Burns, styles, synthesised scores, player) | ✅ | Mac against :8089 incl. inline video, Live shots and map flights (fixed: an unlocated video between stops dropped the flight) |
-| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips; Linux via Qt's FFmpeg backend (YUV 4:2:0 H.264/HEVC + AAC, ffprobe checked), also Then and Now; Windows not run |
+| Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips; Linux via Qt's FFmpeg backend (YUV 4:2:0 H.264/HEVC + AAC, ffprobe checked), also Then and Now; Windows FFmpeg H.264 + AAC on CI |
 | Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
 | Through the years | ✅ | With Recognize's face boxes on :8089 |
-| Own music (cut to its beat), videos' sound in exports, start paused with a screen reader | ✅ / 🟡 | Mac; Windows screen-reader flag not run |
+| Own music (cut to its beat), videos' sound in exports, start paused with a screen reader | ✅ | Mac; Windows screen-reader flag verified on CI |
 | Photo of the day | ✅ | |
-| Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux: the GNOME Wallpaper portal set the background for real (asks once); Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
+| Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux: the GNOME Wallpaper portal set the background for real (asks once); Windows `IDesktopWallpaper` and LockScreen (also unpackaged) set and read back on CI |
 | Photo frame (keeps the display awake) | ✅ | Mac; Linux Inhibit (ScreenSaver and portal) |
-| Windows screensaver (`NextcloudPhotos.scr`) | 🟡 | Never run |
+| Windows screensaver (`NextcloudPhotos.scr`) | ✅ | `/s`, `/p`, `/c` on CI; shipped in MSI/MSIX; "Use as Screen Saver…" in Settings |
 | Add from phone (QR, upload-only link, one hour) | ✅ | :8089 |
 | Colour from the photo, living covers | ✅ | No Live Photo or depth covers |
 | Guest mode | ✅ | PIN path; system authentication not triggered |
@@ -140,7 +140,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Package builds: MSI, MSIX (unsigned), AppImage (zsync), Flatpak | 🟡 | Built and started in CI by the release workflow; signing, Store and Flathub submission ⬜ |
-| Updater (MSI and AppImage; signed feed or GitHub releases) | 🟡 | Seen on the Mac with a local feed; Windows install path unverified; no feed/key/release yet |
+| Updater (MSI and AppImage; signed feed or GitHub releases) | ✅ / 🟡 | MSI self-upgrade from a local feed verified on CI (per-user); no Nextcloud feed/key/release yet |
 | Motion (Apple §17; one Reduce Motion source) | 🟡 | Built (viewer zoom from the tile, page transitions, hovers per platform); checked by state, never watched on screen; Windows not seen |
 | Importance-aware cache (Apple §18) | ✅ | Importance tiers and size pools, trim off the main thread (200k files 7.9 s), memory-pressure relief, Settings › Storage limit; unit tests |
 | Editable sidebar (Apple §19) | ✅ | Pin, hide, reorder (Move Up/Down and drag; drag tested through automation, no real mouse), per account; Mac and GNOME |

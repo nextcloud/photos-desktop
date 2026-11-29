@@ -282,8 +282,12 @@ private Q_SLOTS:
     {
         const QString path = QFINDTESTDATA("fixtures/poster-dark-start.mp4");
         const auto result = VideoPoster::fromFile(path, 1024);
-        if (result.image.isNull() && result.failure == VideoPoster::Failure::Unreadable)
+        if (result.image.isNull() && result.failure == VideoPoster::Failure::Unreadable) {
+            // win-verify: NCP_REQUIRE_MEDIA_BACKEND=1 (the Windows CI) turns the skip into a failure.
+            if (qEnvironmentVariableIntValue("NCP_REQUIRE_MEDIA_BACKEND") == 1)
+                QFAIL("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
             QSKIP("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
+        }
         QVERIFY2(!result.image.isNull(), qPrintable(result.detail));
         // Black for the first 1.25 s: the poster is a later frame.
         QVERIFY(!VideoPoster::isBlack(result.image));
@@ -298,8 +302,12 @@ private Q_SLOTS:
         RangeServer server(data);
         VideoPoster::RangeReader reader(requestFor(server.url()), -1);
         const auto result = VideoPoster::fromRemote(reader, u"clip.mp4"_s, 256);
-        if (result.image.isNull() && result.failure == VideoPoster::Failure::Unreadable && reader.failure() == VideoPoster::Failure::None)
+        if (result.image.isNull() && result.failure == VideoPoster::Failure::Unreadable && reader.failure() == VideoPoster::Failure::None) {
+            // win-verify: NCP_REQUIRE_MEDIA_BACKEND=1 (the Windows CI) turns the skip into a failure.
+            if (qEnvironmentVariableIntValue("NCP_REQUIRE_MEDIA_BACKEND") == 1)
+                QFAIL("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
             QSKIP("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
+        }
         QVERIFY2(!result.image.isNull(), qPrintable(result.detail));
         QVERIFY(!VideoPoster::isBlack(result.image));
         QVERIFY(result.bytesRead <= data.size());

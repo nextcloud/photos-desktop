@@ -4,9 +4,13 @@
 // The GPU edit renderer against the CPU reference renderer (SPEC §7.3): the editor's shaders (editgpu.vert/.frag) run
 // headless through QRhi — Metal on the Mac, Direct3D 11 on Windows, OpenGL elsewhere — on the golden-render pictures,
 // and the result is compared with EditRenderer by CIEDE2000. Where no GPU API can be created (a CI machine without a
-// display or software GL) the test is skipped and says so.
+// display or software GL) the test is skipped and says so (NCP_REQUIRE_GPU=1 makes that a failure: the Windows CI
+// job, where Direct3D 11 runs on WARP). win-verify: the same through the scene graph (EditGpuNode in a QQuickWindow,
+// as the editor's canvas and the viewer draw it), and QSG_RHI_PREFER_SOFTWARE_RENDERER=1 asks QRhi for the software
+// adapter (WARP).
 
 #include "edit/EditColor.h"
+#include "edit/EditGpuNode.h"
 #include "edit/EditGpuPlan.h"
 #include "edit/EditRecipe.h"
 #include "edit/EditRenderer.h"
@@ -17,6 +21,9 @@
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QPainter>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QTest>
 
 #include <rhi/qrhi.h>
@@ -25,6 +32,7 @@
 #include <memory>
 
 using namespace ncp::edit;
+using namespace Qt::StringLiterals;
 
 namespace {
 
@@ -50,6 +58,53 @@ QShader shader(const QString &name)
     return QShader::fromSerialized(file.readAll());
 }
 
+/// win-verify: the editor's canvas and the viewer in small: one EditGpuNode filling the item.
+class GpuNodeItem : public QQuickItem
+{
+public:
+    GpuNodeItem(const QImage &source, const EditGpuPlan &plan)
+        : m_source(source)
+        , m_plan(plan)
+    {
+        setFlag(ItemHasContents);
+    }
+    bool drawn = false;
+    bool available = false;
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
+    {
+        available = EditGpuNode::available(window());
+        if (!available)
+            return nullptr;
+        auto *node = static_cast<EditGpuNode *>(old);
+        if (!node) {
+            node = new EditGpuNode;
+            node->setSource(window(), m_source);
+            node->setPlan(window(), m_plan);
+        }
+        node->setRect(boundingRect());
+        drawn = true;
+        return node;
+    }
+
+private:
+    QImage m_source;
+    EditGpuPlan m_plan;
+};
+
+} // namespace
+
+/// Skipped where there is no GPU API; a failure where one is required (NCP_REQUIRE_GPU=1).
+#define skipOrFail(message)                                                                                            \
+    do {                                                                                                               \
+        if (qEnvironmentVariableIntValue("NCP_REQUIRE_GPU") == 1)                                                      \
+            QFAIL(message);                                                                                            \
+        QSKIP(message);                                                                                                \
+    } while (false)
+
+namespace {
+
 QImage overBlack(const QImage &image)
 {
     QImage result(image.size(), QImage::Format_RGBX8888);
@@ -70,6 +125,8 @@ private Q_SLOTS:
     void planGeometry();
     void gpuMatchesCpu_data();
     void gpuMatchesCpu();
+    void sceneGraphMatchesCpu_data();
+    void sceneGraphMatchesCpu();
     void cleanupTestCase();
 
 private:
@@ -82,27 +139,30 @@ private:
 
 void TestEditGpu::initTestCase()
 {
+    // win-verify: the software adapter (WARP on Windows) when asked for, as Qt Quick does.
+    const QRhi::Flags flags = qEnvironmentVariableIntValue("QSG_RHI_PREFER_SOFTWARE_RENDERER") == 1 ? QRhi::PreferSoftwareRenderer
+                                                                                                    : QRhi::Flags();
 #if defined(Q_OS_MACOS)
     QRhiMetalInitParams params;
-    m_rhi.reset(QRhi::create(QRhi::Metal, &params));
+    m_rhi.reset(QRhi::create(QRhi::Metal, &params, flags));
     m_backend = QStringLiteral("Metal");
 #elif defined(Q_OS_WIN)
     QRhiD3D11InitParams params;
-    m_rhi.reset(QRhi::create(QRhi::D3D11, &params));
+    m_rhi.reset(QRhi::create(QRhi::D3D11, &params, flags));
     m_backend = QStringLiteral("Direct3D 11");
 #endif
 #if QT_CONFIG(opengl)
     if (!m_rhi) {
         // The shaders are baked for GLSL 330 and ES 300: ask for such a context (the offscreen platform under X11
         // otherwise reports GL 2 and the GL backend looks for GLSL 120).
-        QRhiGles2InitParams params;
+        QRhiGles2InitParams glParams;
         if (QOpenGLContext::openGLModuleType() == QOpenGLContext::LibGL) {
-            params.format.setVersion(3, 3);
-            params.format.setProfile(QSurfaceFormat::CoreProfile);
+            glParams.format.setVersion(3, 3);
+            glParams.format.setProfile(QSurfaceFormat::CoreProfile);
         }
-        m_surface.reset(QRhiGles2InitParams::newFallbackSurface(params.format));
-        params.fallbackSurface = m_surface.get();
-        m_rhi.reset(QRhi::create(QRhi::OpenGLES2, &params));
+        m_surface.reset(QRhiGles2InitParams::newFallbackSurface(glParams.format));
+        glParams.fallbackSurface = m_surface.get();
+        m_rhi.reset(QRhi::create(QRhi::OpenGLES2, &glParams, flags));
         m_backend = QStringLiteral("OpenGL");
     }
 #endif
@@ -255,7 +315,7 @@ void TestEditGpu::gpuMatchesCpu_data()
 void TestEditGpu::gpuMatchesCpu()
 {
     if (!m_rhi)
-        QSKIP("No GPU API can be created on this machine (no display or no GPU driver): the GPU renderer is not tested here.");
+        skipOrFail("No GPU API can be created on this machine (no display or no GPU driver): the GPU renderer is not tested here.");
     QFETCH(QString, picture);
     QFETCH(QByteArray, recipe);
     QFETCH(double, maxLimit);
@@ -272,6 +332,65 @@ void TestEditGpu::gpuMatchesCpu()
     qInfo("%-22s mean %.3f p99 %.3f max %.3f", QTest::currentDataTag(), difference.mean, difference.p99, difference.max);
     QVERIFY2(difference.mean <= 0.5, qPrintable(QStringLiteral("mean ΔE %1").arg(difference.mean)));
     QVERIFY2(difference.max <= maxLimit, qPrintable(QStringLiteral("max ΔE %1").arg(difference.max)));
+}
+
+void TestEditGpu::sceneGraphMatchesCpu_data()
+{
+    QTest::addColumn<QString>("picture");
+    QTest::addColumn<QByteArray>("recipe");
+    QTest::newRow("tones") << QStringLiteral("chart")
+                           << QByteArray("{'adjustments': {'exposure': 0.3, 'contrast': 1.2, 'saturation': 1.2, 'warmth': 0.3}, 'filter': 'vividWarm'}");
+    QTest::newRow("sky-mask-geometry") << QStringLiteral("scene")
+                                       << QByteArray("{'masks': [{'target': 'sky', 'adjustments': {'exposure': -0.6}}], 'geometry': {'rotation': 1}}");
+}
+
+void TestEditGpu::sceneGraphMatchesCpu()
+{
+    // win-verify: the editor's canvas and the viewer draw through Qt Quick's scene graph (EditGpuNode): Direct3D 11 on
+    // Windows, Metal on the Mac. The window is never shown: grabWindow() renders it offscreen.
+    if (!m_rhi)
+        skipOrFail("No GPU API can be created on this machine: the scene-graph path is not tested here.");
+    QFETCH(QString, picture);
+    QFETCH(QByteArray, recipe);
+    const QImage input(fixtures() + QStringLiteral("/input/") + picture + QStringLiteral(".png"));
+    QVERIFY(!input.isNull());
+    const EditRecipe edit = recipeFrom(recipe.constData());
+    const FloatImage source = FloatImage::fromImage(input);
+    const EditGpuPlan plan(edit, input.size(), true, source, DefaultMaskProvider::shared().get());
+    const QImage sourceImage = EditGpuPlan::textureImage(EditGpuPlan::sourceStage(source, edit));
+
+    QQuickWindow window;
+    window.setColor(Qt::black);
+    const QSize size = plan.outputSize();
+    window.resize(size);
+    auto *item = new GpuNodeItem(sourceImage, plan);
+    item->setParentItem(window.contentItem());
+    item->setSize(size);
+    QString error;
+    connect(&window, &QQuickWindow::sceneGraphError, this, [&error](QQuickWindow::SceneGraphError, const QString &message) { error = message; });
+    QImage gpu = window.grabWindow();
+    if (gpu.isNull())
+        skipOrFail(qPrintable(QStringLiteral("The scene graph cannot render offscreen here: %1").arg(error)));
+    const auto api = window.rendererInterface() ? window.rendererInterface()->graphicsApi() : QSGRendererInterface::Unknown;
+    qInfo("%-18s scene graph API %d, node drawn %d, grab %dx%d at %.1fx", QTest::currentDataTag(), int(api), int(item->drawn), gpu.width(), gpu.height(), gpu.devicePixelRatio());
+    if (!item->available)
+        skipOrFail("The scene graph here is not RHI-based (software renderer): EditGpuNode is not used.");
+    QVERIFY(item->drawn);
+    // A display with a scale factor (a Retina Mac): Qt 6.12 renders the unexposed window at 1x into the top left of a
+    // scaled image, which cannot be compared pixel for pixel. QT_SCALE_FACTOR=0.5 there gives 1x.
+    if (gpu.devicePixelRatio() != 1.0)
+        QSKIP("The display is scaled: run with a scale factor of 1 (QT_SCALE_FACTOR) to compare pixels.");
+    const QImage cpu = overBlack(EditRenderer::render(input, edit));
+    gpu = overBlack(gpu.convertToFormat(QImage::Format_RGBA8888_Premultiplied));
+    if (const QString keep = qEnvironmentVariable("NCP_TEST_OUTPUT_DIR"); !keep.isEmpty()) {
+        gpu.save(keep + u"/scenegraph-"_s + QString::fromLatin1(QTest::currentDataTag()) + u"-gpu.png"_s);
+        cpu.save(keep + u"/scenegraph-"_s + QString::fromLatin1(QTest::currentDataTag()) + u"-cpu.png"_s);
+    }
+    QCOMPARE(gpu.size(), cpu.size());
+    const ImageDifference difference = compareImages(gpu, cpu);
+    qInfo("%-18s mean %.3f p99 %.3f max %.3f", QTest::currentDataTag(), difference.mean, difference.p99, difference.max);
+    QVERIFY2(difference.mean <= 0.5, qPrintable(QStringLiteral("mean ΔE %1").arg(difference.mean)));
+    QVERIFY2(difference.max <= 1.5, qPrintable(QStringLiteral("max ΔE %1").arg(difference.max)));
 }
 
 void TestEditGpu::cleanupTestCase()

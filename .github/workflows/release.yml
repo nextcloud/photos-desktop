@@ -140,6 +140,8 @@ jobs:
           # Qt puts executables into the build folder's root on Windows; look them up wherever they are.
           $exe = Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1
           Copy-Item $exe.FullName $deploy/
+          # win-verify: the screen saver ships next to the app (SPEC §8.8); it needs nothing the app does not.
+          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotos.scr | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
           # win-shell: the Explorer command handler (IExplorerCommand) the MSIX's context menu loads.
           Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotosShell.dll | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
@@ -154,7 +156,7 @@ jobs:
           Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" $deploy/
           # What must be there for the app to work (SPEC §14): fail early when windeployqt missed something.
           $required = @(
-            "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll",
+            "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll", "NextcloudPhotos.scr",
             "platforms/qwindows.dll", "multimedia/ffmpegmediaplugin.dll", "imageformats/qwebp.dll", "imageformats/qjpeg.dll",
             "geoservices/qtgeoservices_osm.dll", "qml/QtQuick/Controls/FluentWinUI3", "qml/QtLocation", "qml/QtMultimedia",
             "NextcloudPhotosShell.dll")

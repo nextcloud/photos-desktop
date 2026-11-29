@@ -28,8 +28,12 @@ private Q_SLOTS:
         QSignalSpy failed(&frames, &EditLiveFrames::failed);
         frames.start();
         QTRY_VERIFY_WITH_TIMEOUT(!finished.isEmpty() || !failed.isEmpty(), 35'000);
-        if (!failed.isEmpty())
+        if (!failed.isEmpty()) {
+            // win-verify: NCP_REQUIRE_MEDIA_BACKEND=1 (the Windows CI) turns the skip into a failure.
+            if (qEnvironmentVariableIntValue("NCP_REQUIRE_MEDIA_BACKEND") == 1)
+                QFAIL("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
             QSKIP("This Qt Multimedia backend cannot decode the clip here (no video backend in this environment).");
+        }
         const QImage still = finished.first().first().value<QImage>();
         QCOMPARE(still.size(), QSize(160, 120));
         const auto grey = [&](int x, int y) { return qGray(still.pixel(x, y)); };

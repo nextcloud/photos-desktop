@@ -10,6 +10,7 @@
 #include <QPointer>
 #include <QThread>
 
+#include <algorithm>
 #include <vector>
 
 #include <windows.h>
@@ -22,8 +23,10 @@ namespace ncp::backup {
 class WatchWindowsThread : public QThread
 {
 public:
-    WatchWindowsThread(const QString &root, WatchWindows *owner)
+    WatchWindowsThread(const QString &root, int bufferBytes, int readDelay, WatchWindows *owner)
         : m_root(root)
+        , m_bufferBytes(std::max(bufferBytes, 256))
+        , m_readDelay(readDelay)
         , m_owner(owner)
     {
         m_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -41,29 +44,44 @@ public:
     bool open()
     {
         const std::wstring path = QDir::toNativeSeparators(m_root).toStdWString();
+        if (!m_stop)
+            return false;
         m_dir = CreateFileW(path.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                             nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
-        return m_dir != INVALID_HANDLE_VALUE && m_stop != nullptr;
+        if (m_dir == INVALID_HANDLE_VALUE)
+            return false;
+        m_overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        // DWORD-aligned, at most 64 KB for network shares.
+        m_storage.resize(size_t(m_bufferBytes + 3) / sizeof(DWORD));
+        // win-verify: the first read is issued here, on the caller's thread, so that watch() returns with the tree
+        // watched; changes made right after it were lost while the thread was still starting.
+        if (!m_overlapped.hEvent || !read()) {
+            if (m_overlapped.hEvent)
+                CloseHandle(m_overlapped.hEvent);
+            m_overlapped.hEvent = nullptr;
+            CloseHandle(m_dir);
+            m_dir = INVALID_HANDLE_VALUE;
+            return false;
+        }
+        return true;
     }
 
 protected:
+    bool read()
+    {
+        constexpr DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |
+                                 FILE_NOTIFY_CHANGE_LAST_WRITE;
+        ResetEvent(m_overlapped.hEvent);
+        return ReadDirectoryChangesW(m_dir, m_storage.data(), DWORD(m_storage.size() * sizeof(DWORD)), TRUE, filter, nullptr,
+                                     &m_overlapped, nullptr);
+    }
+
     void run() override
     {
-        OVERLAPPED overlapped{};
-        overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (!overlapped.hEvent) {
-            CloseHandle(m_dir);
-            return;
-        }
-        // DWORD-aligned, at most 64 KB for network shares.
-        std::vector<DWORD> storage(16 * 1024);
-        auto *buffer = reinterpret_cast<BYTE *>(storage.data());
-        const DWORD bufferSize = DWORD(storage.size() * sizeof(DWORD));
-        const DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |
-                             FILE_NOTIFY_CHANGE_LAST_WRITE;
-        for (;;) {
-            ResetEvent(overlapped.hEvent);
-            if (!ReadDirectoryChangesW(m_dir, buffer, bufferSize, TRUE, filter, nullptr, &overlapped, nullptr)) {
+        auto &overlapped = m_overlapped;
+        const auto *buffer = reinterpret_cast<const BYTE *>(m_storage.data());
+        for (bool pending = true;; pending = false) {
+            if (!pending && !read()) {
                 qCWarning(lcWatchWindows) << "ReadDirectoryChangesW failed:" << GetLastError();
                 notify(&WatchBackend::overflowed);
                 break;
@@ -78,7 +96,14 @@ protected:
             }
             DWORD bytes = 0;
             if (!GetOverlappedResult(m_dir, &overlapped, &bytes, FALSE)) {
+                const DWORD error = GetLastError();
+                if (error == ERROR_NOTIFY_ENUM_DIR) {
+                    // win-verify: how an overflow is reported for overlapped reads (not 0 bytes): a full pass, and on.
+                    notify(&WatchBackend::overflowed);
+                    continue;
+                }
                 // The folder went away (drive unplugged) or access was lost: one more pass sorts it out.
+                qCInfo(lcWatchWindows) << "stopped watching" << m_root << error;
                 notify(&WatchBackend::overflowed);
                 break;
             }
@@ -99,6 +124,8 @@ protected:
             }
             if (relevant)
                 notify(&WatchBackend::changed);
+            if (m_readDelay > 0 && WaitForSingleObject(m_stop, DWORD(m_readDelay)) == WAIT_OBJECT_0)
+                break;
         }
         CloseHandle(overlapped.hEvent);
         CloseHandle(m_dir);
@@ -116,6 +143,10 @@ private:
     }
 
     QString m_root;
+    OVERLAPPED m_overlapped{};
+    std::vector<DWORD> m_storage;
+    int m_bufferBytes;
+    int m_readDelay;
     WatchWindows *m_owner;
     HANDLE m_dir = INVALID_HANDLE_VALUE;
     HANDLE m_stop = nullptr;
@@ -141,7 +172,7 @@ bool WatchWindows::watch(const QStringList &roots, const QStringList &excludedRo
     Q_UNUSED(excludedRoots) // changes inside them only cause a pass that skips them
     stop();
     for (const auto &root : roots) {
-        auto thread = std::make_unique<WatchWindowsThread>(root, this);
+        auto thread = std::make_unique<WatchWindowsThread>(root, m_bufferBytes, m_readDelay, this);
         if (!thread->open()) {
             qCInfo(lcWatchWindows) << "cannot watch" << root << GetLastError();
             continue; // an unplugged drive: the daily and periodic passes cover it

@@ -22,6 +22,7 @@ QString systemAuthenticationName();
 /// Shows the system's prompt with `reason`; `done(granted, message)` runs on `context`'s thread.
 void authenticate(const QString &reason, QObject *context, std::function<void(bool granted, const QString &message)> done);
 /// Calls `onLocked` (on `context`'s thread) whenever the screen gets locked. Returns false where that cannot be noticed.
+/// Linux: logind/the screen saver over D-Bus; Windows: WTSRegisterSessionNotification (call on the GUI thread).
 bool watchScreenLock(QObject *context, std::function<void()> onLocked);
 
 } // namespace ncp::platform

@@ -29,8 +29,8 @@ if(APPLE)
 endif()
 
 if(WIN32)
-    # C++/WinRT (Windows SDK) for Windows Hello.
-    target_link_libraries(ncp_platform PRIVATE windowsapp)
+    # C++/WinRT (Windows SDK) for Windows Hello; win-verify: wtsapi32 for noticing the locked session.
+    target_link_libraries(ncp_platform PRIVATE windowsapp wtsapi32)
     if(MSVC)
         target_compile_options(ncp_platform PRIVATE /bigobj)
     endif()

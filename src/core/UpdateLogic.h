@@ -70,7 +70,11 @@ struct UpdateOffer
 /// Nextcloud's feed (§17; agreed format, signed separately):
 ///   {"version": "0.2.0", "page": "https://…", "packages": {"msi-x64": {"url": …, "sha256": …, "size": …}, …}}
 /// `packageArch` is e.g. "msi-x64", "appimage-x86_64". Nullopt when the document is not a feed.
-std::optional<UpdateOffer> parseFeed(const QJsonObject &feed, const QString &packageArch);
+/// win-verify: `localTesting` (the feed itself comes from http://localhost, NCP_UPDATE_URL) also takes downloads from
+/// http://localhost or 127.0.0.1, so the whole update can be tried against a local server.
+std::optional<UpdateOffer> parseFeed(const QJsonObject &feed, const QString &packageArch, bool localTesting = false);
+/// Plain HTTP to this computer (`http://localhost…`, `http://127.0.0.1…`), only ever accepted for testing.
+bool isLocalHttp(const QString &url);
 
 /// GitHub's `GET /repos/{owner}/{repo}/releases/latest`: the tag as version, the asset whose name ends with
 /// `assetSuffix` (e.g. "-x64.msi", "-x86_64.AppImage") and its `digest` ("sha256:…"). Drafts and pre-releases are

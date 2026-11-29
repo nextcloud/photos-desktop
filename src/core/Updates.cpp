@@ -268,7 +268,7 @@ void Updates::fetchFeed()
     const bool github = m_feedUrl.isEmpty();
     const QUrl url(github ? QString::fromLatin1(githubLatest) : m_feedUrl);
     // HTTPS only; plain HTTP to this computer for testing the feed (NCP_UPDATE_URL).
-    const bool local = url.scheme() == u"http" && (url.host() == u"localhost" || url.host() == u"127.0.0.1");
+    const bool local = updates::isLocalHttp(url.toString());
     if (url.scheme() != u"https" && !local) {
         fail(tr("The update address must use HTTPS."));
         return;
@@ -317,7 +317,7 @@ void Updates::handleFeed(const QByteArray &body, const QByteArray &signature, bo
     }
     const QJsonDocument document = QJsonDocument::fromJson(body);
     const auto offer = github ? updates::parseGitHubRelease(document.object(), assetSuffix())
-                              : updates::parseFeed(document.object(), packageArch());
+                              : updates::parseFeed(document.object(), packageArch(), updates::isLocalHttp(m_feedUrl));
     m_lastCheck = QDateTime::currentDateTimeUtc();
     QSettings().setValue(QLatin1StringView(lastCheckKey), m_lastCheck);
     if (!offer) {
@@ -418,7 +418,10 @@ void Updates::installWhenIdle()
     }
     m_waitForTransfers.stop();
     setState(u"installing"_s);
-    QStringList arguments{u"/i"_s, QDir::toNativeSeparators(m_installerPath)};
+    // win-verify: the user already chose to install: a progress bar, no questions (the MSI has no dialogs, and a full
+    // UI would wait for clicks no one expects), no restart; the log next to the installer for support.
+    QStringList arguments{u"/i"_s, QDir::toNativeSeparators(m_installerPath), u"/passive"_s, u"/norestart"_s,
+                          u"/l*v"_s, QDir::toNativeSeparators(m_installerPath + u".log"_s)};
     // The same scope as the installed copy, so the major upgrade replaces it.
     if (m_perMachine)
         arguments << u"ALLUSERS=1"_s;

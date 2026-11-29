@@ -24,7 +24,7 @@ namespace {
 /// Left half black, right half white: one hard edge in the middle.
 CullPixels edge(int width = 32, int height = 16)
 {
-    QByteArray bytes(width * height * 4, char(255));
+    QByteArray bytes(width * height * 4, '\xff');
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width / 2; ++x) {
             const int i = (y * width + x) * 4;
@@ -36,7 +36,7 @@ CullPixels edge(int width = 32, int height = 16)
 /// A soft ramp from dark to light: no edge anywhere.
 CullPixels ramp(int width = 64, int height = 16)
 {
-    QByteArray bytes(width * height * 4, char(255));
+    QByteArray bytes(width * height * 4, '\xff');
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
             const int i = (y * width + x) * 4;
@@ -76,7 +76,7 @@ struct Scene
                       int noise = 0, unsigned noiseSeed = 7) const
     {
         std::mt19937 random(noiseSeed);
-        QByteArray bytes(width * height * 4, char(255));
+        QByteArray bytes(width * height * 4, '\xff');
         const double ca = std::cos(angle), sa = std::sin(angle);
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x) {
@@ -259,7 +259,7 @@ private Q_SLOTS:
     void peakingKeepsToTheSharpestShare()
     {
         std::mt19937 random(42);
-        QByteArray bytes(64 * 64 * 4, char(255));
+        QByteArray bytes(64 * 64 * 4, '\xff');
         for (int i = 0; i < bytes.size(); i += 4)
             bytes[i] = bytes[i + 1] = bytes[i + 2] = char(random() % 256);
         const auto overlay = CullLoupe::focusPeaking(CullPixels(64, 64, bytes));
@@ -273,7 +273,7 @@ private Q_SLOTS:
         const auto sharp = CullLoupe::hints(scene.render(512, 384));
         // A blurred copy: every pixel the mean of its 5 × 5 neighbourhood.
         const auto source = scene.render(512, 384);
-        QByteArray blurred(source.bytes.size(), char(255));
+        QByteArray blurred(source.bytes.size(), '\xff');
         for (int y = 0; y < 384; ++y)
             for (int x = 0; x < 512; ++x)
                 for (int c = 0; c < 3; ++c) {

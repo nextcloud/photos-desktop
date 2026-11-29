@@ -24,6 +24,8 @@ FocusScope {
     readonly property string trashWord: Theme.isWindows ? qsTr("Recycle Bin") : qsTr("Trash")
     readonly property int screenPixels: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
     // win-shell: Live Photo motion, the view turned before a rotated copy is saved, "Show in Library" (SPEC §8.5).
+    // The buttons over the photo take no Tab focus (as in the Library's viewer); their keys:
+    property string a11yKeyboardAlternative: qsTr("Arrow keys, Home, End, Space, Escape, I, L, R, Shift+R, Delete")
     property bool playingLive: false
     property int viewTurns: 0
     property bool findingInLibrary: false
@@ -825,6 +827,10 @@ FocusScope {
         case Qt.Key_1: viewer.zoom = Math.max(1, 1 / (frame.fitScale * Screen.devicePixelRatio)); break
         case Qt.Key_Delete:
         case Qt.Key_Backspace: trashDialog.open(); break
+        case Qt.Key_L: // win-shell: L plays a Live Photo's motion
+            if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
+            viewer.playLive()
+            break
         case Qt.Key_R: // win-shell: R turns right, Shift+R left
             if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
             viewer.rotate(!(event.modifiers & Qt.ShiftModifier))

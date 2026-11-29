@@ -98,3 +98,7 @@ endif()
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
+# win-shell: Explorer command lines, batched launches, single-instance start, drag out, the local viewer's Live pairs,
+# rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
+ncp_add_test(test_winshell ncp_core)
+target_include_directories(test_winshell PRIVATE ${PROJECT_SOURCE_DIR}/shell/windows)

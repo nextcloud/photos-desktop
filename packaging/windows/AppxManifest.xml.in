@@ -6,7 +6,10 @@
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap desktop rescap">
+         xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+         xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+         xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+         IgnorableNamespaces="uap desktop rescap desktop4 desktop5 com">
   <Identity Name="Nextcloud.Photos" Publisher="@MSIX_PUBLISHER@" Version="@MSIX_VERSION@" ProcessorArchitecture="@MSIX_ARCH@" />
   <Properties>
     <DisplayName>Nextcloud Photos</DisplayName>
@@ -46,13 +49,56 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
-        <!-- Share target (SPEC §8.4). -->
+        <!-- Share target (SPEC §8.4). win-shell: photos and videos; the app reads the shared files at start
+             (ShellShareTarget) and uploads them through the Upload dialog, as the upload option does. -->
         <uap:Extension Category="windows.shareTarget">
-          <uap:ShareTarget>
-            <uap:SupportedFileTypes><uap:SupportsAnyFileType /></uap:SupportedFileTypes>
+          <uap:ShareTarget Description="Upload to Nextcloud Photos">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.jpg</uap:FileType><uap:FileType>.jpeg</uap:FileType><uap:FileType>.png</uap:FileType>
+              <uap:FileType>.heic</uap:FileType><uap:FileType>.heif</uap:FileType><uap:FileType>.webp</uap:FileType>
+              <uap:FileType>.gif</uap:FileType><uap:FileType>.tif</uap:FileType><uap:FileType>.tiff</uap:FileType>
+              <uap:FileType>.dng</uap:FileType><uap:FileType>.cr2</uap:FileType><uap:FileType>.cr3</uap:FileType>
+              <uap:FileType>.nef</uap:FileType><uap:FileType>.arw</uap:FileType><uap:FileType>.raf</uap:FileType>
+              <uap:FileType>.orf</uap:FileType><uap:FileType>.rw2</uap:FileType><uap:FileType>.mp4</uap:FileType>
+              <uap:FileType>.mov</uap:FileType><uap:FileType>.m4v</uap:FileType>
+            </uap:SupportedFileTypes>
             <uap:DataFormat>StorageItems</uap:DataFormat>
           </uap:ShareTarget>
         </uap:Extension>
+        <!-- win-shell: "Upload to Nextcloud Photos" in Explorer's first-level context menu (Windows 11) for photos, videos
+             and folders: the IExplorerCommand of NextcloudPhotosShell.dll (shell/windows), hosted by a COM surrogate. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type=".jpg"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".jpeg"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".png"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".heic"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".heif"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".webp"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".gif"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".tif"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".tiff"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".dng"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".cr2"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".cr3"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".nef"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".arw"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".raf"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".orf"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".rw2"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".mp4"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".mov"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type=".m4v"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+            <desktop5:ItemType Type="Directory"><desktop5:Verb Id="NextcloudPhotosUpload" Clsid="8C397239-2F68-465C-8846-DD7AA9CBBE32" /></desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Nextcloud Photos">
+              <com:Class Id="8C397239-2F68-465C-8846-DD7AA9CBBE32" Path="NextcloudPhotosShell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
       </Extensions>
     </Application>
   </Applications>

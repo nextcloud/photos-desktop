@@ -141,6 +141,8 @@ jobs:
           $exe = Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1
           Copy-Item $exe.FullName $deploy/
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
+          # win-shell: the Explorer command handler (IExplorerCommand) the MSIX's context menu loads.
+          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotosShell.dll | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
           # SQLite, libheif/libde265, LibRaw, Exiv2 and their dependencies; QtKeychain.
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" $deploy/
           Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" $deploy/
@@ -154,7 +156,8 @@ jobs:
           $required = @(
             "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll",
             "platforms/qwindows.dll", "multimedia/ffmpegmediaplugin.dll", "imageformats/qwebp.dll", "imageformats/qjpeg.dll",
-            "geoservices/qtgeoservices_osm.dll", "qml/QtQuick/Controls/FluentWinUI3", "qml/QtLocation", "qml/QtMultimedia")
+            "geoservices/qtgeoservices_osm.dll", "qml/QtQuick/Controls/FluentWinUI3", "qml/QtLocation", "qml/QtMultimedia",
+            "NextcloudPhotosShell.dll")
           $missing = $required | Where-Object { -not (Test-Path "$deploy/$_") }
           Get-ChildItem $deploy -Name | Sort-Object | Out-String | Write-Host
           if ($missing) { Write-Host "::error::missing in the deployed folder: $($missing -join ', ')"; exit 1 }
@@ -218,9 +221,14 @@ jobs:
           $app = Start-Process (Join-Path $dir "nextcloud-photos.exe") -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
           Get-Content $out
           if ($app.ExitCode -ne 0) { Write-Host "::error::the installed app did not start: $($app.ExitCode)"; exit 1 }
+          # win-shell: Send to and the context-menu verbs are installed and work (five launches at once → one dialog).
+          ./packaging/windows/test-shell-integration.ps1 -Exe (Join-Path $dir "nextcloud-photos.exe") -Installed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process msiexec -ArgumentList "/x", "`"$msi`"", "/qn" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Write-Host "::error::msiexec /x failed: $($p.ExitCode)"; exit 1 }
           if (Test-Path (Join-Path $dir "nextcloud-photos.exe")) { Write-Host "::error::uninstall left the app behind"; exit 1 }
+          ./packaging/windows/test-shell-integration.ps1 -Exe (Join-Path $dir "nextcloud-photos.exe") -Uninstalled
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: MSIX (unsigned)
         shell: pwsh
@@ -242,6 +250,20 @@ jobs:
           $msix = "NextcloudPhotos-$env:VERSION-x64.msix"
           makeappx pack /d $root /p "build/$msix" /o
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # win-shell: the manifest declares the share target, the context-menu command and its COM server.
+          [xml]$manifest = Get-Content "$root/AppxManifest.xml"
+          $ns = New-Object Xml.XmlNamespaceManager $manifest.NameTable
+          $ns.AddNamespace("m", "http://schemas.microsoft.com/appx/manifest/foundation/windows10")
+          $ns.AddNamespace("uap", "http://schemas.microsoft.com/appx/manifest/uap/windows10")
+          $ns.AddNamespace("desktop5", "http://schemas.microsoft.com/appx/manifest/desktop/windows10/5")
+          $ns.AddNamespace("com", "http://schemas.microsoft.com/appx/manifest/com/windows10")
+          $shareTypes = $manifest.SelectNodes("//uap:ShareTarget/uap:SupportedFileTypes/uap:FileType", $ns).Count
+          $verbs = $manifest.SelectNodes("//desktop5:ItemType/desktop5:Verb", $ns)
+          $class = $manifest.SelectSingleNode("//com:SurrogateServer/com:Class", $ns)
+          if ($shareTypes -lt 10 -or $verbs.Count -lt 10 -or -not $class) { Write-Host "::error::the MSIX manifest lacks the shell integration"; exit 1 }
+          if (-not (Test-Path (Join-Path $root $class.Path))) { Write-Host "::error::$($class.Path) is not in the package"; exit 1 }
+          foreach ($verb in $verbs) { if ($verb.Clsid -ne $class.Id) { Write-Host "::error::a verb names another class"; exit 1 } }
+          Write-Host "MSIX: share target for $shareTypes file types, $($verbs.Count) context-menu verbs, COM class $($class.Id)"
           "MSIX_NAME=$msix" >> $env:GITHUB_ENV
 
       - name: Sizes

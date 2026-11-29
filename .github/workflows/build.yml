@@ -91,6 +91,12 @@ jobs:
           Copy-Item (Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Select-Object -First 1).FullName build/deploy/
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/sqlite3.dll" build/deploy/
           windeployqt --release --qmldir src/ui/qml --no-translations build/deploy/nextcloud-photos.exe
+          # win-shell: the Explorer command handler (IExplorerCommand of the MSIX's context menu).
+          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotosShell.dll | Select-Object -First 1).FullName build/deploy/
+      # win-shell: five uploads at once, as Explorer's verb starts them (one launch per file): one instance, one dialog.
+      - name: Explorer integration (launches at once)
+        shell: pwsh
+        run: ./packaging/windows/test-shell-integration.ps1 -Exe (Resolve-Path build/deploy/nextcloud-photos.exe).Path
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:

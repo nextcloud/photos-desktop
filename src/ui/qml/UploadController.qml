@@ -85,6 +85,15 @@ Item {
         localViewer.active = false
     }
 
+    /// win-shell: the local viewer, for the automation hook (`local …`).
+    function localViewerItem() {
+        return localViewer.item
+    }
+    /// win-shell: the request the Upload dialog shows (null when it is closed), for the automation hook.
+    function uploadDialogRequest() {
+        return uploadDialog.visible ? { count: uploadDialog.request.count, paths: uploadDialog.request.paths } : null
+    }
+
     function toggleLocalInfo() {
         if (localViewer.item) {
             localViewer.item.infoVisible = !localViewer.item.infoVisible

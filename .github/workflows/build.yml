@@ -257,8 +257,8 @@ jobs:
           $versions = @()
           for ($i = 0; $i -lt 180; $i++) {
             Start-Sleep -Seconds 1
-            $versions = Installed
-            if ($versions.Count -eq 1 -and $versions[0] -eq "0.0.2") { Start-Sleep -Seconds 5; $versions = Installed; break }
+            $versions = @(Installed)
+            if ($versions.Count -eq 1 -and $versions[0] -eq "0.0.2") { Start-Sleep -Seconds 5; $versions = @(Installed); break }
           }
           Get-ChildItem (Join-Path $env:LOCALAPPDATA "nextcloud-photos-updateci") -Recurse -Filter "*.msi.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_ -Tail 30 }
           $server.Kill()

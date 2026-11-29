@@ -34,10 +34,17 @@ ColumnLayout {
                 font: Theme.smallFont
                 text: qsTr("New photos and videos in the folders below are uploaded to your Nextcloud. Photos that are already there are skipped. Deleting a photo on this computer never deletes it on your Nextcloud.")
             }
+            Label { // server-verify: policy disable_backup
+                Layout.fillWidth: true
+                visible: Backup.disabledByPolicy
+                wrapMode: Text.Wrap
+                font: Theme.smallFont
+                text: qsTr("Your organisation has turned off backup on this computer.")
+            }
         }
         Switch {
             checked: Backup.enabled
-            enabled: !!App.session
+            enabled: !!App.session && !Backup.disabledByPolicy
             onToggled: Backup.setEnabled(checked)
             Accessible.name: qsTr("Back up photos from this computer")
         }

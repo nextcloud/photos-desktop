@@ -46,7 +46,7 @@ struct ClientAccount
     QList<SyncFolder> folders;
 };
 
-/// Where the desktop client keeps `nextcloud.cfg` on this system.
+/// Where the desktop client keeps `nextcloud.cfg` on this system (`NCP_DESKTOP_CLIENT_CFG` names another file, for tests).
 QString defaultConfigPath();
 /// Accounts and their sync folders; empty when the file is missing or unreadable.
 QList<ClientAccount> readConfig(const QString &configPath);
@@ -87,6 +87,7 @@ public:
     QString localCopy(const MediaItem &item) const;
 
 private:
+    static QString unjournaledCopy(const SyncFolder &folder, const MediaItem &item); // server-verify
     QList<SyncFolder> m_folders;
 };
 

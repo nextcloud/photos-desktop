@@ -353,6 +353,13 @@ private Q_SLOTS:
         const auto folders = DesktopClient::syncFolders(QFINDTESTDATA("fixtures/nextcloud.cfg"));
         QCOMPARE(folders, QStringList({u"/home/alice/Nextcloud"_s, u"/home/alice/Work"_s, u"/home/alice/Other"_s}));
         QVERIFY(DesktopClient::syncFolders(u"/does/not/exist.cfg"_s).isEmpty());
+        // server-verify: which sync folder a file to upload lies in (manual uploads leave those to the client).
+        QCOMPARE(DesktopClient::syncFolderOf(u"/home/alice/Nextcloud/Photos/a.jpg"_s, folders), u"/home/alice/Nextcloud"_s);
+        QCOMPARE(DesktopClient::syncFolderOf(u"/home/alice/Work"_s, folders), u"/home/alice/Work"_s);
+        QCOMPARE(DesktopClient::syncFolderOf(u"/home/alice/Work/../Other/b.jpg"_s, folders), u"/home/alice/Other"_s);
+        QVERIFY(DesktopClient::syncFolderOf(u"/home/alice/Nextcloud2/a.jpg"_s, folders).isEmpty());
+        QVERIFY(DesktopClient::syncFolderOf(u"/home/alice/Pictures/a.jpg"_s, folders).isEmpty());
+        QVERIFY(DesktopClient::syncFolderOf(u"/home/alice/Pictures/a.jpg"_s, {}).isEmpty());
     }
 
     void stableCheck()

@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <future>
 
 Q_LOGGING_CATEGORY(lcPoster, "ncp.media.poster")
 
@@ -112,7 +113,51 @@ RangeReader::RangeReader(net::Request request, qint64 size, qint64 limit, net::C
     , m_limit(limit)
     , m_cancel(cancel ? std::move(cancel) : std::make_shared<net::CancelToken>())
     , m_size(size > 0 ? size : -1)
+    , m_owner(QThread::currentThread())
 {
+}
+
+RangeReader::~RangeReader()
+{
+    if (m_worker) {
+        m_worker->quit();
+        m_worker->wait();
+        delete m_worker;
+    }
+}
+
+net::Response RangeReader::send(const net::Request &request)
+{
+    if (QThread::currentThread() == m_owner)
+        return net::HttpClient::forCurrentThread().send(request, m_cancel);
+    // Another thread (the FFmpeg backend's demuxer): the request runs on the reader's worker thread while this one waits
+    // without an event loop (server-verify: a nested loop there ran the demuxer's timers inside its read and crashed).
+    QObject *context = nullptr;
+    {
+        QMutexLocker lock(&m_workerMutex);
+        if (!m_worker) {
+            m_worker = new QThread;
+            m_worker->setObjectName(u"poster-ranges"_s);
+            m_workerContext = new QObject;
+            m_workerContext->moveToThread(m_worker);
+            QObject::connect(m_worker, &QThread::finished, m_workerContext, &QObject::deleteLater);
+            m_worker->start();
+        }
+        context = m_workerContext;
+    }
+    std::promise<net::Response> promise;
+    auto answer = promise.get_future();
+    QMetaObject::invokeMethod(
+        context,
+        [&promise, &request, cancel = m_cancel] {
+            try {
+                promise.set_value(net::HttpClient::forCurrentThread().send(request, cancel));
+            } catch (...) {
+                promise.set_exception(std::current_exception());
+            }
+        },
+        Qt::QueuedConnection);
+    return answer.get();
 }
 
 qint64 RangeReader::size()
@@ -166,14 +211,13 @@ bool RangeReader::fetch(qint64 firstChunk, int count)
     net::Request request = m_request;
     request.header("Range", RangePlan::rangeHeader(offset, length));
     request.timeoutMs = 30'000;
-    const auto cancel = m_cancel;
     QString error;
     Failure failure = Failure::None;
     QByteArray body;
     qint64 total = -1;
     m_mutex.unlock();
     try {
-        const auto response = net::HttpClient::forCurrentThread().send(request, cancel);
+        const auto response = send(request);
         if (response.status == 206) {
             body = response.data.left(length);
             if (const auto known = RangePlan::totalLength(response.header("Content-Range")))

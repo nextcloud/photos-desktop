@@ -1071,6 +1071,19 @@ ApplicationWindow {
             return JSON.stringify({ points: m.pointCount, markers: m.count, clusterMs: m.lastClusterMs, bounds: m.bounds,
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
         }
+        // server-verify: login (Login Flow v2, certificates), accounts and notifications without a mouse.
+        case "sv-login": App.startLogin(argument); return "started"
+        case "sv-login-cancel": App.cancelLogin(); return "cancelled"
+        case "sv-login-state":
+            return JSON.stringify({ state: App.loginState, error: App.loginError, url: App.loginUrl, certificate: App.pendingCertificate,
+                                    accounts: App.accounts, session: App.session ? App.session.accountId : "",
+                                    signedOut: App.session ? App.session.signedOut : false })
+        case "sv-trust": App.trustPendingCertificate(); return "trusting"
+        case "sv-switch-account": App.switchAccount(argument); return "switched"
+        case "sv-remove-account": App.removeAccount(argument); return "removed"
+        case "sv-notifications": return JSON.stringify({ mode: discover.notifications.mode, features: App.session ? App.session.features : {} })
+        case "sv-desktop-client": return JSON.stringify({ accounts: App.desktopClientAccounts,
+                                                          folders: App.session ? App.session.desktopClientFolders : [] })
         }
         // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
         if (name.startsWith("d8-") || name === "a11y-audit") {

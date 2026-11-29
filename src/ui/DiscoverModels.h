@@ -290,6 +290,8 @@ class MapSettings : public QObject
     Q_PROPERTY(QString placesMode READ placesMode WRITE setPlacesMode NOTIFY placesModeChanged)
     /// Why the tile server refused the last check (empty when it answered).
     Q_PROPERTY(QString tileError READ tileError NOTIFY tileErrorChanged)
+    /// server-verify: the tile URL comes from the policy `map_tile_url` (SPEC §5.1.8) and can't be changed.
+    Q_PROPERTY(bool tileUrlManaged READ tileUrlManaged CONSTANT)
 
 public:
     explicit MapSettings(QObject *parent = nullptr);
@@ -298,6 +300,7 @@ public:
     void setTileUrl(const QString &url);
     static QString defaultTileUrl();
     QString pluginTileUrl() const { return toPluginTemplate(tileUrl()); }
+    bool tileUrlManaged() const { return !m_managedTileUrl.isEmpty(); }
     bool usesOpenStreetMap() const;
     static QString userAgent();
     static QString cacheDirectory();
@@ -322,6 +325,7 @@ Q_SIGNALS:
     void tileErrorChanged();
 
 private:
+    QString m_managedTileUrl; // server-verify: policy map_tile_url
     QString m_tileError;
     QString m_checkedUrl;
 };

@@ -5,6 +5,7 @@
 
 #include "AppModel.h"
 #include "CaptureLocalLayer.h"
+#include "Policy.h"
 #include "Session.h"
 #include "backup/BackupLedger.h"
 #include "backup/CaptureFreeUp.h"
@@ -49,6 +50,10 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
     qRegisterMetaType<backup::ImportRequest>();
     qRegisterMetaType<backup::ImportResult>();
     m_settings = backup::BackupSettings::load(settingsPath());
+    // server-verify: an organisation's policy turns backup off (SPEC §5.1.8, Apple §5.1.9).
+    m_disabledByPolicy = Policy::load().disableBackup;
+    if (m_disabledByPolicy)
+        m_settings.enabled = false;
     m_status.phase = m_settings.enabled ? Phase::Idle : Phase::Off;
 
     m_layer = new CaptureLocalLayer(this); // capture: photos not backed up yet in the Library
@@ -453,7 +458,7 @@ bool BackupModel::hasExiv2() const
 
 void BackupModel::setEnabled(bool on)
 {
-    if (on == m_settings.enabled)
+    if (on == m_settings.enabled || (on && m_disabledByPolicy))
         return;
     m_settings.enabled = on;
     if (on) {

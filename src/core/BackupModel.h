@@ -37,6 +37,8 @@ class BackupModel : public QObject
     Q_OBJECT
     // Settings
     Q_PROPERTY(bool enabled READ enabled NOTIFY settingsChanged)
+    /// server-verify: the policy `disable_backup` (SPEC §5.1.8) keeps backup off.
+    Q_PROPERTY(bool disabledByPolicy READ disabledByPolicy CONSTANT)
     Q_PROPERTY(QString accountId READ accountId NOTIFY settingsChanged)
     Q_PROPERTY(QString accountName READ accountName NOTIFY settingsChanged)
     Q_PROPERTY(bool accountShown READ accountShown NOTIFY settingsChanged)
@@ -105,6 +107,7 @@ public:
     ~BackupModel() override;
 
     bool enabled() const { return m_settings.enabled; }
+    bool disabledByPolicy() const { return m_disabledByPolicy; }
     QString accountId() const { return m_settings.accountId; }
     QString accountName() const;
     bool accountShown() const;
@@ -272,6 +275,7 @@ private:
     // capture: free up space
     QVariantMap m_freeUpPlan;
     bool m_freeUpBusy = false;
+    bool m_disabledByPolicy = false; // server-verify
     std::shared_ptr<const void> m_freeUpData;
     void configureLayer(); // capture
 };

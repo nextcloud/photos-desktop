@@ -6,6 +6,7 @@
 #include "Secrets.h"
 
 #include "net/Login.h"
+#include "store/DesktopClient.h" // server-verify
 #include "store/Sqlite.h"
 
 #include <QClipboard>
@@ -209,13 +210,14 @@ void AppModel::open(const Account &account, const QString &password)
         });
         future.then(this, [this, id, connection](int result) {
             if (result == 2) {
+                // server-verify: wipe first, then confirm (SPEC §5.1.6); the confirmation deletes the app password.
+                removeAccount(id, false);
                 QThreadPool::globalInstance()->start([connection] {
                     try {
                         net::Login::confirmRemoteWipe(connection);
                     } catch (const net::NetworkError &) {
                     }
                 });
-                removeAccount(id);
                 Q_EMIT message(tr("This account was removed from this computer at the request of its server."));
             } else if (result == 1 && m_session && m_session->accountId() == id) {
                 m_session->markSignedOut();
@@ -467,7 +469,7 @@ void AppModel::switchAccount(const QString &accountId)
     }
 }
 
-void AppModel::removeAccount(const QString &accountId)
+void AppModel::removeAccount(const QString &accountId, bool revoke)
 {
     std::optional<Account> removed;
     for (qsizetype i = 0; i < m_accounts.size(); ++i) {
@@ -486,7 +488,7 @@ void AppModel::removeAccount(const QString &accountId)
         Q_EMIT sessionChanged();
     }
     // Revoke the app password on the server, then delete everything local (SPEC §5.1.7).
-    if (password) {
+    if (password && revoke) {
         const net::ServerConnection connection(QUrl(removed->serverUrl), removed->userId, removed->loginName, *password);
         QThreadPool::globalInstance()->start([connection] {
             try {
@@ -505,31 +507,14 @@ void AppModel::removeAccount(const QString &accountId)
 
 QVariantList AppModel::desktopClientAccounts() const
 {
-    // The Nextcloud desktop client's configuration (SPEC §5.6), read only.
-#if defined(Q_OS_WIN)
-    const QString path = qEnvironmentVariable("APPDATA") + u"/Nextcloud/nextcloud.cfg"_s;
-#elif defined(Q_OS_MACOS)
-    const QString path = QDir::homePath() + u"/Library/Preferences/Nextcloud/nextcloud.cfg"_s;
-#else
-    const QString path = QDir::homePath() + u"/.config/Nextcloud/nextcloud.cfg"_s;
-#endif
+    // The Nextcloud desktop client's configuration (SPEC §5.6), read only (server-verify: one path for all its readers).
     QVariantList result;
-    if (!QFile::exists(path))
-        return result;
-    QSettings settings(path, QSettings::IniFormat);
-    settings.beginGroup(u"Accounts"_s);
-    for (const auto &group : settings.childGroups()) {
-        bool numeric = false;
-        group.toInt(&numeric);
-        if (!numeric)
+    for (const auto &account : store::DesktopClient::readConfig(store::DesktopClient::defaultConfigPath())) {
+        if (account.serverUrl.isEmpty())
             continue;
-        const QString url = settings.value(group + u"/url"_s).toString();
-        const QString user = settings.value(group + u"/dav_user"_s, settings.value(group + u"/http_user"_s)).toString();
-        if (url.isEmpty())
-            continue;
-        result.append(QVariantMap{{u"server"_s, url},
-                                  {u"user"_s, user},
-                                  {u"displayName"_s, settings.value(group + u"/display_name"_s, user).toString()}});
+        result.append(QVariantMap{{u"server"_s, account.serverUrl},
+                                  {u"user"_s, account.userId},
+                                  {u"displayName"_s, account.displayName}});
     }
     return result;
 }

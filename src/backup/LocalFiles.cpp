@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "LocalFiles.h"
+#include "store/DesktopClient.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -314,16 +315,7 @@ namespace DesktopClient {
 
 QString configPath()
 {
-    const QString overridden = qEnvironmentVariable("NCP_DESKTOP_CLIENT_CFG");
-    if (!overridden.isEmpty())
-        return overridden;
-#if defined(Q_OS_WIN)
-    return qEnvironmentVariable("APPDATA") + u"/Nextcloud/nextcloud.cfg"_s;
-#elif defined(Q_OS_MACOS)
-    return QDir::homePath() + u"/Library/Preferences/Nextcloud/nextcloud.cfg"_s;
-#else
-    return QDir::homePath() + u"/.config/Nextcloud/nextcloud.cfg"_s;
-#endif
+    return store::DesktopClient::defaultConfigPath(); // server-verify: the same file as the session's local copies
 }
 
 QStringList syncFolders(const QString &configFile)
@@ -344,6 +336,16 @@ QStringList syncFolders(const QString &configFile)
             result.append(path);
     }
     return result;
+}
+
+QString syncFolderOf(const QString &path, const QStringList &folders)
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    for (const QString &folder : folders) {
+        if (LocalFiles::isWithin(clean, folder))
+            return folder;
+    }
+    return {};
 }
 
 } // namespace DesktopClient

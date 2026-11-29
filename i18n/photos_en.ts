@@ -1326,6 +1326,13 @@
             <numerusform>Uploaded %n items</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</source>
+        <translation>
+            <numerusform>%n photo or video in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>
+            <numerusform>%n photos or videos in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>ncp::ui::BatchFixes</name>

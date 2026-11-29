@@ -196,9 +196,10 @@ Pane {
                 Label { text: App.pendingCertificate.expires || "" }
                 Label { text: qsTr("SHA-256"); color: Theme.secondaryText; Layout.alignment: Qt.AlignTop }
                 Label {
-                    text: App.pendingCertificate.fingerprint || ""
+                    // server-verify: lines break between the byte pairs, never inside one.
+                    text: (App.pendingCertificate.fingerprint || "").replace(/:/g, ":\u200B")
                     Layout.fillWidth: true
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     font.family: "monospace"
                     font.pixelSize: 11
                 }

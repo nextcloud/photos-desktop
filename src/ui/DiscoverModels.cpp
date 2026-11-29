@@ -4,6 +4,7 @@
 #include "DiscoverModels.h"
 
 #include "Models.h"
+#include "core/Policy.h"
 #include "net/Client.h"
 #include "net/Http.h"
 #include "net/LabelsApi.h"
@@ -688,6 +689,9 @@ const QString placesMode = u"places/mode"_s;
 MapSettings::MapSettings(QObject *parent)
     : QObject(parent)
 {
+    // server-verify: an organisation's tile server (policy map_tile_url) replaces the user's choice.
+    if (const QString managed = core::Policy::load().mapTileUrl; isValidTileUrl(managed))
+        m_managedTileUrl = managed;
     // Tiles are kept 30 days (SPEC §6.6); older ones are removed once per start, off the GUI thread.
     static bool pruned = false;
     if (!pruned) {
@@ -704,6 +708,8 @@ QString MapSettings::defaultTileUrl()
 
 QString MapSettings::tileUrl() const
 {
+    if (!m_managedTileUrl.isEmpty())
+        return m_managedTileUrl;
     const QString value = QSettings().value(MapKey::tileUrl).toString().trimmed();
     return isValidTileUrl(value) ? value : defaultTileUrl();
 }
@@ -711,7 +717,7 @@ QString MapSettings::tileUrl() const
 void MapSettings::setTileUrl(const QString &url)
 {
     const QString clean = url.trimmed();
-    if (clean == tileUrl())
+    if (clean == tileUrl() || tileUrlManaged())
         return;
     if (clean.isEmpty() || clean == defaultTileUrl())
         QSettings().remove(MapKey::tileUrl);

@@ -21,6 +21,7 @@ ColumnLayout {
         id: lockBox
         text: qsTr("Lock Nextcloud Photos")
         checked: AppLock.enabled
+        enabled: !(AppLock.enforced && AppLock.enabled) // server-verify: policy enforce_passcode_lock
         onToggled: {
             if (!AppLock.setEnabled(checked)) {
                 // Without the system's authentication a PIN is needed first.
@@ -39,6 +40,16 @@ ColumnLayout {
               ? qsTr("Unlock with %1. While locked, no window shows your photos and notifications hide their content.")
                     .arg(AppLock.systemAuthName)
               : qsTr("Unlock with your app PIN. While locked, no window shows your photos and notifications hide their content.")
+    }
+    // server-verify: policy enforce_passcode_lock.
+    Label {
+        Layout.fillWidth: true
+        Layout.leftMargin: 28
+        visible: AppLock.enforced
+        wrapMode: Text.Wrap
+        font: Theme.smallFont
+        text: AppLock.enabled ? qsTr("Your organisation requires the app lock.")
+                              : qsTr("Your organisation requires the app lock. Set an app PIN to turn it on.")
     }
 
     RowLayout {
@@ -93,6 +104,7 @@ ColumnLayout {
         Button {
             visible: AppLock.hasPin
             text: qsTr("Remove PIN")
+            enabled: !(AppLock.enforced && !AppLock.systemAuthAvailable) // server-verify: the enforced lock needs it
             onClicked: AppLock.removePin()
         }
         Button {

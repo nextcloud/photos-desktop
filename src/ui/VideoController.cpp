@@ -99,6 +99,9 @@ void VideoController::setStatus(const QString &status, const QString &message)
 
 bool VideoController::canPlay(const QString &mimeType, const QString &name)
 {
+    // server-verify: NCP_VIDEO_FORCE_RENDITION=1 treats every video as one the backend can't play (tests of renditions).
+    if (qEnvironmentVariableIntValue("NCP_VIDEO_FORCE_RENDITION") == 1)
+        return false;
     const QString mime = mimeType.toLower();
     const QString suffix = QFileInfo(name).suffix().toLower();
     std::optional<QMediaFormat::FileFormat> format;

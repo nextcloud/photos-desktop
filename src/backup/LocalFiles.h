@@ -101,6 +101,8 @@ namespace DesktopClient {
 QString configPath();
 /// Local paths of every sync folder of every account (classic, virtual-files and multi folders).
 QStringList syncFolders(const QString &configFile = configPath());
+/// server-verify: the sync folder `path` lies in (itself or below it), or an empty string.
+QString syncFolderOf(const QString &path, const QStringList &folders);
 } // namespace DesktopClient
 
 /// Capture time and pixel size of a local file (SPEC §8.1.4 layer 4): EXIF `DateTimeOriginal` via Exiv2 when built

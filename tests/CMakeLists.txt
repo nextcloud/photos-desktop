@@ -100,3 +100,4 @@ ncp_add_test(test_bandwidth ncp_net)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 # memory-perf: previews decoded at the tile size.
 ncp_add_test(test_tiledecode ncp_media ncp_domain)
+ncp_add_test(test_sync_targeted ncp_store) # memory-perf: the targeted sync walk

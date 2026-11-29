@@ -1086,6 +1086,7 @@ ApplicationWindow {
         }
         // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
         if (name === "memory-release") { window.releaseResources(); return "released" }
+        if (name === "sync-refresh") { if (App.session) App.session.refresh(); return "refreshing" } // a refresh, not "Sync now"
         if (name === "memory-stats") {
             const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)
             cache.session = App.session

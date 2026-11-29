@@ -82,8 +82,12 @@ private:
     void initialSync(const QList<Root> &roots);
     QList<Root> incrementalSync(const QList<Root> &roots);
     void syncFavorites(const QStringList &folders);
-    bool reconcileDue(Reconcile request, bool owed);
-    void reconcile(const QStringList &folders);
+    bool reconcileDue(Reconcile request, bool owed, bool targeted = false);
+    void reconcile(const QStringList &folders, const QList<Root> &roots);
+    // memory-perf: the targeted walk (Apple §22.4.2, SyncFolderTree).
+    void snapshotFolders(const QList<Root> &roots, const QString &walk);
+    /// Returns whether a folder could not be listed (another walk is owed).
+    bool targetedReconcile(const QList<Root> &roots);
     void applyRemovals(const QList<FileId> &missing, bool complete);
     void upsertFromServer(const std::vector<MediaItem> &items);
     QSet<FileId> pendingFileIds();

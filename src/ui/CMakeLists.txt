@@ -305,3 +305,8 @@ endif()
 if(TARGET Qt6::Quick3D)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_QUICK3D)
 endif()
+# win-shell: photos dragged out as virtual files on Windows (FileGroupDescriptorW / FileContents, SPEC §8.7).
+if(WIN32)
+    target_sources(ncp_ui PRIVATE ShellWinDrag.h ShellWinDrag.cpp)
+    target_link_libraries(ncp_ui PRIVATE shlwapi)
+endif()

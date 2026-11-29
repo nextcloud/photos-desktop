@@ -3,11 +3,18 @@
 
 #include "LocalViewerModel.h"
 
+#include "backup/LocalFiles.h"
+
 #include "core/LocalFiles.h"
+#include "core/LocalViewLibrary.h" // win-shell
+#include "core/LocalViewLive.h"
+#include "core/LocalViewRotate.h"
 #include "core/Uploads.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSettings>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -84,7 +91,9 @@ void LocalViewerModel::load()
         m_files = {m_path};
         Q_EMIT filesChanged();
         const QString path = m_path;
-        QtConcurrent::run([path] { return core::LocalFiles::neighbours(path); }).then(this, [this, folder](const QStringList &files) {
+        // win-shell: the motion halves of Live Photos are shown with their stills, not as files of their own.
+        QtConcurrent::run([path] { return core::LocalViewLive::withoutMotionHalves(core::LocalFiles::neighbours(path), path); })
+            .then(this, [this, folder](const QStringList &files) {
             if (folder != m_listedFolder)
                 return;
             m_files = files.contains(m_path) ? files : QStringList{m_path};
@@ -100,6 +109,7 @@ void LocalViewerModel::load()
         m_info = info;
         Q_EMIT infoChanged();
     });
+    findLive(); // win-shell
     recheck();
 }
 
@@ -108,12 +118,16 @@ void LocalViewerModel::setPresence(int presence, qint64 fileId)
     m_presence = presence;
     m_remoteFileId = fileId;
     Q_EMIT presenceChanged();
+    // win-shell: the server's answer finds the photo when the index did not (yet).
+    if (presence == OnServer && fileId > 0 && m_libraryFileId == 0)
+        setLibrary(fileId, u"server"_s);
 }
 
 void LocalViewerModel::recheck()
 {
     if (m_path.isEmpty())
         return;
+    findInLibrary(); // win-shell
     core::Session *session = m_session;
     if (!session || session->signedOut()) {
         setPresence(NoAccount);
@@ -209,6 +223,166 @@ QString LocalViewerModel::imageSource(int maxPixels) const
 QUrl LocalViewerModel::fileUrl() const
 {
     return QUrl::fromLocalFile(m_path);
+}
+
+// MARK: win-shell — Live Photo pairs, rotate, "Show in Library" (SPEC §8.5)
+
+void LocalViewerModel::findLive()
+{
+    if (!m_livePath.isEmpty() || m_canRotateInPlace) {
+        m_livePath.clear();
+        m_canRotateInPlace = false;
+        Q_EMIT liveChanged();
+        Q_EMIT rotationChanged();
+    }
+    if (m_path.isEmpty())
+        return;
+    const quint64 generation = m_generation;
+    const QString path = m_path;
+    QtConcurrent::run([path] {
+        // SPEC §5.6: the app never writes into a desktop-client sync folder; such photos get "Save Rotated Copy…".
+        const bool synced = !backup::DesktopClient::syncFolderOf(path, backup::DesktopClient::syncFolders()).isEmpty();
+        return std::pair{core::LocalViewLive::motionFor(path), !synced && core::LocalViewRotate::canRotateInPlace(path)};
+    }).then(this, [this, generation](const std::pair<QString, bool> &result) {
+        if (generation != m_generation)
+            return;
+        m_livePath = result.first;
+        m_canRotateInPlace = result.second;
+        Q_EMIT liveChanged();
+        Q_EMIT rotationChanged();
+    });
+}
+
+void LocalViewerModel::setLibrary(qint64 fileId, const QString &match)
+{
+    if (fileId == m_libraryFileId && match == m_libraryMatch)
+        return;
+    m_libraryFileId = fileId;
+    m_libraryMatch = match;
+    Q_EMIT libraryChanged();
+}
+
+void LocalViewerModel::findInLibrary()
+{
+    core::Session *session = m_session;
+    setLibrary(0, {});
+    if (m_path.isEmpty() || !session || session->signedOut())
+        return;
+    const quint64 generation = m_generation;
+    const QString path = m_path;
+    const QString databasePath = session->databasePath();
+    const QString server = session->connection().serverUrl.toString();
+    const QString user = session->connection().userId;
+    QtConcurrent::run([path, databasePath, server, user] {
+        // The desktop client's sync folders of this account (read-only, SPEC §5.6), then the index.
+        const auto folders = store::DesktopClient::Copies::forAccount(server, user).folders();
+        const QFileInfo info(path);
+        core::LocalViewLibrary::Query query;
+        query.serverPath = core::LocalViewLibrary::serverPathFor(path, folders);
+        query.name = info.fileName();
+        query.size = info.size();
+        if (const auto captured = core::LocalFiles::captureTime(path))
+            query.capturedAt = double(captured->toSecsSinceEpoch());
+        return core::LocalViewLibrary::find(databasePath, query, core::LocalViewLibrary::journalFileId(path, folders));
+    }).then(this, [this, generation](const core::LocalViewLibrary::Result &result) {
+        if (generation != m_generation || result.fileId == 0)
+            return;
+        setLibrary(result.fileId, core::LocalViewLibrary::matchName(result.match));
+    });
+}
+
+bool LocalViewerModel::rotateWithoutAsking() const
+{
+    return QSettings().value(u"localViewer/rotateWithoutAsking"_s, false).toBool();
+}
+
+void LocalViewerModel::setRotateWithoutAsking(bool on)
+{
+    if (on == rotateWithoutAsking())
+        return;
+    QSettings().setValue(u"localViewer/rotateWithoutAsking"_s, on);
+    Q_EMIT rotationChanged();
+}
+
+void LocalViewerModel::rotate(bool clockwise)
+{
+    if (m_path.isEmpty() || m_rotating || !m_canRotateInPlace)
+        return;
+    m_rotating = true;
+    Q_EMIT rotationChanged();
+    const QString path = m_path;
+    QtConcurrent::run([path, clockwise] {
+        QString error;
+        const bool ok = core::LocalViewRotate::rotateInPlace(path, clockwise, &error);
+        return std::pair{ok, error};
+    }).then(this, [this, path](const std::pair<bool, QString> &result) {
+        m_rotating = false;
+        if (result.first && path == m_path) {
+            ++m_revision;
+            // Width and height swap; a new Exif block may have changed the size (the server check).
+            const QString current = m_path;
+            QtConcurrent::run([current] { return core::LocalFiles::fileInfo(current); }).then(this, [this, current](const QVariantMap &info) {
+                if (current != m_path)
+                    return;
+                m_info = info;
+                Q_EMIT infoChanged();
+            });
+            recheck();
+        }
+        Q_EMIT rotationChanged();
+        Q_EMIT rotated(result.first, result.second);
+    });
+}
+
+void LocalViewerModel::saveRotatedCopy(const QVariant &target, int quarterTurns)
+{
+    const QString targetPath = target.typeId() == QMetaType::QUrl ? target.toUrl().toLocalFile() : core::LocalFiles::localPath(target.toString());
+    if (m_path.isEmpty() || targetPath.isEmpty() || m_rotating)
+        return;
+    m_rotating = true;
+    Q_EMIT rotationChanged();
+    const QString source = m_path;
+    QtConcurrent::run([source, targetPath, quarterTurns] {
+        QString error;
+        const bool ok = core::LocalViewRotate::saveRotatedCopy(source, targetPath, quarterTurns, &error);
+        return std::pair{ok, error};
+    }).then(this, [this, targetPath](const std::pair<bool, QString> &result) {
+        m_rotating = false;
+        Q_EMIT rotationChanged();
+        Q_EMIT copySaved(result.first, targetPath, result.second);
+    });
+}
+
+QUrl LocalViewerModel::rotatedCopyUrl() const
+{
+    if (m_path.isEmpty())
+        return {};
+    const QFileInfo info(m_path);
+    QString suffix = info.suffix();
+    const QString lower = suffix.toLower();
+    if (lower != u"jpg" && lower != u"jpeg" && lower != u"png" && lower != u"webp" && lower != u"tif" && lower != u"tiff")
+        suffix = u"jpg"_s;
+    const QDir folder = info.absoluteDir();
+    QString name = tr("%1 (rotated).%2").arg(info.completeBaseName(), suffix);
+    for (int n = 2; QFileInfo::exists(folder.filePath(name)); ++n)
+        name = tr("%1 (rotated %3).%2").arg(info.completeBaseName(), suffix).arg(n);
+    return QUrl::fromLocalFile(folder.filePath(name));
+}
+
+QVariantMap LocalViewerModel::state() const
+{
+    return {{u"path"_s, m_path},
+            {u"index"_s, index()},
+            {u"count"_s, count()},
+            {u"files"_s, m_files},
+            {u"livePath"_s, m_livePath},
+            {u"libraryFileId"_s, m_libraryFileId},
+            {u"libraryMatch"_s, m_libraryMatch},
+            {u"presence"_s, m_presence},
+            {u"canRotateInPlace"_s, m_canRotateInPlace},
+            {u"revision"_s, m_revision},
+            {u"width"_s, m_info.value(u"width"_s)},
+            {u"height"_s, m_info.value(u"height"_s)}};
 }
 
 } // namespace ncp::ui

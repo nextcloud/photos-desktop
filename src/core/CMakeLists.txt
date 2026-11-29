@@ -62,3 +62,11 @@ target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)
 # create-finish: smart albums shared through the user's files (SPEC §16.4).
 target_sources(ncp_core PRIVATE SmartAlbumSync.h SmartAlbumSync.cpp)
 target_sources(ncp_core PRIVATE SmartOfflineManager.h SmartOfflineManager.cpp) # memory-perf: smart offline (Apple §15.8.1)
+# win-shell: the local viewer's Live Photo pairs, lossless rotation and "Show in Library" (SPEC §8.5); batching of
+# uploads from Explorer and the single-instance start (SPEC §8.4).
+target_sources(ncp_core PRIVATE
+    LocalViewLive.h LocalViewLive.cpp
+    LocalViewRotate.h LocalViewRotate.cpp
+    LocalViewLibrary.h LocalViewLibrary.cpp
+    ShellUploadBatcher.h ShellUploadBatcher.cpp
+    ShellInstance.h ShellInstance.cpp)

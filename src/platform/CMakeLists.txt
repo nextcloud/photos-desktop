@@ -12,6 +12,8 @@ add_library(ncp_platform STATIC
     DesktopNotifier.h DesktopNotifier.cpp)
 # delight-a: wallpaper and lock screen, keeping the display awake, reduce motion (SPEC §8.8, §16.8).
 target_sources(ncp_platform PRIVATE AmbientDesktop.h AmbientDesktop.cpp)
+# win-shell: the Windows share sheet's share target (MSIX, SPEC §8.4).
+target_sources(ncp_platform PRIVATE ShellShareTarget.h ShellShareTarget.cpp)
 target_include_directories(ncp_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_platform PUBLIC ncp_core Qt6::Widgets PRIVATE ncp_settings)
 

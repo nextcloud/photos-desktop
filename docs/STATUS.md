@@ -10,7 +10,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 55/55 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 56/56 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 47/47 suites before the last merges, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; also real GNOME Shell 50 and KWin 6 Wayland sessions (headless) |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 52/52 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -53,10 +53,10 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Manual upload (PUT, chunked v2, checksum, never overwrite, folders, into album) | ✅ | 26 MB chunked, collisions, cancel/retry |
 | Transfers view, header indicator, sidebar summary | ✅ | |
 | Upload dialog of §8.4 (account/folder/album, "upload without asking") | ✅ | Mac: dialog, server folder browser, New Folder, upload into the chosen folder; account switch with two accounts not tried |
-| Drag and drop in/out | 🟡 | Needs real mouse events; Windows virtual files ⬜ |
+| Drag and drop in/out | 🟡 | Out: local copies directly, Windows virtual files (download on drop), also from the viewers; data unit-tested and checked by automation; real mouse drops not run |
 | Command line `--upload`, files to the running instance | ✅ | |
-| File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux installers verified, app icon and metainfo installed; Windows Send to / Explorer command / share target ⬜ |
-| Local viewer as default image viewer | ✅ / 🟡 | Seen on macOS; Live pairs, rotate, "Show in Library", no-sync-first ⬜ |
+| File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux installers verified, app icon and metainfo installed; Windows: Send to and classic verbs (MSI; installed, launched and uninstalled in CI: five launches → one dialog), IExplorerCommand and share target (MSIX manifest checked); Explorer and the share sheet not run by a person |
+| Local viewer as default image viewer | ✅ / 🟡 | Live pairs, lossless JPEG rotate (a rotated copy in desktop-client sync folders, §5.6), Show in Library, no sync before the first picture — seen on macOS; Windows/Linux not run |
 | Offline albums, places, selections; badges; Settings › Storage; smart offline | ✅ / 🟡 | Smart offline (Apple's policy, 1/5/20 GB, previews or originals; default Small 1 GB like the Apple app) verified on :8089; downloads wait for an unmetered connection; metered and power-saving paths not exercised |
 
 ## D3 — Backup and device import

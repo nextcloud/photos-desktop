@@ -9,6 +9,9 @@
 #include "core/CaptureUploadRouter.h" // capture
 #include "core/BackupModel.h"
 #include "core/Updates.h" // packaging
+#include "core/ShellInstance.h" // win-shell
+#include "core/ShellUploadBatcher.h"
+#include "platform/ShellShareTarget.h"
 #include "platform/Autostart.h"
 #include "platform/DesktopNotifier.h"
 #include "platform/Tray.h"
@@ -165,31 +168,39 @@ int main(int argc, char *argv[])
         const QFileInfo info(argument);
         arguments.append(!argument.contains(u"://"_s) && info.exists() ? info.absoluteFilePath() : argument);
     }
-    const bool uploading = parser.isSet(upload) || parser.isSet(album);
+    // win-shell: files from the Windows share sheet (MSIX share target) are uploaded like `--upload FILES…` (SPEC §8.4).
+    const QStringList shared = ncp::platform::ShellShareTarget::takeSharedFiles(
+        QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/shared"_s);
+    arguments += shared;
+    const bool uploading = parser.isSet(upload) || parser.isSet(album) || !shared.isEmpty();
 
-    // Single instance (SPEC §4.4): a second launch hands its arguments over and exits.
+    // Single instance (SPEC §4.4): a second launch hands its arguments over and exits. win-shell: launches that come
+    // at once (Explorer's verb starts the app once per selected file) wait for the one that starts.
     const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME")) +
                                (profile.isEmpty() ? QString() : u'-' + profile);
-    {
-        QLocalSocket socket;
-        socket.connectToServer(serverName);
-        if (socket.waitForConnected(300)) {
-            if (parser.isSet(automation)) {
-                socket.write("automation\t" + parser.value(automation).toUtf8() + "\n");
-                socket.waitForBytesWritten(1000);
-                socket.waitForReadyRead(15000);
-                const auto answer = socket.readAll();
-                fputs(answer.constData(), stdout);
-                return answer.startsWith("ok") ? 0 : 1;
-            }
-            if (uploading) {
-                // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
-                socket.write("upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n');
-            }
-            socket.write(arguments.join(u'\n').toUtf8() + "\nshow\n");
+    auto instance = ncp::core::ShellInstance::connectOrLock(serverName, parser.isSet(automation) ? 0 : 15000);
+    if (!instance.isInstance()) {
+        QLocalSocket &socket = *instance.socket;
+        if (parser.isSet(automation)) {
+            socket.write("automation\t" + parser.value(automation).toUtf8() + "\n");
             socket.waitForBytesWritten(1000);
-            return 0;
+            socket.waitForReadyRead(15000);
+            const auto answer = socket.readAll();
+            fputs(answer.constData(), stdout);
+            return answer.startsWith("ok") ? 0 : 1;
         }
+        QByteArray message; // win-shell: one write (the instance waits for the closing "show" line anyway)
+        if (uploading) {
+            // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
+            message += "upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n';
+        }
+        message += arguments.join(u'\n').toUtf8() + "\nshow\n";
+        socket.write(message);
+        socket.waitForBytesWritten(1000);
+        // win-shell: wait for the instance to confirm (it reads once its window has loaded); a launch that quits right
+        // after writing could leave its hand-over unread on Windows.
+        socket.waitForReadyRead(20000);
+        return 0;
     }
     // An automation command is for a running app; without one it must not start the app itself.
     if (parser.isSet(automation)) {
@@ -217,6 +228,10 @@ int main(int argc, char *argv[])
     ncp::core::Uploads uploads(&model);
     // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC §8.4).
     ncp::core::CaptureUploadRouter uploadRouter(&model, &uploads);
+    // win-shell: uploads handed over in quick succession (one launch per file from Explorer) make one Upload dialog.
+    ncp::core::ShellUploadBatcher uploadBatcher([&uploadRouter](const QStringList &paths, const QString &albumName, const QString &folder) {
+        uploadRouter.requestPaths(paths, albumName, folder);
+    }, 1000, 6000); // launches that waited for this one connect one at a time (one named-pipe instance on Windows)
     ncp::core::ShellIntegration shellIntegration;
 
     // Native look per platform (SPEC §6.2).
@@ -297,13 +312,21 @@ int main(int argc, char *argv[])
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploadRouter, &tray, socket] {
-                auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
+            const auto handle = [&engine, &uploadBatcher, &tray, socket] {
+                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its last line
+                // ("show" after files and uploads, the line of an automation command).
+                const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
+                if (data.startsWith("automation\t") ? !data.endsWith('\n') : !data.endsWith("show\n")) {
+                    socket->setProperty("ncpPending", data);
+                    return;
+                }
+                socket->setProperty("ncpPending", QByteArray());
+                auto lines = QString::fromUtf8(data).split(u'\n', Qt::SkipEmptyParts);
                 // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
                 if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
                     const QStringList header = lines.takeFirst().split(u'\t');
                     lines.removeAll(u"show"_s);
-                    uploadRouter.requestPaths(lines, header.value(1), header.value(2)); // capture: the Upload dialog
+                    uploadBatcher.add(lines, header.value(1), header.value(2)); // capture: the Upload dialog (win-shell: batched)
                     lines = QStringList{u"show"_s};
                 }
                 if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
@@ -382,7 +405,15 @@ int main(int argc, char *argv[])
                             QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
                     }
                 }
-            });
+                // win-shell: the launch quits once its hand-over has arrived (not merely been written into the pipe).
+                socket->write("ok\n");
+                socket->flush();
+            };
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, handle);
+            // win-shell: a launch that connected while the window was loading may have been read already (Windows named
+            // pipes): its data waits in the socket without a further readyRead.
+            if (socket->bytesAvailable() > 0)
+                QMetaObject::invokeMethod(socket, handle, Qt::QueuedConnection);
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
         }
     });
@@ -401,12 +432,20 @@ int main(int argc, char *argv[])
         });
     }
 
+    // win-shell: a photo opened at start shows before the account's first sync begins (SPEC §8.5).
+    bool openingLocal = false;
+    for (const auto &argument : uploading ? QStringList() : arguments)
+        openingLocal = openingLocal || (!argument.contains(u"://"_s) && QFileInfo(argument).isFile());
+    if (openingLocal)
+        model.deferSessionStart(3000);
     model.restore();
-    if (uploading)
-        uploadRouter.requestPaths(arguments, parser.value(album), parser.value(folder)); // capture: the Upload dialog
     engine.loadFromModule(u"Nextcloud.Photos"_s, u"Main"_s);
     if (engine.rootObjects().isEmpty())
         return 1;
+    // capture: the Upload dialog. win-shell: after the window is loaded, so launches that waited for this one (one per
+    // file from Explorer) are read within the batcher's window and join the same dialog.
+    if (uploading)
+        uploadBatcher.add(arguments, parser.value(album), parser.value(folder));
     if (parser.isSet(selfTest)) { // packaging
         QTimer::singleShot(1500, &app, [&engine] {
             if (auto *window = engine.rootObjects().first())

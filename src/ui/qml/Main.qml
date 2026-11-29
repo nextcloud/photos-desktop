@@ -634,6 +634,14 @@ ApplicationWindow {
         case "upload-album": { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) }
         case "transfers": uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
         case "open-local": uploadController.openLocal([argument]); return "opened"
+        // win-shell: the local viewer's Live/rotate/Show in Library (`local state|live|rotate right|…`) and what a drag of
+        // the selection (or the viewer's photo) carries (`drag-data [virtual|files]`; SPEC §8.5, §8.7).
+        case "local": { const v = uploadController.localViewerItem(); return v ? v.automation(argument) : "no local viewer" }
+        case "upload-request": return JSON.stringify({ pending: UploadRouter.pendingCount, dialog: uploadController.uploadDialogRequest() })
+        case "drag-data": {
+            const ids = viewer.active ? [viewer.item.currentFileId] : (activeGrid ? activeGrid.selectedFileIds() : [])
+            return JSON.stringify(PhotoDrag.describe(App.session, ids, argument))
+        }
         // capture: upload dialog, folder browser, backup in the Library, free up space (`capture <command> [argument]`).
         case "capture": return uploadController.captureAutomation(argument)
         case "close-local": uploadController.closeLocal(); return "closed"

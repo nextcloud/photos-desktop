@@ -382,6 +382,13 @@ FocusScope {
                 id: hover
                 onPointChanged: viewer.showChrome()
             }
+            // win-shell: drag the photo out as a file (a file manager, a mail, another app) when not zoomed in (SPEC §8.7).
+            DragHandler {
+                target: null
+                enabled: viewer.zoom <= 1 && !viewer.isVideo && !!viewer.currentFileId
+                acceptedButtons: Qt.LeftButton
+                onActiveChanged: if (active && App.session) PhotoDrag.start(stage, App.session, [viewer.currentFileId])
+            }
 
             // Previous / next arrows at the sides.
             ViewerButton {

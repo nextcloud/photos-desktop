@@ -14,3 +14,8 @@ if(UNIX AND NOT APPLE)
     install(FILES ${PROJECT_SOURCE_DIR}/packaging/linux/com.nextcloud.photos.metainfo.xml
             DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 endif()
+
+# win-shell: the Explorer command handler (IExplorerCommand) of the MSIX's context menu (SPEC §8.4).
+if(WIN32)
+    add_subdirectory(windows)
+endif()

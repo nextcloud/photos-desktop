@@ -102,3 +102,7 @@ ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 ncp_add_test(test_tiledecode ncp_media ncp_domain)
 ncp_add_test(test_sync_targeted ncp_store) # memory-perf: the targeted sync walk
 ncp_add_test(test_smart_offline ncp_store ncp_domain) # memory-perf: smart offline
+# win-shell: Explorer command lines, batched launches, single-instance start, drag out, the local viewer's Live pairs,
+# rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
+ncp_add_test(test_winshell ncp_core)
+target_include_directories(test_winshell PRIVATE ${PROJECT_SOURCE_DIR}/shell/windows)

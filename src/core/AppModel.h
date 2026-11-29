@@ -59,6 +59,8 @@ public:
 
     /// Restores the accounts and opens the last shown one. Uses PHOTOS_DEBUG_LOGIN in debug builds.
     void restore();
+    /// win-shell: the next account opened starts syncing only after `ms` (a photo opened at start shows first, SPEC §8.5).
+    void deferSessionStart(int ms) { m_sessionStartDelay = ms; }
 
     Q_INVOKABLE void startLogin(const QString &address);
     Q_INVOKABLE void cancelLogin();
@@ -112,6 +114,7 @@ private:
     net::CancelTokenPtr m_loginCancel;
     QString m_desktop;
     Policy m_policy; // core-finish
+    int m_sessionStartDelay = 0; // win-shell
 };
 
 } // namespace ncp::core

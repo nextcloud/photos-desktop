@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtMultimedia
 import Nextcloud.Photos
@@ -22,7 +23,100 @@ FocusScope {
     readonly property var info: localModel.info
     readonly property string trashWord: Theme.isWindows ? qsTr("Recycle Bin") : qsTr("Trash")
     readonly property int screenPixels: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
+    // win-shell: Live Photo motion, the view turned before a rotated copy is saved, "Show in Library" (SPEC §8.5).
+    property bool playingLive: false
+    property int viewTurns: 0
+    property bool findingInLibrary: false
+    // When the first picture was on screen (ms since the process started) and whether a sync ran then (SPEC §8.5).
+    property real firstPictureMs: -1
+    property bool syncingAtFirstPicture: false
+    readonly property string imageQuery: "&rev=" + localModel.revision
     signal closeRequested()
+
+    function playLive() {
+        if (localModel.livePath.length === 0)
+            return
+        playingLive = true
+        livePlayer.position = 0
+        livePlayer.play()
+    }
+
+    /// Rotate: a JPEG turns in place (after asking, unless "Don't ask again"); other files turn on screen and are
+    /// saved as a rotated copy.
+    function rotate(clockwise) {
+        if (localModel.isVideo || localModel.rotating)
+            return
+        if (localModel.canRotateInPlace) {
+            if (localModel.rotateWithoutAsking)
+                localModel.rotate(clockwise)
+            else {
+                rotateDialog.clockwise = clockwise
+                rotateDialog.open()
+            }
+            return
+        }
+        viewTurns = (viewTurns + (clockwise ? 1 : 3)) % 4
+    }
+
+    function saveRotatedCopy() {
+        rotatedCopyDialog.currentFile = localModel.rotatedCopyUrl()
+        rotatedCopyDialog.open()
+    }
+
+    /// Closes the local viewer and opens the photo in the Library; waits (up to a minute, while the library syncs)
+    /// when the index does not have it yet.
+    function showInLibrary() {
+        const id = localModel.libraryFileId
+        if (!id || !App.session)
+            return
+        if (App.session.item(id).fileId) {
+            findingInLibrary = false
+            viewer.closeRequested()
+            linkHandler.openRoute({ kind: "photo", fileId: id })
+            return
+        }
+        findingInLibrary = true
+        libraryWait.attempts = 0
+        libraryWait.start()
+        App.session.syncNow()
+    }
+
+    /// The automation hook (`local <command>`): state, live, rotate left|right, rotate-confirm, rotate-cancel,
+    /// save-copy <path>, library, close.
+    function automation(command) {
+        const name = command.split(" ")[0]
+        const argument = command.substring(name.length + 1)
+        if (name !== "state")
+            showChrome()
+        switch (name) {
+        case "state": return JSON.stringify(automationState())
+        case "chrome": showChrome(); return "shown"
+        case "live": playLive(); return String(playingLive)
+        case "rotate": rotate(argument !== "left"); return rotateDialog.visible ? "asking" : "rotating"
+        case "rotate-confirm": rotateDialog.accept(); return "confirmed"
+        case "rotate-cancel": rotateDialog.reject(); return "cancelled"
+        case "save-copy": localModel.saveRotatedCopy(argument, viewTurns); return "saving"
+        case "library": showInLibrary(); return findingInLibrary ? "waiting" : "opened"
+        case "close": viewer.closeRequested(); return "closed"
+        }
+        return "unknown"
+    }
+
+    /// What the viewer shows, for the automation hook (`local state`).
+    function automationState() {
+        const state = localModel.state()
+        state.playingLive = playingLive
+        state.liveStatus = livePlayer.mediaStatus
+        state.livePosition = livePlayer.position
+        state.liveDuration = livePlayer.duration
+        state.viewTurns = viewTurns
+        state.imageStatus = screenImage.status
+        state.findingInLibrary = findingInLibrary
+        state.firstPictureMs = firstPictureMs
+        state.syncingAtFirstPicture = syncingAtFirstPicture
+        state.rotateDialog = rotateDialog.visible
+        return state
+    }
 
     focus: true
 
@@ -40,6 +134,23 @@ FocusScope {
             flick.contentX = 0
             flick.contentY = 0
             player.stop()
+            viewer.playingLive = false // win-shell
+            viewer.viewTurns = 0
+            viewer.findingInLibrary = false
+            libraryWait.stop()
+        }
+        onRotated: (ok, error) => {
+            if (!ok)
+                window.showMessage(qsTr("The photo could not be rotated: %1").arg(error))
+        }
+        onCopySaved: (ok, path, error) => {
+            if (ok) {
+                viewer.viewTurns = 0
+                window.showMessage(qsTr("Saved a rotated copy as “%1”.").arg(path.substring(path.lastIndexOf("/") + 1)),
+                                   qsTr("Open"), () => localModel.path = path)
+            } else {
+                window.showMessage(qsTr("The rotated copy could not be saved: %1").arg(error))
+            }
         }
         onEmptied: viewer.closeRequested()
     }
@@ -77,8 +188,12 @@ FocusScope {
 
                 Item {
                     id: frame
-                    readonly property real naturalWidth: viewer.info.width || (screenImage.implicitWidth > 0 ? screenImage.implicitWidth : 1600)
-                    readonly property real naturalHeight: viewer.info.height || (screenImage.implicitHeight > 0 ? screenImage.implicitHeight : 1200)
+                    readonly property real fileWidth: viewer.info.width || (screenImage.implicitWidth > 0 ? screenImage.implicitWidth : 1600)
+                    readonly property real fileHeight: viewer.info.height || (screenImage.implicitHeight > 0 ? screenImage.implicitHeight : 1200)
+                    // win-shell: turned on screen (a rotated copy not saved yet): width and height swap.
+                    readonly property bool sideways: viewer.viewTurns % 2 === 1
+                    readonly property real naturalWidth: sideways ? fileHeight : fileWidth
+                    readonly property real naturalHeight: sideways ? fileWidth : fileHeight
                     // Fit the window, but never larger than one logical pixel per pixel of the photo.
                     readonly property real fitScale: Math.min(stage.width / naturalWidth, stage.height / naturalHeight, 1)
                     width: naturalWidth * fitScale * viewer.zoom
@@ -86,16 +201,28 @@ FocusScope {
                     x: Math.max(0, (flick.width - width) / 2)
                     y: Math.max(0, (flick.height - height) / 2)
 
+                    Item {
+                    id: turner // win-shell: the picture as the file has it, turned by viewTurns
+                    anchors.centerIn: parent
+                    width: frame.sideways ? parent.height : parent.width
+                    height: frame.sideways ? parent.width : parent.height
+                    rotation: viewer.viewTurns * 90
                     // At screen size first (fast), the full resolution once zoomed in.
                     Image {
                         id: screenImage
                         anchors.fill: parent
-                        source: localModel.isVideo || !localModel.path ? "" : "image://local/" + encodeURIComponent(localModel.path) + "?max=" + viewer.screenPixels
+                        source: localModel.isVideo || !localModel.path ? "" : "image://local/" + encodeURIComponent(localModel.path) + "?max=" + viewer.screenPixels + viewer.imageQuery
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
                         mipmap: true
                         visible: fullImage.status !== Image.Ready
+                        onStatusChanged: {
+                            if (status === Image.Ready && viewer.firstPictureMs < 0) {
+                                viewer.firstPictureMs = PerfProbe.uptimeMs()
+                                viewer.syncingAtFirstPicture = !!App.session && App.session.syncing
+                            }
+                        }
                     }
                     Image {
                         id: fullImage
@@ -103,13 +230,28 @@ FocusScope {
                         readonly property bool wanted: viewer.zoom > 1.05 && (frame.width * Screen.devicePixelRatio > viewer.screenPixels * 0.9)
                         property string loadedFor: ""
                         source: !localModel.isVideo && localModel.path && (wanted || loadedFor === localModel.path)
-                                ? "image://local/" + encodeURIComponent(localModel.path) + "?max=0" : ""
+                                ? "image://local/" + encodeURIComponent(localModel.path) + "?max=0" + viewer.imageQuery : ""
                         onStatusChanged: if (status === Image.Ready) loadedFor = localModel.path
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
                         mipmap: true
                         visible: status === Image.Ready
+                    }
+                    // win-shell: the motion of a Live Photo, on top of the still (muted, as in the Library's viewer).
+                    VideoOutput {
+                        id: liveOutput
+                        anchors.fill: parent
+                        visible: viewer.playingLive && livePlayer.playbackState === MediaPlayer.PlayingState
+                        fillMode: VideoOutput.PreserveAspectFit
+                    }
+                    MediaPlayer {
+                        id: livePlayer
+                        videoOutput: liveOutput
+                        audioOutput: AudioOutput { muted: true }
+                        source: localModel.livePath.length > 0 ? App.fileUrl(localModel.livePath) : ""
+                        onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState) viewer.playingLive = false
+                    }
                     }
                 }
             }
@@ -212,6 +354,13 @@ FocusScope {
             }
             HoverHandler {
                 onPointChanged: viewer.showChrome()
+            }
+            // win-shell: drag the file out (into a file manager, a mail, another app) when not zoomed in (SPEC §8.7).
+            DragHandler {
+                target: null
+                enabled: viewer.zoom <= 1 && localModel.path.length > 0
+                acceptedButtons: Qt.LeftButton
+                onActiveChanged: if (active) PhotoDrag.startLocal(stage, [localModel.path])
             }
 
             ViewerButton {
@@ -354,6 +503,35 @@ FocusScope {
                         }
                     }
 
+                    // win-shell: Live Photo, rotate, "Show in Library" (SPEC §8.5).
+                    ViewerButton {
+                        visible: localModel.livePath.length > 0 && !localModel.isVideo
+                        iconId: "live"
+                        text: qsTr("Play Live Photo")
+                        checked: viewer.playingLive
+                        onClicked: viewer.playLive()
+                    }
+                    ViewerButton {
+                        visible: !localModel.isVideo
+                        enabled: !localModel.rotating
+                        iconId: "rotate-left"
+                        text: qsTr("Rotate Left")
+                        onClicked: viewer.rotate(false)
+                    }
+                    ViewerButton {
+                        visible: !localModel.isVideo
+                        enabled: !localModel.rotating
+                        iconId: "rotate"
+                        text: qsTr("Rotate Right")
+                        onClicked: viewer.rotate(true)
+                    }
+                    ViewerButton {
+                        visible: localModel.libraryFileId > 0 && !!App.session
+                        enabled: !viewer.findingInLibrary
+                        iconId: "library"
+                        text: viewer.findingInLibrary ? qsTr("Waiting for your library…") : qsTr("Show in Library")
+                        onClicked: viewer.showInLibrary()
+                    }
                     ViewerButton {
                         iconId: "info"
                         text: qsTr("Info")
@@ -520,12 +698,107 @@ FocusScope {
         onClosed: viewer.forceActiveFocus()
     }
 
+    // win-shell: a picture turned on screen is saved as a rotated copy (the file itself is not a JPEG that can turn).
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
+        visible: viewer.viewTurns !== 0 && !localModel.isVideo
+        width: turnedRow.implicitWidth + 32
+        height: turnedRow.implicitHeight + 20
+        radius: height / 2
+        color: Qt.rgba(0.1, 0.1, 0.1, 0.85)
+        RowLayout {
+            id: turnedRow
+            anchors.centerIn: parent
+            spacing: 10
+            Label {
+                color: "white"
+                text: qsTr("Rotated on screen only. This file type cannot be turned in place.")
+            }
+            Button {
+                text: qsTr("Save Rotated Copy…")
+                highlighted: true
+                enabled: !localModel.rotating
+                onClicked: viewer.saveRotatedCopy()
+            }
+            Button {
+                text: qsTr("Revert")
+                onClicked: viewer.viewTurns = 0
+            }
+        }
+    }
+
+    Dialog {
+        id: rotateDialog
+        property bool clockwise: true
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Rotate “%1”?").arg(viewer.info.name || "")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        ColumnLayout {
+            implicitWidth: 400
+            width: 400
+            spacing: 12
+            Label {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 400
+                wrapMode: Text.Wrap
+                text: qsTr("The file is changed: only its orientation tag is written, the picture itself stays as it is. Other apps show it turned too.")
+            }
+            CheckBox {
+                id: dontAskRotate
+                text: qsTr("Don't ask again")
+            }
+        }
+        Component.onCompleted: {
+            const ok = standardButton(Dialog.Ok)
+            if (ok)
+                ok.text = qsTr("Rotate")
+        }
+        onOpened: dontAskRotate.checked = false
+        onAccepted: {
+            if (dontAskRotate.checked)
+                localModel.rotateWithoutAsking = true
+            localModel.rotate(clockwise)
+        }
+        onClosed: viewer.forceActiveFocus()
+    }
+
+    FileDialog {
+        id: rotatedCopyDialog
+        title: qsTr("Save Rotated Copy")
+        fileMode: FileDialog.SaveFile
+        acceptLabel: qsTr("Save")
+        nameFilters: [qsTr("JPEG (*.jpg *.jpeg)"), qsTr("PNG (*.png)"), qsTr("All files (*)")]
+        onAccepted: localModel.saveRotatedCopy(selectedFile, viewer.viewTurns)
+    }
+
+    Timer {
+        id: libraryWait
+        property int attempts: 0
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            ++attempts
+            if (App.session && App.session.item(localModel.libraryFileId).fileId) {
+                stop()
+                viewer.showInLibrary()
+            } else if (attempts >= 60) {
+                stop()
+                viewer.findingInLibrary = false
+                window.showMessage(qsTr("This photo is not in your library yet."))
+            }
+        }
+    }
+
     Timer {
         id: hideTimer
         interval: 2500
         running: true
         onTriggered: {
-            if (albumMenu.visible || localModel.isVideo && player.playbackState !== MediaPlayer.PlayingState)
+            if (albumMenu.visible || rotateDialog.visible || localModel.isVideo && player.playbackState !== MediaPlayer.PlayingState)
                 return
             viewer.chromeVisible = false
         }
@@ -552,6 +825,10 @@ FocusScope {
         case Qt.Key_1: viewer.zoom = Math.max(1, 1 / (frame.fitScale * Screen.devicePixelRatio)); break
         case Qt.Key_Delete:
         case Qt.Key_Backspace: trashDialog.open(); break
+        case Qt.Key_R: // win-shell: R turns right, Shift+R left
+            if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
+            viewer.rotate(!(event.modifiers & Qt.ShiftModifier))
+            break
         case Qt.Key_I: if (!(event.modifiers & Qt.ControlModifier)) viewer.infoVisible = !viewer.infoVisible; else return; break
         default: return
         }

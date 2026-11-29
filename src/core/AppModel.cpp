@@ -23,6 +23,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUrlQuery>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -228,7 +229,13 @@ void AppModel::open(const Account &account, const QString &password)
         });
     });
     QSettings().setValue(u"currentAccount"_s, account.id());
-    m_session->start();
+    // win-shell: a photo opened in the local viewer at start shows before the first sync (SPEC §8.5).
+    if (m_sessionStartDelay > 0) {
+        QTimer::singleShot(m_sessionStartDelay, m_session, &Session::start);
+        m_sessionStartDelay = 0;
+    } else {
+        m_session->start();
+    }
     Q_EMIT sessionChanged();
     Q_EMIT accountsChanged();
 }

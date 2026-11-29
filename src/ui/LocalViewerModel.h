@@ -32,6 +32,20 @@ class LocalViewerModel : public QObject
     Q_PROPERTY(ncp::core::Session *session READ session WRITE setSession NOTIFY sessionChanged)
     /// The `Uploads` singleton: a finished upload of this file turns the badge into "On your Nextcloud".
     Q_PROPERTY(QObject *uploads READ uploads WRITE setUploads NOTIFY sessionChanged)
+    // win-shell: Live Photo pairs, rotate, "Show in Library" (SPEC §8.5).
+    /// The motion half of a Live Photo next to the still (empty: not a Live Photo).
+    Q_PROPERTY(QString livePath READ livePath NOTIFY liveChanged)
+    /// The photo in the account's library (0: not found there).
+    Q_PROPERTY(qint64 libraryFileId READ libraryFileId NOTIFY libraryChanged)
+    /// How it was found: "journal", "path", "name-size", "size-time", "server" (the presence check) or "".
+    Q_PROPERTY(QString libraryMatch READ libraryMatch NOTIFY libraryChanged)
+    /// The file can be turned losslessly in place (a JPEG that can be written); else Rotate saves a copy.
+    Q_PROPERTY(bool canRotateInPlace READ canRotateInPlace NOTIFY rotationChanged)
+    Q_PROPERTY(bool rotating READ rotating NOTIFY rotationChanged)
+    /// Changes when the file was rewritten (the picture is decoded again).
+    Q_PROPERTY(int revision READ revision NOTIFY rotationChanged)
+    /// Rotating in place without asking first (the user ticked "Don't ask again").
+    Q_PROPERTY(bool rotateWithoutAsking READ rotateWithoutAsking WRITE setRotateWithoutAsking NOTIFY rotationChanged)
 
 public:
     enum Presence { Unknown, Checking, OnServer, NotOnServer, NoAccount, CheckFailed, Uploading };
@@ -64,6 +78,24 @@ public:
     Q_INVOKABLE QString imageSource(int maxPixels) const;
     Q_INVOKABLE QUrl fileUrl() const;
 
+    // win-shell
+    QString livePath() const { return m_livePath; }
+    qint64 libraryFileId() const { return m_libraryFileId; }
+    QString libraryMatch() const { return m_libraryMatch; }
+    bool canRotateInPlace() const { return m_canRotateInPlace; }
+    bool rotating() const { return m_rotating; }
+    int revision() const { return m_revision; }
+    bool rotateWithoutAsking() const;
+    void setRotateWithoutAsking(bool on);
+    /// Turns the file by a quarter turn, losslessly in place (JPEG); `rotated` tells how it went.
+    Q_INVOKABLE void rotate(bool clockwise);
+    /// Saves the picture turned by `quarterTurns` clockwise quarter turns to `target` (a path or `file:` URL).
+    Q_INVOKABLE void saveRotatedCopy(const QVariant &target, int quarterTurns);
+    /// A name for a rotated copy next to the file (`IMG_1 (rotated).jpg`, JPEG for formats the app cannot write).
+    Q_INVOKABLE QUrl rotatedCopyUrl() const;
+    /// What the viewer knows, for the automation hook.
+    Q_INVOKABLE QVariantMap state() const;
+
 Q_SIGNALS:
     void pathChanged();
     void filesChanged();
@@ -72,6 +104,11 @@ Q_SIGNALS:
     void sessionChanged();
     /// The folder has no photo left (the last one was moved to the trash).
     void emptied();
+    void liveChanged(); // win-shell
+    void libraryChanged();
+    void rotationChanged();
+    void rotated(bool ok, const QString &error);
+    void copySaved(bool ok, const QString &path, const QString &error);
 
 private:
     void load();
@@ -86,6 +123,16 @@ private:
     QPointer<QObject> m_uploads;
     quint64 m_generation = 0;
     QString m_listedFolder;
+    // win-shell
+    void findLive();
+    void findInLibrary();
+    void setLibrary(qint64 fileId, const QString &match);
+    QString m_livePath;
+    qint64 m_libraryFileId = 0;
+    QString m_libraryMatch;
+    bool m_canRotateInPlace = false;
+    bool m_rotating = false;
+    int m_revision = 0;
 };
 
 } // namespace ncp::ui

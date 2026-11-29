@@ -27,15 +27,15 @@ namespace {
 namespace DragOut = domain::ShellDragOut;
 
 // The descriptor is built byte for byte by ShellDragOut (tested on every platform); it must match the SDK's layout.
-static_assert(sizeof(FILEDESCRIPTORW) == DragOut::descriptorSize);
-static_assert(offsetof(FILEDESCRIPTORW, dwFlags) == DragOut::descriptorFlagsOffset);
-static_assert(offsetof(FILEDESCRIPTORW, dwFileAttributes) == DragOut::descriptorAttributesOffset);
-static_assert(offsetof(FILEDESCRIPTORW, ftLastWriteTime) == DragOut::descriptorWriteTimeOffset);
-static_assert(offsetof(FILEDESCRIPTORW, nFileSizeHigh) == DragOut::descriptorSizeHighOffset);
-static_assert(offsetof(FILEDESCRIPTORW, nFileSizeLow) == DragOut::descriptorSizeLowOffset);
-static_assert(offsetof(FILEDESCRIPTORW, cFileName) == DragOut::descriptorNameOffset);
-static_assert(offsetof(FILEGROUPDESCRIPTORW, fgd) == 4);
-static_assert(DragOut::descriptorFlags == (FD_ATTRIBUTES | FD_WRITESTIME | FD_FILESIZE | FD_PROGRESSUI));
+static_assert(sizeof(FILEDESCRIPTORW) == size_t(DragOut::descriptorSize));
+static_assert(offsetof(FILEDESCRIPTORW, dwFlags) == size_t(DragOut::descriptorFlagsOffset));
+static_assert(offsetof(FILEDESCRIPTORW, dwFileAttributes) == size_t(DragOut::descriptorAttributesOffset));
+static_assert(offsetof(FILEDESCRIPTORW, ftLastWriteTime) == size_t(DragOut::descriptorWriteTimeOffset));
+static_assert(offsetof(FILEDESCRIPTORW, nFileSizeHigh) == size_t(DragOut::descriptorSizeHighOffset));
+static_assert(offsetof(FILEDESCRIPTORW, nFileSizeLow) == size_t(DragOut::descriptorSizeLowOffset));
+static_assert(offsetof(FILEDESCRIPTORW, cFileName) == size_t(DragOut::descriptorNameOffset));
+static_assert(offsetof(FILEGROUPDESCRIPTORW, fgd) == size_t(4));
+static_assert(DragOut::descriptorFlags == quint32(FD_ATTRIBUTES | FD_WRITESTIME | FD_FILESIZE | FD_PROGRESSUI));
 
 FORMATETC formatEtc(CLIPFORMAT format, DWORD tymed)
 {

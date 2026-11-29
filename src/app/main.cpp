@@ -189,11 +189,13 @@ int main(int argc, char *argv[])
             fputs(answer.constData(), stdout);
             return answer.startsWith("ok") ? 0 : 1;
         }
+        QByteArray message; // win-shell: one write (the instance waits for the closing "show" line anyway)
         if (uploading) {
             // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
-            socket.write("upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n');
+            message += "upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n';
         }
-        socket.write(arguments.join(u'\n').toUtf8() + "\nshow\n");
+        message += arguments.join(u'\n').toUtf8() + "\nshow\n";
+        socket.write(message);
         socket.waitForBytesWritten(1000);
         return 0;
     }
@@ -308,7 +310,15 @@ int main(int argc, char *argv[])
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
             QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploadBatcher, &tray, socket] {
-                auto lines = QString::fromUtf8(socket->readAll()).split(u'\n', Qt::SkipEmptyParts);
+                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its last line
+                // ("show" after files and uploads, the line of an automation command).
+                const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
+                if (data.startsWith("automation\t") ? !data.endsWith('\n') : !data.endsWith("show\n")) {
+                    socket->setProperty("ncpPending", data);
+                    return;
+                }
+                socket->setProperty("ncpPending", QByteArray());
+                auto lines = QString::fromUtf8(data).split(u'\n', Qt::SkipEmptyParts);
                 // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
                 if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
                     const QStringList header = lines.takeFirst().split(u'\t');

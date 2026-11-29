@@ -13,6 +13,8 @@
 #include <QSet>
 #include <QStringList>
 
+#include <optional>
+
 namespace ncp::domain {
 
 struct SidebarLayout
@@ -43,6 +45,15 @@ struct SidebarLayout
     bool move(const QString &row, int delta);
     /// Puts `row` before `before` in the same group (drag and drop); `before` empty: at the end.
     bool moveBefore(const QString &row, const QString &before);
+    // memory-perf: drag to reorder (Apple §19.1). `visibleRows` are the rows of the group as the sidebar shows them,
+    // `slot` the gap the row is dropped in (0: above the first, `visibleRows.size()`: below the last).
+    /// The row to put the dragged row before ("" = at the end), or nothing when the drop changes nothing or is not
+    /// allowed (another group, above Library).
+    std::optional<QString> dropBefore(const QString &row, const QStringList &visibleRows, int slot) const;
+    /// Applies `dropBefore`. False when nothing moved.
+    bool drop(const QString &row, const QStringList &visibleRows, int slot);
+    /// The gap a drag at `y` points at, given the centres of the group's rows from top to bottom.
+    static int slotAt(const QList<double> &rowCentres, double y);
     bool setHidden(const QString &row, bool hide);
     void pinAlbum(const QString &albumId);
     void unpinAlbum(const QString &albumId);

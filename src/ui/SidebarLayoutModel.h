@@ -59,6 +59,10 @@ public:
     Q_INVOKABLE void move(const QString &row, int delta);
     Q_INVOKABLE void moveBefore(const QString &row, const QString &before);
     Q_INVOKABLE void setHidden(const QString &row, bool hide);
+    // memory-perf: drag to reorder (Apple §19.1), see SidebarLayout::dropBefore.
+    Q_INVOKABLE bool canDrop(const QString &row, const QStringList &visibleRows, int slot) const;
+    Q_INVOKABLE bool drop(const QString &row, const QStringList &visibleRows, int slot);
+    Q_INVOKABLE int slotAt(const QVariantList &rowCentres, qreal y) const;
     Q_INVOKABLE void pinAlbum(const QString &albumId);
     Q_INVOKABLE void unpinAlbum(const QString &albumId);
     Q_INVOKABLE void restoreDefaults();

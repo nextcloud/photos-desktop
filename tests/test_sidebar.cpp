@@ -54,6 +54,44 @@ private Q_SLOTS:
         QVERIFY(!layout.moveBefore(u"family"_s, u"folders"_s)); // another group
     }
 
+    void dragAndDropWithinTheGroup()
+    {
+        // memory-perf: the sidebar shows some rows of a group (hidden ones and those the server lacks are not there).
+        auto layout = SidebarLayout::defaults();
+        QVERIFY(layout.setHidden(u"people"_s, true));
+        const QStringList shown{u"library"_s, u"favorites"_s, u"memories"_s, u"places"_s, u"travel"_s};
+        // Memories dragged into the gap above Favorites.
+        QCOMPARE(layout.dropBefore(u"memories"_s, shown, 1), std::optional<QString>(u"favorites"_s));
+        // Dropped where it was (the gap above or below itself): nothing.
+        QCOMPARE(layout.dropBefore(u"memories"_s, shown, 2), std::nullopt);
+        QCOMPARE(layout.dropBefore(u"memories"_s, shown, 3), std::nullopt);
+        // Never above Library; Library itself does not move.
+        QCOMPARE(layout.dropBefore(u"memories"_s, shown, 0), std::nullopt);
+        QCOMPARE(layout.dropBefore(u"library"_s, shown, 3), std::nullopt);
+        // Below the last shown row: after it, also after the hidden rows of the group.
+        QCOMPARE(layout.dropBefore(u"favorites"_s, shown, 5), std::optional<QString>(QString()));
+        // Out of range, a row of another group, rows of another group.
+        QCOMPARE(layout.dropBefore(u"favorites"_s, shown, 6), std::nullopt);
+        QCOMPARE(layout.dropBefore(u"tags"_s, shown, 1), std::nullopt);
+        QCOMPARE(layout.dropBefore(u"favorites"_s, {u"favorites"_s, u"tags"_s}, 2), std::nullopt);
+
+        QVERIFY(layout.drop(u"travel"_s, shown, 1));
+        QCOMPARE(layout.pinned.mid(0, 4), (QStringList{u"library"_s, u"travel"_s, u"favorites"_s, u"memories"_s}));
+        QVERIFY(layout.isHidden(u"people"_s)); // hidden rows keep their place and state
+        QVERIFY(!layout.drop(u"travel"_s, {u"library"_s, u"travel"_s, u"favorites"_s}, 1));
+
+        // Utilities: the last row to the top.
+        const QStringList utilities = layout.utilities;
+        QVERIFY(layout.drop(u"backup"_s, utilities, 0));
+        QCOMPARE(layout.utilities.first(), u"backup"_s);
+
+        // The gap under the pointer: rows centred at 10, 30, 50.
+        QCOMPARE(SidebarLayout::slotAt({10, 30, 50}, 0), 0);
+        QCOMPARE(SidebarLayout::slotAt({10, 30, 50}, 25), 1);
+        QCOMPARE(SidebarLayout::slotAt({10, 30, 50}, 49), 2);
+        QCOMPARE(SidebarLayout::slotAt({10, 30, 50}, 80), 3);
+    }
+
     void hiddenRowsAndAlbums()
     {
         auto layout = SidebarLayout::defaults();

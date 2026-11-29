@@ -1072,6 +1072,18 @@ ApplicationWindow {
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
         }
         }
+        // memory-perf: drags a sidebar row by some rows ("sidebar-drag memories -2"), as the mouse would.
+        if (name === "sidebar-drag") {
+            const parts = argument.split(" ")
+            const column = mainView && mainView.sidebar ? mainView.sidebar.rowsColumn : null
+            if (!column) return "no sidebar"
+            for (let i = 0; i < column.children.length; ++i) {
+                const child = column.children[i]
+                if (child.rowId === parts[0] && child.dragger)
+                    return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(mainView.sidebar.layout.toJson()) })
+            }
+            return "no such row"
+        }
         // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
         if (name === "memory-stats") {
             const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)

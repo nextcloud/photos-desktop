@@ -6,10 +6,10 @@
 // menu, both calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed
 // by `cmake --install` on Linux).
 //
-// Windows (not built here; plan): the MSI installs a "Send to" shortcut (`%APPDATA%/Microsoft/Windows/SendTo/
-// Nextcloud Photos.lnk`, target `nextcloud-photos.exe --upload`) and the `IExplorerCommand` handler DLL of `shell/
-// windows` (SPEC §8.4); the MSIX declares the same with `desktop4:FileExplorerContextMenus` and a share target. Creating
-// the .lnk from the app would need IShellLinkW (COM), so the app does not offer it; `available` is false there.
+// Windows (win-shell): the packages install it, so `available` is false there. The MSI installs "Send to › Nextcloud
+// Photos" (`nextcloud-photos.exe --upload --`) and the classic verb "Upload to Nextcloud Photos" for images, videos and
+// folders (packaging/windows/NextcloudPhotos.wxs); the MSIX declares the `IExplorerCommand` of `shell/windows`
+// (`desktop4:FileExplorerContextMenus`) and a share target (platform/ShellShareTarget).
 
 #pragma once
 

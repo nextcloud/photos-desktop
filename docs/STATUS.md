@@ -12,7 +12,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 |---|---|---|---|
 | macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 52/52 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 47/47 suites before the last merges, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; real Wayland/GNOME Shell/Plasma sessions not run |
-| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 43/43 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
+| Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 52/52 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
 ## D0 — Foundation
 

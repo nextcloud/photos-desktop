@@ -197,6 +197,9 @@ int main(int argc, char *argv[])
         message += arguments.join(u'\n').toUtf8() + "\nshow\n";
         socket.write(message);
         socket.waitForBytesWritten(1000);
+        // win-shell: wait for the instance to confirm (it reads once its window has loaded); a launch that quits right
+        // after writing could leave its hand-over unread on Windows.
+        socket.waitForReadyRead(20000);
         return 0;
     }
     // An automation command is for a running app; without one it must not start the app itself.
@@ -402,6 +405,9 @@ int main(int argc, char *argv[])
                             QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
                     }
                 }
+                // win-shell: the launch quits once its hand-over has arrived (not merely been written into the pipe).
+                socket->write("ok\n");
+                socket->flush();
             };
             QObject::connect(socket, &QLocalSocket::readyRead, socket, handle);
             // win-shell: a launch that connected while the window was loading may have been read already (Windows named
@@ -409,8 +415,6 @@ int main(int argc, char *argv[])
             if (socket->bytesAvailable() > 0)
                 QMetaObject::invokeMethod(socket, handle, Qt::QueuedConnection);
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-            if (socket->state() == QLocalSocket::UnconnectedState)
-                socket->deleteLater(); // gone already: after its data was handled
         }
     });
 

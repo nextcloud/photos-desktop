@@ -119,6 +119,8 @@ Item {
             return tagsPage.createObject(pages)
         case "folders":
             return foldersPage.createObject(pages)
+        case "backup": // D3 (lost in the discover-b merge: the sidebar's Backup row opened the Library)
+            return backupPage.createObject(pages)
         // core-finish: Utilities › Recently deleted
         case "trash":
             return trashPage.createObject(pages)

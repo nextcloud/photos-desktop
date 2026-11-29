@@ -29,3 +29,11 @@ path = ["resources/icons/ui/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# README screenshots: the app's UI (GPL-2.0-or-later) showing sample photos from Wikimedia Commons, each under its own
+# licence, and OpenStreetMap tiles (Places, travel globe).
+[[annotations]]
+path = ["docs/screenshots/**"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Nextcloud GmbH and Nextcloud contributors", "Wikimedia Commons contributors", "OpenStreetMap contributors"]
+SPDX-License-Identifier = "LicenseRef-Screenshots"

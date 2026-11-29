@@ -21,7 +21,8 @@ namespace ncp::media {
 class MemoryImageCache
 {
 public:
-    explicit MemoryImageCache(qint64 budgetBytes = qint64(192) * 1024 * 1024);
+    // memory-perf: 96 MB (was 192): with decodes at the tile's size that is still several screens of tiles at any zoom.
+    explicit MemoryImageCache(qint64 budgetBytes = qint64(96) * 1024 * 1024);
 
     qint64 budget() const { return m_budget; }
     void setBudget(qint64 bytes);

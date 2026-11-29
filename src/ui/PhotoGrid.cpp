@@ -8,6 +8,7 @@
 #include "core/CullService.h" // photographer
 
 #include "media/ImagePipeline.h"
+#include "media/MemoryTrim.h"
 
 #include <QGuiApplication>
 #include <QPainter>
@@ -77,6 +78,66 @@ public:
     QHash<QString, quint64> used;
     qint64 bytes = 0;
     quint64 frame = 0;
+
+    // memory-perf: the child nodes are reused from frame to frame (updated in place) instead of all deleted and made
+    // again: the renderer then keeps its batches and buffers instead of making and freeing them 120 times a second.
+    enum class Kind : quint8 { Image, Rectangle };
+    std::vector<Kind> kinds; // of the children, in order
+    QSGNode *cursor = nullptr;
+    size_t index = 0;
+    QQuickWindow *window = nullptr;
+
+    void beginFrame(QQuickWindow *w)
+    {
+        window = w;
+        cursor = firstChild();
+        index = 0;
+    }
+    QSGNode *slot(Kind kind)
+    {
+        if (cursor && index < kinds.size() && kinds[index] == kind) {
+            QSGNode *node = cursor;
+            cursor = cursor->nextSibling();
+            ++index;
+            return node;
+        }
+        dropFrom(); // another kind here: what follows is made again
+        QSGNode *node = kind == Kind::Image ? static_cast<QSGNode *>(window->createImageNode())
+                                            : static_cast<QSGNode *>(window->createRectangleNode());
+        appendChildNode(node);
+        kinds.push_back(kind);
+        ++index;
+        return node;
+    }
+    QSGImageNode *image(QSGTexture *texture, const QRectF &rect, const QRectF &source = {})
+    {
+        auto *node = static_cast<QSGImageNode *>(slot(Kind::Image));
+        node->setOwnsTexture(false);
+        if (node->texture() != texture)
+            node->setTexture(texture);
+        node->setFiltering(QSGTexture::Linear);
+        node->setSourceRect(source.isNull() ? QRectF(QPointF(), texture->textureSize()) : source);
+        node->setRect(rect);
+        return node;
+    }
+    QSGRectangleNode *rectangle(const QRectF &rect, const QColor &color)
+    {
+        auto *node = static_cast<QSGRectangleNode *>(slot(Kind::Rectangle));
+        node->setRect(rect);
+        node->setColor(color);
+        return node;
+    }
+    /// Deletes the children from the cursor on (the end of a frame, or where the kinds stop matching).
+    void dropFrom()
+    {
+        while (cursor) {
+            QSGNode *next = cursor->nextSibling();
+            removeChildNode(cursor);
+            delete cursor;
+            cursor = next;
+        }
+        kinds.resize(std::min(kinds.size(), index));
+    }
 };
 } // namespace
 
@@ -149,6 +210,33 @@ void PhotoGrid::setContentY(qreal y)
 {
     if (qFuzzyCompare(m_contentY, y))
         return;
+    // memory-perf: how fast it scrolls (smoothed over a few events).
+    if (m_scrollClock.isValid()) {
+        const qint64 ms = std::max<qint64>(1, m_scrollClock.restart());
+        const qreal speed = ms > 250 ? 0 : std::abs(y - m_contentY) * 1000.0 / qreal(ms);
+        m_scrollSpeed = 0.7 * m_scrollSpeed + 0.3 * speed;
+    } else {
+        m_scrollClock.start();
+    }
+    const bool fast = height() > 0 && m_scrollSpeed > 2 * height();
+    if (fast != m_fastScroll && (fast || !m_settleTimer || !m_settleTimer->isActive()))
+        m_fastScroll = fast;
+    if (!m_settleTimer) {
+        m_settleTimer = new QTimer(this);
+        m_settleTimer->setSingleShot(true);
+        m_settleTimer->setInterval(150);
+        connect(m_settleTimer, &QTimer::timeout, this, [this] {
+            m_scrollSpeed = 0;
+            media::MemoryTrim::soon(); // the decodes scrolling freed
+            if (m_fastScroll) {
+                m_fastScroll = false;
+                polish(); // the tiles in view get their full size
+            }
+        });
+    }
+    m_settleTimer->start();
+    if (m_fastScroll)
+        media::MemoryTrim::soon(); // memory-perf: at most every two seconds, on a worker thread
     m_contentY = y;
     Q_EMIT contentYChanged();
     updateSticky();
@@ -577,6 +665,9 @@ void PhotoGrid::updatePolish()
     // memory-perf: previews are decoded to the tile's size in device pixels (bucketed), not to the bucket's.
     const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
     const int side = domain::TileDecode::step(m_layout.cellSize() * dpr);
+    // memory-perf: scrolling fast, half the size from the bucket that has it.
+    const int fastSide = domain::TileDecode::step(m_layout.cellSize() * dpr / 2);
+    const int fastBucket = std::min(b, domain::previewBucket(fastSide));
     const auto visible = m_layout.itemsIn(top - 4, bottom + 4);
     // Prefetch one screen above and below.
     const auto prefetch = m_layout.itemsIn(top - height(), bottom + height());
@@ -606,7 +697,33 @@ void PhotoGrid::updatePolish()
         tile.exact = !tile.image.isNull();
         if (!tile.exact)
             tile.key = key.cacheKey();
-        if (tile.image.isNull()) {
+        if (!tile.exact && m_fastScroll && fastSide < side) {
+            // memory-perf: scrolling fast: the half-size tile, requested instead of the full one.
+            auto small = key;
+            small.bucket = fastBucket;
+            small.side = fastSide;
+            QString usedKey;
+            const QImage image = pipeline->cached(small, &usedKey);
+            if (!image.isNull()) {
+                tile.image = image;
+                tile.key = usedKey;
+            } else {
+                pipeline->request(small, 1);
+                tile.image = pipeline->bestCached(item.fileId, item.etag, b);
+                if (!tile.image.isNull())
+                    tile.key = u"best:"_s + QString::number(item.fileId) + u'/' + QString::number(tile.image.width());
+            }
+            keep.insert(small.cacheKey());
+            if (tile.image.isNull()) {
+                tile.image = m_blurHashes.image(item.fileId);
+                if (!tile.image.isNull())
+                    tile.key = u"blur:"_s + QString::number(item.fileId);
+                else if (item.fileId > 0 && m_blurHashes.shouldFetch(item.fileId))
+                    blurHashesWanted.insert(item.fileId, QSize(item.width, item.height));
+            }
+        }
+        const bool fastTile = !tile.exact && m_fastScroll && fastSide < side;
+        if (tile.image.isNull() && !fastTile) {
             tile.image = pipeline->bestCached(item.fileId, item.etag, b);
             if (!tile.image.isNull()) {
                 tile.key = u"best:"_s + QString::number(item.fileId) + u'/' + QString::number(tile.image.width());
@@ -647,7 +764,11 @@ void PhotoGrid::updatePolish()
     for (int i = prefetch.lower; i < prefetch.upper; ++i) {
         if (visible.contains(i))
             continue;
-        const auto key = keyFor((*m_items)[size_t(i)]);
+        auto key = keyFor((*m_items)[size_t(i)]);
+        if (m_fastScroll && fastSide < side) { // memory-perf: ahead of a fast scroll, the half-size tiles
+            key.bucket = fastBucket;
+            key.side = fastSide;
+        }
         keep.insert(key.cacheKey());
         pipeline->request(key, 0);
     }
@@ -695,64 +816,46 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     if (!root)
         root = new GridRootNode;
     ++root->frame;
-    // Rebuild the child nodes; textures are kept in the root's cache.
-    while (QSGNode *child = root->firstChild()) {
-        root->removeChildNode(child);
-        delete child;
-    }
     QQuickWindow *win = window();
-    if (!win)
+    if (!win) {
+        root->beginFrame(nullptr);
+        root->dropFrom();
         return root;
+    }
+    // memory-perf: the child nodes are updated in place (textures are kept in the root's cache).
+    root->beginFrame(win);
     const QRectF clip(0, 0, width(), height());
 
     for (const auto &tile : m_tiles) {
         if (!tile.rect.intersects(clip))
             continue;
         if (tile.image.isNull()) {
-            auto *rect = win->createRectangleNode();
-            rect->setRect(tile.rect);
-            rect->setColor(m_placeholderColor);
-            root->appendChildNode(rect);
+            root->rectangle(tile.rect, m_placeholderColor);
         } else if (auto *texture = root->texture(win, tile.key, tile.image, false)) {
-            auto *node = win->createImageNode();
-            node->setTexture(texture);
-            node->setOwnsTexture(false);
-            node->setFiltering(QSGTexture::Linear);
             const QSizeF size = texture->textureSize();
             if (m_squareTiles) {
                 // Centre crop to a square.
                 const double side = std::min(size.width(), size.height());
-                node->setSourceRect(QRectF((size.width() - side) / 2, (size.height() - side) / 2, side, side));
-                node->setRect(tile.rect);
+                root->image(texture, tile.rect, QRectF((size.width() - side) / 2, (size.height() - side) / 2, side, side));
             } else {
                 // Fit the whole photo into its square cell (letterboxed, as Apple Photos' aspect grid).
                 const double scale = std::min(tile.rect.width() / size.width(), tile.rect.height() / size.height());
                 const QSizeF fitted(size.width() * scale, size.height() * scale);
                 const QPointF origin(tile.rect.x() + (tile.rect.width() - fitted.width()) / 2,
                                      tile.rect.y() + (tile.rect.height() - fitted.height()) / 2);
-                node->setRect(QRectF(origin, fitted));
+                root->image(texture, QRectF(origin, fitted));
             }
-            root->appendChildNode(node);
         }
         auto addBadge = [&](const QString &name, const QPointF &pos) {
             const QImage image = badgeImage(name);
             if (image.isNull())
                 return;
-            if (auto *texture = root->texture(win, u"badge:"_s + name + QString::number(image.devicePixelRatio()), image, true)) {
-                auto *node = win->createImageNode();
-                node->setTexture(texture);
-                node->setOwnsTexture(false);
-                node->setRect(QRectF(pos, image.size() / image.devicePixelRatio()));
-                root->appendChildNode(node);
-            }
+            if (auto *texture = root->texture(win, u"badge:"_s + name + QString::number(image.devicePixelRatio()), image, true))
+                root->image(texture, QRectF(pos, image.size() / image.devicePixelRatio()));
         };
         // photographer: rejected tiles are dimmed (Apple §15.2).
-        if (tile.cullFlag == 2) {
-            auto *dim = win->createRectangleNode();
-            dim->setRect(tile.rect);
-            dim->setColor(QColor(0, 0, 0, 110));
-            root->appendChildNode(dim);
-        }
+        if (tile.cullFlag == 2)
+            root->rectangle(tile.rect, QColor(0, 0, 0, 110));
         const bool small = tile.rect.width() < 60;
         const bool culled = tile.cullFlag != 0 || (tile.cullRating > 0 && tile.rect.width() >= 56);
         if (culled) // photographer: flag and stars in the top leading corner
@@ -781,19 +884,13 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         }
         if (tile.selected) {
             // Dim slightly, outline in the accent colour, check mark.
-            auto *dim = win->createRectangleNode();
-            dim->setRect(tile.rect);
-            dim->setColor(QColor(255, 255, 255, 50));
-            root->appendChildNode(dim);
+            root->rectangle(tile.rect, QColor(255, 255, 255, 50));
             const double w = 3;
             for (const QRectF &edge : {QRectF(tile.rect.left(), tile.rect.top(), tile.rect.width(), w),
                                        QRectF(tile.rect.left(), tile.rect.bottom() - w, tile.rect.width(), w),
                                        QRectF(tile.rect.left(), tile.rect.top(), w, tile.rect.height()),
                                        QRectF(tile.rect.right() - w, tile.rect.top(), w, tile.rect.height())}) {
-                auto *line = win->createRectangleNode();
-                line->setRect(edge);
-                line->setColor(m_accentColor);
-                root->appendChildNode(line);
+                root->rectangle(edge, m_accentColor);
             }
             if (!small)
                 addBadge(u"check"_s, tile.rect.topRight() + QPointF(-27, 3));
@@ -805,42 +902,31 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
             const QRectF r = tile.rect.adjusted(-1, -1, 1, 1);
             for (const QRectF &edge : {QRectF(r.left(), r.top(), r.width(), w), QRectF(r.left(), r.bottom() - w, r.width(), w),
                                        QRectF(r.left(), r.top(), w, r.height()), QRectF(r.right() - w, r.top(), w, r.height())}) {
-                auto *line = win->createRectangleNode();
-                line->setRect(edge);
-                line->setColor(ring);
-                root->appendChildNode(line);
+                root->rectangle(edge, ring);
             }
         }
     }
     for (const auto &label : m_labels) {
-        if (auto *texture = root->texture(win, label.key, label.image, true)) {
-            auto *node = win->createImageNode();
-            node->setTexture(texture);
-            node->setOwnsTexture(false);
-            node->setRect(label.rect);
-            root->appendChildNode(node);
-        }
+        if (auto *texture = root->texture(win, label.key, label.image, true))
+            root->image(texture, label.rect);
     }
     if (!m_band.isNull()) {
         QColor fill = m_accentColor;
         fill.setAlpha(45);
-        auto *band = win->createRectangleNode();
-        band->setRect(m_band);
-        band->setColor(fill);
-        root->appendChildNode(band);
+        root->rectangle(m_band, fill);
         QColor edge = m_accentColor;
         edge.setAlpha(180);
         for (const QRectF &e : {QRectF(m_band.left(), m_band.top(), m_band.width(), 1),
                                 QRectF(m_band.left(), m_band.bottom() - 1, m_band.width(), 1),
                                 QRectF(m_band.left(), m_band.top(), 1, m_band.height()),
                                 QRectF(m_band.right() - 1, m_band.top(), 1, m_band.height())}) {
-            auto *line = win->createRectangleNode();
-            line->setRect(e);
-            line->setColor(edge);
-            root->appendChildNode(line);
+            root->rectangle(e, edge);
         }
     }
-    root->trim(900, qint64(160) * 1024 * 1024); // d8-quality: a byte budget for the textures of one grid
+    root->dropFrom(); // the nodes this frame did not need
+    // d8-quality: a byte budget for the textures of one grid. memory-perf: 64 MB (was 160): with tile-sized textures
+    // that is still two screens and more at every zoom level; the textures of the frame being drawn always stay.
+    root->trim(900, qint64(64) * 1024 * 1024);
     // memory-perf: what the textures take (automation, `memory-stats`).
     m_textureBytes.store(root->bytes, std::memory_order_relaxed);
     m_textureCount.store(int(root->textures.size()), std::memory_order_relaxed);

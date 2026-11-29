@@ -13,6 +13,8 @@
 #include "domain/Timeline.h"
 
 #include <QColor>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QFont>
 #include <QHash>
 #include <QImage>
@@ -215,7 +217,13 @@ private:
     QPointer<QObject> m_pipelineObject;
     // core-finish: BlurHash placeholders while previews load.
     BlurHashCache m_blurHashes;
-    // memory-perf
+    // memory-perf: while the grid scrolls fast (more than two screens a second) tiles are decoded and uploaded at half
+    // their size from the smaller bucket; when it slows down they get their full size. Most of the memory scrolling
+    // takes is the graphics driver's for textures made and freed; a quarter of the bytes is a quarter of that.
+    QElapsedTimer m_scrollClock;
+    qreal m_scrollSpeed = 0; // px/s, smoothed
+    bool m_fastScroll = false;
+    QTimer *m_settleTimer = nullptr;
     std::atomic<qint64> m_textureBytes{0};
     std::atomic<int> m_textureCount{0};
 };

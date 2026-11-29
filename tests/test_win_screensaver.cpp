@@ -164,6 +164,7 @@ void TestWinScreensaver::initTestCase()
     const QString cache = m_dir.filePath(u"cache"_s);
     try {
         store::AccountStore account(database);
+        account.migrate();
         std::vector<MediaItem> items;
         std::vector<store::AccountStore::AlbumChild> children;
         for (FileId id : {FileId(101), FileId(102)}) {

@@ -299,9 +299,9 @@ void TestWinWatch::virtualCardIsFound()
     QVERIFY(dir.isValid());
     const QString vhd = QDir::toNativeSeparators(dir.filePath(u"card.vhdx"_s));
     bool ok = false;
-    // A 64 MB "memory card" with an exFAT volume and a DCIM folder, made once and detached again.
+    // A 64 MB "memory card" (NTFS: diskpart cannot format FAT on a fresh virtual disk here) and a DCIM folder, made once and detached again.
     QString output = diskpart(u"create vdisk file=\"%1\" maximum=64 type=expandable\nselect vdisk file=\"%1\"\nattach vdisk\n"
-                              u"create partition primary\nformat fs=exfat quick label=NCPCARD\nassign\n"_s.arg(vhd),
+                              u"convert mbr\ncreate partition primary\nassign\nformat fs=ntfs quick label=NCPCARD\n"_s.arg(vhd),
                               dir.path(), &ok);
     QVERIFY2(ok, qPrintable(output));
     QString cardRoot;

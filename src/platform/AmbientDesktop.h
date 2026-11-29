@@ -6,8 +6,9 @@
 // - Linux: the XDG Wallpaper portal (`SetWallpaperFile` with a file descriptor; desktop, lock screen or both on GNOME
 //   and Plasma), `org.freedesktop.ScreenSaver.Inhibit` (else the Inhibit portal), GNOME's `enable-animations` through
 //   the Settings portal and Plasma's `AnimationDurationFactor`.
-// - Windows: `IDesktopWallpaper` (every monitor, "Fill") and `LockScreen.SetImageFileAsync` (which Windows refuses to
-//   apps without package identity: then desktop only), `SetThreadExecutionState`, `SPI_GETCLIENTAREAANIMATION`.
+// - Windows: `IDesktopWallpaper` (every monitor, "Fill") and `LockScreen.SetImageFileAsync` (where Windows refuses it,
+//   desktop only), `SetThreadExecutionState`, `SPI_GETCLIENTAREAANIMATION`. win-verify: both set and read back on
+//   GitHub's Windows runners without package identity (tests/test_win_platform.cpp).
 // - macOS (development build): `NSWorkspace setDesktopImageURL` on every screen (no lock-screen API), an IOKit
 //   power assertion, `accessibilityDisplayShouldReduceMotion`.
 // The Windows and Linux parts are unverified on the development Mac (compile-checked where possible).

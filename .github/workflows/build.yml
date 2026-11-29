@@ -76,8 +76,23 @@ jobs:
           QSG_INFO: "1"
         run: |
           $env:NCP_TEST_OUTPUT_DIR = Join-Path $env:RUNNER_TEMP "test-output"
-          ctest --test-dir build -V --timeout 300 -R "^test_(win_|film_export|editgpu|poster|editlive|film_audio)"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Each test with its full QTest log (ctest does not show the output of Qt's Windows test programs).
+          $failed = @()
+          $windowed = @("test_win_platform", "test_win_screensaver", "test_editgpu")
+          foreach ($name in "test_editgpu", "test_editlive", "test_poster", "test_film_audio", "test_film_export", "test_win_watch",
+                            "test_win_policy", "test_win_platform", "test_win_screensaver") {
+            $exe = Get-ChildItem build -Recurse -Filter "$name.exe" | Select-Object -First 1
+            $log = Join-Path $env:RUNNER_TEMP "$name.log"
+            $env:QT_QPA_PLATFORM = if ($windowed -contains $name) { "windows" } else { "offscreen" }
+            $p = Start-Process $exe.FullName -ArgumentList "-o", "`"$log,txt`"" -WorkingDirectory build/tests -NoNewWindow -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); $failed += "$name (timeout)" }
+            elseif ($p.ExitCode -ne 0) { $failed += "$name ($($p.ExitCode))" }
+            Write-Host "::group::$name (exit code $($p.ExitCode))"
+            Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch "^QDEBUG" } | Write-Host
+            Write-Host "::endgroup::"
+          }
+          if ($failed) { Write-Host "::error::failed: $($failed -join ', ')"; exit 1 }
           # The exported videos as FFmpeg's own prober sees them.
           $ffprobe = (Get-Command ffprobe -ErrorAction SilentlyContinue).Source
           if (-not $ffprobe) {

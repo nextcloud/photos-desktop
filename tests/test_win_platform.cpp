@@ -5,7 +5,8 @@
 // (SPI_GETSCREENREADER, set here and read back through the app), Reduce Motion (SPI_GETCLIENTAREAANIMATION), the
 // low-memory notification and the working set, the tray icon, Windows Hello where none is set up (it must say "not
 // available" and never hang), the session-lock notification, IDesktopWallpaper (a picture set, read back and the old
-// one restored), the lock screen's refusal without package identity, keeping the display awake and start at login. Whatever changes the machine
+// one restored), the lock screen without package identity (taken, read back), keeping the display awake and start at
+// login. Whatever changes the machine
 // (screen reader, animations, wallpaper, lock screen) runs on CI runners only. Skipped on other systems.
 
 #include "core/AppModel.h"
@@ -330,16 +331,17 @@ void TestWinPlatform::desktopWallpaper()
           qPrintable(QString::fromWCharArray(spi)));
     QCOMPARE(QDir::fromNativeSeparators(after).toLower(), QDir::fromNativeSeparators(file).toLower());
     QCOMPARE(int(position), int(DWPOS_FILL));
-    QCOMPARE(currentWallpaper().toLower(), before.toLower());
+    QTRY_COMPARE_WITH_TIMEOUT(currentWallpaper().toLower(), before.toLower(), 5000); // restored
 #endif
 }
 
 void TestWinPlatform::lockScreenWithoutPackage()
 {
 #ifdef Q_OS_WIN
-    // The test runs without package identity, like the MSI build.
+    // The test runs without package identity, like the MSI build: Windows takes the picture anyway (checked on
+    // Windows Server 2022), so the lock screen is offered to every installation.
     const auto support = platform::AmbientDesktop::support();
-    qInfo("lock screen offered: %d (%s)", support.lockScreen, qPrintable(support.note));
+    QVERIFY(support.lockScreen);
     if (!onRunner())
         QSKIP("Tries to change the lock screen: CI runners only (or NCP_TEST_CHANGE_SYSTEM=1).");
     const QString before = lockScreenImage();
@@ -357,11 +359,8 @@ void TestWinPlatform::lockScreenWithoutPackage()
     const QString after = lockScreenImage();
     qInfo("lock screen: ok %d, \"%s\" after %lld ms; image before \"%s\", after \"%s\"", result->first,
           qPrintable(result->second), clock.elapsed(), qPrintable(before), qPrintable(after));
-    // Either Windows takes it (and the lock screen shows another picture) or it says no, never a hang.
-    if (result->first)
-        QVERIFY(after != before);
-    else
-        QVERIFY(!result->second.isEmpty());
+    QVERIFY2(result->first, qPrintable(result->second));
+    QVERIFY2(after.endsWith(QDir::fromNativeSeparators(file).section(u'/', -2), Qt::CaseInsensitive), qPrintable(after));
 #endif
 }
 

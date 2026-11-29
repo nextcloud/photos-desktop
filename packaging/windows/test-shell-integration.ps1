@@ -96,3 +96,4 @@ try {
     $started | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Kill() }
 }
 Write-Host 'Five launches at once: one instance, one Upload dialog with all files.'
+exit 0

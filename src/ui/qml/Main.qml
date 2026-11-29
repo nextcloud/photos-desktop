@@ -1082,6 +1082,8 @@ ApplicationWindow {
         case "sv-switch-account": App.switchAccount(argument); return "switched"
         case "sv-remove-account": App.removeAccount(argument); return "removed"
         case "sv-notifications": return JSON.stringify({ mode: discover.notifications.mode, features: App.session ? App.session.features : {} })
+        case "sv-desktop-client": return JSON.stringify({ accounts: App.desktopClientAccounts,
+                                                          folders: App.session ? App.session.desktopClientFolders : [] })
         }
         // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
         if (name.startsWith("d8-") || name === "a11y-audit") {

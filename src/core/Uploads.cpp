@@ -5,6 +5,7 @@
 
 #include "AppModel.h"
 #include "Session.h"
+#include "backup/LocalFiles.h"
 #include "net/PhotosApi.h"
 #include "net/Uploader.h"
 #include "store/AccountStore.h"
@@ -287,9 +288,18 @@ void Uploads::flushPending()
 
 int Uploads::enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder)
 {
-    const auto sources = LocalFiles::expandForUpload(paths);
+    auto sources = LocalFiles::expandForUpload(paths);
+    // server-verify: files in a folder the Nextcloud desktop client syncs are its to upload, never this app's (SPEC §5.6).
+    const QStringList syncFolders = backup::DesktopClient::syncFolders();
+    const auto synced = std::erase_if(sources, [&](const LocalFiles::UploadSource &source) {
+        return !backup::DesktopClient::syncFolderOf(source.path, syncFolders).isEmpty();
+    });
+    if (synced > 0)
+        Q_EMIT message(tr("%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the "
+                          "desktop client uploads them.", "", int(synced)));
     if (sources.empty()) {
-        Q_EMIT message(tr("There are no photos or videos to upload."));
+        if (synced == 0)
+            Q_EMIT message(tr("There are no photos or videos to upload."));
         return 0;
     }
     QString base = folder;

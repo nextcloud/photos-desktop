@@ -6,6 +6,7 @@
 #include "Secrets.h"
 
 #include "net/Login.h"
+#include "store/DesktopClient.h" // server-verify
 #include "store/Sqlite.h"
 
 #include <QClipboard>
@@ -506,14 +507,8 @@ void AppModel::removeAccount(const QString &accountId, bool revoke)
 
 QVariantList AppModel::desktopClientAccounts() const
 {
-    // The Nextcloud desktop client's configuration (SPEC §5.6), read only.
-#if defined(Q_OS_WIN)
-    const QString path = qEnvironmentVariable("APPDATA") + u"/Nextcloud/nextcloud.cfg"_s;
-#elif defined(Q_OS_MACOS)
-    const QString path = QDir::homePath() + u"/Library/Preferences/Nextcloud/nextcloud.cfg"_s;
-#else
-    const QString path = QDir::homePath() + u"/.config/Nextcloud/nextcloud.cfg"_s;
-#endif
+    // The Nextcloud desktop client's configuration (SPEC §5.6), read only (server-verify: one path for all its readers).
+    const QString path = store::DesktopClient::defaultConfigPath();
     QVariantList result;
     if (!QFile::exists(path))
         return result;

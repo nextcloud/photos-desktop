@@ -11,6 +11,9 @@
 #include "store/Sqlite.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QTimeZone>
+#include <QDateTime>
 #include <QFile>
 #include <QJsonDocument>
 #include <QTemporaryDir>
@@ -115,6 +118,35 @@ private Q_SLOTS:
         QCOMPARE(Offline::totals(store).files, 0);
     }
 
+    void desktopClientConfigurationPath()
+    {
+        // server-verify: one path for every reader; the test override; XDG_CONFIG_HOME, except inside Flatpak where
+        // it is the sandbox's own folder and the client's is shared at ~/.config/Nextcloud.
+        const QByteArray savedCfg = qgetenv("NCP_DESKTOP_CLIENT_CFG");
+        const QByteArray savedXdg = qgetenv("XDG_CONFIG_HOME");
+        const QByteArray savedFlatpak = qgetenv("FLATPAK_ID");
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/tmp/test-client.cfg");
+        QCOMPARE(DesktopClient::defaultConfigPath(), u"/tmp/test-client.cfg"_s);
+        qunsetenv("NCP_DESKTOP_CLIENT_CFG");
+#if defined(Q_OS_LINUX)
+        qunsetenv("FLATPAK_ID");
+        qputenv("XDG_CONFIG_HOME", "/home/alice/.myconfig");
+        if (!QFileInfo::exists(u"/.flatpak-info"_s))
+            QCOMPARE(DesktopClient::defaultConfigPath(), u"/home/alice/.myconfig/Nextcloud/nextcloud.cfg"_s);
+        qputenv("FLATPAK_ID", "com.nextcloud.photos");
+        QCOMPARE(DesktopClient::defaultConfigPath(), QDir::homePath() + u"/.config/Nextcloud/nextcloud.cfg"_s);
+#endif
+        auto restore = [](const char *name, const QByteArray &value) {
+            if (value.isNull())
+                qunsetenv(name);
+            else
+                qputenv(name, value);
+        };
+        restore("NCP_DESKTOP_CLIENT_CFG", savedCfg);
+        restore("XDG_CONFIG_HOME", savedXdg);
+        restore("FLATPAK_ID", savedFlatpak);
+    }
+
     void readsTheDesktopClientConfiguration()
     {
         QTemporaryDir dir;
@@ -201,6 +233,47 @@ private Q_SLOTS:
         QVERIFY(DesktopClient::Copies().localCopy(media(42, u"/Photos/IMG_1.jpg"_s, u"etag1"_s)).isEmpty());
         QVERIFY(DesktopClient::isPlaceholderName(u"a.jpg.owncloud"_s));
         QVERIFY(!DesktopClient::isHydrated(sync + u"/Photos/IMG_3.jpg"_s));
+    }
+
+    void usesCopiesWhileTheClientHoldsItsJournal()
+    {
+        // server-verify: the running desktop client keeps its journal in EXCLUSIVE locking mode, so no other process
+        // can read it; the server path then maps to the local path, with the index's size and modification time.
+        QTemporaryDir dir;
+        const QString sync = dir.filePath(u"Nextcloud"_s);
+        const QString journal = sync + u"/.sync_0123456789ab.db"_s;
+        QDir().mkpath(sync);
+        Database client(journal);
+        client.exec(QString::fromUtf8(fixture("desktop-journal.sql")));
+        client.exec(u"PRAGMA locking_mode = EXCLUSIVE"_s);
+        client.exec(u"UPDATE metadata SET md5 = md5"_s); // takes the exclusive lock and keeps it
+        touch(sync + u"/Photos/IMG_1.jpg"_s, QByteArray("12345"));
+        const double mtime = 1'700'000'042;
+        QFile file(sync + u"/Photos/IMG_1.jpg"_s);
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(QDateTime::fromSecsSinceEpoch(qint64(mtime), QTimeZone::UTC), QFileDevice::FileModificationTime));
+        file.close();
+
+        QVERIFY(!DesktopClient::lookup(journal, 42)); // locked
+        const DesktopClient::Copies copies({{sync + u'/', u"/"_s, journal, u"off"_s, false}});
+        MediaItem item = media(42, u"/Photos/IMG_1.jpg"_s, u"etag1"_s);
+        item.size = 5;
+        QCOMPARE(item.modifiedAt, mtime);
+        QCOMPARE(copies.localCopy(item), sync + u"/Photos/IMG_1.jpg"_s);
+        // Another size or time: another version than the index's.
+        item.size = 6;
+        QVERIFY(copies.localCopy(item).isEmpty());
+        item.size = 5;
+        item.modifiedAt = mtime + 60;
+        QVERIFY(copies.localCopy(item).isEmpty());
+        // A sync folder of a sub folder maps below its target.
+        const DesktopClient::Copies sub({{sync + u"/Photos/"_s, u"/Pictures/Phone/"_s, journal, u"off"_s, false}});
+        MediaItem below = media(42, u"/Pictures/Phone/IMG_1.jpg"_s, u"etag1"_s);
+        below.size = 5;
+        below.modifiedAt = mtime;
+        QCOMPARE(sub.localCopy(below), sync + u"/Photos/IMG_1.jpg"_s);
+        // Not there locally.
+        QVERIFY(copies.localCopy(media(43, u"/Photos/IMG_2.jpg"_s, u"etag2"_s)).isEmpty());
     }
 
     void parsesShareeSearchResults()

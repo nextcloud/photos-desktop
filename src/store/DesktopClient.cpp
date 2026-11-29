@@ -5,12 +5,17 @@
 
 #include "Sqlite.h"
 
+#include <sqlite3.h>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QSettings>
+#include <QTimeZone>
 #include <QUrl>
+
+#include <cmath>
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
@@ -72,13 +77,19 @@ QString journalFile(const QString &localPath, const QString &journalPath)
 
 QString defaultConfigPath()
 {
+    // server-verify: one place for the path (the session's local copies, backup, the login's account offer).
+    if (const QString overridden = qEnvironmentVariable("NCP_DESKTOP_CLIENT_CFG"); !overridden.isEmpty())
+        return overridden;
 #if defined(Q_OS_WIN)
     return qEnvironmentVariable("APPDATA") + u"/Nextcloud/nextcloud.cfg"_s;
 #elif defined(Q_OS_MACOS)
     return QDir::homePath() + u"/Library/Preferences/Nextcloud/nextcloud.cfg"_s;
 #else
+    // Inside Flatpak XDG_CONFIG_HOME is the sandbox's own folder; the client's folder is shared at ~/.config/Nextcloud
+    // (finish-arg `xdg-config/Nextcloud:ro`).
     const QString xdg = qEnvironmentVariable("XDG_CONFIG_HOME");
-    return (xdg.isEmpty() ? QDir::homePath() + u"/.config"_s : xdg) + u"/Nextcloud/nextcloud.cfg"_s;
+    const bool flatpak = qEnvironmentVariableIsSet("FLATPAK_ID") || QFileInfo::exists(u"/.flatpak-info"_s);
+    return (xdg.isEmpty() || flatpak ? QDir::homePath() + u"/.config"_s : xdg) + u"/Nextcloud/nextcloud.cfg"_s;
 #endif
 }
 
@@ -149,13 +160,19 @@ FileId numericFileId(const QString &ocId)
     return digits == 0 ? 0 : ocId.left(digits).toLongLong();
 }
 
-std::optional<JournalEntry> lookup(const QString &journalPath, FileId fileId)
+namespace {
+
+enum class JournalRead { Found, Missing, Unreadable };
+
+JournalRead readJournal(const QString &journalPath, FileId fileId, JournalEntry *found)
 {
     // Never let opening create anything: the journal must exist.
     if (journalPath.isEmpty() || fileId <= 0 || !QFileInfo(journalPath).isFile())
-        return std::nullopt;
+        return JournalRead::Missing;
     try {
         Database db(journalPath, Database::Mode::ReadOnly);
+        // server-verify: a running client holds its journal in EXCLUSIVE locking mode; waiting for it is pointless.
+        sqlite3_busy_timeout(db.handle(), 100);
         // `fileid` is indexed; the padded id is a prefix, so a range finds it. Longer ids that share the prefix are
         // sorted out by their numeric part.
         const QString padded = QStringLiteral("%1").arg(fileId, 8, 10, QLatin1Char('0'));
@@ -165,11 +182,23 @@ std::optional<JournalEntry> lookup(const QString &journalPath, FileId fileId)
             const QString ocId = statement.text(3);
             if (numericFileId(ocId) != fileId)
                 continue;
-            return JournalEntry{statement.text(0), stripQuotes(statement.text(1)), statement.integer(2), fileId};
+            *found = JournalEntry{statement.text(0), stripQuotes(statement.text(1)), statement.integer(2), fileId};
+            return JournalRead::Found;
         }
     } catch (const SqlError &error) {
         qCDebug(lcDesktopClient) << "journal not readable:" << error.message();
+        return JournalRead::Unreadable;
     }
+    return JournalRead::Missing;
+}
+
+} // namespace
+
+std::optional<JournalEntry> lookup(const QString &journalPath, FileId fileId)
+{
+    JournalEntry entry;
+    if (readJournal(journalPath, fileId, &entry) == JournalRead::Found)
+        return entry;
     return std::nullopt;
 }
 
@@ -203,6 +232,22 @@ bool isHydrated(const QString &localFile)
 
 // MARK: - Copies
 
+// server-verify: the desktop client keeps its journal locked while it runs (SQLite EXCLUSIVE locking mode), so no
+// other process can read it then. The server path then maps to the local path directly, and the file must have the
+// index's size and modification time (the client gives what it downloads the server's time).
+QString Copies::unjournaledCopy(const SyncFolder &folder, const MediaItem &item)
+{
+    const QString relative = folder.targetPath == u"/" ? item.path.mid(1) : item.path.mid(folder.targetPath.size());
+    if (relative.isEmpty() || item.size <= 0 || item.modifiedAt <= 0)
+        return {};
+    const QString local = folder.localPath + relative;
+    const QFileInfo info(local);
+    if (!info.isFile() || info.size() != item.size ||
+        std::abs(double(info.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()) / 1000.0 - item.modifiedAt) > 1.0)
+        return {};
+    return isHydrated(local) ? local : QString();
+}
+
 Copies::Copies(QList<SyncFolder> folders)
     : m_folders(std::move(folders))
 {
@@ -220,9 +265,13 @@ QString Copies::localCopy(const MediaItem &item) const
     for (const auto &folder : m_folders) {
         if (!item.path.startsWith(folder.targetPath) && folder.targetPath != u"/")
             continue;
-        const auto entry = lookup(folder.journalPath, item.fileId);
-        if (!entry)
+        JournalEntry found;
+        const auto read = readJournal(folder.journalPath, item.fileId, &found);
+        if (read == JournalRead::Unreadable)
+            return unjournaledCopy(folder, item);
+        if (read == JournalRead::Missing)
             continue;
+        const auto *entry = &found;
         // Only a real file with its data, of the version the index knows: a placeholder is never opened (that would
         // make the client download it behind the user's back).
         if (entry->type != 0 || isPlaceholderName(entry->path) || entry->etag != stripQuotes(item.etag))

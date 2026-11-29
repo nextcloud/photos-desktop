@@ -11,6 +11,7 @@
 #include "media/ImagePipeline.h"
 #include "store/AccountStore.h"
 
+#include <QAbstractNativeEventFilter>
 #include <QApplication>
 #include <QFile>
 #include <QFileInfo>
@@ -80,6 +81,28 @@ QStringList cachedPreviews()
     }
     return files;
 }
+
+#ifdef Q_OS_WIN
+/// win-verify: ends the preview as soon as Windows destroys its window (with the dialog it lives in).
+class PreviewEndFilter : public QAbstractNativeEventFilter
+{
+public:
+    explicit PreviewEndFilter(HWND window)
+        : m_window(window)
+    {
+    }
+    bool nativeEventFilter(const QByteArray &, void *message, qintptr *) override
+    {
+        const auto *msg = static_cast<const MSG *>(message);
+        if (msg->hwnd == m_window && msg->message == WM_DESTROY)
+            ExitProcess(0);
+        return false;
+    }
+
+private:
+    HWND m_window;
+};
+#endif
 
 /// win-verify: `NCP_SCREENSAVER_REPORT=<file>` writes what the saver shows after `NCP_SCREENSAVER_REPORT_MS`
 /// (default 3000) milliseconds, for tests; with `quit` it ends the saver afterwards.
@@ -284,11 +307,16 @@ int main(int argc, char *argv[])
                                {u"height"_s, view->height()},
                                {u"child"_s, GetParent(child) == parent && (GetWindowLongPtrW(child, GWL_STYLE) & WS_CHILD) != 0}};
         }, false);
-        // The preview ends when Windows closes its dialog.
+        // The preview ends when Windows closes its dialog. win-verify: the dialog's window takes ours (its child) with
+        // it, and an orderly Qt shutdown then never ended (seen on the CI runner); there is nothing to save, so the
+        // process ends at once: on our window's WM_DESTROY, or when the timer sees the parent gone.
+        const HWND child = reinterpret_cast<HWND>(view->winId());
+        PreviewEndFilter endFilter(child);
+        app.installNativeEventFilter(&endFilter);
         QTimer alive;
         QObject::connect(&alive, &QTimer::timeout, &app, [parent] {
             if (!IsWindow(parent))
-                QApplication::quit();
+                ExitProcess(0);
         });
         alive.start(500);
         const int result = QApplication::exec();

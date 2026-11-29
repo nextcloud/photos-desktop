@@ -291,6 +291,7 @@ ApplicationWindow {
                         text: MapSettings.tileUrl
                         placeholderText: MapSettings.defaultTileUrl
                         selectByMouse: true
+                        readOnly: MapSettings.tileUrlManaged // server-verify: policy map_tile_url
                         onAccepted: if (MapSettings.isValidTileUrl(text)) MapSettings.tileUrl = text
                     }
                     Label {
@@ -300,7 +301,15 @@ ApplicationWindow {
                         color: Theme.isWindows ? "#c42b1c" : "#e01b24"
                         font: Theme.smallFont
                     }
+                    Label { // server-verify: policy map_tile_url
+                        Layout.fillWidth: true
+                        visible: MapSettings.tileUrlManaged
+                        wrapMode: Text.Wrap
+                        font: Theme.smallFont
+                        text: qsTr("Your organisation has set the map's tile server.")
+                    }
                     RowLayout {
+                        visible: !MapSettings.tileUrlManaged
                         spacing: 8
                         Button {
                             text: qsTr("Apply")

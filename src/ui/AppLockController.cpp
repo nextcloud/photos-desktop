@@ -4,6 +4,7 @@
 #include "AppLockController.h"
 
 #include "core/PinHash.h"
+#include "core/Policy.h"
 #include "core/Secrets.h"
 #include "platform/PlatformAuth.h"
 
@@ -72,6 +73,11 @@ AppLockController::AppLockController(QObject *parent)
     m_failures = settings.value(u"appLock/failures"_s, 0).toInt();
     m_lockedUntil = settings.value(u"appLock/lockedUntil"_s, 0).toDouble();
     m_pinHash = core::Secrets::read(pinKey).value_or(QString());
+    // server-verify: an organisation's policy turns the lock on (once it can be unlocked: a PIN or the system's
+    // authentication) and keeps it on (SPEC §5.1.8, Apple §5.1.9).
+    m_enforced = core::Policy::load().enforcePasscodeLock;
+    if (m_enforced && !m_pinHash.isEmpty() && !enabled())
+        setEnabled(true);
 
     m_systemName = platform::systemAuthenticationName();
     // NCP_APPLOCK_NO_SYSTEM=1 pretends the system has no authentication (tests of the PIN path on a Mac or Windows PC).
@@ -79,6 +85,8 @@ AppLockController::AppLockController(QObject *parent)
         platform::checkSystemAuthentication(this, [this](bool available) {
             m_systemAvailable = available;
             Q_EMIT systemChanged();
+            if (m_enforced && available && !enabled()) // server-verify: policy enforce_passcode_lock
+                setEnabled(true);
         });
     }
     m_screenLockDetectable = platform::watchScreenLock(this, [this] {
@@ -127,6 +135,8 @@ void AppLockController::setLocked(bool before)
 
 bool AppLockController::setEnabled(bool on)
 {
+    if (!on && m_enforced && enabled()) // server-verify: the policy keeps it on
+        return true;
     if (on && !systemUsable() && !hasPin())
         return false;
     const bool before = locked();
@@ -293,12 +303,16 @@ void AppLockController::setPin(const QString &pin)
         settings.setValue(u"appLock/lockedUntil"_s, 0);
         setMessage({});
         Q_EMIT pinChanged();
+        if (m_enforced && !enabled()) // server-verify: policy enforce_passcode_lock, now that it can be unlocked
+            setEnabled(true);
         Q_EMIT pinSaved(true);
     });
 }
 
 void AppLockController::removePin()
 {
+    if (m_enforced && !systemUsable()) // server-verify: the enforced lock's only way to unlock stays
+        return;
     core::Secrets::remove(pinKey);
     m_pinHash.clear();
     Q_EMIT pinChanged();

@@ -37,6 +37,8 @@ class AppLockController : public QObject
     Q_PROPERTY(int lockoutRemaining READ lockoutRemaining NOTIFY lockoutChanged)
     Q_PROPERTY(bool archiveUnlocked READ archiveUnlocked NOTIFY archiveChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
+    /// server-verify: the policy `enforce_passcode_lock` (SPEC §5.1.8): the lock is on and can't be turned off.
+    Q_PROPERTY(bool enforced READ enforced CONSTANT)
 
 public:
     /// The one instance (QML gets it through `create`).
@@ -59,6 +61,7 @@ public:
     int lockoutRemaining() const;
     bool archiveUnlocked() const { return m_archiveUnlocked; }
     QString message() const { return m_message; }
+    bool enforced() const { return m_enforced; }
 
     /// Turns the app lock on or off. On needs a way to unlock: the system's or a PIN (false: set a PIN first).
     Q_INVOKABLE bool setEnabled(bool on);
@@ -109,6 +112,7 @@ private:
     bool m_hideNotificationContent = false;
     bool m_authenticating = false;
     bool m_systemAvailable = false;
+    bool m_enforced = false; // server-verify: policy enforce_passcode_lock
     QString m_systemName;
     bool m_screenLockDetectable = false;
     QString m_pinHash;

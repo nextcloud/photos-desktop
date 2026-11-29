@@ -175,7 +175,7 @@ void TestWinScreensaver::initTestCase()
             item.kind = MediaKind::Image;
             item.etag = u"etag%1"_s.arg(id);
             item.capturedAt = 1'790'000'000 + double(id);
-            item.modifiedAt = item.capturedAt;
+            item.modifiedAt = 1'790'000'000 + double(id);
             items.push_back(item);
             children.push_back({item, u"%1-IMG.JPG"_s.arg(id), u"user"_s, item.path});
             media::ImageKey key;

@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Windows Hello and the fallback of the other platforms. The Mac's implementation is in macos/PlatformAuthMac.mm.
-// The Windows part cannot be compiled on the development Mac: it is kept minimal and is unverified until a Windows
-// build (CI) and a run on a PC with Windows Hello.
+// The Windows part cannot be compiled on the development Mac: it is kept minimal. win-verify: on GitHub's Windows
+// runners (tests/test_win_platform.cpp) Hello answers "not available" without hanging and the session-lock
+// notification is registered; a PC with Windows Hello and a real Win+L are not tried.
 
 #include "PlatformAuth.h"
 
 #include <QCoreApplication>
 #include <QPointer>
 #include <QThread>
+
+#include <vector>
 
 #ifdef NCP_HAVE_LINUX_DBUS
 #include "linux/LinuxScreenLock.h"
@@ -22,6 +25,7 @@
 #include <windows.h>
 
 #include <UserConsentVerifierInterop.h>
+#include <wtsapi32.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Security.Credentials.UI.h>
 #endif
@@ -133,12 +137,67 @@ void authenticate(const QString &, QObject *context, std::function<void(bool, co
 
 #endif // Q_OS_WIN
 
+#ifdef Q_OS_WIN
+namespace {
+// win-verify: the session's lock (Win+L, a locked or switched session) through WTSRegisterSessionNotification on a
+// message-only window of the GUI thread, whose messages Qt's event dispatcher delivers.
+struct ScreenLockWatch
+{
+    QPointer<QObject> context;
+    std::function<void()> onLocked;
+};
+
+std::vector<ScreenLockWatch> &screenLockWatches()
+{
+    static std::vector<ScreenLockWatch> watches;
+    return watches;
+}
+
+LRESULT CALLBACK screenLockProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_WTSSESSION_CHANGE) {
+        if (wParam == WTS_SESSION_LOCK) {
+            for (const auto &watch : screenLockWatches()) {
+                if (watch.context)
+                    QMetaObject::invokeMethod(watch.context.data(), watch.onLocked, Qt::QueuedConnection);
+            }
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+HWND screenLockWindow()
+{
+    static const HWND window = [] {
+        WNDCLASSW windowClass{};
+        windowClass.lpfnWndProc = screenLockProcedure;
+        windowClass.hInstance = GetModuleHandleW(nullptr);
+        windowClass.lpszClassName = L"NextcloudPhotosScreenLock";
+        RegisterClassW(&windowClass);
+        HWND hwnd = CreateWindowExW(0, windowClass.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                    windowClass.hInstance, nullptr);
+        if (hwnd && !WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION)) {
+            DestroyWindow(hwnd);
+            hwnd = nullptr;
+        }
+        return hwnd;
+    }();
+    return window;
+}
+} // namespace
+#endif
+
 bool watchScreenLock(QObject *context, std::function<void()> onLocked)
 {
-#ifdef NCP_HAVE_LINUX_DBUS
+#if defined(NCP_HAVE_LINUX_DBUS)
     return LinuxScreenLock::watch(context, std::move(onLocked));
+#elif defined(Q_OS_WIN)
+    if (!screenLockWindow())
+        return false;
+    screenLockWatches().push_back({context, std::move(onLocked)});
+    return true;
 #else
-    // Windows: WTSRegisterSessionNotification would need the window's message loop; not done yet.
     Q_UNUSED(context)
     Q_UNUSED(onLocked)
     return false;

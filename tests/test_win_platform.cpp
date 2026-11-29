@@ -4,8 +4,8 @@
 // win-verify: the Windows integration of the platform layer on a real Windows desktop: the screen-reader flag
 // (SPI_GETSCREENREADER, set here and read back through the app), Reduce Motion (SPI_GETCLIENTAREAANIMATION), the
 // low-memory notification and the working set, the tray icon, Windows Hello where none is set up (it must say "not
-// available" and never hang), IDesktopWallpaper (a picture set, read back and the old one restored), the lock screen's
-// refusal without package identity, keeping the display awake and start at login. Whatever changes the machine
+// available" and never hang), the session-lock notification, IDesktopWallpaper (a picture set, read back and the old
+// one restored), the lock screen's refusal without package identity, keeping the display awake and start at login. Whatever changes the machine
 // (screen reader, animations, wallpaper, lock screen) runs on CI runners only. Skipped on other systems.
 
 #include "core/AppModel.h"
@@ -29,12 +29,15 @@
 #include <QTest>
 
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
 
 #include <shobjidl.h>
+#include <wtsapi32.h>
 #endif
 
 using namespace ncp;
@@ -101,6 +104,7 @@ private Q_SLOTS:
     void workingSet();
     void trayIcon();
     void windowsHelloNotAvailable();
+    void screenLockNotification();
     void desktopWallpaper();
     void lockScreenRefusedWithoutPackage();
     void displayStaysAwake();
@@ -188,11 +192,11 @@ void TestWinPlatform::workingSet()
     constexpr size_t size = 256u * 1024 * 1024;
     std::vector<char> block(size);
     for (size_t i = 0; i < size; i += 4096)
-        block[i] = char(i);
+        block[i] = char(1 + (i / 4096) % 100);
     const double after = ui::PerfProbe::residentBytes();
     qInfo("working set %.0f MB, %.0f MB after touching 256 MB", before / 1048576, after / 1048576);
     QVERIFY(after - before > 200.0 * 1024 * 1024);
-    QVERIFY(block[4096] == char(4096));
+    QVERIFY(block[4096] == char(2));
 #endif
 }
 
@@ -255,6 +259,23 @@ void TestWinPlatform::windowsHelloNotAvailable()
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), 30'000);
     qInfo("authenticate: granted %d, \"%s\" after %lld ms", answer->first, qPrintable(answer->second), clock.elapsed());
     QVERIFY(!answer->first);
+#endif
+}
+
+void TestWinPlatform::screenLockNotification()
+{
+#ifdef Q_OS_WIN
+    QObject context;
+    int locked = 0;
+    QVERIFY2(platform::watchScreenLock(&context, [&locked] { ++locked; }), "WTSRegisterSessionNotification failed");
+    // What Windows sends on Win+L (a real lock would end the runner's desktop session for the other tests).
+    const HWND window = FindWindowExW(HWND_MESSAGE, nullptr, L"NextcloudPhotosScreenLock", nullptr);
+    QVERIFY(window);
+    SendMessageW(window, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK, 0);
+    QTest::qWait(100);
+    QCOMPARE(locked, 0);
+    SendMessageW(window, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, 0);
+    QTRY_COMPARE(locked, 1);
 #endif
 }
 

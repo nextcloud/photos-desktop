@@ -33,13 +33,13 @@ class GridRootNode : public QSGNode
 public:
     ~GridRootNode() override { qDeleteAll(textures); }
 
-    QSGTexture *texture(QQuickWindow *window, const QString &key, const QImage &image, bool atlas)
+    QSGTexture *texture(QQuickWindow *quickWindow, const QString &key, const QImage &image, bool atlas)
     {
         auto it = textures.find(key);
         if (it == textures.end()) {
             if (image.isNull())
                 return nullptr;
-            auto *texture = window->createTextureFromImage(
+            auto *texture = quickWindow->createTextureFromImage(
                 image, atlas ? QQuickWindow::TextureCanUseAtlas : QQuickWindow::CreateTextureOptions());
             texture->setFiltering(QSGTexture::Linear);
             texture->setMipmapFiltering(QSGTexture::None);

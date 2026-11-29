@@ -6,6 +6,8 @@ function(ncp_add_test name)
     target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test ncp_settings)
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # win-verify: console programs, so that their results reach ctest's output on Windows too.
+    set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
 endfunction()
 
 ncp_add_test(test_model ncp_net)
@@ -83,6 +85,7 @@ endif()
 qt_add_executable(test_editlive test_editlive.cpp ${PROJECT_SOURCE_DIR}/src/ui/EditLiveFrames.cpp ${PROJECT_SOURCE_DIR}/src/ui/EditLiveFrames.h)
 target_include_directories(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(test_editlive PRIVATE Qt6::Multimedia Qt6::Test)
+set_target_properties(test_editlive PROPERTIES WIN32_EXECUTABLE FALSE) # win-verify: output reaches ctest
 add_test(NAME test_editlive COMMAND test_editlive)
 set_tests_properties(test_editlive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # testdata: on the Mac the motion is read with AVFoundation (FilmClipReader).
@@ -103,6 +106,12 @@ ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 ncp_add_test(test_win_watch ncp_backup)
 ncp_add_test(test_win_policy ncp_core)
 ncp_add_test(test_win_platform ncp_ui ncp_platform)
+if(WIN32)
+    target_link_libraries(test_win_platform PRIVATE windowsapp) # C++/WinRT: the lock screen's picture
+    if(MSVC)
+        target_compile_options(test_win_platform PRIVATE /bigobj)
+    endif()
+endif()
 ncp_add_test(test_win_screensaver ncp_store ncp_media)
 if(TARGET NextcloudPhotos-scr)
     add_dependencies(test_win_screensaver NextcloudPhotos-scr)

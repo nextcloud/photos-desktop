@@ -23,9 +23,10 @@ namespace ncp::backup {
 class WatchWindowsThread : public QThread
 {
 public:
-    WatchWindowsThread(const QString &root, int bufferBytes, WatchWindows *owner)
+    WatchWindowsThread(const QString &root, int bufferBytes, int readDelay, WatchWindows *owner)
         : m_root(root)
         , m_bufferBytes(std::max(bufferBytes, 256))
+        , m_readDelay(readDelay)
         , m_owner(owner)
     {
         m_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -110,6 +111,8 @@ protected:
             }
             if (relevant)
                 notify(&WatchBackend::changed);
+            if (m_readDelay > 0 && WaitForSingleObject(m_stop, DWORD(m_readDelay)) == WAIT_OBJECT_0)
+                break;
         }
         CloseHandle(overlapped.hEvent);
         CloseHandle(m_dir);
@@ -128,6 +131,7 @@ private:
 
     QString m_root;
     int m_bufferBytes;
+    int m_readDelay;
     WatchWindows *m_owner;
     HANDLE m_dir = INVALID_HANDLE_VALUE;
     HANDLE m_stop = nullptr;
@@ -153,7 +157,7 @@ bool WatchWindows::watch(const QStringList &roots, const QStringList &excludedRo
     Q_UNUSED(excludedRoots) // changes inside them only cause a pass that skips them
     stop();
     for (const auto &root : roots) {
-        auto thread = std::make_unique<WatchWindowsThread>(root, m_bufferBytes, this);
+        auto thread = std::make_unique<WatchWindowsThread>(root, m_bufferBytes, m_readDelay, this);
         if (!thread->open()) {
             qCInfo(lcWatchWindows) << "cannot watch" << root << GetLastError();
             continue; // an unplugged drive: the daily and periodic passes cover it

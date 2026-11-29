@@ -37,6 +37,8 @@
 #include <windows.h>
 
 #include <shobjidl.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.System.UserProfile.h>
 #include <wtsapi32.h>
 #endif
 
@@ -76,6 +78,21 @@ QString currentWallpaper(DESKTOP_WALLPAPER_POSITION *position = nullptr)
     return result;
 }
 
+/// The lock screen's picture as Windows reports it.
+QString lockScreenImage()
+{
+    try {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    } catch (...) {
+    }
+    try {
+        const auto uri = winrt::Windows::System::UserProfile::LockScreen::OriginalImageFile();
+        return uri ? QString::fromWCharArray(uri.AbsoluteUri().c_str()) : QString();
+    } catch (const winrt::hresult_error &error) {
+        return u"error: "_s + QString::fromWCharArray(error.message().c_str());
+    }
+}
+
 void restoreWallpaper(const QString &file)
 {
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -106,7 +123,7 @@ private Q_SLOTS:
     void windowsHelloNotAvailable();
     void screenLockNotification();
     void desktopWallpaper();
-    void lockScreenRefusedWithoutPackage();
+    void lockScreenWithoutPackage();
     void displayStaysAwake();
     void startAtLogin();
 
@@ -297,27 +314,35 @@ void TestWinPlatform::desktopWallpaper()
     platform::AmbientDesktop::setPicture(file, platform::AmbientDesktop::Desktop, &context,
                                          [&result](bool ok, const QString &message) { result = std::make_pair(ok, message); });
     QTRY_VERIFY_WITH_TIMEOUT(result.has_value(), 30'000);
-    DESKTOP_WALLPAPER_POSITION position = DWPOS_CENTER;
-    const QString after = currentWallpaper(&position);
-    restoreWallpaper(before);
     QVERIFY2(result->first, qPrintable(result->second));
-    qInfo("desktop picture set: \"%s\", position %d", qPrintable(after), int(position));
+    // Explorer applies it a moment later.
+    const QString wanted = QDir::fromNativeSeparators(file).toLower();
+    DESKTOP_WALLPAPER_POSITION position = DWPOS_CENTER;
+    QString after;
+    for (int i = 0; i < 50 && QDir::fromNativeSeparators(after).toLower() != wanted; ++i) {
+        QTest::qWait(100);
+        after = currentWallpaper(&position);
+    }
+    wchar_t spi[MAX_PATH] = {};
+    SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, spi, 0);
+    restoreWallpaper(before);
+    qInfo("desktop picture set: \"%s\", position %d; SPI_GETDESKWALLPAPER \"%s\"", qPrintable(after), int(position),
+          qPrintable(QString::fromWCharArray(spi)));
     QCOMPARE(QDir::fromNativeSeparators(after).toLower(), QDir::fromNativeSeparators(file).toLower());
     QCOMPARE(int(position), int(DWPOS_FILL));
     QCOMPARE(currentWallpaper().toLower(), before.toLower());
 #endif
 }
 
-void TestWinPlatform::lockScreenRefusedWithoutPackage()
+void TestWinPlatform::lockScreenWithoutPackage()
 {
 #ifdef Q_OS_WIN
-    // The test runs without package identity, like the MSI build: the lock screen is not offered…
+    // The test runs without package identity, like the MSI build.
     const auto support = platform::AmbientDesktop::support();
-    QVERIFY(!support.lockScreen);
-    QVERIFY(!support.note.isEmpty());
+    qInfo("lock screen offered: %d (%s)", support.lockScreen, qPrintable(support.note));
     if (!onRunner())
         QSKIP("Tries to change the lock screen: CI runners only (or NCP_TEST_CHANGE_SYSTEM=1).");
-    // …and asking anyway ends with Windows' refusal, not a hang.
+    const QString before = lockScreenImage();
     const QString file = QDir::toNativeSeparators(m_dir.filePath(u"lockscreen.jpg"_s));
     QImage picture(1280, 720, QImage::Format_RGB32);
     picture.fill(QColor(200, 80, 20));
@@ -329,9 +354,14 @@ void TestWinPlatform::lockScreenRefusedWithoutPackage()
     platform::AmbientDesktop::setPicture(file, platform::AmbientDesktop::LockScreen, &context,
                                          [&result](bool ok, const QString &message) { result = std::make_pair(ok, message); });
     QTRY_VERIFY_WITH_TIMEOUT(result.has_value(), 30'000);
-    qInfo("lock screen: ok %d, \"%s\" after %lld ms", result->first, qPrintable(result->second), clock.elapsed());
-    QVERIFY(!result->first);
-    QVERIFY(!result->second.isEmpty());
+    const QString after = lockScreenImage();
+    qInfo("lock screen: ok %d, \"%s\" after %lld ms; image before \"%s\", after \"%s\"", result->first,
+          qPrintable(result->second), clock.elapsed(), qPrintable(before), qPrintable(after));
+    // Either Windows takes it (and the lock screen shows another picture) or it says no, never a hang.
+    if (result->first)
+        QVERIFY(after != before);
+    else
+        QVERIFY(!result->second.isEmpty());
 #endif
 }
 

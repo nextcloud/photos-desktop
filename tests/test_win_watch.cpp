@@ -175,8 +175,9 @@ void TestWinWatch::overflow()
     QTemporaryDir root;
     QVERIFY(root.isValid());
     WatchWindows watcher;
-    // A buffer for a handful of events: thousands of files at once overflow it.
+    // A buffer for a handful of events and a reader that pauses: hundreds of files at once overflow it.
     watcher.setBufferSize(1024);
+    watcher.setReadDelayForTesting(300);
     QSignalSpy changed(&watcher, &WatchBackend::changed);
     QSignalSpy overflowed(&watcher, &WatchBackend::overflowed);
     QVERIFY(watcher.watch({root.path()}, {}));
@@ -298,9 +299,9 @@ void TestWinWatch::virtualCardIsFound()
     QVERIFY(dir.isValid());
     const QString vhd = QDir::toNativeSeparators(dir.filePath(u"card.vhdx"_s));
     bool ok = false;
-    // A 64 MB "memory card" with a FAT32 volume and a DCIM folder, made once and detached again.
+    // A 64 MB "memory card" with an exFAT volume and a DCIM folder, made once and detached again.
     QString output = diskpart(u"create vdisk file=\"%1\" maximum=64 type=expandable\nselect vdisk file=\"%1\"\nattach vdisk\n"
-                              u"create partition primary\nformat fs=fat32 quick label=NCPCARD\nassign\n"_s.arg(vhd),
+                              u"create partition primary\nformat fs=exfat quick label=NCPCARD\nassign\n"_s.arg(vhd),
                               dir.path(), &ok);
     QVERIFY2(ok, qPrintable(output));
     QString cardRoot;

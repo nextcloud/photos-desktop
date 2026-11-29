@@ -31,10 +31,13 @@ public:
     /// win-verify: the size of the change buffer of trees watched from now on (default 64 KiB, the most network shares
     /// take; tests use a small one to provoke an overflow).
     void setBufferSize(int bytes) { m_bufferBytes = bytes; }
+    /// win-verify (tests): a pause after each read, so that the system's buffer fills as it would on a busy machine.
+    void setReadDelayForTesting(int milliseconds) { m_readDelay = milliseconds; }
 
 private:
     std::vector<std::unique_ptr<WatchWindowsThread>> m_threads;
     int m_bufferBytes = 64 * 1024;
+    int m_readDelay = 0;
 };
 
 } // namespace ncp::backup

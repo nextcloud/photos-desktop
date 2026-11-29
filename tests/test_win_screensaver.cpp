@@ -162,7 +162,7 @@ void TestWinScreensaver::initTestCase()
     // An account database with an album of two photos and their previews in the cache, as the app leaves them.
     const QString database = m_dir.filePath(u"account.sqlite"_s);
     const QString cache = m_dir.filePath(u"cache"_s);
-    {
+    try {
         store::AccountStore account(database);
         std::vector<MediaItem> items;
         std::vector<store::AccountStore::AlbumChild> children;
@@ -196,6 +196,8 @@ void TestWinScreensaver::initTestCase()
         account.replaceAlbums(AlbumKind::Own, {album});
         m_albumId = album.id();
         account.replaceAlbumContent(m_albumId, children);
+    } catch (const std::exception &error) {
+        QFAIL(error.what());
     }
     const auto settings = saverSettings();
     settings->remove(QString());

@@ -96,10 +96,12 @@ jobs:
           # The exported videos as FFmpeg's own prober sees them.
           $ffprobe = (Get-Command ffprobe -ErrorAction SilentlyContinue).Source
           if (-not $ffprobe) {
-            choco install ffmpeg -y --no-progress | Out-Null
-            $ffprobe = (Get-Command ffprobe -ErrorAction SilentlyContinue).Source
-            if (-not $ffprobe) { $ffprobe = Get-ChildItem "$env:ChocolateyInstall\bin\ffprobe.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
+            $choco = choco install ffmpeg -y --no-progress 2>&1
+            $ffprobe = Get-ChildItem "C:\ProgramData\chocolatey\bin\ffprobe.exe", "C:\ProgramData\chocolatey\lib\ffmpeg\tools" -Recurse -Filter ffprobe.exe -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+            if (-not $ffprobe) { $choco | Select-Object -Last 15 | Write-Host }
           }
+          Write-Host "ffprobe: $ffprobe"
           if (-not $ffprobe) { Write-Host "::warning::no ffprobe: the exported videos were checked by the tests only"; exit 0 }
           foreach ($video in Get-ChildItem $env:NCP_TEST_OUTPUT_DIR -Filter *.mp4) {
             $info = & $ffprobe -v error -show_entries "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,sample_rate,channels" -of json $video.FullName | ConvertFrom-Json

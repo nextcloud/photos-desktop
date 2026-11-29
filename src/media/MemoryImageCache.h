@@ -13,6 +13,7 @@
 #include <QImage>
 #include <QString>
 
+#include <functional>
 #include <list>
 
 namespace ncp::media {
@@ -20,7 +21,8 @@ namespace ncp::media {
 class MemoryImageCache
 {
 public:
-    explicit MemoryImageCache(qint64 budgetBytes = qint64(192) * 1024 * 1024);
+    // memory-perf: 96 MB (was 192): with decodes at the tile's size that is still several screens of tiles at any zoom.
+    explicit MemoryImageCache(qint64 budgetBytes = qint64(96) * 1024 * 1024);
 
     qint64 budget() const { return m_budget; }
     void setBudget(qint64 bytes);
@@ -42,6 +44,10 @@ public:
     /// Keys from the most to the least recently used (tests).
     QStringList keys() const;
 
+    /// memory-perf: told about every entry that leaves the cache (evicted, relieved, removed, cleared).
+    using RemovalHandler = std::function<void(const QString &key, qint64 fileId)>;
+    void setRemovalHandler(RemovalHandler handler) { m_onRemoval = std::move(handler); }
+
 private:
     struct Entry
     {
@@ -51,11 +57,17 @@ private:
         qint64 cost = 0;
     };
     void evictToBudget();
+    void removed(const Entry &entry) const
+    {
+        if (m_onRemoval)
+            m_onRemoval(entry.key, entry.fileId);
+    }
 
     qint64 m_budget;
     qint64 m_bytes = 0;
     std::list<Entry> m_entries; // front: most recently used
     QHash<QString, std::list<Entry>::iterator> m_index;
+    RemovalHandler m_onRemoval;
 };
 
 } // namespace ncp::media

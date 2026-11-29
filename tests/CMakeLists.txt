@@ -98,3 +98,7 @@ endif()
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
+# memory-perf: previews decoded at the tile size.
+ncp_add_test(test_tiledecode ncp_media ncp_domain)
+ncp_add_test(test_sync_targeted ncp_store) # memory-perf: the targeted sync walk
+ncp_add_test(test_smart_offline ncp_store ncp_domain) # memory-perf: smart offline

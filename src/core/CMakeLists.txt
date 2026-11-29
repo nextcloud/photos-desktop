@@ -61,3 +61,4 @@ target_link_libraries(ncp_core PUBLIC Qt6::Network)
 target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)
 # create-finish: smart albums shared through the user's files (SPEC §16.4).
 target_sources(ncp_core PRIVATE SmartAlbumSync.h SmartAlbumSync.cpp)
+target_sources(ncp_core PRIVATE SmartOfflineManager.h SmartOfflineManager.cpp) # memory-perf: smart offline (Apple §15.8.1)

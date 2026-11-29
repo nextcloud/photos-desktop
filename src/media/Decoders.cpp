@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Decoders.h"
+#include "domain/TileDecode.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -50,17 +51,51 @@ bool isHeif(const QString &mimeType, const QString &name)
     return raw.contains(QFileInfo(name).suffix().toLower());
 }
 
-static QImage decodeWithQt(QIODevice *device, int maxPixels)
+// memory-perf: a decode for a tile (see domain::TileDecode).
+QSize TileTarget::sizeFor(const QSize &source, int maxPixels) const
+{
+    if (box.width() > 0 && box.height() > 0)
+        return domain::TileDecode::decodedSizeCovering(source, box, maxPixels);
+    return domain::TileDecode::decodedSize(source, side, fill, maxPixels);
+}
+
+QImage scaleForTile(QImage image, int maxPixels, const TileTarget &target)
+{
+    if (image.isNull() || !target.isSet())
+        return image;
+    const QSize size = target.sizeFor(image.size(), maxPixels);
+    if (size == image.size())
+        return image;
+    return image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
+QImage scaleForTile(QImage image, int maxPixels, int side, bool fill)
+{
+    return scaleForTile(std::move(image), maxPixels, TileTarget{side, fill, {}});
+}
+
+static QImage decodeWithQt(QIODevice *device, int maxPixels, const TileTarget &tile = {})
 {
     QImageReader reader(device);
     reader.setAutoTransform(true);
-    const QSize size = reader.size();
-    if (maxPixels > 0 && size.isValid() && std::max(size.width(), size.height()) > maxPixels) {
+    QSize size = reader.size();
+    // The reader's size is before the EXIF orientation; a quarter turn swaps the sides.
+    const bool turned = reader.transformation() & QImageIOHandler::TransformationRotate90;
+    if (size.isValid() && turned)
+        size.transpose();
+    QSize target;
+    if (tile.isSet() && size.isValid())
+        target = tile.sizeFor(size, maxPixels);
+    else if (maxPixels > 0 && size.isValid() && std::max(size.width(), size.height()) > maxPixels)
+        target = size.scaled(maxPixels, maxPixels, Qt::KeepAspectRatio);
+    if (target.isValid() && target != size) {
         // Decode at a reduced size where the format supports it (JPEG decodes at 1/2, 1/4, 1/8 for free).
-        reader.setScaledSize(size.scaled(maxPixels, maxPixels, Qt::KeepAspectRatio));
+        if (turned)
+            target.transpose();
+        reader.setScaledSize(target);
     }
     QImage image = reader.read();
-    return scaledToFit(std::move(image), maxPixels);
+    return scaleForTile(scaledToFit(std::move(image), maxPixels), maxPixels, tile);
 }
 
 #ifdef NCP_HAVE_LIBHEIF
@@ -153,6 +188,16 @@ static QImage decodeRaw(LibRaw &raw, int maxPixels)
 
 QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
 {
+    return decodeFileForTile(path, maxPixels, TileTarget{}, mimeType);
+}
+
+QImage decodeFileForTile(const QString &path, int maxPixels, int side, bool fill, const QString &mimeType)
+{
+    return decodeFileForTile(path, maxPixels, TileTarget{side, fill, {}}, mimeType);
+}
+
+QImage decodeFileForTile(const QString &path, int maxPixels, const TileTarget &tile, const QString &mimeType)
+{
     Q_UNUSED(mimeType) // only the HEIF and RAW decoders look at it
 #ifdef NCP_HAVE_LIBHEIF
     if (isHeif(mimeType, path)) {
@@ -162,7 +207,7 @@ QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
             image = decodeHeif(context, maxPixels);
         heif_context_free(context);
         if (!image.isNull())
-            return image;
+            return scaleForTile(std::move(image), maxPixels, tile);
     }
 #endif
 #ifdef NCP_HAVE_LIBRAW
@@ -172,14 +217,14 @@ QImage decodeFile(const QString &path, int maxPixels, const QString &mimeType)
         if (raw->open_file(QFile::encodeName(path).constData()) == LIBRAW_SUCCESS) {
             QImage image = decodeRaw(*raw, maxPixels);
             if (!image.isNull())
-                return image;
+                return scaleForTile(std::move(image), maxPixels, tile);
         }
     }
 #endif
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return {};
-    return decodeWithQt(&file, maxPixels);
+    return decodeWithQt(&file, maxPixels, tile);
 }
 
 QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType)

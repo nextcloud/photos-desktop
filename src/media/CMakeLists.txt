@@ -21,6 +21,7 @@ target_link_libraries(ncp_media PUBLIC ncp_store Qt6::Gui Qt6::Concurrent PRIVAT
 target_sources(ncp_media PRIVATE VideoPoster.h VideoPoster.cpp)
 # media-finish: own music and the videos' sound of memory films (Qt Multimedia's audio decoder on every platform).
 target_sources(ncp_media PRIVATE FilmAudio.h FilmAudio.cpp)
+target_sources(ncp_media PRIVATE MemoryTrim.h MemoryTrim.cpp) # memory-perf: allocator memory back after scrolling
 target_link_libraries(ncp_media PRIVATE Qt6::Multimedia)
 if(APPLE)
     enable_language(OBJCXX)

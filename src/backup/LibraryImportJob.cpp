@@ -20,9 +20,12 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QStorageInfo>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <cmath>
+#include <deque>
 
 Q_LOGGING_CATEGORY(lcLibraryImport, "ncp.backup.libraryimport")
 
@@ -240,7 +243,6 @@ void LibraryImportJob::run()
     }
     const net::PhotosApi api(m_options.connection, m_cancel);
     const BackupRemote remote(m_options.connection, m_options.features, m_cancel);
-    net::Uploader uploader(m_options.connection, m_cancel);
     const bool canEditMetadata = m_options.features.has(ServerFeature::MetadataEdit);
     const QStringList sourceFolders = m_options.features.userConfig.photosSourceFolders;
     QList<dav::QName> indexProperties = dav::prop::mediaIndex();
@@ -327,8 +329,170 @@ void LibraryImportJob::run()
                                     {u"current"_s, current}});
     };
 
+    // memory-perf: uploads run on a pool of three (Apple's LibraryImporter); what they bring back is recorded here, on
+    // the job's thread, so the journal, the counters, the albums and the index have one writer.
+    struct UploadResult
+    {
+        net::UploadedFile uploaded;
+        std::optional<MediaItem> indexed;
+        bool located = false;
+        std::optional<net::NetworkError> networkError;
+        QString otherError;
+    };
+    struct Running
+    {
+        const LibraryImportItem *item = nullptr;
+        QString folder;
+        QString localPath;
+        bool temporary = false;
+        QFuture<UploadResult> future;
+    };
+    std::deque<Running> running;
+    // NCP_IMPORT_LANES: another number of lanes (measurements).
+    LibraryImportLanes lanes(qEnvironmentVariableIsSet("NCP_IMPORT_LANES") ? qEnvironmentVariableIntValue("NCP_IMPORT_LANES") : 3);
+    m_uploadPool.setMaxThreadCount(lanes.lanes());
+    auto removeTemporary = [](const QString &path, bool temporary) {
+        if (temporary && !path.isEmpty())
+            QDir(QFileInfo(path).absolutePath()).removeRecursively();
+    };
+    auto recordFailure = [&](const LibraryImportItem &item, const QString &text) {
+        ++counters.failed;
+        ++counters.done;
+        if (counters.failures.size() < 20)
+            counters.failures.append(item.name + u": "_s + text);
+        try {
+            store::Organize::setImportItem(db, m_plan.key, item.id, {u"failed"_s, {}, 0, text});
+        } catch (const store::SqlError &) {
+        }
+    };
+    /// Waits for the oldest upload and records it (journal, extras, index). False when the import has to stop.
+    auto finishOldest = [&]() {
+        Running upload = std::move(running.front());
+        running.pop_front();
+        upload.future.waitForFinished();
+        const UploadResult result = upload.future.result();
+        lanes.finish(upload.folder, upload.item->name);
+        const LibraryImportItem &item = *upload.item;
+        auto cleanUp = qScopeGuard([&] { removeTemporary(upload.localPath, upload.temporary); });
+        if (result.networkError) {
+            using K = net::NetworkError::Kind;
+            const auto kind = result.networkError->kind();
+            // Cancelled (pause) or without the server: not journalled, so the next run does it again (resumable).
+            if (kind == K::Cancelled)
+                return;
+            if (kind == K::Offline || kind == K::Unauthorized || kind == K::TimedOut || kind == K::UntrustedCertificate) {
+                if (stopError.isEmpty())
+                    stopError = result.networkError->description();
+                return;
+            }
+            recordFailure(item, result.networkError->description());
+            return;
+        }
+        if (!result.otherError.isEmpty()) {
+            recordFailure(item, result.otherError);
+            return;
+        }
+        try {
+            ++counters.uploaded;
+            if (item.kind == MediaKind::Image && !item.metadata.hidden && counters.samples.size() < 3)
+                counters.samples.append(result.uploaded.fileId);
+            (item.kind == MediaKind::Video ? counters.uploadedVideos : counters.uploadedPhotos) += 1;
+            if (item.metadata.hidden)
+                ++counters.archived;
+            if (result.located)
+                ++counters.locations;
+            // Journalled first: the file is on the server whatever the extras do.
+            store::Organize::setImportItem(db, m_plan.key, item.id, {u"uploaded"_s, result.uploaded.path, result.uploaded.fileId, {}});
+            applyExtras(item, result.uploaded.path, result.uploaded.fileId, true);
+            if (result.indexed) {
+                bool below = false;
+                for (QString source : sourceFolders) {
+                    if (source.isEmpty() || source == u"/")
+                        below = true;
+                    else if (result.uploaded.path.startsWith(source.endsWith(u'/') ? source : source + u'/'))
+                        below = true;
+                }
+                if (below)
+                    store().upsert({*result.indexed});
+            }
+            ++counters.done;
+            counters.bytes += qint64(item.size);
+        } catch (const net::NetworkError &error) {
+            // The upload is done and journalled; an extra that failed is counted, not uploaded again.
+            using K = net::NetworkError::Kind;
+            if (error.kind() == K::Offline || error.kind() == K::Unauthorized || error.kind() == K::TimedOut ||
+                error.kind() == K::UntrustedCertificate || error.kind() == K::Cancelled) {
+                if (stopError.isEmpty() && error.kind() != K::Cancelled)
+                    stopError = error.description();
+            } else if (counters.failures.size() < 20) {
+                counters.failures.append(item.name + u": "_s + error.description());
+            }
+            ++counters.done;
+            counters.bytes += qint64(item.size);
+        } catch (const std::exception &error) {
+            if (counters.failures.size() < 20)
+                counters.failures.append(item.name + u": "_s + QString::fromLocal8Bit(error.what()));
+            ++counters.done;
+            counters.bytes += qint64(item.size);
+        }
+        reportProgress({});
+    };
+    const net::ServerConnection connection = m_options.connection;
+    const net::CancelTokenPtr cancel = m_cancel;
+    auto startUpload = [&](const LibraryImportItem &item, const QString &localPath, bool temporary, const QString &folder,
+                           double time) {
+        lanes.start(folder, item.name);
+        const std::optional<qint64> modified = time > 0 ? std::optional<qint64>(qint64(time)) : std::nullopt;
+        const auto metadata = item.metadata;
+        const QString name = item.name;
+        running.push_back({&item, folder, localPath, temporary,
+                           QtConcurrent::run(&m_uploadPool, [connection, cancel, localPath, folder, name, modified, metadata,
+                                                             canEditMetadata, indexProperties]() {
+                               // Its own clients: the blocking HTTP client is per thread.
+                               UploadResult result;
+                               try {
+                                   const net::PhotosApi api(connection, cancel);
+                                   net::Uploader uploader(connection, cancel);
+                                   result.uploaded = uploader.upload(localPath, folder, name, modified);
+                                   // Read back: the position the file has, and the index (in the timeline before the
+                                   // next sync).
+                                   try {
+                                       const auto items = api.items({result.uploaded.fileId}, indexProperties);
+                                       if (!items.empty())
+                                           result.indexed = items.front();
+                                   } catch (const net::NetworkError &readError) {
+                                       qCInfo(lcLibraryImport) << "could not read back an upload:" << readError.description();
+                                   }
+                                   if (canEditMetadata && metadata.hasLocation() && (!result.indexed || !result.indexed->hasLocation())) {
+                                       const QString fragment = u"<nc:latitude>"_s + QString::number(*metadata.latitude, 'f', 7) +
+                                                                u"</nc:latitude><nc:longitude>"_s +
+                                                                QString::number(*metadata.longitude, 'f', 7) + u"</nc:longitude>"_s;
+                                       try {
+                                           api.dav().proppatch(connection.filesUrl(result.uploaded.path),
+                                                               {{dav::prop::metadataGps, {fragment, true}}});
+                                           result.located = true;
+                                           if (result.indexed) {
+                                               result.indexed->latitude = metadata.latitude;
+                                               result.indexed->longitude = metadata.longitude;
+                                           }
+                                       } catch (const net::NetworkError &gpsError) {
+                                           qCInfo(lcLibraryImport) << "position not written:" << gpsError.description();
+                                       }
+                                   }
+                               } catch (const net::NetworkError &error) {
+                                   result.networkError = error;
+                               } catch (const std::exception &error) {
+                                   result.otherError = QString::fromLocal8Bit(error.what());
+                               }
+                               return result;
+                           })});
+    };
+
     for (const auto &item : m_plan.items) {
-        if (m_stop.load())
+        // Uploads that are through are recorded as soon as they are, without waiting for the next free lane.
+        while (!running.empty() && running.front().future.isFinished())
+            finishOldest();
+        if (m_stop.load() || !stopError.isEmpty())
             break;
         const auto state = journal.value(item.id);
         if (state.state == u"uploaded" || state.state == u"matched") {
@@ -345,19 +509,25 @@ void LibraryImportJob::run()
         const auto &file = files[size_t(item.file)];
         QString localPath;
         bool temporary = false;
-        auto cleanUp = [&] {
-            if (temporary && !localPath.isEmpty())
-                QDir(QFileInfo(localPath).absolutePath()).removeRecursively();
-            localPath.clear();
-            temporary = false;
-        };
+        bool handedOver = false;
+        auto cleanUp = qScopeGuard([&] {
+            if (!handedOver)
+                removeTemporary(localPath, temporary);
+        });
         try {
-            // Free space for one file at a time, with room to spare.
+            // Free space for the files being uploaded, with room to spare (unpacked files take their room already).
             if (file.archive >= 0) {
-                const QStorageInfo storage(m_options.scratchDirectory);
+                QStorageInfo storage(m_options.scratchDirectory);
                 if (storage.isValid() && storage.bytesAvailable() < qint64(file.size) + (200 << 20)) {
-                    stopError = tr("Not enough free space to unpack %1.").arg(item.name);
-                    break;
+                    // Room comes back as the uploads running finish.
+                    while (!running.empty() && storage.bytesAvailable() < qint64(file.size) + (200 << 20)) {
+                        finishOldest();
+                        storage.refresh();
+                    }
+                    if (storage.bytesAvailable() < qint64(file.size) + (200 << 20)) {
+                        stopError = tr("Not enough free space to unpack %1.").arg(item.name);
+                        break;
+                    }
                 }
             }
             // The time to match by: the export's, else the file's own (unpacked first).
@@ -385,94 +555,41 @@ void LibraryImportJob::run()
                 ++counters.matched;
                 if (item.kind == MediaKind::Image && counters.samples.size() < 3)
                     counters.samples.append(found->first.fileId);
+                ++counters.done;
+                counters.bytes += qint64(item.size);
             } else {
+                const QString folder = destinationFolder(item, time);
+                // A free lane, and no upload of the same name into the same folder running.
+                while (!running.empty() && !lanes.canStart(folder, item.name))
+                    finishOldest();
+                if (!stopError.isEmpty() || m_stop.load())
+                    break;
                 if (localPath.isEmpty()) {
                     localPath = m_files->materialize(file, m_options.scratchDirectory, &temporary, &m_stop, &error);
                     if (localPath.isEmpty())
                         throw std::runtime_error(error.toStdString());
                 }
-                const QString folder = destinationFolder(item, time);
-                std::optional<qint64> modified;
-                if (time > 0)
-                    modified = qint64(time);
-                const auto uploaded = uploader.upload(localPath, folder, item.name, modified);
-                ++counters.uploaded;
-                if (item.kind == MediaKind::Image && !item.metadata.hidden && counters.samples.size() < 3)
-                    counters.samples.append(uploaded.fileId);
-                (item.kind == MediaKind::Video ? counters.uploadedVideos : counters.uploadedPhotos) += 1;
-                if (item.metadata.hidden)
-                    ++counters.archived;
-                // Read back: the position the file has, and the index (so it is in the timeline before the next sync).
-                std::optional<MediaItem> indexed;
-                try {
-                    const auto items = api.items({uploaded.fileId}, indexProperties);
-                    if (!items.empty())
-                        indexed = items.front();
-                } catch (const net::NetworkError &readError) {
-                    qCInfo(lcLibraryImport) << "could not read back an upload:" << readError.description();
-                }
-                if (canEditMetadata && item.metadata.hasLocation() && (!indexed || !indexed->hasLocation())) {
-                    const QString fragment = u"<nc:latitude>"_s + QString::number(*item.metadata.latitude, 'f', 7) +
-                                             u"</nc:latitude><nc:longitude>"_s +
-                                             QString::number(*item.metadata.longitude, 'f', 7) + u"</nc:longitude>"_s;
-                    try {
-                        api.dav().proppatch(m_options.connection.filesUrl(uploaded.path), {{dav::prop::metadataGps, {fragment, true}}});
-                        ++counters.locations;
-                        if (indexed) {
-                            indexed->latitude = item.metadata.latitude;
-                            indexed->longitude = item.metadata.longitude;
-                        }
-                    } catch (const net::NetworkError &gpsError) {
-                        qCInfo(lcLibraryImport) << "position not written:" << gpsError.description();
-                    }
-                }
-                applyExtras(item, uploaded.path, uploaded.fileId, true);
-                if (indexed) {
-                    bool below = false;
-                    for (QString source : sourceFolders) {
-                        if (source.isEmpty() || source == u"/")
-                            below = true;
-                        else if (uploaded.path.startsWith(source.endsWith(u'/') ? source : source + u'/'))
-                            below = true;
-                    }
-                    if (below)
-                        store().upsert({*indexed});
-                }
-                store::Organize::setImportItem(db, m_plan.key, item.id, {u"uploaded"_s, uploaded.path, uploaded.fileId, {}});
+                startUpload(item, localPath, temporary, folder, time);
+                handedOver = true;
             }
-            ++counters.done;
-            counters.bytes += qint64(item.size);
         } catch (const net::NetworkError &error) {
             using K = net::NetworkError::Kind;
-            if (error.kind() == K::Cancelled) {
-                cleanUp();
+            if (error.kind() == K::Cancelled)
                 break;
-            }
             // Without the server nothing can go on: stop, resumable.
             if (error.kind() == K::Offline || error.kind() == K::Unauthorized || error.kind() == K::TimedOut ||
                 error.kind() == K::UntrustedCertificate) {
                 stopError = error.description();
-                cleanUp();
                 break;
             }
-            ++counters.failed;
-            ++counters.done;
-            if (counters.failures.size() < 20)
-                counters.failures.append(item.name + u": "_s + error.description());
-            store::Organize::setImportItem(db, m_plan.key, item.id, {u"failed"_s, {}, 0, error.description()});
+            recordFailure(item, error.description());
         } catch (const std::exception &error) {
-            ++counters.failed;
-            ++counters.done;
-            const QString text = QString::fromLocal8Bit(error.what());
-            if (counters.failures.size() < 20)
-                counters.failures.append(item.name + u": "_s + text);
-            try {
-                store::Organize::setImportItem(db, m_plan.key, item.id, {u"failed"_s, {}, 0, text});
-            } catch (const store::SqlError &) {
-            }
+            recordFailure(item, QString::fromLocal8Bit(error.what()));
         }
-        cleanUp();
     }
+    // The uploads still running are waited for (a pause cancels them: they are done again next time).
+    while (!running.empty())
+        finishOldest();
     const bool stopped = m_stop.load() || !stopError.isEmpty();
     auto result = summary(counters);
     if (!stopped) {

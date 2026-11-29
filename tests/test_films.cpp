@@ -732,6 +732,13 @@ private Q_SLOTS:
         QTest::newRow("100") << 100.0 << 0.25;
         QTest::newRow("128") << 128.0 << 0.6;
         QTest::newRow("75") << 75.0 << 0.1;
+        // memory-perf: whole tempos whose period is not a whole number of analysis windows (120 BPM: 21.5) were taken at
+        // half their tempo (120 as 60, 140 as 70).
+        QTest::newRow("60") << 60.0 << 0.3;
+        QTest::newRow("90") << 90.0 << 0.45;
+        QTest::newRow("120") << 120.0 << 0.2;
+        QTest::newRow("140") << 140.0 << 0.15;
+        QTest::newRow("170") << 170.0 << 0.05;
     }
 
     void theBeatOfAClickTrackIsFound()
@@ -746,6 +753,18 @@ private Q_SLOTS:
         const double distance = std::fmod(rhythm->phase - offset, period);
         const double wrapped = std::min(std::abs(distance), period - std::abs(distance));
         QVERIFY2(wrapped < 0.05, qPrintable(QString::number(rhythm->phase)));
+    }
+
+    void weakOffBeatsKeepTheSlowerTempo()
+    {
+        // memory-perf: an 80 BPM beat with quieter eighths between the beats is 80 BPM, not 160.
+        auto beat = clickTrack(80, 0.2, 30);
+        const auto offBeats = clickTrack(80, 0.2 + 60.0 / 160, 30);
+        for (size_t index = 0; index < beat.size(); ++index)
+            beat[index] += 0.25f * offBeats[index];
+        const auto rhythm = BeatDetection::rhythm(beat, 11'025);
+        QVERIFY(rhythm);
+        QVERIFY2(std::abs(rhythm->tempo() - 80) < 2, qPrintable(QString::number(rhythm->tempo())));
     }
 
     void noiseAndSilenceHaveNoBeat()

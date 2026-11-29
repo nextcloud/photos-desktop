@@ -37,7 +37,44 @@ std::optional<FilmRhythm> rhythm(const std::vector<float> &samples, double sampl
             bestScore = fit.score;
         }
     }
+    // memory-perf: the octave check (the tactus is usually 80–160 BPM). A slow tempo whose in-between onsets are about
+    // as strong as its beats is twice as fast (every beat of the double tempo is there); a fast one whose every other
+    // beat is clearly weaker is half as fast (quieter off-beats). Only towards that range.
+    const auto tempoOf = [rate](double period) { return 60 * rate / period; };
+    if (tempoOf(bestPeriod) < 80 && tempoOf(bestPeriod / 2) <= 160) {
+        const double between = gridStrength(envelope, bestPeriod, bestOffset + bestPeriod / 2);
+        if (between >= octaveStrength * bestScore) {
+            bestPeriod /= 2;
+            bestOffset = std::fmod(bestOffset, bestPeriod);
+        }
+    } else if (tempoOf(bestPeriod) > 160 && tempoOf(bestPeriod * 2) >= 80) {
+        const Phase first = {bestOffset, gridStrength(envelope, bestPeriod * 2, bestOffset)};
+        const Phase second = {bestOffset + bestPeriod, gridStrength(envelope, bestPeriod * 2, bestOffset + bestPeriod)};
+        const Phase &strong = first.score >= second.score ? first : second;
+        const Phase &weak = first.score >= second.score ? second : first;
+        if (weak.score < octaveStrength * strong.score) {
+            bestPeriod *= 2;
+            bestOffset = strong.offset;
+        }
+    }
     return FilmRhythm{bestPeriod / rate, bestOffset / rate, true};
+}
+
+double gridStrength(const std::vector<double> &envelope, double period, double offset)
+{
+    const int last = int(envelope.size()) - 1;
+    if (last < 0 || !(period > 0))
+        return 0;
+    double score = 0;
+    int hits = 0;
+    for (double position = offset; position < double(last); position += period) {
+        // The strongest onset within half a window of the grid line.
+        const int nearest = int(std::round(position));
+        score += std::max({envelope[size_t(nearest)], envelope[size_t(std::max(0, nearest - 1))] * 0.5,
+                           envelope[size_t(std::min(last, nearest + 1))] * 0.5});
+        hits += 1;
+    }
+    return hits > 0 ? score / hits : 0;
 }
 
 std::vector<double> onsetEnvelope(const std::vector<float> &samples)
@@ -90,10 +127,24 @@ std::optional<double> period(const std::vector<double> &envelope, double rate)
     const int longest = int(std::ceil(60 / slowestTempo * rate));
     if (!(size_t(longest * 2) < envelope.size()) || shortest <= 1)
         return std::nullopt;
+    // memory-perf: the onsets are smoothed over ±2 windows before they are compared. A beat whose period is not a whole
+    // number of windows (120 BPM at 11 025 Hz: 21.5) otherwise misses itself by half a window at one period and meets
+    // itself at two (43.07), and the music was taken at half its tempo (a 120 BPM click as 60 BPM).
+    std::vector<double> smoothed(envelope.size(), 0);
+    {
+        constexpr double kernel[] = {0.1, 0.2, 0.4, 0.2, 0.1};
+        const auto last = ptrdiff_t(envelope.size()) - 1;
+        for (ptrdiff_t index = 0; index <= last; ++index) {
+            double sum = 0;
+            for (ptrdiff_t k = -2; k <= 2; ++k)
+                sum += kernel[k + 2] * envelope[size_t(std::clamp<ptrdiff_t>(index + k, 0, last))];
+            smoothed[size_t(index)] = sum;
+        }
+    }
     // Correlation coefficients of the envelope with itself shifted (0: unrelated, 1: the same).
-    const double mean = std::accumulate(envelope.begin(), envelope.end(), 0.0) / double(envelope.size());
-    std::vector<double> centred(envelope.size());
-    std::transform(envelope.begin(), envelope.end(), centred.begin(), [mean](double v) { return v - mean; });
+    const double mean = std::accumulate(smoothed.begin(), smoothed.end(), 0.0) / double(smoothed.size());
+    std::vector<double> centred(smoothed.size());
+    std::transform(smoothed.begin(), smoothed.end(), centred.begin(), [mean](double v) { return v - mean; });
     double variance = 0;
     for (const double v : centred)
         variance += v * v;
@@ -138,21 +189,9 @@ Phase phase(const std::vector<double> &envelope, double period)
 {
     constexpr int steps = 4;
     Phase best;
-    const int last = int(envelope.size()) - 1;
     for (int candidate = 0; candidate < int(period * steps); ++candidate) {
         const double offset = double(candidate) / steps;
-        double score = 0;
-        int hits = 0;
-        double position = offset;
-        while (position < double(last)) {
-            // The strongest onset within half a window of the grid line.
-            const int nearest = int(std::round(position));
-            score += std::max({envelope[size_t(nearest)], envelope[size_t(std::max(0, nearest - 1))] * 0.5,
-                               envelope[size_t(std::min(last, nearest + 1))] * 0.5});
-            hits += 1;
-            position += period;
-        }
-        const double mean = hits > 0 ? score / hits : 0;
+        const double mean = gridStrength(envelope, period, offset);
         if (mean > best.score)
             best = {offset, mean};
     }

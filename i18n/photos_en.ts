@@ -1474,6 +1474,44 @@
     </message>
 </context>
 <context>
+    <name>ncp::ui::SmartOfflineModel</name>
+    <message numerus="yes">
+        <source>%n photo(s)</source>
+        <translation>
+            <numerusform>%n photo</numerusform>
+            <numerusform>%n photos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n favorite(s)</source>
+        <translation>
+            <numerusform>%n favorite</numerusform>
+            <numerusform>%n favorites</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n photo(s) of the coming days&apos; memories</source>
+        <translation>
+            <numerusform>%n photo of the coming days&apos; memories</numerusform>
+            <numerusform>%n photos of the coming days&apos; memories</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>photos of %n album(s) you opened recently</source>
+        <translation>
+            <numerusform>photos of %n album you opened recently</numerusform>
+            <numerusform>photos of %n albums you opened recently</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more photo(s) to download.</source>
+        <translation>
+            <numerusform>%n more photo to download.</numerusform>
+            <numerusform>%n more photos to download.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ncp::ui::TrashModel</name>
     <message numerus="yes">
         <source>Restored %n item(s).</source>

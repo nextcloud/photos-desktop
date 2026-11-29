@@ -97,6 +97,42 @@ bool SidebarLayout::moveBefore(const QString &row, const QString &before)
     return true;
 }
 
+std::optional<QString> SidebarLayout::dropBefore(const QString &row, const QStringList &visibleRows, int slot) const
+{
+    const QStringList *group = pinned.contains(row) ? &pinned : utilities.contains(row) ? &utilities : nullptr;
+    const auto from = visibleRows.indexOf(row);
+    if (!group || from < 0 || slot < 0 || slot > visibleRows.size())
+        return std::nullopt;
+    for (const QString &other : visibleRows) {
+        if (!group->contains(other))
+            return std::nullopt; // the rows of another group
+    }
+    // Dropped where it is: in the gap above or below itself.
+    if (slot == from || slot == from + 1)
+        return std::nullopt;
+    const QString before = slot < visibleRows.size() ? visibleRows.at(slot) : QString();
+    auto copy = *this;
+    if (!copy.moveBefore(row, before))
+        return std::nullopt;
+    return before;
+}
+
+bool SidebarLayout::drop(const QString &row, const QStringList &visibleRows, int slot)
+{
+    const auto before = dropBefore(row, visibleRows, slot);
+    return before && moveBefore(row, *before);
+}
+
+int SidebarLayout::slotAt(const QList<double> &rowCentres, double y)
+{
+    int slot = 0;
+    for (const double centre : rowCentres) {
+        if (y > centre)
+            ++slot;
+    }
+    return slot;
+}
+
 bool SidebarLayout::setHidden(const QString &row, bool hide)
 {
     if (!allRows().contains(row) || (hide && !canHide(row)) || hidden.contains(row) == hide)

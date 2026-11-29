@@ -102,6 +102,28 @@ void SidebarLayoutModel::moveBefore(const QString &row, const QString &before)
         save();
 }
 
+bool SidebarLayoutModel::canDrop(const QString &row, const QStringList &visibleRows, int slot) const
+{
+    return m_layout.dropBefore(row, visibleRows, slot).has_value();
+}
+
+bool SidebarLayoutModel::drop(const QString &row, const QStringList &visibleRows, int slot)
+{
+    if (!m_layout.drop(row, visibleRows, slot))
+        return false;
+    save();
+    return true;
+}
+
+int SidebarLayoutModel::slotAt(const QVariantList &rowCentres, qreal y) const
+{
+    QList<double> centres;
+    centres.reserve(rowCentres.size());
+    for (const auto &centre : rowCentres)
+        centres.append(centre.toDouble());
+    return domain::SidebarLayout::slotAt(centres, y);
+}
+
 void SidebarLayoutModel::setHidden(const QString &row, bool hide)
 {
     if (m_layout.setHidden(row, hide))

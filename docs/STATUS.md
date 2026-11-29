@@ -10,7 +10,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 52/52 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 55/55 suites (`-Werror`) | ✅ against the local test server (all pages below seen via the automation hook) |
 | Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings | ✅ 47/47 suites before the last merges, `-Werror` clean (devel, with GPU, FFmpeg, gphoto2, minizip, Quick 3D); CI (Ubuntu 24.04) on every push | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; also real GNOME Shell 50 and KWin 6 Wayland sessions (headless) |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ 52/52 in CI | 🟡 never run by a person (owner's choice); the deployed build and the installed MSI start in CI with `--self-test` |
 
@@ -23,7 +23,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | ✅ | Browser flow end to end (headless Chromium), trust dialog over a self-signed HTTPS front, desktop client 4.x accounts offered |
 | Accounts (add, switch, remove with revocation, remote wipe) | ✅ | Revocation and remote wipe verified on :8089 (wipe locally, then confirm) |
 | Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
-| Store, migrations (v10), change notifications | ✅ | Unit tests incl. 100k items |
+| Store, migrations (v11), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | ✅ / 🟡 | `policy.json` on Linux, all keys enforced (disable_backup, enforce_passcode_lock, map_tile_url were only listed before); registry unverified |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
@@ -33,7 +33,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 | Item | Status | Notes |
 |---|---|---|
-| Sync (initial, incremental, favourites, reconciliation with mass-delete guard) | ✅ / ⬜ | Reconciliation and the mass-delete guard verified on :8089; targeted walk ⬜ |
+| Sync (initial, incremental, favourites, reconciliation with mass-delete guard) | ✅ | Reconciliation and the mass-delete guard verified on :8089; targeted walk of changed folders (Apple §22.4.2; delete, move, folder removal on :8089) |
 | Outbox: optimistic, up to 5 in parallel, ordered per file and per album, back-off, 423 | ✅ | Unit tests; 8 favourites with 5 in flight |
 | Photo grid, sections, zoom, rubber band, keyboard, badges, BlurHash placeholders | ✅ | |
 | Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ / 🟡 | Also for HEIC/RAW in grids when the server has no preview; local video poster frames (AVFoundation on the Mac ✅; FFmpeg on Linux ✅ after a demuxer-thread crash fix; at most 16 MiB of byte ranges per video, none on metered connections) |
@@ -57,7 +57,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Command line `--upload`, files to the running instance | ✅ | |
 | File-manager integration (.desktop, Dolphin, Nautilus) | 🟡 | Linux installers verified, app icon and metainfo installed; Windows Send to / Explorer command / share target ⬜ |
 | Local viewer as default image viewer | ✅ / 🟡 | Seen on macOS; Live pairs, rotate, "Show in Library", no-sync-first ⬜ |
-| Offline albums, places, selections; badges; Settings › Storage | ✅ | Smart offline scoring and metered check ⬜ |
+| Offline albums, places, selections; badges; Settings › Storage; smart offline | ✅ / 🟡 | Smart offline (Apple's policy, 1/5/20 GB, previews or originals; default Small 1 GB like the Apple app) verified on :8089; downloads wait for an unmetered connection; metered and power-saving paths not exercised |
 
 ## D3 — Backup and device import
 
@@ -107,7 +107,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Clean up (duplicates, large videos, screenshots, similar shots) | ✅ | |
 | Culling (ratings, flags, culling view, loupe, focus/clipping overlays, compare) | ✅ | Ratings are the Apple app's tags (`★`…`★★★★★`, `Pick`, `Rejected`); rating keys in the import window not tried |
 | Similar photos, Insights | ✅ | |
-| Import Library… (Google Takeout, iCloud Photos exports, folders; ZIP parts read in place) | 🟡 | Mac against :8089 with a fake Takeout; iCloud only in unit tests; uploads one at a time |
+| Import Library… (Google Takeout, iCloud Photos exports, folders; ZIP parts read in place) | 🟡 | Mac against :8089 with a fake Takeout; iCloud only in unit tests; three uploads at a time (24 photos 7.0 → 5.3 s) |
 | Folder rules (date folders, albums; lease shared with the Apple app, log) | ✅ | Mac against :8089 |
 | GPX/KML geotagging (clock offset, preview map, undo) | ✅ | Mac against :8089 |
 
@@ -119,7 +119,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Export as video (MP4 H.264/HEVC + AAC, 1080p/720p) | ✅ / 🟡 | Mac via AVAssetWriter incl. video and Live clips; Linux via Qt's FFmpeg backend (YUV 4:2:0 H.264/HEVC + AAC, ffprobe checked), also Then and Now; Windows not run |
 | Year in Review (cards, film, card video, PNGs) | ✅ | Pet/snow/beach cards need labels |
 | Through the years | ✅ | With Recognize's face boxes on :8089 |
-| Own music (cut to its beat), videos' sound in exports, start paused with a screen reader | ✅ / 🟡 | Mac; Windows screen-reader flag not run; beat detection reads a 120 bpm click as 60 bpm |
+| Own music (cut to its beat), videos' sound in exports, start paused with a screen reader | ✅ / 🟡 | Mac; Windows screen-reader flag not run |
 | Photo of the day | ✅ | |
 | Wallpaper and lock-screen shuffle | 🟡 | Mac dry run only; Linux: the GNOME Wallpaper portal set the background for real (asks once); Windows `IDesktopWallpaper`/LockScreen unverified (lock screen needs MSIX) |
 | Photo frame (keeps the display awake) | ✅ | Mac; Linux Inhibit (ScreenSaver and portal) |
@@ -143,9 +143,9 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Updater (MSI and AppImage; signed feed or GitHub releases) | 🟡 | Seen on the Mac with a local feed; Windows install path unverified; no feed/key/release yet |
 | Motion (Apple §17; one Reduce Motion source) | 🟡 | Built (viewer zoom from the tile, page transitions, hovers per platform); checked by state, never watched on screen; Windows not seen |
 | Importance-aware cache (Apple §18) | ✅ | Importance tiers and size pools, trim off the main thread (200k files 7.9 s), memory-pressure relief, Settings › Storage limit; unit tests |
-| Editable sidebar (Apple §19) | ✅ | Pin, hide, reorder (Move Up/Down; no drag), per account; Mac and GNOME |
+| Editable sidebar (Apple §19) | ✅ | Pin, hide, reorder (Move Up/Down and drag; drag tested through automation, no real mouse), per account; Mac and GNOME |
 | Accessibility audit | 🟡 | Built-in audit (`a11y-audit`): 0 unnamed/role/keyboard findings on the Mac and in the Linux looks; Orca's AT-SPI tree checked on Linux; Narrator/NVDA not run — `docs/ACCESSIBILITY.md` |
-| Performance (§12 budgets) | 🟡 | 100k items: cold start 0.8 s, scrolling without dropped frames (Mac, devel); memory 1.1–1.4 GB over the 600 MB budget; reference PCs not measured — `docs/PERFORMANCE.md` |
+| Performance (§12 budgets) | 🟡 | 100k items: cold start 0.8 s, scrolling without dropped frames (Mac, devel); memory 0.83–1.05 GB Mac footprint (was 1.0–1.17; CPU side ~400 MB, our textures < 70 MB, Metal itself ~170 MB); reference PCs not measured — `docs/PERFORMANCE.md` |
 
 ## Known small issues
 
@@ -161,4 +161,4 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 - §3.1: no QCoro; blocking calls on worker threads.
 - §6.2: platform chrome by `Theme.desktop` instead of QML file selectors.
 - §4.2: data folder `nextcloud-photos`, never the desktop client's `Nextcloud` folder.
-- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions, 9 camera make/model, 10 cache importance.
+- Schema migrations: 2 backup ledger, 3 offline selections, 4 edit recipes, 5 smart albums, 6 culling marks, 7 organize (smart album rules, folder rules, import journal), 8 family decisions, 9 camera make/model, 10 cache importance, 11 targeted sync walk and smart offline.

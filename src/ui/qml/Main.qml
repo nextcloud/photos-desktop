@@ -1085,6 +1085,42 @@ ApplicationWindow {
         case "sv-desktop-client": return JSON.stringify({ accounts: App.desktopClientAccounts,
                                                           folders: App.session ? App.session.desktopClientFolders : [] })
         }
+        // memory-perf: drags a sidebar row by some rows ("sidebar-drag memories -2"), as the mouse would.
+        if (name === "sidebar-drag") {
+            const parts = argument.split(" ")
+            const column = mainView && mainView.sidebar ? mainView.sidebar.rowsColumn : null
+            if (!column) return "no sidebar"
+            for (let i = 0; i < column.children.length; ++i) {
+                const child = column.children[i]
+                if (child.rowId === parts[0] && child.dragger)
+                    return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(mainView.sidebar.layout.toJson()) })
+            }
+            return "no such row"
+        }
+        // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
+        if (name === "memory-release") { window.releaseResources(); return "released" }
+        // memory-perf: smart offline ("smart-offline-state", "smart-offline-budget off|small|…", "smart-offline-update").
+        if (name.startsWith("smart-offline-")) {
+            const smart = Qt.createQmlObject("import Nextcloud.Photos; SmartOfflineModel {}", window)
+            smart.session = App.session
+            if (name === "smart-offline-budget") smart.budget = argument
+            else if (name === "smart-offline-originals") smart.keepOriginals = argument === "on"
+            else if (name === "smart-offline-update") smart.updateNow()
+            else if (name === "smart-offline-remove") smart.removeAll()
+            const result = JSON.stringify({ state: JSON.parse(smart.stateJson()), usage: smart.usageText, coverage: smart.coverageText,
+                                            status: smart.statusText })
+            smart.destroy()
+            return result
+        }
+        if (name === "sync-refresh") { if (App.session) App.session.refresh(); return "refreshing" } // a refresh, not "Sync now"
+        if (name === "memory-stats") {
+            const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)
+            cache.session = App.session
+            const stats = { grid: activeGrid ? activeGrid.memoryStats() : ({}), decodedBytes: cache.memoryBytes,
+                            residentMB: Math.round(PerfProbe.residentBytes() / 1048576) }
+            cache.destroy()
+            return JSON.stringify(stats)
+        }
         // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
         if (name.startsWith("d8-") || name === "a11y-audit") {
             const handled = d8Automation(name, argument)

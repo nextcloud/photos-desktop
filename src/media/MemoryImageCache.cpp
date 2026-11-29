@@ -43,12 +43,16 @@ void MemoryImageCache::remove(const QString &key)
     if (found == m_index.end())
         return;
     m_bytes -= found.value()->cost;
+    const Entry entry = *found.value();
     m_entries.erase(found.value());
     m_index.erase(found);
+    removed(entry);
 }
 
 void MemoryImageCache::clear()
 {
+    for (const Entry &entry : m_entries)
+        removed(entry);
     m_entries.clear();
     m_index.clear();
     m_bytes = 0;
@@ -58,10 +62,11 @@ void MemoryImageCache::evictToBudget()
 {
     // The newest entry always stays, even when it alone is over the budget (a 4096 px decode being looked at).
     while (m_bytes > m_budget && m_entries.size() > 1) {
-        const Entry &last = m_entries.back();
+        const Entry last = m_entries.back();
         m_bytes -= last.cost;
         m_index.remove(last.key);
         m_entries.pop_back();
+        removed(last);
     }
 }
 
@@ -83,7 +88,9 @@ qint64 MemoryImageCache::relieve(domain::MemoryPressurePolicy::Level level, cons
         freed += it->cost;
         m_bytes -= it->cost;
         m_index.remove(it->key);
+        const Entry entry = *it;
         it = m_entries.erase(it);
+        removed(entry);
     }
     return freed;
 }

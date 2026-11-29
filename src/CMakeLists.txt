@@ -74,6 +74,8 @@ target_sources(ncp_domain PRIVATE
     domain/SmartAlbumList.h domain/SmartAlbumList.cpp)
 # d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2), the editable sidebar (Apple §19.1).
 target_sources(ncp_domain PRIVATE domain/CacheImportance.h domain/CacheImportance.cpp domain/SidebarLayout.h domain/SidebarLayout.cpp)
+target_sources(ncp_domain PRIVATE domain/TileDecode.h domain/TileDecode.cpp # memory-perf: decodes at the tile size
+    domain/SmartOffline.h domain/SmartOffline.cpp) # memory-perf: smart offline (Apple §15.8.1)
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC
@@ -81,6 +83,7 @@ add_library(ncp_net STATIC
     net/Http.h net/Http.cpp
     net/Client.h net/Client.cpp
     net/PhotosApi.h net/PhotosApi.cpp
+    net/SyncListing.h net/SyncListing.cpp # memory-perf: the targeted sync walk's listings
     net/Login.h net/Login.cpp
     # Manual upload (feat/qt-upload)
     net/Uploader.h net/Uploader.cpp
@@ -124,6 +127,8 @@ target_sources(ncp_store PRIVATE store/FamilyStore.h store/FamilyStore.cpp)
 target_sources(ncp_store PRIVATE store/SmartAlbumStore.h store/SmartAlbumStore.cpp)
 # d8-quality: the importance-aware cache (Apple §18.2).
 target_sources(ncp_store PRIVATE store/CacheImportanceStore.h store/CacheImportanceStore.cpp)
+# memory-perf: the targeted sync walk (Apple §22.4.2), smart offline (Apple §15.8.1).
+target_sources(ncp_store PRIVATE store/SyncFolderTree.h store/SyncFolderTree.cpp store/SmartOfflineStore.h store/SmartOfflineStore.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

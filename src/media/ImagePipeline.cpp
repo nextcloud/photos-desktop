@@ -7,6 +7,7 @@
 #include "VideoPoster.h"
 #include "CacheMemoryPressure.h"
 #include "domain/CacheImportance.h"
+#include "domain/TileDecode.h"
 #include "store/CacheImportanceStore.h"
 #include "net/PhotosApi.h"
 #include "store/AccountStore.h"
@@ -40,7 +41,10 @@ namespace ncp::media {
 QString ImageKey::cacheKey() const
 {
     return QString::number(fileId) + u'/' + etag + u'/' + QString::number(bucket) +
-           (publicToken.isEmpty() ? QString() : u'/' + publicToken) + (edit.isEmpty() ? QString() : u"/e:"_s + edit);
+           (publicToken.isEmpty() ? QString() : u'/' + publicToken) + (edit.isEmpty() ? QString() : u"/e:"_s + edit) +
+           (side > 0 ? (fill ? u"/s"_s : u"/f"_s) + QString::number(side) : QString()) + // memory-perf
+           (box.width() > 0 && box.height() > 0 ? u"/b"_s + QString::number(box.width()) + u'x' + QString::number(box.height())
+                                                 : QString());
 }
 
 namespace CachePaths {
@@ -304,14 +308,21 @@ private:
                 writeFile(path, PreviewStorage::encodeForDisk(serverData));
             QImage image = hook ? hook->cachedRendition(key) : QImage();
             const bool rendered = !image.isNull();
-            if (!rendered)
-                image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
-            if (!rendered && !image.isNull() && fromOriginal) {
-                // Keep the locally made thumbnail like a server preview.
-                writeFile(CachePaths::preview(root, key), PreviewStorage::encodeImage(image));
+            if (!rendered && !hook && !fromOriginal) {
+                // memory-perf: straight to the tile's size (JPEG scales while decoding).
+                image = decodeFileForTile(path, maxPixels, TileTarget{key.side, key.fill, key.box});
+            } else {
+                if (!rendered)
+                    image = decodeFile(path, maxPixels, fromOriginal ? key.mimeType : QString());
+                if (!rendered && !image.isNull() && fromOriginal) {
+                    // Keep the locally made thumbnail like a server preview.
+                    writeFile(CachePaths::preview(root, key), PreviewStorage::encodeImage(image));
+                }
+                if (!rendered && hook && !image.isNull())
+                    image = hook->render(key, image);
+                // Renditions and local thumbnails are kept at the bucket's size; the tile gets its own.
+                image = scaleForTile(std::move(image), maxPixels, TileTarget{key.side, key.fill, key.box});
             }
-            if (!rendered && hook && !image.isNull())
-                image = hook->render(key, image);
             if (!fromOriginal && serverData.isEmpty())
                 touch(path);
             QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
@@ -335,7 +346,7 @@ private:
             ++m_running;
             QPointer<ImagePipeline> pipeline = m_pipeline;
             QThreadPool::globalInstance()->start([this, pipeline, key] {
-                const QImage image = decodeFile(key.path, key.bucket);
+                const QImage image = decodeFileForTile(key.path, key.bucket, TileTarget{key.side, key.fill, key.box});
                 QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
                     --m_running;
                     if (pipeline) {
@@ -353,6 +364,16 @@ private:
         if (QFileInfo::exists(path)) {
             decodeAndDeliver(key, path, key.bucket, false);
             return;
+        }
+        // memory-perf: a preview smart offline keeps, before the server (or the original) is asked.
+        if (key.publicToken.isEmpty() && m_pipeline) {
+            if (const auto resolver = m_pipeline->keptPreviewResolver()) {
+                const QString kept = resolver(key.fileId, key.etag, key.bucket);
+                if (!kept.isEmpty() && QFileInfo::exists(kept)) {
+                    decodeAndDeliver(key, kept, key.bucket, false);
+                    return;
+                }
+            }
         }
         if (!key.hasPreview && key.publicToken.isEmpty()) {
             startOriginal(key);
@@ -508,7 +529,7 @@ private:
                                                                : result.image.scaled(bucket, bucket, Qt::KeepAspectRatio, Qt::SmoothTransformation);
                     writeFile(CachePaths::preview(root, stored), PreviewStorage::encodeImage(scaled));
                     if (bucket == key.bucket)
-                        delivered = scaled;
+                        delivered = scaleForTile(scaled, key.bucket, TileTarget{key.side, key.fill, key.box}); // memory-perf
                 }
             }
             qCDebug(lcMedia) << "poster" << key.fileId << (local.isEmpty() ? "remote" : "local") << "bytes" << result.bytesRead
@@ -564,6 +585,15 @@ ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection conne
     qRegisterMetaType<MediaItem>();
     qRegisterMetaType<FileId>("ncp::FileId");
     // d8-quality: 192 MB of decoded previews (SPEC §12: < 600 MB resident while scrolling); was a QCache of 768 MB.
+    // memory-perf: the decodes per file follow the memory cache (called with m_mutex held).
+    m_memory.setRemovalHandler([this](const QString &key, qint64 fileId) {
+        const auto found = m_variants.find(fileId);
+        if (found == m_variants.end())
+            return;
+        found->removeIf([&key](const ImageKey &variant) { return variant.cacheKey() == key; });
+        if (found->isEmpty())
+            m_variants.erase(found);
+    });
     m_worker = new PipelineWorker(this, m_directory, std::move(connection));
     m_worker->initPosterPool();
     // media-finish: no video byte ranges for posters on a metered connection.
@@ -599,10 +629,36 @@ ImagePipeline::~ImagePipeline()
     m_thread.wait();
 }
 
-QImage ImagePipeline::cached(const ImageKey &key) const
+const QImage *ImagePipeline::findLocked(const ImageKey &key, QString *usedKey) const
+{
+    const QString exact = key.cacheKey();
+    if (const auto *image = m_memory.object(exact)) {
+        if (usedKey)
+            *usedKey = exact;
+        return image;
+    }
+    if (key.side <= 0)
+        return nullptr;
+    // memory-perf: a larger decode of the same preview that is cheap to show (at most half as large again).
+    for (const ImageKey &variant : m_variants.value(key.fileId)) {
+        if (variant.bucket != key.bucket || variant.etag != key.etag || variant.edit != key.edit ||
+            variant.publicToken != key.publicToken || variant.fill != key.fill || variant.box.isValid() ||
+            !(variant.side <= 0 ? false : domain::TileDecode::reusable(variant.side, key.side)))
+            continue;
+        const QString found = variant.cacheKey();
+        if (const auto *image = m_memory.object(found)) {
+            if (usedKey)
+                *usedKey = found;
+            return image;
+        }
+    }
+    return nullptr;
+}
+
+QImage ImagePipeline::cached(const ImageKey &key, QString *usedKey) const
 {
     QMutexLocker lock(&m_mutex);
-    if (const auto *image = m_memory.object(key.cacheKey()))
+    if (const auto *image = findLocked(key, usedKey))
         return *image;
     return {};
 }
@@ -611,19 +667,27 @@ QImage ImagePipeline::bestCached(FileId fileId, const QString &etag, int bucket)
 {
     const QString tag = renditionTag(fileId);
     QMutexLocker lock(&m_mutex);
-    QList<int> buckets = m_bucketsByFile.value(fileId);
-    std::sort(buckets.begin(), buckets.end(), std::greater<int>());
-    const QImage *fallback = nullptr;
-    for (const int b : buckets) {
-        ImageKey key{fileId, etag, b};
-        key.edit = tag;
-        if (const auto *image = m_memory.object(key.cacheKey())) {
-            if (b <= bucket)
-                return *image;
-            fallback = image;
+    // memory-perf: any decode of the file (bucket and tile size) as a placeholder: the largest at or below the bucket,
+    // else the smallest above it.
+    const QImage *below = nullptr;
+    const QImage *above = nullptr;
+    const auto variants = m_variants.value(fileId);
+    for (const ImageKey &variant : variants) {
+        if (variant.etag != etag || variant.edit != tag || !variant.publicToken.isEmpty())
+            continue;
+        const auto *image = m_memory.object(variant.cacheKey());
+        if (!image)
+            continue;
+        const auto longEdge = [](const QImage *i) { return std::max(i->width(), i->height()); };
+        if (variant.bucket <= bucket) {
+            if (!below || longEdge(image) > longEdge(below))
+                below = image;
+        } else if (!above || longEdge(image) < longEdge(above)) {
+            above = image;
         }
     }
-    return fallback ? *fallback : QImage();
+    const QImage *best = below ? below : above;
+    return best ? *best : QImage();
 }
 
 void ImagePipeline::setLocalCopyResolver(LocalCopyResolver resolver)
@@ -636,6 +700,18 @@ ImagePipeline::LocalCopyResolver ImagePipeline::localCopyResolver() const
 {
     QMutexLocker lock(&m_mutex);
     return m_localCopyResolver;
+}
+
+void ImagePipeline::setKeptPreviewResolver(KeptPreviewResolver resolver)
+{
+    QMutexLocker lock(&m_mutex);
+    m_keptPreviewResolver = std::move(resolver);
+}
+
+ImagePipeline::KeptPreviewResolver ImagePipeline::keptPreviewResolver() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_keptPreviewResolver;
 }
 
 void ImagePipeline::setRenditionHook(std::shared_ptr<RenditionHook> hook)
@@ -694,9 +770,8 @@ void ImagePipeline::insert(const ImageKey &key, const QImage &image)
     {
         QMutexLocker lock(&m_mutex);
         m_memory.insert(key.cacheKey(), image, key.fileId);
-        auto &buckets = m_bucketsByFile[key.fileId];
-        if (!buckets.contains(key.bucket))
-            buckets.append(key.bucket);
+        if (m_memory.contains(key.cacheKey()))
+            m_variants[key.fileId].append(key); // memory-perf: removed again by the cache's removal handler
         m_requested.remove(key.cacheKey());
     }
     Q_EMIT loaded(key.cacheKey(), key.fileId, key.bucket);
@@ -706,7 +781,7 @@ void ImagePipeline::request(const ImageKey &key, int priority)
 {
     {
         QMutexLocker lock(&m_mutex);
-        if (m_memory.contains(key.cacheKey()))
+        if (findLocked(key, nullptr)) // memory-perf: also a reusable larger decode
             return;
         m_requested.insert(key.cacheKey());
     }
@@ -836,7 +911,7 @@ void ImagePipeline::clearDiskCache()
     QDir(m_directory + u"/originals"_s).removeRecursively();
     QMutexLocker lock(&m_mutex);
     m_memory.clear();
-    m_bucketsByFile.clear();
+    m_variants.clear();
 }
 
 } // namespace ncp::media

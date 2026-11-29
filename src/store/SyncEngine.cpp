@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SyncEngine.h"
+#include "SyncFolderTree.h" // memory-perf
+#include "net/SyncListing.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -217,9 +219,20 @@ void SyncEngine::performSync(Reconcile request)
             changedRoots = incrementalSync(roots);
         }
         const bool owed = !changedRoots.isEmpty() || store().syncValue(Key::reconcileOwed) == u"1"_s;
-        if (reconcileDue(request, owed)) {
-            reconcile(folders);
-            store().setSyncValue(Key::reconcileOwed, std::nullopt);
+        // memory-perf: a walk a change owes lists only the folders whose ETag changed (Apple §22.4.2).
+        SyncFolderTree tree(store());
+        const QString walkKey = folders.join(u'|');
+        const auto walk = SyncFolderTree::choose(int(request), owed, tree.state(walkKey), now(), massDeleteConfirmationDelay);
+        if (reconcileDue(request, owed, walk == SyncFolderTree::Walk::Targeted)) {
+            if (walk == SyncFolderTree::Walk::Targeted) {
+                const bool incomplete = targetedReconcile(roots);
+                store().setSyncValue(Key::reconcileOwed, incomplete ? std::optional(u"1"_s) : std::nullopt);
+                // Favourites change no ETag: checked as after a sync without a walk.
+                syncFavorites(folders);
+            } else {
+                reconcile(folders, roots);
+                store().setSyncValue(Key::reconcileOwed, std::nullopt);
+            }
         } else {
             if (owed)
                 store().setSyncValue(Key::reconcileOwed, u"1"_s);
@@ -377,7 +390,7 @@ void SyncEngine::syncFavorites(const QStringList &folders)
     });
 }
 
-bool SyncEngine::reconcileDue(Reconcile request, bool owed)
+bool SyncEngine::reconcileDue(Reconcile request, bool owed, bool targeted)
 {
     const double t = now();
     const double sinceReconcile = t - store().syncDouble(Key::lastReconcile).value_or(0);
@@ -393,15 +406,16 @@ bool SyncEngine::reconcileDue(Reconcile request, bool owed)
     case Reconcile::Opened:
         return walking || confirming || overdue || owed;
     case Reconcile::IfDue: {
-        // A walk costs about one request per thousand items: a large library is walked less often.
-        const double interval = std::max(reconcileInterval, double(store().count()) * 0.024);
+        // A walk costs about one request per thousand items: a large library is walked less often. memory-perf: a
+        // targeted walk costs what changed, so the plain interval.
+        const double interval = targeted ? reconcileInterval : std::max(reconcileInterval, double(store().count()) * 0.024);
         return walking || confirming || overdue || (owed && sinceReconcile >= interval);
     }
     }
     return false;
 }
 
-void SyncEngine::reconcile(const QStringList &folders)
+void SyncEngine::reconcile(const QStringList &folders, const QList<Root> &roots)
 {
     const QString walk = folders.join(u'|');
     std::optional<double> cursor;
@@ -425,6 +439,8 @@ void SyncEngine::reconcile(const QStringList &folders)
             store().setSyncValue(Key::reconcileChecked, u"0"_s);
             store().setSyncValue(Key::reconcileKnown, QString::number(known));
         });
+        // memory-perf: the folder tree as this walk begins; it becomes the targeted walks' tree when the walk is through.
+        snapshotFolders(roots, walk);
     }
     publish(SyncStatus::State::Reconciling, checked);
     const bool compareCaptions = m_features.has(ServerFeature::Captions);
@@ -502,10 +518,113 @@ void SyncEngine::reconcile(const QStringList &folders)
         store().setSyncValue(Key::reconcileCursor, std::nullopt);
         store().setSyncValue(Key::lastReconcile, QString::number(now(), 'f', 3));
     });
+    SyncFolderTree(store()).finishFullWalk(walk, now()); // memory-perf
 }
 
-void SyncEngine::applyRemovals(const QList<FileId> &missing, bool)
+// MARK: - Targeted walk (memory-perf, Apple §22.4.2)
+
+void SyncEngine::snapshotFolders(const QList<Root> &roots, const QString &walk)
 {
+    std::vector<std::pair<QString, QString>> entries;
+    try {
+        const auto photos = api();
+        for (const auto &root : roots) {
+            if (m_cancel->isCancelled())
+                throw NetworkError(NetworkError::Kind::Cancelled);
+            // A root without an ETag is listed again by the first targeted walk.
+            if (!root.etag.isEmpty())
+                entries.emplace_back(root.folder, root.etag);
+            for (const auto &folder : net::SyncListing::foldersBelow(photos->dav(), root.folder)) {
+                if (!folder.etag.isEmpty())
+                    entries.emplace_back(folder.path, folder.etag);
+            }
+        }
+    } catch (const NetworkError &error) {
+        using K = NetworkError::Kind;
+        if (error.kind() == K::Offline || error.kind() == K::TimedOut || error.kind() == K::Cancelled ||
+            error.kind() == K::Unauthorized)
+            throw;
+        qCInfo(lcSync) << "sync: no folder tree (" << error.description() << "); walks stay full ones";
+        SyncFolderTree(store()).storeSnapshot(std::nullopt, walk);
+        return;
+    }
+    SyncFolderTree(store()).storeSnapshot(entries, walk);
+}
+
+bool SyncEngine::targetedReconcile(const QList<Root> &roots)
+{
+    SyncFolderTree tree(store());
+    QStringList folders;
+    QList<std::pair<QString, QString>> rootETags;
+    for (const auto &root : roots) {
+        folders.append(root.folder);
+        rootETags.append({root.folder, root.etag});
+    }
+    tree.beginTargeted(rootETags, folders.join(u'|'));
+    publish(SyncStatus::State::Reconciling, 0);
+    const auto photos = api();
+    const auto pending = pendingFileIds();
+    const QStringList types = mimeTypes();
+    int listed = 0;
+    int checked = 0;
+    int refreshed = 0;
+    while (const auto path = tree.nextQueued()) {
+        if (m_cancel->isCancelled())
+            throw NetworkError(NetworkError::Kind::Cancelled);
+        net::SyncFolderListing listing;
+        try {
+            listing = net::SyncListing::listFolder(photos->dav(), *path);
+        } catch (const NetworkError &error) {
+            using K = NetworkError::Kind;
+            if (error.kind() == K::Offline || error.kind() == K::TimedOut || error.kind() == K::Cancelled ||
+                error.kind() == K::Unauthorized)
+                throw;
+            if (error.kind() == K::NotFound) {
+                // Gone since its parent was listed: everything below it is missing (unless another listing meets it).
+                tree.folderGone(*path);
+            } else {
+                // Not available (an external storage that is not mounted answers 503): nothing below it is missing.
+                qCInfo(lcSync) << "targeted walk: a folder was not listed:" << error.description();
+                tree.folderUnavailable(*path);
+            }
+            continue;
+        }
+        // Files in excluded (.nomedia) folders are not in the index: not read again every time.
+        std::erase_if(listing.children, [this](const net::SyncFolderEntry &entry) { return !entry.isFolder && excludedByNomedia(entry.path); });
+        // New files and files whose ETag or path differ (an edit, a rename, a move here): read by id, with everything the
+        // index keeps, before the folder counts as done (a walk cut off here reads them again).
+        const auto refresh = tree.filesToRefresh(listing, pending, types);
+        for (qsizetype start = 0; start < refresh.size(); start += 200) {
+            if (m_cancel->isCancelled())
+                throw NetworkError(NetworkError::Kind::Cancelled);
+            upsertFromServer(photos->items(refresh.mid(start, 200), indexProperties()));
+        }
+        tree.recordListing(*path, listing);
+        ++listed;
+        checked += int(listing.children.size());
+        refreshed += int(refresh.size());
+        publish(SyncStatus::State::Reconciling, checked);
+        QCoreApplication::processEvents();
+    }
+    QList<FileId> removable;
+    for (const auto id : tree.missing()) {
+        if (!pending.contains(id))
+            removable.append(id);
+    }
+    // Through the mass-delete guard; suspects this walk did not meet stay for the full walk to confirm.
+    store().setSyncValue(Key::reconcileKnown, QString::number(store().count()));
+    applyRemovals(removable, false);
+    const bool incomplete = tree.finishTargeted(now());
+    qCInfo(lcSync) << "targeted walk:" << listed << "folders listed," << checked << "entries," << removable.size()
+                   << "missing," << refreshed << "refreshed" << (incomplete ? "(incomplete)" : "");
+    return incomplete;
+}
+
+void SyncEngine::applyRemovals(const QList<FileId> &missing, bool complete)
+{
+    // memory-perf: a targeted walk (not complete) does not see every suspect: it keeps them for the full walk.
+    if (missing.isEmpty() && !complete)
+        return;
     if (missing.isEmpty()) {
         store().setSyncValue(Key::suspectedMassDelete, std::nullopt);
         store().db().exec(u"DELETE FROM reconcileSuspect"_s);
@@ -545,7 +664,7 @@ void SyncEngine::applyRemovals(const QList<FileId> &missing, bool)
         qCWarning(lcSync) << "reconcile: holding back removal of" << missing.size() << "items until confirmed";
         return;
     }
-    if (now() - *suspected < massDeleteConfirmationDelay)
+    if (now() - *suspected < massDeleteConfirmationDelay || !complete)
         return;
     QSet<FileId> missingSet(missing.begin(), missing.end());
     QList<FileId> confirmed;

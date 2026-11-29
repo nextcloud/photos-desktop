@@ -8,7 +8,9 @@
 // capture time as `X-OC-MTime`, into `<destination>/<service>/<year>` (hidden ones into the archive); then favourite,
 // caption (a file comment), position (a PROPPATCH where the server edits metadata and the file has none) and albums
 // (created when missing). Photos already there still get the export's favourite and albums. A journal per plan in the
-// account database makes it resumable (pause, quit, crash); one file at a time is unpacked (free space checked first).
+// account database makes it resumable (pause, quit, crash); a file is unpacked when its upload starts (free space checked
+// first). memory-perf: three uploads run at a time (as the Apple app's), on a pool of their own; matching, unpacking,
+// the favourite, caption, albums and the journal stay on the job's thread, in plan order of completion.
 // Lives on its own thread; blocking network calls.
 // Ported in spirit from photos-apple: PhotosBackup/Import/LibraryImporter.swift, ImportMatcher.swift.
 
@@ -19,8 +21,11 @@
 #include "net/Client.h"
 
 #include <QObject>
+#include <QSet>
+#include <QThreadPool>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 
@@ -59,6 +64,32 @@ std::optional<std::pair<RemoteCandidate, Rule>> match(const LibraryImportItem &i
                                                        const std::vector<RemoteCandidate> &candidates);
 } // namespace LibraryImportMatcher
 
+/// memory-perf: which uploads may run side by side (Apple's LibraryImporter: three). Two files with the same name for
+/// the same folder never run at once: the second would find the first's name taken (412) and, with the same size, take
+/// it for its own lost answer. Pure, for tests.
+class LibraryImportLanes
+{
+public:
+    explicit LibraryImportLanes(int lanes = 3)
+        : m_lanes(std::max(1, lanes))
+    {
+    }
+    int lanes() const { return m_lanes; }
+    int running() const { return int(m_running.size()); }
+    bool full() const { return running() >= m_lanes; }
+    /// Whether an upload of `name` into `folder` is running.
+    bool busy(const QString &folder, const QString &name) const { return m_running.contains(key(folder, name)); }
+    bool canStart(const QString &folder, const QString &name) const { return !full() && !busy(folder, name); }
+    void start(const QString &folder, const QString &name) { m_running.insert(key(folder, name)); }
+    void finish(const QString &folder, const QString &name) { m_running.remove(key(folder, name)); }
+
+    static QString key(const QString &folder, const QString &name) { return (folder + u'/' + name).toCaseFolded(); }
+
+private:
+    int m_lanes;
+    QSet<QString> m_running;
+};
+
 class LibraryImportJob : public QObject
 {
     Q_OBJECT
@@ -96,6 +127,7 @@ private:
     std::unique_ptr<store::AccountStore> m_store;
     std::atomic<bool> m_stop{false};
     net::CancelTokenPtr m_cancel;
+    QThreadPool m_uploadPool; // memory-perf: three uploads at a time (Apple §15.7)
 };
 
 } // namespace ncp::backup

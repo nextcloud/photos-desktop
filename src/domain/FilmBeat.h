@@ -22,6 +22,8 @@ constexpr double slowestTempo = 60.0;
 constexpr double fastestTempo = 190.0;
 /// The onsets must repeat at the beat this clearly (correlation coefficient) to count.
 constexpr double minimumCorrelation = 0.2;
+/// memory-perf: onsets between the beats at least this strong (relative to the beats') make the double tempo.
+constexpr double octaveStrength = 0.8;
 /// The rate the audio is decoded at for the analysis, and how much of it.
 constexpr double analysisSampleRate = 11'025.0;
 constexpr double analysedSeconds = 150.0;
@@ -39,5 +41,7 @@ struct Phase
 };
 /// The offset (windows) of the beat grid that hits the strongest onsets, and how strongly.
 Phase phase(const std::vector<double> &envelope, double period);
+/// The mean onset strength on a grid of `period` from `offset` (windows).
+double gridStrength(const std::vector<double> &envelope, double period, double offset);
 
 } // namespace ncp::domain::BeatDetection

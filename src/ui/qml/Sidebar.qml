@@ -48,6 +48,7 @@ Rectangle {
 
     // d8-quality: the editable sidebar (Apple §19.1), per account.
     property alias layout: sidebarLayout
+    property alias rowsColumn: rows // memory-perf: the rows (automation of drag to reorder)
     SidebarLayoutModel {
         id: sidebarLayout
         accountId: App.session ? App.session.accountId : ""
@@ -177,6 +178,7 @@ Rectangle {
         Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            acceptedButtons: Qt.NoButton // memory-perf: a mouse drag moves a row, not the list (wheel and touch scroll)
             contentHeight: rows.implicitHeight + 12
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -382,6 +384,10 @@ Rectangle {
         count: sidebar.rowCount(rowId)
         onClicked: sidebar.go(rowId, {})
         onContextMenuRequested: rowMenu.openFor(rowId, this)
+        // memory-perf: drag to reorder within the group (Apple §19.1).
+        readonly property alias dragger: rowDrag
+        opacity: rowDrag.active ? 0.5 : 1
+        SidebarRowDrag { id: rowDrag; row: parent; column: rows; layout: sidebarLayout }
     }
 
     component AlbumRow: SidebarRow {

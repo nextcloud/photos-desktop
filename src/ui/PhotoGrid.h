@@ -13,12 +13,16 @@
 #include "domain/Timeline.h"
 
 #include <QColor>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QFont>
 #include <QHash>
 #include <QImage>
 #include <QPointer>
 #include <QQuickItem>
 #include <QSet>
+
+#include <atomic>
 
 namespace ncp::ui {
 
@@ -96,6 +100,8 @@ public:
     std::pair<int, int> visibleRange() const;
     /// d8-quality: tiles in view and how many of them show their preview (performance probe).
     std::pair<int, int> tileCounts() const;
+    /// memory-perf: the bytes and number of the grid's textures (written by the render thread).
+    Q_INVOKABLE QVariantMap memoryStats() const;
 
 Q_SIGNALS:
     void modelChanged();
@@ -211,6 +217,15 @@ private:
     QPointer<QObject> m_pipelineObject;
     // core-finish: BlurHash placeholders while previews load.
     BlurHashCache m_blurHashes;
+    // memory-perf: while the grid scrolls fast (more than two screens a second) tiles are decoded and uploaded at half
+    // their size from the smaller bucket; when it slows down they get their full size. Most of the memory scrolling
+    // takes is the graphics driver's for textures made and freed; a quarter of the bytes is a quarter of that.
+    QElapsedTimer m_scrollClock;
+    qreal m_scrollSpeed = 0; // px/s, smoothed
+    bool m_fastScroll = false;
+    QTimer *m_settleTimer = nullptr;
+    std::atomic<qint64> m_textureBytes{0};
+    std::atomic<int> m_textureCount{0};
 };
 
 } // namespace ncp::ui

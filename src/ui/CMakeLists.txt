@@ -175,13 +175,16 @@ list(APPEND NCP_QML_FILES
     qml/MotionViewerZoom.qml
     qml/CacheSettingsSection.qml
     qml/SidebarEditDialog.qml)
+list(APPEND NCP_QML_FILES qml/SidebarRowDrag.qml) # memory-perf: drag sidebar rows to reorder them (Apple §19.1)
+list(APPEND NCP_QML_FILES qml/SmartOfflineSettings.qml) # memory-perf: smart offline (Apple §15.8.1)
 set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set(NCP_D8_SOURCES
     CacheSettingsModel.h CacheSettingsModel.cpp
     SidebarLayoutModel.h SidebarLayoutModel.cpp
     PhotoGridAccessible.h PhotoGridAccessible.cpp
     AccessibilityAudit.h AccessibilityAudit.cpp
-    PerfProbe.h PerfProbe.cpp)
+    PerfProbe.h PerfProbe.cpp
+    SmartOfflineModel.h SmartOfflineModel.cpp) # memory-perf: smart offline (Apple §15.8.1)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)

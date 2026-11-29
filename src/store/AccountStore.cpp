@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "AccountStore.h"
+#include "SmartOfflineStore.h" // memory-perf
+#include "SyncFolderTree.h"    // memory-perf
 
 #include "SearchStore.h"
 #include "CullStore.h" // photographer
@@ -350,6 +352,11 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // d8-quality: the importance-aware cache (Apple §18.2): view counts, roles, albums opened.
         if (version < 10)
             CacheImportanceStore::createTables(m_db);
+        // memory-perf: the folder tree of the targeted sync walk (Apple §22.4.2), the files smart offline keeps (§15.8.1).
+        if (version < 11) {
+            SyncFolderTree::createTables(m_db);
+            SmartOfflineStore::createTables(m_db);
+        }
         m_db.setUserVersion(schemaVersion);
     });
 }

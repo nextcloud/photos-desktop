@@ -102,15 +102,65 @@ Reading:
 - The disk cache's limit setting was never applied (always 4 GB); it is now the setting or a twentieth of the free
   space (Settings › Storage › Previews), trimmed by importance and age (Apple §18.2.3).
 
+### Memory while scrolling (memory-perf, 2026-11-29)
+
+Same method (debug builds, Mac, 1280 × 820 at 2×, 120 Hz, the 100 000-item profile, 3000 px/s for six seconds), each
+zoom level in a fresh process, `main` (8d54a4b) against this branch, one after the other. The Mac was shared with other
+agents' builds (load average 12–15), so frame times and the cold start vary by ±0.5 s between runs; the memory figures
+repeat within ±30 MB.
+
+| Columns | Peak footprint before → after | After the scroll before → after | Idle after start | Dropped frames before / after |
+|---|---|---|---|---|
+| 2 | 1003 → 899 MB | 874 → 765 MB | 763 → 681 MB | 31 / 9 |
+| 4 | 1066 → 847 MB | 907 → 755 MB | 763 → 675 MB | 0 / 25 (before the change below) |
+| 5 | 1104 → 823 MB | 934 → 585–734 MB | 756 → 657–679 MB | 0–4 / 8 |
+| 8 | 1069 → 870 MB | 933 → 736 MB | 761 → 660–690 MB | 0 / 0 (rerun) |
+| 18–19 | 1174 → 1027 MB | 1038 → 888 MB | 761 → 653 MB | 0 / 2 |
+
+The first "after" runs dropped more frames (9–63 of 720) and started slower (1.3–1.8 s): the allocator release ran every
+two seconds *during* the scroll and stalled other threads' allocations. It now runs only when scrolling settles. Final
+runs of the branch: **cold start 944 / 985 / 988 ms** (before: 876–1025 ms), **2 columns 886 MB peak, 0 dropped
+(p99 8.84 ms); 5 columns 825 MB, 1 dropped (p99 8.82 ms); 19 columns 1053 MB, 0 dropped (p99 8.78 ms)**.
+
+What changed:
+
+- **Previews are decoded to the tile's size** (`domain::TileDecode`, `media::decodeFileForTile`): a 460 px tile of the
+  1024 bucket was a 1024 × 768 decode and texture (3 MB), now 614 × 460 (1.1 MB), bucketed in steps of a quarter so a
+  zoom level shares its decodes; a larger decode at most half as large again is shown as it is. QML Images' `sourceSize`
+  is honoured by the preview provider (memory cards got 1024 px decodes).
+- **Half-size tiles while scrolling fast** (more than two screens a second): from the smaller bucket, a quarter of the
+  bytes; 150 ms after the scroll slows the tiles in view get their full size.
+- **Smaller caches**: decoded previews 96 MB (was 192), textures of a grid 64 MB (was 160); the textures of the frame
+  being drawn always stay.
+- **Scene-graph nodes are reused** frame to frame instead of all deleted and made again.
+- **The allocator's freed blocks are given back** when scrolling settles (`media::MemoryTrim`: macOS
+  `malloc_zone_pressure_relief`, glibc `malloc_trim`, Windows `_heapmin`).
+
+Where the rest is (`footprint` and `memory-stats` while scrolling 5 columns): about 430 MB is the graphics driver's
+("Owned physical footprint (unmapped) (graphics)"), of which our textures are 67 MB; **a minimal Qt Quick window that
+animates a rectangle takes 171 MB of it on this Mac** (`qml` with a 1280 × 820 window, 260 MB footprint in all), and the
+rest is memory Metal keeps after textures and staging buffers were freed (it becomes "reclaimable" a few seconds after
+the scroll; the OpenGL backend keeps far less: 57 MB idle). The heap is about 220 MB at idle (QML, 100 000 grid items:
+14 MB, fonts) and grows by the decoded-preview budget while scrolling; swap-chain surfaces 48–64 MB. Tried without
+effect: an autorelease pool around every frame of the render thread, `QQuickWindow::releaseResources()`, the basic
+render loop (it gives the driver's memory back sooner after a scroll, not during it).
+
+**Budget:** the footprint on the Mac counts GPU memory (unified memory), so it is the sum of the two budgets of §12; with
+the driver's own ~170 MB the app stays at 0.82–1.03 GB while scrolling and returns to 0.6–0.9 GB. The CPU side alone
+(footprint minus graphics and surfaces) is about 400 MB at the peak, and the textures are far below 512 MB: on the
+reading "resident < 600 MB, GPU textures < 512 MB" the budget is met; on the reading "the whole footprint < 600 MB" it is
+not, and cannot be with Qt Quick on Metal at 2× (the empty window is 260 MB). The Linux RSS (no GPU memory in it) is the
+number to check on the reference PCs.
+
 ## What the reference PCs still need
 
 1. **The measurements above on both reference PCs** (release builds; Windows 11 at 125 % with an Intel/AMD iGPU and
    D3D11, Fedora GNOME on Wayland with Mesa): the same `d8-perf`/`d8-scroll` runs (set `NCP_AUTOMATION=1` for release
    builds), plus a 60 Hz panel to check that "dropped" is zero there too.
-2. **Memory down to < 600 MB**: decode previews to the tile's device size instead of the bucket's (a 460 px tile now
-   gets a 1024 px texture and decode: about 5× the pixels), count the textures of all grids and cards of a window
-   against one budget, and give the Memories strip's 1024 px covers a smaller bucket. Then measure GPU memory on Windows
-   with PIX/Task Manager's dedicated GPU memory and on Linux with `intel_gpu_top`/`radeontop`.
+2. **Memory**: decodes at the tile's size, fast-scroll tiles and smaller caches are done (above). Measure the resident
+   set and GPU memory on Windows (Task Manager's dedicated/shared GPU memory, PIX) and on Linux (RSS, `intel_gpu_top`/
+   `radeontop`); if Metal's retention matters on Macs, the OpenGL backend or a texture pool (one `QRhiTexture` per size,
+   reused) are the next things to try.
 3. **The budgets this round did not measure**: click → viewer 1024 preview (< 150 ms cached), a 24 MP JPEG as default
    viewer (< 300 ms), incremental sync without changes (< 500 ms), the first-screen time of an initial index of 100 000
    items against a real server, a backup scan of 100 000 unchanged local files, and the editor slider on the GPU path

@@ -4,15 +4,19 @@
 // The Windows screen saver (SPEC §8.8): `NextcloudPhotos.scr /s` shows the album chosen in Settings › Wallpaper & Look
 // (or with `/c`) full screen on every display, cross-fading between the previews that the app keeps on this computer;
 // `/p <hwnd>` draws the same into the preview of Windows' screen saver settings. It reads the account's database and
-// preview cache read-only and never touches the network; while the app lock is on it shows nothing. Unverified: it
-// cannot be run on the development Mac (compile-checked there with NCP_COMPILE_SCREENSAVER=ON).
+// preview cache read-only and never touches the network; while the app lock is on it shows nothing. win-verify: run
+// on GitHub's Windows runners by tests/test_win_screensaver.cpp (`/s`, `/p` in a window of the test, `/c`); compiled
+// on the development Mac with NCP_COMPILE_SCREENSAVER=ON.
 
 #include "media/ImagePipeline.h"
 #include "store/AccountStore.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -21,7 +25,9 @@
 #include <QSettings>
 #include <QTimer>
 #include <QWidget>
+#include <QWindow>
 
+#include <functional>
 #include <random>
 
 #ifdef Q_OS_WIN
@@ -75,6 +81,24 @@ QStringList cachedPreviews()
     return files;
 }
 
+/// win-verify: `NCP_SCREENSAVER_REPORT=<file>` writes what the saver shows after `NCP_SCREENSAVER_REPORT_MS`
+/// (default 3000) milliseconds, for tests; with `quit` it ends the saver afterwards.
+void reportLater(const std::function<QJsonObject()> &state, bool quit)
+{
+    const QString path = qEnvironmentVariable("NCP_SCREENSAVER_REPORT");
+    if (path.isEmpty())
+        return;
+    const int delay = qEnvironmentVariableIsSet("NCP_SCREENSAVER_REPORT_MS") ? qEnvironmentVariableIntValue("NCP_SCREENSAVER_REPORT_MS") : 3000;
+    QTimer::singleShot(delay, qApp, [path, state, quit] {
+        QFile file(path);
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            file.write(QJsonDocument(state()).toJson(QJsonDocument::Compact));
+        file.close();
+        if (quit)
+            QApplication::quit();
+    });
+}
+
 QList<std::pair<QString, QString>> albums()
 {
     QList<std::pair<QString, QString>> result;
@@ -113,6 +137,9 @@ public:
         m_next.start(10'000);
         advance();
     }
+
+    /// A picture is on screen (win-verify: the test report).
+    bool showsPicture() const { return !m_current.isNull(); }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -183,6 +210,9 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(u"nextcloud-photos"_s);
     QApplication::setOrganizationName(QString());
     QApplication::setOrganizationDomain(u"nextcloud.com"_s);
+    // win-verify: the app's profile (NCP_PROFILE), so tests and parallel development builds keep their own settings.
+    if (const QString profile = qEnvironmentVariable("NCP_PROFILE"); !profile.isEmpty())
+        QApplication::setApplicationName(QApplication::applicationName() + u'-' + profile);
     QApplication app(argc, argv);
 
     // "/s", "/c", "/c:1234", "/p 1234", "/p:1234" (any case); no argument means the settings.
@@ -235,14 +265,25 @@ int main(int argc, char *argv[])
         if (!IsWindow(parent))
             return 0;
         auto *view = new SaverView(files, true);
-        view->setAttribute(Qt::WA_NativeWindow);
-        const HWND child = reinterpret_cast<HWND>(view->winId());
-        SetParent(child, parent);
-        SetWindowLongPtrW(child, GWL_STYLE, WS_CHILD | WS_VISIBLE);
+        // win-verify: a child of Windows' preview through Qt (QWindow::fromWinId), so that Qt knows the window is
+        // embedded (child style, coordinates relative to the parent).
+        view->setWindowFlags(Qt::FramelessWindowHint);
+        view->winId();
+        QWindow *host = QWindow::fromWinId(WId(parent));
+        view->windowHandle()->setParent(host);
         RECT area{};
         GetClientRect(parent, &area);
         view->setGeometry(0, 0, area.right - area.left, area.bottom - area.top);
         view->show();
+        reportLater([view, parent, files] {
+            const HWND child = reinterpret_cast<HWND>(view->winId());
+            return QJsonObject{{u"mode"_s, u"p"_s},
+                               {u"files"_s, int(files.size())},
+                               {u"pictures"_s, view->showsPicture() ? 1 : 0},
+                               {u"width"_s, view->width()},
+                               {u"height"_s, view->height()},
+                               {u"child"_s, GetParent(child) == parent && (GetWindowLongPtrW(child, GWL_STYLE) & WS_CHILD) != 0}};
+        }, false);
         // The preview ends when Windows closes its dialog.
         QTimer alive;
         QObject::connect(&alive, &QTimer::timeout, &app, [parent] {
@@ -250,7 +291,9 @@ int main(int argc, char *argv[])
                 QApplication::quit();
         });
         alive.start(500);
-        return QApplication::exec();
+        const int result = QApplication::exec();
+        delete view;
+        return result;
 #else
         Q_UNUSED(parentWindow)
         return 0;
@@ -266,6 +309,21 @@ int main(int argc, char *argv[])
         view->showFullScreen();
         views.append(view);
     }
+    reportLater([&views, files, locked] {
+        int pictures = 0;
+        bool covered = true;
+        for (const auto &view : std::as_const(views)) {
+            pictures += view && view->showsPicture() ? 1 : 0;
+            covered = covered && view && view->isFullScreen() && view->screen() && view->geometry() == view->screen()->geometry();
+        }
+        return QJsonObject{{u"mode"_s, u"s"_s},
+                           {u"screens"_s, int(QGuiApplication::screens().size())},
+                           {u"views"_s, int(views.size())},
+                           {u"files"_s, int(files.size())},
+                           {u"pictures"_s, pictures},
+                           {u"fullScreen"_s, covered},
+                           {u"locked"_s, locked}};
+    }, true);
     const int result = QApplication::exec();
     qDeleteAll(views);
     return result;

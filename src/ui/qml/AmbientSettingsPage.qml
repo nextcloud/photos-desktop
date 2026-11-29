@@ -231,6 +231,11 @@ ColumnLayout {
                 chosen = entries[index].key
             }
         }
+        // win-verify: Windows lists only the screen savers in its own folder; this makes ours the current one.
+        Button {
+            text: qsTr("Use as Screen Saver…")
+            onClicked: AmbientWallpaper.openScreensaverSettings()
+        }
     }
     Label {
         visible: Theme.isWindows
@@ -238,7 +243,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: Theme.secondaryText
         font: Theme.smallFont
-        text: qsTr("Choose “Nextcloud Photos” in Windows' screen saver settings. It shows the previews of this album kept on this computer, never downloads anything and shows nothing while the app lock is on.")
+        text: qsTr("“Use as Screen Saver…” makes “Nextcloud Photos” your screen saver and opens Windows' screen saver settings. It shows the previews of this album kept on this computer, never downloads anything and shows nothing while the app lock is on.")
     }
 
     Label {

@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QUrl>
 
 using namespace Qt::StringLiterals;
 
@@ -161,7 +162,13 @@ static bool isSha256(const QString &hex)
     return pattern.match(hex).hasMatch();
 }
 
-std::optional<UpdateOffer> parseFeed(const QJsonObject &feed, const QString &packageArch)
+bool isLocalHttp(const QString &url)
+{
+    const QUrl parsed(url);
+    return parsed.isValid() && parsed.scheme() == u"http" && (parsed.host() == u"localhost" || parsed.host() == u"127.0.0.1");
+}
+
+std::optional<UpdateOffer> parseFeed(const QJsonObject &feed, const QString &packageArch, bool localTesting)
 {
     UpdateOffer offer;
     offer.version = feed.value(u"version"_s).toString().trimmed();
@@ -173,7 +180,7 @@ std::optional<UpdateOffer> parseFeed(const QJsonObject &feed, const QString &pac
     const QString url = package.value(u"url"_s).toString();
     const QString sha256 = package.value(u"sha256"_s).toString().trimmed().toLower();
     // A download is only offered with a checksum: the feed's signature covers the checksum, the checksum the file.
-    if (isHttps(url) && isSha256(sha256)) {
+    if ((isHttps(url) || (localTesting && isLocalHttp(url))) && isSha256(sha256)) {
         offer.url = url;
         offer.sha256 = sha256;
         offer.size = package.value(u"size"_s).toInteger();

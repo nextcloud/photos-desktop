@@ -21,6 +21,10 @@ public:
 
     /// Linux: the level for a share of available memory (pure, tested): -1 none, 0 warning, 1 critical.
     static int levelForAvailable(qint64 availableBytes, qint64 totalBytes);
+    /// win-verify: the level the system reports now (Windows: the low-memory notification, Linux: /proc/meminfo; the
+    /// Mac tells by callback only: -1), and whether the system's source could be opened (tests).
+    int currentLevel() const;
+    bool hasSystemSource() const;
 
 Q_SIGNALS:
     /// 0: warning, 1: critical.

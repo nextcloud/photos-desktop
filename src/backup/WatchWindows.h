@@ -3,7 +3,7 @@
 //
 // Recursive folder watching with ReadDirectoryChangesW (Windows, SPEC §8.1.1): one handle per watched tree
 // (`bWatchSubtree`), read on a thread of its own with overlapped I/O; a buffer overflow (the system dropped events)
-// → `overflowed` (a full pass). Unverified: built by CI only.
+// → `overflowed` (a full pass). win-verify: run on GitHub's Windows runners by tests/test_win_watch.cpp.
 
 #pragma once
 
@@ -28,9 +28,13 @@ public:
     bool watch(const QStringList &roots, const QStringList &excludedRoots) override;
     void stop() override;
     int watchCount() const override { return int(m_threads.size()); }
+    /// win-verify: the size of the change buffer of trees watched from now on (default 64 KiB, the most network shares
+    /// take; tests use a small one to provoke an overflow).
+    void setBufferSize(int bytes) { m_bufferBytes = bytes; }
 
 private:
     std::vector<std::unique_ptr<WatchWindowsThread>> m_threads;
+    int m_bufferBytes = 64 * 1024;
 };
 
 } // namespace ncp::backup

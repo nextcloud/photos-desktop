@@ -22,6 +22,7 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 
+#include <appmodel.h>
 #include <shobjidl.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Storage.h>
@@ -110,8 +111,11 @@ Support support()
     result.note = QCoreApplication::translate("AmbientDesktop", "macOS does not let apps change the lock screen; the desktop picture is changed.");
 #elif defined(Q_OS_WIN)
     result.desktop = true;
-    result.lockScreen = true;
-    result.note = QCoreApplication::translate("AmbientDesktop", "Windows lets only Store installations change the lock screen; other installations change the desktop.");
+    // win-verify: only with package identity (the MSIX); the MSI and portable builds would only be refused.
+    UINT32 length = 0;
+    result.lockScreen = GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
+    if (!result.lockScreen)
+        result.note = QCoreApplication::translate("AmbientDesktop", "Windows lets only Store installations change the lock screen; other installations change the desktop.");
 #elif defined(NCP_HAVE_LINUX_DBUS)
     result.desktop = true;
     result.lockScreen = true;

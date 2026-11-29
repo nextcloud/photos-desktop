@@ -1078,6 +1078,15 @@ ApplicationWindow {
             if (handled !== "unknown")
                 return handled
         }
+        // win-verify: the updater (CI installs an older MSI and lets the app upgrade itself from a local feed):
+        // `updates` (state), `updates check`, `updates install`.
+        if (name === "updates") {
+            if (argument === "check") Updates.checkNow()
+            else if (argument === "install") Updates.downloadAndInstall()
+            return JSON.stringify({ kind: Updates.packageKind, supported: Updates.supported, state: Updates.state,
+                                    current: Updates.currentVersion, available: Updates.availableVersion,
+                                    canInstall: Updates.canInstall, status: Updates.statusText })
+        }
         // organize: Import Library…, smart album builder, Rename…, place from photo, GPX, folder rules.
         if (organize) {
             const handled = organize.automation(name, argument, activeGrid ? activeGrid.selectedFileIds() : [])

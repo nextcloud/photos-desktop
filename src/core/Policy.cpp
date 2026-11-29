@@ -11,6 +11,8 @@
 #include <QLoggingCategory>
 #include <QSettings>
 
+#include <algorithm>
+
 Q_LOGGING_CATEGORY(lcPolicy, "ncp.policy")
 
 using namespace Qt::StringLiterals;
@@ -102,12 +104,20 @@ Policy Policy::load()
         return fromFile(overridePath).value_or(Policy());
 #ifdef Q_OS_WIN
     // Machine policy first (GPO/Intune), then the user's (HKCU) for values the machine does not set.
+    // win-verify: registry value names are case-insensitive (an administrator may write "ServerUrl" or
+    // "Disable_Backup"), so they are matched to the policy's keys without regard to case.
+    static const QStringList known{u"serverUrl"_s,           u"username"_s,    u"disable_multiaccount"_s,
+                                   u"enforce_passcode_lock"_s, u"disable_log"_s, u"disable_backup"_s,
+                                   u"map_tile_url"_s,        u"update_url"_s,  u"disable_update_check"_s};
     QVariantMap values;
     for (const auto *root : {"HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE"}) {
         QSettings settings(QString::fromLatin1(root) + u"\\Software\\Policies\\Nextcloud GmbH\\Nextcloud Photos"_s,
                            QSettings::NativeFormat);
-        for (const auto &key : settings.childKeys())
-            values.insert(key, settings.value(key));
+        for (const auto &key : settings.childKeys()) {
+            const auto match = std::find_if(known.begin(), known.end(),
+                                            [&key](const QString &name) { return name.compare(key, Qt::CaseInsensitive) == 0; });
+            values.insert(match != known.end() ? *match : key, settings.value(key));
+        }
     }
     return fromMap(values);
 #else

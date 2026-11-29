@@ -71,7 +71,25 @@ CacheMemoryPressure::CacheMemoryPressure(QObject *parent)
 #endif
 }
 
+bool CacheMemoryPressure::hasSystemSource() const
+{
+#if defined(Q_OS_LINUX)
+    return QFile::exists(u"/proc/meminfo"_s);
+#else
+    return m_native != nullptr;
+#endif
+}
+
 void CacheMemoryPressure::poll()
+{
+    const int level = currentLevel();
+    // Only a change (or a worse level) is told: the caches give back once per episode.
+    if (level >= 0 && level > m_lastLevel)
+        Q_EMIT pressure(level);
+    m_lastLevel = level;
+}
+
+int CacheMemoryPressure::currentLevel() const
 {
     int level = -1;
 #if defined(Q_OS_WIN)
@@ -93,10 +111,7 @@ void CacheMemoryPressure::poll()
         level = levelForAvailable(available, total);
     }
 #endif
-    // Only a change (or a worse level) is told: the caches give back once per episode.
-    if (level >= 0 && level > m_lastLevel)
-        Q_EMIT pressure(level);
-    m_lastLevel = level;
+    return level;
 }
 
 } // namespace ncp::media

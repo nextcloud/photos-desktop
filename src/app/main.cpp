@@ -309,7 +309,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&engine, &uploadBatcher, &tray, socket] {
+            const auto handle = [&engine, &uploadBatcher, &tray, socket] {
                 // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its last line
                 // ("show" after files and uploads, the line of an automation command).
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
@@ -402,8 +402,15 @@ int main(int argc, char *argv[])
                             QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
                     }
                 }
-            });
+            };
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, handle);
+            // win-shell: a launch that connected while the window was loading may have been read already (Windows named
+            // pipes): its data waits in the socket without a further readyRead.
+            if (socket->bytesAvailable() > 0)
+                QMetaObject::invokeMethod(socket, handle, Qt::QueuedConnection);
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+            if (socket->state() == QLocalSocket::UnconnectedState)
+                socket->deleteLater(); // gone already: after its data was handled
         }
     });
 

@@ -67,7 +67,9 @@ public:
     Q_INVOKABLE bool loginWithLink(const QString &text);
     Q_INVOKABLE void trustPendingCertificate();
     Q_INVOKABLE void switchAccount(const QString &accountId);
-    Q_INVOKABLE void removeAccount(const QString &accountId);
+    /// Removes the account and everything local; `revoke` deletes its app password on the server first (not after a
+    /// remote wipe: confirming the wipe deletes it).
+    Q_INVOKABLE void removeAccount(const QString &accountId, bool revoke = true);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE void openUrl(const QString &url);
     Q_INVOKABLE void openFolder(const QString &path);

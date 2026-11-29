@@ -209,13 +209,14 @@ void AppModel::open(const Account &account, const QString &password)
         });
         future.then(this, [this, id, connection](int result) {
             if (result == 2) {
+                // server-verify: wipe first, then confirm (SPEC §5.1.6); the confirmation deletes the app password.
+                removeAccount(id, false);
                 QThreadPool::globalInstance()->start([connection] {
                     try {
                         net::Login::confirmRemoteWipe(connection);
                     } catch (const net::NetworkError &) {
                     }
                 });
-                removeAccount(id);
                 Q_EMIT message(tr("This account was removed from this computer at the request of its server."));
             } else if (result == 1 && m_session && m_session->accountId() == id) {
                 m_session->markSignedOut();
@@ -467,7 +468,7 @@ void AppModel::switchAccount(const QString &accountId)
     }
 }
 
-void AppModel::removeAccount(const QString &accountId)
+void AppModel::removeAccount(const QString &accountId, bool revoke)
 {
     std::optional<Account> removed;
     for (qsizetype i = 0; i < m_accounts.size(); ++i) {
@@ -486,7 +487,7 @@ void AppModel::removeAccount(const QString &accountId)
         Q_EMIT sessionChanged();
     }
     // Revoke the app password on the server, then delete everything local (SPEC §5.1.7).
-    if (password) {
+    if (password && revoke) {
         const net::ServerConnection connection(QUrl(removed->serverUrl), removed->userId, removed->loginName, *password);
         QThreadPool::globalInstance()->start([connection] {
             try {

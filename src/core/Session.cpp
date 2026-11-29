@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Session.h"
+#include "SmartOfflineManager.h" // memory-perf
 
 #include "SmartAlbumSync.h" // create-finish
 
@@ -176,6 +177,8 @@ void Session::start()
     m_edits->start(); // Editing (D5)
     // create-finish: smart albums shared with the user's other devices (SPEC §16.4).
     SmartAlbumSync::of(this);
+    // memory-perf: smart offline (SPEC §7.19, Apple §15.8.1): passes after syncs, kept previews for the pipeline.
+    SmartOfflineManager::of(this);
 }
 
 void Session::shutdown()

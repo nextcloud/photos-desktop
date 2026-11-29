@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "OfflineFiles.h"
+#include "SmartOfflineManager.h" // memory-perf: metered connections
 
 #include "net/PhotosApi.h"
 #include "store/AccountStore.h"
@@ -16,6 +17,7 @@
 #include <QLoggingCategory>
 #include <QSettings>
 #include <QUuid>
+#include <QNetworkInformation>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcOffline, "ncp.offline")
@@ -237,7 +239,7 @@ OfflineFiles::OfflineFiles(store::AccountStore &store, QString databasePath, QSt
     m_keepOriginals = QSettings().value(QLatin1StringView(keepOriginalsKey), true).toBool();
     m_localPass.setSingleShot(true);
     m_localPass.setInterval(2500);
-    connect(&m_localPass, &QTimer::timeout, this, [this] { requestPass(false); });
+    connect(&m_localPass, &QTimer::timeout, this, [this] { automaticPass(false); }); // memory-perf
     m_reload.setSingleShot(true);
     m_reload.setInterval(250);
     connect(&m_reload, &QTimer::timeout, this, &OfflineFiles::reloadState);
@@ -277,9 +279,23 @@ void OfflineFiles::start()
     m_thread.start(QThread::LowPriority);
     // Keep pinned albums in sync: shortly after start, then every 30 minutes.
     m_periodic.setInterval(30 * 60 * 1000);
-    connect(&m_periodic, &QTimer::timeout, this, [this] { requestPass(true); });
+    connect(&m_periodic, &QTimer::timeout, this, [this] { automaticPass(true); }); // memory-perf
     m_periodic.start();
-    QTimer::singleShot(5000, this, [this] { requestPass(true); });
+    QTimer::singleShot(5000, this, [this] { automaticPass(true); }); // memory-perf
+    // memory-perf: what a metered connection held back.
+    if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Metered)) {
+        connect(QNetworkInformation::instance(), &QNetworkInformation::isMeteredChanged, this, [this](bool metered) {
+            if (!metered && m_heldBack)
+                automaticPass(true);
+        });
+    }
+}
+
+void OfflineFiles::automaticPass(bool full)
+{
+    m_heldBack = SmartOfflineManager::isMetered();
+    if (!m_heldBack)
+        requestPass(full);
 }
 
 void OfflineFiles::shutdown()

@@ -180,6 +180,8 @@ ApplicationWindow {
                     }
                     // share-offline: offline files and desktop-client copies (SPEC §7.19, §5.6).
                     OfflineSettings {}
+                    // memory-perf: smart offline (SPEC §7.19, Apple §15.8.1).
+                    SmartOfflineSettings {}
                 }
 
                 // Server features

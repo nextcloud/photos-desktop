@@ -111,6 +111,10 @@ private:
     bool m_running = false;
     bool m_again = false;
     bool m_againFull = false;
+    // memory-perf: offline albums are kept in sync only on connections that are not metered (Apple §7.19); what was
+    // held back runs when the connection changes. Pinning something still downloads at once.
+    void automaticPass(bool full);
+    bool m_heldBack = false;
     bool m_reloading = false;
     bool m_started = false;
     QString m_status;

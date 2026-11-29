@@ -108,6 +108,12 @@ public:
     void setConstrained(bool constrained) { m_constrained = constrained; }
     bool isConstrained() const { return m_constrained; }
 
+    /// memory-perf: smart offline's kept previews (SPEC §7.19): the file of a kept preview at least `bucket` px of this
+    /// version, read before the server is asked (decoded to the size asked for, not copied into the cache). Any thread.
+    using KeptPreviewResolver = std::function<QString(FileId, const QString &etag, int bucket)>;
+    void setKeptPreviewResolver(KeptPreviewResolver resolver);
+    KeptPreviewResolver keptPreviewResolver() const;
+
     // Edit renditions (D5)
     void setRenditionHook(std::shared_ptr<RenditionHook> hook);
     std::shared_ptr<RenditionHook> renditionHook() const;
@@ -175,6 +181,7 @@ private:
     std::shared_ptr<RenditionHook> m_renditionHook; // guarded by m_mutex
     PathResolver m_pathResolver;                     // guarded by m_mutex (testdata)
     LocalCopyResolver m_localCopyResolver;           // guarded by m_mutex (media-finish)
+    KeptPreviewResolver m_keptPreviewResolver;       // guarded by m_mutex (memory-perf)
     std::atomic<bool> m_constrained = false;         // media-finish
     ImportanceProvider m_importance;                 // guarded by m_mutex (d8-quality)
 };

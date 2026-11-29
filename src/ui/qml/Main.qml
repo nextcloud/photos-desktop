@@ -1086,6 +1086,19 @@ ApplicationWindow {
         }
         // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
         if (name === "memory-release") { window.releaseResources(); return "released" }
+        // memory-perf: smart offline ("smart-offline-state", "smart-offline-budget off|small|…", "smart-offline-update").
+        if (name.startsWith("smart-offline-")) {
+            const smart = Qt.createQmlObject("import Nextcloud.Photos; SmartOfflineModel {}", window)
+            smart.session = App.session
+            if (name === "smart-offline-budget") smart.budget = argument
+            else if (name === "smart-offline-originals") smart.keepOriginals = argument === "on"
+            else if (name === "smart-offline-update") smart.updateNow()
+            else if (name === "smart-offline-remove") smart.removeAll()
+            const result = JSON.stringify({ state: JSON.parse(smart.stateJson()), usage: smart.usageText, coverage: smart.coverageText,
+                                            status: smart.statusText })
+            smart.destroy()
+            return result
+        }
         if (name === "sync-refresh") { if (App.session) App.session.refresh(); return "refreshing" } // a refresh, not "Sync now"
         if (name === "memory-stats") {
             const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)

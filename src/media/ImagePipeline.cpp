@@ -365,6 +365,16 @@ private:
             decodeAndDeliver(key, path, key.bucket, false);
             return;
         }
+        // memory-perf: a preview smart offline keeps, before the server (or the original) is asked.
+        if (key.publicToken.isEmpty() && m_pipeline) {
+            if (const auto resolver = m_pipeline->keptPreviewResolver()) {
+                const QString kept = resolver(key.fileId, key.etag, key.bucket);
+                if (!kept.isEmpty() && QFileInfo::exists(kept)) {
+                    decodeAndDeliver(key, kept, key.bucket, false);
+                    return;
+                }
+            }
+        }
         if (!key.hasPreview && key.publicToken.isEmpty()) {
             startOriginal(key);
             return;
@@ -690,6 +700,18 @@ ImagePipeline::LocalCopyResolver ImagePipeline::localCopyResolver() const
 {
     QMutexLocker lock(&m_mutex);
     return m_localCopyResolver;
+}
+
+void ImagePipeline::setKeptPreviewResolver(KeptPreviewResolver resolver)
+{
+    QMutexLocker lock(&m_mutex);
+    m_keptPreviewResolver = std::move(resolver);
+}
+
+ImagePipeline::KeptPreviewResolver ImagePipeline::keptPreviewResolver() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_keptPreviewResolver;
 }
 
 void ImagePipeline::setRenditionHook(std::shared_ptr<RenditionHook> hook)

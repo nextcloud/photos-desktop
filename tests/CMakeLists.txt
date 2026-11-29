@@ -98,3 +98,22 @@ endif()
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
+# win-verify: Windows-only tests (skipped elsewhere): folder and device watching, registry policies, the platform layer
+# (screen reader, memory, tray, Hello, wallpaper, lock screen), the screen saver; the video exports on every platform.
+ncp_add_test(test_win_watch ncp_backup)
+ncp_add_test(test_win_policy ncp_core)
+ncp_add_test(test_win_platform ncp_ui ncp_platform)
+ncp_add_test(test_win_screensaver ncp_store ncp_media)
+if(TARGET NextcloudPhotos-scr)
+    add_dependencies(test_win_screensaver NextcloudPhotos-scr)
+    target_compile_definitions(test_win_screensaver PRIVATE NCP_SCREENSAVER_PATH="$<TARGET_FILE:NextcloudPhotos-scr>")
+endif()
+if(WIN32)
+    # The notification area and real windows need the Windows platform plugin, not offscreen; so does Qt Quick's RHI
+    # scene graph for the GPU editor's node (offscreen means the software renderer).
+    set_tests_properties(test_win_platform test_win_screensaver PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=windows")
+    if(TARGET test_editgpu)
+        set_tests_properties(test_editgpu PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=windows")
+    endif()
+endif()
+ncp_add_test(test_film_export ncp_ui)

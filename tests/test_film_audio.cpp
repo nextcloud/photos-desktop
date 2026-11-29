@@ -25,8 +25,12 @@ private Q_SLOTS:
         // 20 s of clicks at 100 beats a minute, the first at 0.25 s (AAC in M4A).
         QString error;
         const auto mono = FilmAudio::decode(QFINDTESTDATA("fixtures/film-click-100.m4a"), 11'025, 1, 0, &error);
-        if (mono.isEmpty() && error.contains(u"backend"_s, Qt::CaseInsensitive))
+        if (mono.isEmpty() && error.contains(u"backend"_s, Qt::CaseInsensitive)) {
+            // win-verify: NCP_REQUIRE_MEDIA_BACKEND=1 (the Windows CI) turns the skip into a failure.
+            if (qEnvironmentVariableIntValue("NCP_REQUIRE_MEDIA_BACKEND") == 1)
+                QFAIL("No audio decoder in this environment.");
             QSKIP("No audio decoder in this environment.");
+        }
         QVERIFY2(!mono.isEmpty(), qPrintable(error));
         QCOMPARE(mono.rate, 11'025);
         QCOMPARE(mono.channels, 1);
@@ -45,8 +49,12 @@ private Q_SLOTS:
     {
         const auto mono = FilmAudio::decode(QFINDTESTDATA("fixtures/film-click-100.m4a"), int(domain::BeatDetection::analysisSampleRate), 1,
                                             domain::BeatDetection::analysedSeconds);
-        if (mono.isEmpty())
+        if (mono.isEmpty()) {
+            // win-verify: NCP_REQUIRE_MEDIA_BACKEND=1 (the Windows CI) turns the skip into a failure.
+            if (qEnvironmentVariableIntValue("NCP_REQUIRE_MEDIA_BACKEND") == 1)
+                QFAIL("No audio decoder in this environment.");
             QSKIP("No audio decoder in this environment.");
+        }
         const auto rhythm = domain::BeatDetection::rhythm(mono.samples, mono.rate);
         QVERIFY(rhythm);
         QVERIFY(rhythm->isMusical);

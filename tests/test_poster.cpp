@@ -10,6 +10,7 @@
 #include <QTcpSocket>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 
 #include <atomic>
 
@@ -208,6 +209,41 @@ private Q_SLOTS:
         QVERIFY(reader.read(data.size(), 10).isEmpty());
         QCOMPARE(reader.failure(), VideoPoster::Failure::None);
         QVERIFY(reader.fetched() < data.size());
+    }
+
+    void rangeReaderFromAnotherThread()
+    {
+        // server-verify: the FFmpeg backend reads from its demuxer thread, whose own timers must not run inside a
+        // read (they re-entered the demuxer and crashed it on Linux). The request runs on the reader's worker.
+        QByteArray data(int(VideoPoster::chunkBytes * 2), Qt::Uninitialized);
+        for (qsizetype i = 0; i < data.size(); ++i)
+            data[i] = char(i * 7 % 253);
+        RangeServer server(data);
+        VideoPoster::RangeReader reader(requestFor(server.url()), -1);
+        QByteArray got;
+        std::atomic<bool> timerRanDuringRead = false;
+        std::atomic<bool> done = false;
+        auto *thread = QThread::create([&] {
+            QTimer timer;
+            timer.setInterval(0);
+            bool reading = false;
+            QObject::connect(&timer, &QTimer::timeout, [&] {
+                if (reading)
+                    timerRanDuringRead = true;
+            });
+            timer.start();
+            reading = true;
+            got = reader.read(VideoPoster::chunkBytes + 5, 50);
+            reading = false;
+            done = true;
+        });
+        thread->start();
+        QTRY_VERIFY_WITH_TIMEOUT(done, 10'000);
+        thread->wait();
+        delete thread;
+        QCOMPARE(got, data.mid(VideoPoster::chunkBytes + 5, 50));
+        QVERIFY(!timerRanDuringRead);
+        QCOMPARE(reader.failure(), VideoPoster::Failure::None);
     }
 
     void rangeReaderLimit()

@@ -27,6 +27,7 @@
 #include <QImage>
 #include <QList>
 #include <QMutex>
+#include <QThread>
 
 #include <functional>
 
@@ -78,14 +79,19 @@ struct Result
     qint64 bytesRead = 0;
 };
 
-/// Byte ranges of a remote file, read on demand on the calling thread (blocking), in `chunkBytes` pieces that are kept
-/// for the reader's life, at most `limit` bytes in all. Thread-safe (the FFmpeg backend reads from its own threads).
+/// Byte ranges of a remote file, read on demand (blocking), in `chunkBytes` pieces that are kept for the reader's life,
+/// at most `limit` bytes in all. Thread-safe (the FFmpeg backend reads from its own threads). Requests run on the thread
+/// that made the reader; a read from any other thread waits for a request on the reader's own worker thread, so no
+/// event loop ever runs on the caller's thread (the FFmpeg demuxer's own timers would re-enter it and crash).
 class RangeReader
 {
 public:
     /// `request` carries the URL and headers of the original; `size` its length when known (else learnt from the first
     /// answer's `Content-Range`).
     RangeReader(net::Request request, qint64 size, qint64 limit = maxRemoteBytes, net::CancelTokenPtr cancel = {});
+    ~RangeReader();
+    RangeReader(const RangeReader &) = delete;
+    RangeReader &operator=(const RangeReader &) = delete;
 
     /// The file's length; fetches the first chunk to learn it when unknown. -1 when it cannot be read.
     qint64 size();
@@ -102,6 +108,7 @@ public:
 
 private:
     bool fetch(qint64 firstChunk, int count); // with m_mutex held; unlocks it during the request
+    net::Response send(const net::Request &request);
 
     net::Request m_request;
     qint64 m_limit;
@@ -115,6 +122,10 @@ private:
     bool m_limitReached = false;
     Failure m_failure = Failure::None;
     QString m_error;
+    QThread *m_owner;
+    QMutex m_workerMutex;
+    QThread *m_worker = nullptr;
+    QObject *m_workerContext = nullptr;
 };
 
 /// A random-access QIODevice over a RangeReader (for QMediaPlayer::setSourceDevice).

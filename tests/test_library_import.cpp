@@ -301,6 +301,27 @@ private Q_SLOTS:
     }
 
 private:
+    void threeUploadsAtATimeNeverTheSameNameTwice()
+    {
+        // memory-perf: the lanes of the import's uploads (Apple's LibraryImporter: three).
+        LibraryImportLanes lanes;
+        QCOMPARE(lanes.lanes(), 3);
+        QVERIFY(lanes.canStart(u"/Photos/Google Photos/2019"_s, u"IMG_0001.JPG"_s));
+        lanes.start(u"/Photos/Google Photos/2019"_s, u"IMG_0001.JPG"_s);
+        // The same name into the same folder waits (case does not matter: the server's file names do not).
+        QVERIFY(!lanes.canStart(u"/Photos/Google Photos/2019"_s, u"img_0001.jpg"_s));
+        // Into another folder it runs.
+        QVERIFY(lanes.canStart(u"/Photos/Google Photos/2020"_s, u"IMG_0001.JPG"_s));
+        lanes.start(u"/Photos/Google Photos/2020"_s, u"IMG_0001.JPG"_s);
+        lanes.start(u"/Photos/Google Photos/2020"_s, u"IMG_0002.JPG"_s);
+        QCOMPARE(lanes.running(), 3);
+        QVERIFY(lanes.full());
+        QVERIFY(!lanes.canStart(u"/Photos/Google Photos/2020"_s, u"IMG_0003.JPG"_s));
+        lanes.finish(u"/Photos/Google Photos/2019"_s, u"IMG_0001.JPG"_s);
+        QVERIFY(lanes.canStart(u"/Photos/Google Photos/2019"_s, u"img_0001.jpg"_s));
+        QCOMPARE(LibraryImportLanes(0).lanes(), 1);
+    }
+
     void checkTakeoutPlan(const LibraryImportPlan &plan)
     {
         QStringList names;

@@ -327,7 +327,8 @@ void TestWinScreensaver::previewInAHostWindow()
     QElapsedTimer clock;
     clock.start();
     DestroyWindow(host);
-    QVERIFY(saver.waitForFinished(5000));
+    // Windows' dialog keeps handling messages meanwhile (the saver's window was its child): so does the test.
+    QTRY_VERIFY_WITH_TIMEOUT(saver.state() == QProcess::NotRunning, 5000);
     qInfo("ended %lld ms after its host window", clock.elapsed());
     QCOMPARE(saver.exitCode(), 0);
 #endif
@@ -342,7 +343,7 @@ void TestWinScreensaver::previewWithColonArgument()
     QVERIFY(start(saver, {u"/P:%1"_s.arg(quintptr(host))}));
     QTRY_VERIFY_WITH_TIMEOUT(FindWindowExW(host, nullptr, nullptr, nullptr) != nullptr, 10'000);
     DestroyWindow(host);
-    QVERIFY(saver.waitForFinished(5000));
+    QTRY_VERIFY_WITH_TIMEOUT(saver.state() == QProcess::NotRunning, 5000);
     QCOMPARE(saver.exitCode(), 0);
 #endif
 }

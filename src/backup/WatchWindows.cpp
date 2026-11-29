@@ -48,27 +48,40 @@ public:
             return false;
         m_dir = CreateFileW(path.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                             nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
-        return m_dir != INVALID_HANDLE_VALUE;
+        if (m_dir == INVALID_HANDLE_VALUE)
+            return false;
+        m_overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        // DWORD-aligned, at most 64 KB for network shares.
+        m_storage.resize(size_t(m_bufferBytes + 3) / sizeof(DWORD));
+        // win-verify: the first read is issued here, on the caller's thread, so that watch() returns with the tree
+        // watched; changes made right after it were lost while the thread was still starting.
+        if (!m_overlapped.hEvent || !read()) {
+            if (m_overlapped.hEvent)
+                CloseHandle(m_overlapped.hEvent);
+            m_overlapped.hEvent = nullptr;
+            CloseHandle(m_dir);
+            m_dir = INVALID_HANDLE_VALUE;
+            return false;
+        }
+        return true;
     }
 
 protected:
+    bool read()
+    {
+        constexpr DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |
+                                 FILE_NOTIFY_CHANGE_LAST_WRITE;
+        ResetEvent(m_overlapped.hEvent);
+        return ReadDirectoryChangesW(m_dir, m_storage.data(), DWORD(m_storage.size() * sizeof(DWORD)), TRUE, filter, nullptr,
+                                     &m_overlapped, nullptr);
+    }
+
     void run() override
     {
-        OVERLAPPED overlapped{};
-        overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (!overlapped.hEvent) {
-            CloseHandle(m_dir);
-            return;
-        }
-        // DWORD-aligned, at most 64 KB for network shares.
-        std::vector<DWORD> storage(size_t(m_bufferBytes + 3) / sizeof(DWORD));
-        auto *buffer = reinterpret_cast<BYTE *>(storage.data());
-        const DWORD bufferSize = DWORD(storage.size() * sizeof(DWORD));
-        const DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |
-                             FILE_NOTIFY_CHANGE_LAST_WRITE;
-        for (;;) {
-            ResetEvent(overlapped.hEvent);
-            if (!ReadDirectoryChangesW(m_dir, buffer, bufferSize, TRUE, filter, nullptr, &overlapped, nullptr)) {
+        auto &overlapped = m_overlapped;
+        const auto *buffer = reinterpret_cast<const BYTE *>(m_storage.data());
+        for (bool pending = true;; pending = false) {
+            if (!pending && !read()) {
                 qCWarning(lcWatchWindows) << "ReadDirectoryChangesW failed:" << GetLastError();
                 notify(&WatchBackend::overflowed);
                 break;
@@ -130,6 +143,8 @@ private:
     }
 
     QString m_root;
+    OVERLAPPED m_overlapped{};
+    std::vector<DWORD> m_storage;
     int m_bufferBytes;
     int m_readDelay;
     WatchWindows *m_owner;

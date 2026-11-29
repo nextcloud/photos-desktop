@@ -108,9 +108,13 @@ QList<ClientAccount> readConfig(const QString &configPath)
         ClientAccount account;
         settings.beginGroup(group);
         account.serverUrl = settings.value(u"url"_s).toString();
-        account.loginName = settings.value(u"http_user"_s).toString();
+        // server-verify: accounts of Login Flow v2 (every current client) have `webflow_user` instead of `http_user`,
+        // and the client 4.x writes `displayName` (older ones `display_name`).
+        account.loginName = settings.value(u"http_user"_s, settings.value(u"webflow_user"_s)).toString();
         account.userId = settings.value(u"dav_user"_s, account.loginName).toString();
-        account.displayName = settings.value(u"display_name"_s, account.userId).toString();
+        if (account.loginName.isEmpty())
+            account.loginName = account.userId;
+        account.displayName = settings.value(u"displayName"_s, settings.value(u"display_name"_s, account.userId)).toString();
         for (const auto &section : {u"Folders"_s, u"FoldersWithPlaceholders"_s, u"Multifolders"_s}) {
             settings.beginGroup(section);
             for (const auto &alias : settings.childGroups()) {

@@ -508,24 +508,13 @@ void AppModel::removeAccount(const QString &accountId, bool revoke)
 QVariantList AppModel::desktopClientAccounts() const
 {
     // The Nextcloud desktop client's configuration (SPEC §5.6), read only (server-verify: one path for all its readers).
-    const QString path = store::DesktopClient::defaultConfigPath();
     QVariantList result;
-    if (!QFile::exists(path))
-        return result;
-    QSettings settings(path, QSettings::IniFormat);
-    settings.beginGroup(u"Accounts"_s);
-    for (const auto &group : settings.childGroups()) {
-        bool numeric = false;
-        group.toInt(&numeric);
-        if (!numeric)
+    for (const auto &account : store::DesktopClient::readConfig(store::DesktopClient::defaultConfigPath())) {
+        if (account.serverUrl.isEmpty())
             continue;
-        const QString url = settings.value(group + u"/url"_s).toString();
-        const QString user = settings.value(group + u"/dav_user"_s, settings.value(group + u"/http_user"_s)).toString();
-        if (url.isEmpty())
-            continue;
-        result.append(QVariantMap{{u"server"_s, url},
-                                  {u"user"_s, user},
-                                  {u"displayName"_s, settings.value(group + u"/display_name"_s, user).toString()}});
+        result.append(QVariantMap{{u"server"_s, account.serverUrl},
+                                  {u"user"_s, account.userId},
+                                  {u"displayName"_s, account.displayName}});
     }
     return result;
 }

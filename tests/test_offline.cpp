@@ -179,6 +179,17 @@ private Q_SLOTS:
         QVERIFY(DesktopClient::foldersFor(accounts, u"https://cloud.example.com"_s, u"bob"_s).isEmpty());
         QVERIFY(DesktopClient::foldersFor(accounts, u"https://cloud.example.com/nextcloud"_s, u"alice"_s).isEmpty());
         QVERIFY(DesktopClient::readConfig(dir.filePath(u"missing.cfg"_s)).isEmpty());
+
+        // server-verify: the keys the desktop client 4.x writes for a Login Flow v2 account.
+        const auto client4 = DesktopClient::readConfig(QFINDTESTDATA("fixtures/nextcloud-client4.cfg"));
+        QCOMPARE(client4.size(), 1);
+        QCOMPARE(client4[0].userId, u"bob"_s);
+        QCOMPARE(client4[0].loginName, u"bob"_s);
+        QCOMPARE(client4[0].displayName, u"Bob Builder"_s);
+        QCOMPARE(client4[0].folders.size(), 1);
+        QCOMPARE(client4[0].folders[0].localPath, u"/home/bob/Nextcloud/Phone/"_s);
+        QCOMPARE(client4[0].folders[0].targetPath, u"/Photos/Phone/"_s);
+        QCOMPARE(client4[0].folders[0].journalPath, u"/home/bob/Nextcloud/Phone/.sync_58ba2e2efd47.db"_s);
     }
 
     void usesOnlyHydratedCurrentCopies()

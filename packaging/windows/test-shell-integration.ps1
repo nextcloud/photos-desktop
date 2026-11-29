@@ -82,9 +82,21 @@ for ($i = 0; $i -lt 90 -and -not $request; ++$i) {
     $answer = Automation 'upload-request'
     if ($answer -and $answer.StartsWith('ok ')) {
         $state = $answer.Substring(3) | ConvertFrom-Json
-        if ($state.dialog -and $state.pending -eq 0) { $request = $state.dialog }
+        # Settled: the other launches have handed over and quit.
+        $alive = @($started | Where-Object { -not $_.HasExited }).Count
+        if ($state.dialog -and $alive -le 1) {
+            Start-Sleep -Seconds 3
+            $answer = Automation 'upload-request'
+            Write-Host "settled after $($i + 1) s: $answer"
+            $state = $answer.Substring(3) | ConvertFrom-Json
+            $request = $state.dialog
+            if ($state.pending -ne 0) { Write-Host "$($state.pending) more request(s) wait behind the dialog" }
+        }
     }
 }
+$started | ForEach-Object { Write-Host ("launch {0}: {1}, exit code {2}, ended {3:HH:mm:ss.fff}" -f $_.Id,
+    $(if ($_.HasExited) { 'quit' } else { 'running' }), $(if ($_.HasExited) { $_.ExitCode } else { '-' }),
+    $(if ($_.HasExited) { $_.ExitTime } else { Get-Date })) }
 $running = @($started | Where-Object { -not $_.HasExited })
 Get-Process nextcloud-photos -ErrorAction SilentlyContinue | Format-Table Id, StartTime, Path | Out-String | Write-Host
 try {

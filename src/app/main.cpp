@@ -228,7 +228,7 @@ int main(int argc, char *argv[])
     // win-shell: uploads handed over in quick succession (one launch per file from Explorer) make one Upload dialog.
     ncp::core::ShellUploadBatcher uploadBatcher([&uploadRouter](const QStringList &paths, const QString &albumName, const QString &folder) {
         uploadRouter.requestPaths(paths, albumName, folder);
-    });
+    }, 1000, 6000); // launches that waited for this one connect one at a time (one named-pipe instance on Windows)
     ncp::core::ShellIntegration shellIntegration;
 
     // Native look per platform (SPEC §6.2).

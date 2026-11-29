@@ -548,7 +548,7 @@ void GlobeModel::renderTexture()
         // Slightly darker, so the routes stand out.
         painter.fillRect(image.rect(), QColor(0, 20, 40, 60));
         for (const auto &leg : legs) {
-            const QColor color = QColor::fromHsvF(0.08, 0.85, 0.55 + 0.45 * leg.recency);
+            const QColor color = QColor::fromHsvF(0.08f, 0.85f, float(0.55 + 0.45 * leg.recency));
             painter.setPen(QPen(color, 1.5 + std::min(4.0, leg.count * 0.8), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             QPainterPath path;
             for (int i = 0; i < leg.path.size(); ++i) {

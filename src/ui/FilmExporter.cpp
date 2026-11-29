@@ -328,7 +328,7 @@ struct FilmExportJob : public QObject
         });
         return;
 #endif
-        ClipFrames *frames = &(*clips)[shot];
+        ClipFrames *clipFrames = &(*clips)[shot];
         auto done = [this, player] {
             if (!player->property("done").toBool()) {
                 player->setProperty("done", true);
@@ -338,7 +338,7 @@ struct FilmExportJob : public QObject
                 QTimer::singleShot(0, this, [this] { nextClipOrRender(); });
             }
         };
-        connect(sink, &QVideoSink::videoFrameChanged, this, [frames, limit, wanted, done, player](const QVideoFrame &frame) {
+        connect(sink, &QVideoSink::videoFrameChanged, this, [clipFrames, limit, wanted, done, player](const QVideoFrame &frame) {
             if (!frame.isValid() || player->property("done").toBool())
                 return;
             const double time = double(frame.startTime()) / 1e6;
@@ -349,8 +349,8 @@ struct FilmExportJob : public QObject
             QImage image = frame.toImage();
             if (image.width() > limit.width() || image.height() > limit.height())
                 image = image.scaled(limit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            if (frames->frames.empty() || time > frames->frames.back().first)
-                frames->frames.emplace_back(std::max(0.0, time), clipJpeg(image));
+            if (clipFrames->frames.empty() || time > clipFrames->frames.back().first)
+                clipFrames->frames.emplace_back(std::max(0.0, time), clipJpeg(image));
         });
         connect(player, &QMediaPlayer::mediaStatusChanged, this, [done](QMediaPlayer::MediaStatus status) {
             if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia)
@@ -372,14 +372,14 @@ struct FilmExportJob : public QObject
             return;
         owner->setProgress(0.4, FilmExporter::tr("Preparing sound…"));
         const double duration = this->duration(); // frames-only exports (the time-lapse) have no plan
-        std::vector<std::pair<FilmSegment, QString>> clips;
+        std::vector<std::pair<FilmSegment, QString>> clipSounds;
         if (clipSound) {
             for (const auto &segment : input.plan.segments()) {
                 if (segment.kind == FilmSegment::Kind::Shot && clipFiles.contains(segment.index))
-                    clips.emplace_back(segment, clipFiles.value(segment.index));
+                    clipSounds.emplace_back(segment, clipFiles.value(segment.index));
             }
         }
-        QtConcurrent::run([score = scoreFile, music = musicFile, clips, duration]() -> QByteArray {
+        QtConcurrent::run([score = scoreFile, music = musicFile, clipSounds, duration]() -> QByteArray {
             if (!score.isEmpty())
                 return FilmExporter::soundtrack(score, duration, audioRate);
             if (!music.isEmpty()) {
@@ -389,11 +389,11 @@ struct FilmExportJob : public QObject
                 return media::FilmAudio::toInt16(media::FilmAudio::loop(pcm, duration), audioRate, media::FilmAudio::fadeIn,
                                                  media::FilmAudio::fadeOut(duration));
             }
-            if (clips.empty())
+            if (clipSounds.empty())
                 return {};
             std::vector<float> mix(size_t(std::ceil(duration * audioRate)) * 2, 0.0f);
             bool any = false;
-            for (const auto &[segment, file] : clips) {
+            for (const auto &[segment, file] : clipSounds) {
                 const auto pcm = media::FilmAudio::decode(file, audioRate, 2, segment.duration);
                 if (pcm.isEmpty())
                     continue;

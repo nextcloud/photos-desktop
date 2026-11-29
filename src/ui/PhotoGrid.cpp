@@ -235,8 +235,6 @@ void PhotoGrid::setContentY(qreal y)
         });
     }
     m_settleTimer->start();
-    if (m_fastScroll)
-        media::MemoryTrim::soon(); // memory-perf: at most every two seconds, on a worker thread
     m_contentY = y;
     Q_EMIT contentYChanged();
     updateSticky();

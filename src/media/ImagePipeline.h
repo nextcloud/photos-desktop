@@ -42,6 +42,12 @@ struct ImageKey
     QString publicToken;
     /// Edit renditions (D5): the rendering digest of the photo's edit recipe; the preview is delivered edited.
     QString edit;
+    /// memory-perf: decoded for a tile of this many device pixels (domain::TileDecode::step; 0: the bucket's size):
+    /// `fill` (cropped square tiles): the shorter side covers it, else the longer side is this long.
+    int side = 0;
+    bool fill = true;
+    /// memory-perf: or decoded to cover this box (QML's `sourceSize` of a cropped Image); used when valid.
+    QSize box;
 
     QString cacheKey() const;
 };
@@ -69,8 +75,9 @@ public:
     ImagePipeline(QString cacheDirectory, net::ServerConnection connection, QObject *parent = nullptr);
     ~ImagePipeline() override;
 
-    /// Thread-safe memory-cache lookup.
-    QImage cached(const ImageKey &key) const;
+    /// Thread-safe memory-cache lookup. memory-perf: for a key with a `side`, a larger decode of the same preview that
+    /// is cheap to show (domain::TileDecode::reusable) serves too; `usedKey` is the cache key of what was found.
+    QImage cached(const ImageKey &key, QString *usedKey = nullptr) const;
     /// The largest cached preview of a file at or below `bucket`, else any cached one (placeholders while loading).
     QImage bestCached(FileId fileId, const QString &etag, int bucket) const;
     /// Starts loading (no-op when cached or already queued). Higher priority first; equal priority: newest first.
@@ -160,7 +167,9 @@ private:
     mutable MemoryImageCache m_memory; // d8-quality: LRU with a byte budget and memory-pressure policy (Apple §18.2.4)
     FileId m_viewerFocus = 0;
     QSet<FileId> m_protected; // tiles of photos that matter most (tier ≥ 3 at the last trim)
-    QHash<FileId, QList<int>> m_bucketsByFile;
+    // memory-perf: the decodes of each file in the memory cache (kept in step with it by its removal handler).
+    QHash<FileId, QList<ImageKey>> m_variants;
+    const QImage *findLocked(const ImageKey &key, QString *usedKey) const;
     QSet<QString> m_requested;
     std::atomic<qint64> m_diskLimit;
     std::shared_ptr<RenditionHook> m_renditionHook; // guarded by m_mutex

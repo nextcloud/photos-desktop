@@ -20,6 +20,8 @@
 #include <QQuickItem>
 #include <QSet>
 
+#include <atomic>
+
 namespace ncp::ui {
 
 class PhotoGrid : public QQuickItem
@@ -96,6 +98,8 @@ public:
     std::pair<int, int> visibleRange() const;
     /// d8-quality: tiles in view and how many of them show their preview (performance probe).
     std::pair<int, int> tileCounts() const;
+    /// memory-perf: the bytes and number of the grid's textures (written by the render thread).
+    Q_INVOKABLE QVariantMap memoryStats() const;
 
 Q_SIGNALS:
     void modelChanged();
@@ -211,6 +215,9 @@ private:
     QPointer<QObject> m_pipelineObject;
     // core-finish: BlurHash placeholders while previews load.
     BlurHashCache m_blurHashes;
+    // memory-perf
+    std::atomic<qint64> m_textureBytes{0};
+    std::atomic<int> m_textureCount{0};
 };
 
 } // namespace ncp::ui

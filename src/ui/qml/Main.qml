@@ -1072,6 +1072,15 @@ ApplicationWindow {
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
         }
         }
+        // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
+        if (name === "memory-stats") {
+            const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", window)
+            cache.session = App.session
+            const stats = { grid: activeGrid ? activeGrid.memoryStats() : ({}), decodedBytes: cache.memoryBytes,
+                            residentMB: Math.round(PerfProbe.residentBytes() / 1048576) }
+            cache.destroy()
+            return JSON.stringify(stats)
+        }
         // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
         if (name.startsWith("d8-") || name === "a11y-audit") {
             const handled = d8Automation(name, argument)

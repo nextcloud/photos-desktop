@@ -74,6 +74,7 @@ target_sources(ncp_domain PRIVATE
     domain/SmartAlbumList.h domain/SmartAlbumList.cpp)
 # d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2), the editable sidebar (Apple §19.1).
 target_sources(ncp_domain PRIVATE domain/CacheImportance.h domain/CacheImportance.cpp domain/SidebarLayout.h domain/SidebarLayout.cpp)
+target_sources(ncp_domain PRIVATE domain/TileDecode.h domain/TileDecode.cpp) # memory-perf: decodes at the tile size
 target_link_libraries(ncp_domain PUBLIC ncp_model Qt6::Core PRIVATE ncp_settings)
 
 add_library(ncp_net STATIC

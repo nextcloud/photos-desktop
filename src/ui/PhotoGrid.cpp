@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "PhotoGrid.h"
+#include "domain/TileDecode.h"
 #include "PhotoGridAccessible.h" // d8-quality
 
 #include "core/CullService.h" // photographer
@@ -573,6 +574,9 @@ void PhotoGrid::updatePolish()
     const double top = viewportTop();
     const double bottom = top + height();
     const int b = bucket();
+    // memory-perf: previews are decoded to the tile's size in device pixels (bucketed), not to the bucket's.
+    const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    const int side = domain::TileDecode::step(m_layout.cellSize() * dpr);
     const auto visible = m_layout.itemsIn(top - 4, bottom + 4);
     // Prefetch one screen above and below.
     const auto prefetch = m_layout.itemsIn(top - height(), bottom + height());
@@ -588,6 +592,8 @@ void PhotoGrid::updatePolish()
         key.hasPreview = item.hasPreview;
         key.path = item.collectionPath;
         key.edit = pipeline->renditionTag(item.fileId); // Editing (D5): edited renditions
+        key.side = side;                                // memory-perf
+        key.fill = m_squareTiles;
         return key;
     };
 
@@ -596,9 +602,10 @@ void PhotoGrid::updatePolish()
         Tile tile;
         tile.rect = m_layout.rectForItem(i).translated(0, -top);
         const auto key = keyFor(item);
-        tile.key = key.cacheKey();
-        tile.image = pipeline->cached(key);
+        tile.image = pipeline->cached(key, &tile.key); // memory-perf: the key of the decode found (maybe a larger one)
         tile.exact = !tile.image.isNull();
+        if (!tile.exact)
+            tile.key = key.cacheKey();
         if (tile.image.isNull()) {
             tile.image = pipeline->bestCached(item.fileId, item.etag, b);
             if (!tile.image.isNull()) {
@@ -834,7 +841,15 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         }
     }
     root->trim(900, qint64(160) * 1024 * 1024); // d8-quality: a byte budget for the textures of one grid
+    // memory-perf: what the textures take (automation, `memory-stats`).
+    m_textureBytes.store(root->bytes, std::memory_order_relaxed);
+    m_textureCount.store(int(root->textures.size()), std::memory_order_relaxed);
     return root;
+}
+
+QVariantMap PhotoGrid::memoryStats() const
+{
+    return {{u"textureBytes"_s, qint64(m_textureBytes.load())}, {u"textures"_s, m_textureCount.load()}};
 }
 
 void PhotoGrid::releaseResources()

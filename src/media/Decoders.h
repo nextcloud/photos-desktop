@@ -15,6 +15,22 @@ namespace ncp::media {
 
 /// Decodes a file so that its longer side is at most `maxPixels` (0: full size).
 QImage decodeFile(const QString &path, int maxPixels = 0, const QString &mimeType = {});
+/// memory-perf: decodes for a tile of `side` pixels: `fill` (cropped square tiles): the shorter side covers it, else the
+/// longer side is `side`; never longer than `maxPixels` (domain::TileDecode). `side` 0: as `decodeFile`.
+QImage decodeFileForTile(const QString &path, int maxPixels, int side, bool fill, const QString &mimeType = {});
+/// memory-perf: scales a decoded picture down for a tile (as `decodeFileForTile`); unchanged when `side` is 0.
+QImage scaleForTile(QImage image, int maxPixels, int side, bool fill);
+/// memory-perf: the target of a tile-sized decode: a `side` (filled or fitted) or a `box` to cover (when valid).
+struct TileTarget
+{
+    int side = 0;
+    bool fill = true;
+    QSize box;
+    bool isSet() const { return side > 0 || (box.width() > 0 && box.height() > 0); }
+    QSize sizeFor(const QSize &source, int maxPixels) const;
+};
+QImage decodeFileForTile(const QString &path, int maxPixels, const TileTarget &target, const QString &mimeType = {});
+QImage scaleForTile(QImage image, int maxPixels, const TileTarget &target);
 /// Decodes bytes (a server preview, an embedded thumbnail).
 QImage decodeData(const QByteArray &data, int maxPixels = 0, const QString &mimeType = {});
 /// The pixel size of an image file without decoding it, when cheap.

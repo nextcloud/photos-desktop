@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "PreviewProvider.h"
+#include "domain/TileDecode.h"
 
 #include "core/AppModel.h"
 #include "media/Decoders.h"
@@ -53,7 +54,7 @@ PreviewProvider::PreviewProvider(core::AppModel *app)
 {
 }
 
-QQuickImageResponse *PreviewProvider::requestImageResponse(const QString &id, const QSize &)
+QQuickImageResponse *PreviewProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
     auto *response = new PhotoImageResponse;
     const QString path = id.section(u'?', 0, 0);
@@ -68,6 +69,17 @@ QQuickImageResponse *PreviewProvider::requestImageResponse(const QString &id, co
     key.edit = query.queryItemValue(u"edit"_s); // Editing (D5)
     if (key.bucket <= 0)
         key.bucket = 256;
+    // memory-perf: an Image's `sourceSize` is honoured: decoded to cover it (in steps), not to the bucket's size. One
+    // side given: that side is filled. A memory card of 860 × 510 px got a 1024 × 768 decode and texture.
+    if (requestedSize.width() > 0 && requestedSize.height() > 0)
+        key.box = QSize(domain::TileDecode::step(requestedSize.width()), domain::TileDecode::step(requestedSize.height()));
+    else if (requestedSize.width() > 0 || requestedSize.height() > 0)
+        key.side = domain::TileDecode::step(std::max(requestedSize.width(), requestedSize.height()));
+    // At least the bucket's size: the plain decode (one entry in the memory cache, not two).
+    if (std::min(key.box.width(), key.box.height()) >= key.bucket || key.side >= key.bucket) {
+        key.box = QSize();
+        key.side = 0;
+    }
     // The provider is called on a loader thread; the pipeline lives on the GUI thread's session.
     QMetaObject::invokeMethod(
         m_app,

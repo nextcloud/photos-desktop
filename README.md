@@ -282,7 +282,7 @@ text is ready for translation.
   Nextcloud). Newer Photos versions add features, which the app switches on by itself.
 - **Optional server apps:** [Recognize](https://apps.nextcloud.com/apps/recognize) for People; Notifications, Tags and
   Trash bin for notifications, tags and Recently Deleted.
-- **PC:** Windows 10 or 11 (x64), or a current Linux desktop (x86_64) — GNOME, KDE Plasma or another one, on Wayland or
+- **PC:** Windows 11 (x64), or a current Linux desktop (x86_64) — GNOME, KDE Plasma or another one, on Wayland or
   X11.
 
 ---
@@ -337,7 +337,8 @@ ctest --test-dir build --output-on-failure
   minizip); configure with the vcpkg toolchain file. See `.github/workflows/build.yml` and, for the packages,
   `.github/workflows/release.yml`.
 
-CI builds Linux and macOS with warnings as errors and Windows with MSVC, runs the unit tests on each, and checks REUSE.
+CI builds Linux, macOS and Windows (MSVC) with warnings as errors, runs the unit tests on each — on Windows also on a
+real desktop session, plus an installed-app job that updates itself to a newer MSI — and checks REUSE.
 The release workflow builds the MSI, MSIX, portable zip, AppImage and Flatpak and starts each of them once
 (`--self-test`).
 

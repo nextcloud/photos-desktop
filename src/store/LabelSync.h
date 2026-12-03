@@ -31,6 +31,8 @@ public:
     /// listing made before it reached the server.
     bool isDue(double now);
     bool hasPendingOperations();
+    /// Whether tag assignments wait in the outbox (for one tag, or for any).
+    bool hasPendingTagOperations(std::optional<qint64> tagId = std::nullopt);
 
     /// Reads tags (and, with `people`, the people with the Recognize key `peopleKey`) and the memberships that changed.
     /// Returns how many tags and people had their files read. Throws `net::NetworkError`.

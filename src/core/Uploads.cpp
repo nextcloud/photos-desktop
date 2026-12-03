@@ -14,6 +14,7 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QSemaphore>
 
 #include <algorithm>
 
@@ -27,6 +28,11 @@ namespace ncp::core {
 
 UploadWorker::UploadWorker() = default;
 UploadWorker::~UploadWorker() = default;
+
+void UploadWorker::dropStores(const QString &keepPath)
+{
+    std::erase_if(m_stores, [&](const auto &entry) { return entry.first != keepPath; });
+}
 
 store::AccountStore &UploadWorker::storeFor(const QString &path)
 {
@@ -102,8 +108,17 @@ Uploads::Uploads(AppModel *app, QObject *parent)
     connect(m_worker, &UploadWorker::finished, this, &Uploads::onFinished);
     m_thread.setObjectName(u"Uploads"_s);
     m_thread.start();
-    if (m_app)
-        connect(m_app, &AppModel::sessionChanged, this, &Uploads::flushPending);
+    if (m_app) {
+        connect(m_app, &AppModel::sessionChanged, this, [this] {
+            // The worker keeps only the open account's database (a closed account's file may be deleted or replaced).
+            Session *session = m_app->session();
+            const QString keep = session ? session->databasePath() : QString();
+            QMetaObject::invokeMethod(m_worker, [worker = m_worker, keep] { worker->dropStores(keep); });
+            flushPending();
+        });
+        connect(m_app, &AppModel::accountsChanged, this, &Uploads::flushPending);
+        connect(m_app, &AppModel::accountRemoving, this, &Uploads::accountRemoving);
+    }
 }
 
 Uploads::~Uploads()
@@ -241,7 +256,7 @@ int Uploads::upload(const QVariantList &pathsOrUrls, const QString &albumId, con
         paths.append(value.typeId() == QMetaType::QUrl ? value.toUrl().toString() : value.toString());
     Session *session = m_app ? m_app->session() : nullptr;
     if (!session || session->signedOut()) {
-        m_pending.push_back({paths, albumId, {}, folder});
+        m_pending.push_back({paths, albumId, {}, folder, session ? session->accountId() : QString()});
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
         return 0;
     }
@@ -252,7 +267,7 @@ int Uploads::uploadToAlbumNamed(const QStringList &paths, const QString &albumNa
 {
     Session *session = m_app ? m_app->session() : nullptr;
     if (!session || session->signedOut()) {
-        m_pending.push_back({paths, {}, albumName, folder});
+        m_pending.push_back({paths, {}, albumName, folder, session ? session->accountId() : QString()});
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
         return 0;
     }
@@ -272,18 +287,89 @@ int Uploads::uploadToAlbumNamed(const QStringList &paths, const QString &albumNa
     return enqueue(session, paths, albumId, folder);
 }
 
+Uploads::Route Uploads::route(const QString &requestAccount, const QString &openAccount, bool signedIn,
+                              const QStringList &accounts)
+{
+    if (!requestAccount.isEmpty() && !accounts.contains(requestAccount))
+        return Route::Drop; // its account was removed
+    if (openAccount.isEmpty() || !signedIn)
+        return Route::Keep;
+    // Never into another account than the one that was open when it was asked for.
+    return requestAccount.isEmpty() || requestAccount == openAccount ? Route::Send : Route::Keep;
+}
+
+QStringList Uploads::knownAccounts() const
+{
+    QStringList ids;
+    if (m_app) {
+        for (const auto &account : m_app->accountList())
+            ids.append(account.toMap().value(u"id"_s).toString());
+    }
+    return ids;
+}
+
 void Uploads::flushPending()
 {
-    Session *session = m_app ? m_app->session() : nullptr;
-    if (!session || session->signedOut() || m_pending.empty())
+    if (m_pending.empty())
         return;
-    const auto pending = std::exchange(m_pending, {});
-    for (const auto &request : pending) {
+    Session *session = m_app ? m_app->session() : nullptr;
+    const QString open = session ? session->accountId() : QString();
+    const bool signedIn = session && !session->signedOut();
+    const QStringList accounts = knownAccounts();
+    std::vector<Request> ready, kept;
+    int dropped = 0;
+    for (auto &request : std::exchange(m_pending, {})) {
+        switch (route(request.accountId, open, signedIn, accounts)) {
+        case Route::Send:
+            ready.push_back(std::move(request));
+            break;
+        case Route::Keep:
+            kept.push_back(std::move(request));
+            break;
+        case Route::Drop:
+            dropped += int(request.paths.size());
+            break;
+        }
+    }
+    m_pending = std::move(kept);
+    if (dropped > 0)
+        Q_EMIT message(tr("%n upload(s) for a removed account were dropped.", nullptr, dropped));
+    for (const auto &request : ready) {
         if (!request.albumName.isEmpty())
             uploadToAlbumNamed(request.paths, request.albumName, request.folder);
         else
             enqueue(session, request.paths, request.albumId, request.folder);
     }
+}
+
+void Uploads::accountRemoving(const QString &accountId)
+{
+    // Uploads of the account stop; requests waiting for it go.
+    for (int row = 0; row < int(m_jobs.size()); ++row) {
+        Job &job = m_jobs[size_t(row)];
+        if (job.accountId != accountId)
+            continue;
+        if (job.state == Waiting) {
+            job.state = Cancelled;
+            changed(row);
+        } else if (job.state == Uploading && job.cancel) {
+            job.cancel->cancel();
+        }
+        job.session = nullptr;
+    }
+    std::erase_if(m_pending, [&](const Request &request) { return request.accountId == accountId; });
+    // Its database is deleted next: the worker closes its connections first (Windows cannot delete an open file; on
+    // Linux a re-added account would get the deleted file). After the running upload, which was just cancelled; not
+    // waited for longer than a few seconds.
+    if (!m_thread.isRunning())
+        return;
+    auto closed = std::make_shared<QSemaphore>();
+    QMetaObject::invokeMethod(m_worker, [worker = m_worker, closed] {
+        worker->dropStores();
+        closed->release();
+    });
+    if (!closed->tryAcquire(1, 5000))
+        qCWarning(lcUploads) << "the upload worker did not close the removed account's database in time";
 }
 
 int Uploads::enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder)
@@ -330,6 +416,8 @@ int Uploads::enqueue(Session *session, const QStringList &paths, const QString &
         job.albumTitle = albumTitle;
         job.isVideo = LocalFiles::isVideo(job.name);
         job.size = info.size();
+        job.accountId = session->accountId();
+        job.databasePath = session->databasePath();
         job.session = session;
         job.cancel = std::make_shared<net::CancelToken>();
         m_jobs.push_back(std::move(job));
@@ -351,7 +439,7 @@ void Uploads::dispatch()
         Session *session = job.session;
         if (!session || session->signedOut()) {
             job.state = Failed;
-            job.error = tr("Signed out");
+            job.error = session ? tr("Signed out") : tr("Its account was closed");
             changed(int(row));
             continue;
         }
@@ -416,6 +504,8 @@ void Uploads::onFinished(int id, qint64 fileId, const QString &remotePath, bool 
             job.remotePath = remotePath;
             if (!job.albumId.isEmpty() && job.session)
                 addToAlbum(job.session, job.albumId, fileId, remotePath);
+            else if (!job.albumId.isEmpty())
+                addToAlbumLater(job, fileId, remotePath);
             Q_EMIT uploaded(job.localPath, fileId);
         }
         changed(row);
@@ -459,6 +549,25 @@ void Uploads::addToAlbum(Session *session, const QString &albumId, FileId fileId
     QMetaObject::invokeMethod(session, "outboxRunRequested");
 }
 
+void Uploads::addToAlbumLater(const Job &job, FileId fileId, const QString &remotePath)
+{
+    // Its account was closed while it uploaded: the album add waits in that account's outbox for its next session.
+    if (!knownAccounts().contains(job.accountId) || !QFileInfo::exists(job.databasePath))
+        return;
+    store::PendingOperation op;
+    op.kind = store::PendingOperation::Kind::AlbumAdd;
+    op.fileId = fileId;
+    op.path = remotePath;
+    op.payload[u"albumId"_s] = job.albumId;
+    op.payload[u"userPath"_s] = remotePath;
+    try {
+        store::AccountStore store(job.databasePath);
+        store::OutboxQueue::enqueue(store, op);
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+    }
+}
+
 void Uploads::cancel(int row)
 {
     if (row < 0 || row >= int(m_jobs.size()))
@@ -486,8 +595,19 @@ void Uploads::retry(int row)
     job.sent = 0;
     job.error.clear();
     job.cancel = std::make_shared<net::CancelToken>();
-    if (!job.session && m_app)
-        job.session = m_app->session();
+    // Only into the account the file was meant for: when another one is open now, it waits for a switch back.
+    if (!job.session && m_app) {
+        Session *open = m_app->session();
+        if (open && !open->signedOut() && open->accountId() == job.accountId) {
+            job.session = open;
+        } else {
+            job.state = Failed;
+            job.error = knownAccounts().contains(job.accountId) ? tr("Switch to the account of this upload to retry it.")
+                                                                : tr("The account of this upload was removed.");
+            changed(row);
+            return;
+        }
+    }
     changed(row);
     dispatch();
 }

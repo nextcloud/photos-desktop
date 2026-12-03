@@ -70,7 +70,7 @@ SmartOfflineManager::SmartOfflineManager(Session *session)
     , m_session(session)
     , m_directory(session->dataDirectory() + u"/SmartOffline"_s)
     , m_kept(std::make_shared<KeptIndex>())
-    , m_cancel(std::make_shared<std::atomic<bool>>(false))
+    , m_cancel(std::make_shared<net::CancelToken>())
 {
     QDir().mkpath(m_directory);
     m_pool.setMaxThreadCount(1);
@@ -101,7 +101,7 @@ SmartOfflineManager::SmartOfflineManager(Session *session)
 
 SmartOfflineManager::~SmartOfflineManager()
 {
-    m_cancel->store(true);
+    m_cancel->cancel();
     m_pool.waitForDone(10'000);
 }
 
@@ -241,7 +241,7 @@ void SmartOfflineManager::requestPass(bool force)
         return;
     m_running = true;
     m_lastPass = now;
-    m_cancel->store(false);
+    m_cancel->reset();
     const QString path = m_session->databasePath();
     const QString directory = m_directory;
     const net::ServerConnection connection = m_session->connection();
@@ -271,7 +271,7 @@ void SmartOfflineManager::requestPass(bool force)
 
 void SmartOfflineManager::removeAll()
 {
-    m_cancel->store(true);
+    m_cancel->cancel();
     const QString path = m_session->databasePath();
     const QString directory = m_directory;
     QtConcurrent::run(&m_pool, [path, directory] {
@@ -285,7 +285,7 @@ void SmartOfflineManager::removeAll()
 
 SmartOfflineManager::Outcome SmartOfflineManager::runPass(const QString &databasePath, const QString &directory,
                                                           const net::ServerConnection &connection, SO::Budget budget,
-                                                          SO::Quality quality, const std::shared_ptr<std::atomic<bool>> &cancel)
+                                                          SO::Quality quality, const net::CancelTokenPtr &cancel)
 {
     Outcome outcome;
     try {
@@ -335,10 +335,10 @@ SmartOfflineManager::Outcome SmartOfflineManager::runPass(const QString &databas
             outcome.remaining = int(plan.downloads.size());
             return outcome;
         }
-        const net::PhotosApi api(connection);
+        const net::PhotosApi api(connection, cancel);
         auto &http = net::HttpClient::forCurrentThread();
         for (const auto &entry : plan.downloads) {
-            if (cancel->load())
+            if (cancel->isCancelled())
                 break;
             if (outcome.downloaded >= foregroundLimit) {
                 ++outcome.remaining;
@@ -352,7 +352,7 @@ SmartOfflineManager::Outcome SmartOfflineManager::runPass(const QString &databas
             QByteArray data;
             if (keptQuality == SO::Quality::Screen) {
                 request.url = api.previewUrl(candidate.fileId, SO::previewSize, candidate.etag);
-                const auto response = http.send(request);
+                const auto response = http.send(request, cancel);
                 if (!response.isSuccess())
                     continue; // no preview (yet): another pass tries again
                 data = media::PreviewStorage::encodeForDisk(response.data);
@@ -362,7 +362,7 @@ SmartOfflineManager::Outcome SmartOfflineManager::runPass(const QString &databas
                 if (!item)
                     continue;
                 request.url = connection.filesUrl(item->path);
-                const auto response = http.send(request);
+                const auto response = http.send(request, cancel);
                 if (!response.isSuccess())
                     continue;
                 data = response.data;
@@ -377,7 +377,8 @@ SmartOfflineManager::Outcome SmartOfflineManager::runPass(const QString &databas
             ++outcome.downloaded;
         }
     } catch (const net::NetworkError &error) {
-        outcome.error = error.description();
+        if (error.kind() != net::NetworkError::Kind::Cancelled)
+            outcome.error = error.description();
     } catch (const store::SqlError &error) {
         outcome.error = error.message();
     }

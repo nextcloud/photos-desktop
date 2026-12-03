@@ -45,9 +45,24 @@ int LabelSync::refresh(bool tags, bool people, const QString &peopleKey, double 
     return changed;
 }
 
+bool LabelSync::hasPendingTagOperations(std::optional<qint64> tagId)
+{
+    QString sql = u"SELECT 1 FROM operation WHERE state = 'pending' AND kind IN ('tagAssign', 'tagUnassign')"_s;
+    QList<SqlValue> args;
+    if (tagId) {
+        sql += u" AND json_extract(payload, '$.tagId') = ?"_s;
+        args.append(*tagId);
+    }
+    return m_store.db().scalar(sql + u" LIMIT 1"_s, args).has_value();
+}
+
 int LabelSync::refreshTags(bool full)
 {
     const auto server = m_api.tagsInUse();
+    // isDue() looked at the outbox before the listing; a tag the user assigned or removed since must not be undone by
+    // it. Such a tag keeps its local state until the next refresh.
+    if (hasPendingTagOperations())
+        return 0;
     DiscoverStore labels(m_store);
     const auto stored = labels.storedTagCounts();
     std::vector<TagRow> rows;
@@ -60,7 +75,11 @@ int LabelSync::refreshTags(bool full)
     for (const auto &tag : server) {
         if (!full && stored.value(tag.id, -1) == tag.itemCount)
             continue;
-        labels.setTagMembers(tag.id, m_api.tagMemberIds(tag.id));
+        const auto members = m_api.tagMemberIds(tag.id);
+        // Read again after the request: an operation queued while it ran is newer than its answer.
+        if (hasPendingTagOperations(tag.id))
+            continue;
+        labels.setTagMembers(tag.id, members);
         ++count;
     }
     return count;

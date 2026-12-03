@@ -37,7 +37,10 @@ struct PendingOperation
         AlbumCollaborators,
         // core-finish: capture time and place (payload capturedAt | resetDate, latitude + longitude | removeLocation)
         Metadata,
-        Last_ = Metadata
+        // The Photos user config on the server (SPEC §4.7, Apple §7.25): payload `key`, `value` (the raw string the
+        // config API takes). The session changes its copy of the config at once.
+        UserConfig,
+        Last_ = UserConfig
     };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
@@ -82,6 +85,8 @@ Q_SIGNALS:
     void albumsChanged();
     /// Files changed on the server (sync soon).
     void filesChanged();
+    /// The server refused a change of the Photos user config: read the config again.
+    void userConfigRefused();
 
 private:
     struct Row

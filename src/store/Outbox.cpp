@@ -58,6 +58,8 @@ QString PendingOperation::kindName(Kind kind)
         return u"albumCollaborators"_s;
     case Kind::Metadata:
         return u"metadata"_s;
+    case Kind::UserConfig:
+        return u"userConfig"_s;
     }
     return {};
 }
@@ -176,6 +178,8 @@ void enqueue(AccountStore &store, const PendingOperation &op)
                 db.run(u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
                        {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
             break;
+        case K::UserConfig:
+            break; // kept by the session (features.json), not in the database
         }
         QJsonObject payload = op.payload;
         payload[u"path"_s] = op.path;
@@ -302,6 +306,11 @@ void Outbox::run()
                 case K::AlbumRemove:
                     entry.albums = {albumId};
                     break;
+                case K::UserConfig:
+                    // In order per key: the album ordering does it ("config:<key>" is no album id).
+                    entry.albums = {u"config:"_s + row.operation.payload.value(u"key").toString()};
+                    entry.albumStructural = true;
+                    break;
                 default:
                     break;
                 }
@@ -399,6 +408,32 @@ void Outbox::finish(qint64 id)
     store().db().run(u"DELETE FROM operation WHERE id = ?"_s, {id});
 }
 
+namespace {
+struct Located
+{
+    QString path;
+    QString etag; // without quotes, as in the index
+};
+
+/// Where a file is now and its current ETag, looked up by its id; `nullopt` when it is gone.
+std::optional<Located> locate(const net::PhotosApi &api, FileId fileId)
+{
+    if (fileId == 0)
+        return std::nullopt;
+    dav::Search search;
+    search.select = {dav::prop::fileId, dav::prop::etag};
+    search.scopes = {{api.connection().filesHref(u"/"_s)}};
+    search.condition = dav::Condition::eq(dav::prop::fileId, QString::number(fileId));
+    for (const auto &resource : api.dav().search(search)) {
+        if (resource.toInt64(dav::prop::fileId) != fileId)
+            continue;
+        if (auto path = api.connection().userPath(resource.href))
+            return Located{*path, resource.string(dav::prop::etag).value_or(QString()).remove(u'"')};
+    }
+    return std::nullopt;
+}
+} // namespace
+
 void Outbox::execute(const PendingOperation &op)
 {
     const net::PhotosApi api(m_connection, m_cancel);
@@ -411,17 +446,25 @@ void Outbox::execute(const PendingOperation &op)
         return album;
     };
     // Deletes and moves address the file by path and ETag; when the path is outdated (412/404) the file is looked
-    // up by its id, so a file moved meanwhile is found and another file at the old path is not touched.
-    auto withCurrentPath = [&](const std::function<void(const QString &, const QString &)> &action) {
+    // up by its id, so a file moved meanwhile is found and another file at the old path is not touched. A file still
+    // at its path that answers 412 was changed on the server since it was read: the operation is refused (and the
+    // local change undone), never sent again without the ETag. `destination` (a move): already there is done (the
+    // answer to an earlier attempt was lost).
+    auto withCurrentPath = [&](const std::function<void(const QString &, const QString &)> &action,
+                               const QString &destination = {}) {
         try {
             action(op.path, op.etag);
         } catch (const NetworkError &error) {
             if (error.kind() != NetworkError::Kind::PreconditionFailed && error.kind() != NetworkError::Kind::NotFound)
                 throw;
-            const auto current = api.currentPath(op.fileId);
+            const auto current = locate(api, op.fileId);
             if (!current)
                 return; // gone already: done
-            action(*current, QString());
+            if (!destination.isEmpty() && current->path == destination)
+                return; // moved already
+            if (current->path == op.path)
+                throw; // changed on the server (412) or not reachable by its path: refused
+            action(current->path, current->etag);
         }
     };
     switch (op.kind) {
@@ -445,14 +488,30 @@ void Outbox::execute(const PendingOperation &op)
         break;
     case K::Move: {
         const auto destination = op.payload.value(u"destination").toString();
-        withCurrentPath([&](const QString &path, const QString &etag) { api.move(path, destination, etag); });
+        withCurrentPath([&](const QString &path, const QString &etag) { api.move(path, destination, etag); }, destination);
         Q_EMIT filesChanged();
         break;
     }
-    case K::AlbumAdd:
-        api.addToAlbum(albumFor(albumId), op.payload.value(u"userPath").toString(op.path));
+    case K::AlbumAdd: {
+        const Album album = albumFor(albumId);
+        const QString userPath = op.payload.value(u"userPath").toString(op.path);
+        try {
+            // 409 (already in the album, also after a lost answer) counts as done in addToAlbum.
+            api.addToAlbum(album, userPath);
+        } catch (const NetworkError &error) {
+            if (error.kind() == NetworkError::Kind::PreconditionFailed)
+                break; // COPY with `Overwrite: F` onto a child that is there: in the album already
+            if (error.kind() != NetworkError::Kind::NotFound || op.fileId == 0)
+                throw;
+            // The file moved since it was queued: added from where it is now.
+            const auto current = locate(api, op.fileId);
+            if (!current || current->path == userPath)
+                throw;
+            api.addToAlbum(album, current->path);
+        }
         Q_EMIT albumChanged(albumId);
         break;
+    }
     case K::AlbumRemove: {
         const auto childName = op.payload.value(u"childName").toString();
         try {
@@ -482,10 +541,23 @@ void Outbox::execute(const PendingOperation &op)
         }
         Q_EMIT albumsChanged();
         break;
-    case K::AlbumRename:
-        api.renameAlbum(albumFor(albumId), op.payload.value(u"newName").toString());
+    case K::AlbumRename: {
+        const QString newName = op.payload.value(u"newName").toString();
+        try {
+            api.renameAlbum(albumFor(albumId), newName);
+        } catch (const NetworkError &error) {
+            if (error.kind() != NetworkError::Kind::NotFound)
+                throw;
+            // The old name is gone: done when the album has the new name (the answer to an earlier attempt was lost).
+            try {
+                api.dav().propfind(api.albumUrl(albumFor(u"own:"_s + newName)), 0, {dav::prop::resourceType});
+            } catch (const NetworkError &) {
+                throw error;
+            }
+        }
         Q_EMIT albumsChanged();
         break;
+    }
     case K::AlbumUpdate: {
         std::optional<QString> location, description;
         std::optional<FileId> cover;
@@ -532,6 +604,9 @@ void Outbox::execute(const PendingOperation &op)
     }
     case K::Metadata:
         executeMetadata(api, op);
+        break;
+    case K::UserConfig:
+        api.setUserConfig(op.payload.value(u"key").toString(), op.payload.value(u"value").toString());
         break;
     }
 }
@@ -607,6 +682,9 @@ void Outbox::undo(const PendingOperation &op)
     case K::AlbumAdd:
     case K::AlbumRemove:
         Q_EMIT albumChanged(op.payload.value(u"albumId").toString());
+        break;
+    case K::UserConfig:
+        Q_EMIT userConfigRefused();
         break;
     // Tags (discover): the membership goes back to what it was.
     case K::TagAssign:

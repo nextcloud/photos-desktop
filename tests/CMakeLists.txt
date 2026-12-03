@@ -29,6 +29,9 @@ ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple ap
 ncp_add_test(test_editpresets ncp_edit) # edit2: presets file, merge, built-ins
 ncp_add_test(test_media ncp_media) # core-finish
 ncp_add_test(test_outbox ncp_store) # core-finish
+ncp_add_test(test_offline_files ncp_core) # offline files against the in-process server
+ncp_add_test(test_label_sync ncp_store) # tag memberships vs. the outbox
+ncp_add_test(test_user_config ncp_core) # the Photos user config written back
 ncp_add_test(test_diagnostics ncp_core) # core-finish
 ncp_add_test(test_trashbin ncp_net) # core-finish
 ncp_add_test(test_metadata ncp_domain) # core-finish
@@ -106,6 +109,7 @@ ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 # memory-perf: previews decoded at the tile size.
 ncp_add_test(test_tiledecode ncp_media ncp_domain)
 ncp_add_test(test_sync_targeted ncp_store) # memory-perf: the targeted sync walk
+ncp_add_test(test_sync_engine ncp_store) # the sync engine against the in-process server
 ncp_add_test(test_smart_offline ncp_store ncp_domain) # memory-perf: smart offline
 # win-shell: Explorer command lines, batched launches, single-instance start, drag out, the local viewer's Live pairs,
 # rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).

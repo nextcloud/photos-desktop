@@ -157,14 +157,14 @@ std::optional<Album> album(const dav::Resource &resource, AlbumKind kind)
         album.ownerDisplayName = people.first().label;
     }
     album.title = kind == AlbumKind::Shared ? Album::titleWithoutOwnerSuffix(original, album.ownerId) : original;
-    if (const auto json = resource.string(p::dateRange)) {
+    if (const auto json = resource.jsonText(p::dateRange)) {
         const auto range = QJsonDocument::fromJson(json->toUtf8()).object();
         if (range.value(u"start").isDouble())
             album.dateStart = range.value(u"start").toDouble();
         if (range.value(u"end").isDouble())
             album.dateEnd = range.value(u"end").toDouble();
     }
-    if (const auto json = resource.string(p::filters))
+    if (const auto json = resource.jsonText(p::filters))
         album.filters.json = QJsonDocument::fromJson(json->toUtf8()).object();
     if (const auto modified = resource.httpDate(p::lastModified); modified && *modified > 0)
         album.lastModified = modified;

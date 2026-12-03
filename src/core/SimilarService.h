@@ -84,6 +84,8 @@ private:
     /// while a search reads the prints leaves the cache stale).
     quint64 m_printsGeneration = 0;
     std::optional<quint64> m_printsReadAt;
+    /// `similarPrint` rows of photos no longer in the index are removed at the next tick.
+    bool m_pruneDue = true;
     /// Previews asked for by the indexer (a failure marks the photo as not analysable).
     QSet<QString> m_requested;
 };

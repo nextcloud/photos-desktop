@@ -12,6 +12,8 @@
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <utility>
+
 Q_LOGGING_CATEGORY(lcSimilar, "ncp.similar")
 
 using namespace Qt::StringLiterals;
@@ -88,6 +90,8 @@ SimilarService::SimilarService(Session *session)
                     return;
                 if (tables.contains(u"media"_s) || tables.contains(u"similarPrint"_s))
                     ++m_printsGeneration;
+                if (tables.contains(u"media"_s))
+                    m_pruneDue = true;
                 if (tables.contains(u"media"_s) && m_idleTicks > 3) {
                     m_idleTicks = 0;
                     m_timer.start(interval);
@@ -127,6 +131,8 @@ void SimilarService::tick()
     const QString path = m_session->databasePath();
     const QString cache = m_session->pipeline()->cacheDirectory();
     const bool fill = m_fill > 0;
+    // Prints of photos that left the index go once at the start and after the sync changed the index.
+    const bool prune = std::exchange(m_pruneDue, false);
     struct Outcome
     {
         int analysed = 0;
@@ -134,11 +140,13 @@ void SimilarService::tick()
         int all = 0;
         QList<media::ImageKey> wanted;
     };
-    QtConcurrent::run(&pool(), [path, cache, fill]() -> Outcome {
+    QtConcurrent::run(&pool(), [path, cache, fill, prune]() -> Outcome {
         Outcome outcome;
         try {
             store::AccountStore db(path);
             store::CullStore cull(db);
+            if (prune)
+                cull.prunePrints();
             for (const auto &p : cull.photosWithoutPrint(4000)) {
                 const auto key = previewKey(p.id, p.etag, p.mimeType, p.hasPreview);
                 const QString file = media::CachePaths::preview(cache, key);

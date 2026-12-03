@@ -108,7 +108,6 @@ public:
     std::pair<int, int> printProgress();
     /// Removes rows of photos that are no longer in the index.
     void prunePrints();
-    void deletePrints();
 
     // MARK: Insights
 
@@ -126,6 +125,7 @@ public:
     std::vector<std::pair<FileId, domain::InsightsRow>> insightsRows();
     /// (read, all library photos).
     std::pair<int, int> exifProgress();
+    /// Removes rows of photos that are no longer in the index.
     void pruneExif();
 
 private:

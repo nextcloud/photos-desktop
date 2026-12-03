@@ -449,12 +449,14 @@ void SyncEngine::reconcile(const QStringList &folders, const QList<Root> &roots)
     if (compareCaptions)
         properties << p::metadataCaption;
     const auto photos = api();
-    const auto pending = pendingFileIds();
     while (!finished && !folders.isEmpty()) {
         if (m_cancel->isCancelled())
             throw NetworkError(NetworkError::Kind::Cancelled);
         const auto page = photos->indexPage(folders, mimeTypes(), properties, net::PhotosApi::IndexOrder::Modified,
                                             cursor, 2000);
+        // Read per page, after the page arrived: a walk of a large library takes minutes, and what the user changed
+        // meanwhile (queued in the outbox) must not be overwritten with the server's older state.
+        const auto pending = pendingFileIds();
         QList<FileId> ids;
         QSet<FileId> seen;
         std::vector<const MediaItem *> unique;
@@ -507,6 +509,7 @@ void SyncEngine::reconcile(const QStringList &folders, const QList<Root> &roots)
             missing.append(statement.int64(0));
     }
     QList<FileId> removable;
+    const auto pending = pendingFileIds();
     for (const auto id : missing) {
         if (!pending.contains(id))
             removable.append(id);
@@ -563,7 +566,6 @@ bool SyncEngine::targetedReconcile(const QList<Root> &roots)
     tree.beginTargeted(rootETags, folders.join(u'|'));
     publish(SyncStatus::State::Reconciling, 0);
     const auto photos = api();
-    const auto pending = pendingFileIds();
     const QStringList types = mimeTypes();
     int listed = 0;
     int checked = 0;
@@ -591,6 +593,8 @@ bool SyncEngine::targetedReconcile(const QList<Root> &roots)
         }
         // Files in excluded (.nomedia) folders are not in the index: not read again every time.
         std::erase_if(listing.children, [this](const net::SyncFolderEntry &entry) { return !entry.isFolder && excludedByNomedia(entry.path); });
+        // Per folder, as in the full walk: operations queued while the walk runs are respected.
+        const auto pending = pendingFileIds();
         // New files and files whose ETag or path differ (an edit, a rename, a move here): read by id, with everything the
         // index keeps, before the folder counts as done (a walk cut off here reads them again).
         const auto refresh = tree.filesToRefresh(listing, pending, types);
@@ -607,6 +611,7 @@ bool SyncEngine::targetedReconcile(const QList<Root> &roots)
         QCoreApplication::processEvents();
     }
     QList<FileId> removable;
+    const auto pending = pendingFileIds();
     for (const auto id : tree.missing()) {
         if (!pending.contains(id))
             removable.append(id);

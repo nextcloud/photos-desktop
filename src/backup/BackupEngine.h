@@ -132,6 +132,8 @@ public:
                                            QSet<QString> &reserved, const net::Uploader::Progress &progress = {});
     /// Back-off after a failure: 2^attempts minutes, at most 6 h.
     static double retryDelay(int attempts);
+    /// Passes in a row that ask for another one soon because files are still being written.
+    static constexpr int maxUnstableRetries = 30;
 
 public Q_SLOTS:
     void updateSettings(const ncp::backup::BackupSettings &settings);
@@ -213,6 +215,10 @@ private:
     BackupStatus m_status;
     qint64 m_lastPublish = 0;
     QHash<QString, QSet<QString>> m_reservedNames;
+    /// Files not yet stable (`sourceId\nrelativePath` → size, mtime) in this pass and the previous one.
+    QHash<QString, std::pair<qint64, double>> m_unstableNow;
+    QHash<QString, std::pair<qint64, double>> m_unstableBefore;
+    int m_unstablePasses = 0;
     /// Server files the reconciliation matched in this pass (layer 4): one is not the copy of two different files.
     BackupMatcher::Index::Claims m_claimed;
 };

@@ -7,6 +7,7 @@
 
 #include "backup/BackupEngine.h"
 #include "backup/CaptureFreeUp.h"
+#include "backup/LocalFiles.h"
 #include "backup/WatchBackend.h"
 #include "net/Uploader.h"
 #include "store/AccountStore.h"
@@ -525,6 +526,57 @@ private Q_SLOTS:
         QCOMPARE(runImport(engine, card.request({u"DCIM/100CANON/IMG_0002.JPG"_s})).uploaded, 1);
         disconnect(pauseNow);
         QVERIFY(engine.isPaused());
+    }
+
+    // MARK: Watched folders (SPEC §8.1.1)
+
+    void futureTimesSettleAfterTwoPasses()
+    {
+        // A camera with a wrong clock: the file's time is a day ahead and never "10 seconds old".
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        CardImport folder;
+        const QString path = folder.put(u"DCIM/100CANON/IMG_0001.JPG"_s, "from the future");
+        {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::ReadWrite));
+            QVERIFY(file.setFileTime(QDateTime::currentDateTimeUtc().addDays(1), QFileDevice::FileModificationTime));
+        }
+        backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+        backup::BackupSettings settings;
+        settings.enabled = true;
+        settings.firstRunConfirmed = true;
+        backup::BackupSource source;
+        source.id = u"folder:test"_s;
+        source.path = folder.card;
+        settings.sources = {source};
+        engine.updateSettings(settings);
+        backup::BackupStatus last;
+        connect(&engine, &backup::BackupEngine::statusChanged, &engine, [&last](const backup::BackupStatus &s) { last = s; });
+
+        engine.runPass(false);
+        QCOMPARE(last.retryIn, int(backup::LocalFiles::stableSeconds) + 2); // seen once: wait
+        QCOMPARE(last.uploadedThisPass, 0);
+        engine.runPass(false);
+        QCOMPARE(last.retryIn, 0); // the same size and time again: taken
+        QCOMPARE(last.uploadedThisPass, 1);
+
+        // A file that keeps changing is looked at again soon only a limited number of times.
+        const QString growing = folder.put(u"DCIM/100CANON/IMG_0002.JPG"_s, "x");
+        int retries = 0;
+        for (int pass = 0; pass < backup::BackupEngine::maxUnstableRetries + 5; ++pass) {
+            QFile file(growing);
+            QVERIFY(file.open(QIODevice::Append));
+            file.write("x");
+            file.close();
+            QVERIFY(file.open(QIODevice::ReadWrite));
+            QVERIFY(file.setFileTime(QDateTime::currentDateTimeUtc().addDays(1), QFileDevice::FileModificationTime));
+            file.close();
+            engine.runPass(false);
+            retries += last.retryIn > 0 ? 1 : 0;
+        }
+        QCOMPARE(retries, backup::BackupEngine::maxUnstableRetries);
     }
 
     // MARK: Folder watching (SPEC §8.1.1)

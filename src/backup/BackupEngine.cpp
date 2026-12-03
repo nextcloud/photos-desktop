@@ -168,8 +168,17 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
         // An online-only file that may now be read: looked at again below.
     }
     if (checkStable && !LocalFiles::isStable(file.mtime, now())) {
-        *unstable = true;
-        return std::nullopt;
+        // A modification time in the future (a camera's or another computer's wrong clock) never gets 10 seconds old:
+        // such a file is taken once the previous pass saw it with the same size and time.
+        const QString key = file.sourceId + u'\n' + file.relativePath;
+        const auto seen = m_unstableBefore.constFind(key);
+        const bool settled = file.mtime > now() && seen != m_unstableBefore.constEnd() && seen->first == file.size &&
+                             seen->second == file.mtime;
+        if (!settled) {
+            m_unstableNow.insert(key, {file.size, file.mtime});
+            *unstable = true;
+            return std::nullopt;
+        }
     }
     LedgerEntry entry;
     entry.sourceId = file.sourceId;
@@ -357,6 +366,7 @@ void BackupEngine::runPassNow(bool force)
     m_status.done = m_status.total = 0;
     m_status.currentName.clear();
     publish(true);
+    m_unstableBefore = std::exchange(m_unstableNow, {});
 
     const QStringList syncFolders = DesktopClient::syncFolders();
     std::vector<Work> work;
@@ -468,10 +478,12 @@ void BackupEngine::runPassNow(bool force)
         return;
     }
     finishPass();
+    m_unstablePasses = unstable ? m_unstablePasses + 1 : 0;
     if (unstable) {
-        // Files still being written: the model starts another pass after the stability time.
+        // Files still being written: the model starts another pass after the stability time — a limited number of
+        // times in a row; after that the folder watcher and the periodic pass look again.
         m_status.message = tr("Waiting for files that are still being copied.");
-        m_status.retryIn = int(LocalFiles::stableSeconds) + 2;
+        m_status.retryIn = m_unstablePasses <= maxUnstableRetries ? int(LocalFiles::stableSeconds) + 2 : 0;
         publish(true);
     }
 }

@@ -245,6 +245,11 @@ struct RetouchStroke
 
 struct RawAdjustments
 {
+    /// The editor's ranges for the keys EDIT-FORMAT §3.2 gives none (recipes are clamped to them when read).
+    static constexpr double maximumExposure = 4;
+    static constexpr double minimumTemperature = 1000;
+    static constexpr double maximumTemperature = 50000;
+
     double exposure = 0;
     std::optional<double> temperature;
     std::optional<double> tint;
@@ -259,6 +264,9 @@ struct RawAdjustments
 
 struct LiveEffect
 {
+    /// Seconds; a Live Photo's motion is a few seconds long.
+    static constexpr double maximumKeyFrameTime = 60;
+
     QString effect = QStringLiteral("live"); // live loop bounce longExposure
     std::optional<double> keyFrameTime;
     bool isIdentity() const { return effect == u"live" && !keyFrameTime; }

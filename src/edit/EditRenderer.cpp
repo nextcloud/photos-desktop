@@ -21,9 +21,17 @@ namespace {
 
 constexpr double pi = 3.14159265358979323846;
 
+/// 0…1; not a number gives 0 (std::clamp passes NaN through, and int(NaN) as a table index is out of bounds).
 inline float clamp01(float v)
 {
-    return v < 0 ? 0 : (v > 1 ? 1 : v);
+    return v > 0 ? (v < 1 ? v : 1) : 0;
+}
+
+/// `low`…`high`; not a number gives `low`. For every value that becomes a table index.
+template<typename T>
+inline T clampIndex(T v, T low, T high)
+{
+    return v > low ? (v < high ? v : high) : low;
 }
 
 inline float luma709(float r, float g, float b)
@@ -383,7 +391,7 @@ inline EditRenderer::Pixel toSrgb(EditRenderer::Pixel p)
 
 inline float smoothStep(float t)
 {
-    t = std::clamp(t, 0.0f, 1.0f);
+    t = clamp01(t);
     return t * t * (3 - 2 * t);
 }
 
@@ -397,7 +405,7 @@ struct TableBlend
 
 TableBlend blendTables(const float *tables, int count, int size, double first, double step, double amount)
 {
-    const double position = std::clamp((amount - first) / step, 0.0, double(count - 1));
+    const double position = clampIndex((amount - first) / step, 0.0, double(count - 1));
     const int index = std::min(count - 2, int(position));
     return {tables + size_t(index) * size_t(size), tables + size_t(index + 1) * size_t(size), float(position - index)};
 }
@@ -406,8 +414,8 @@ TableBlend blendTables(const float *tables, int count, int size, double first, d
 float toneLookup(const float *table, float c, float sqrtMax, float maxValue)
 {
     constexpr int n = fitted::toneSize;
-    const float gm = std::clamp(sqrtMax, 0.0f, 1.0f) * (n - 1);
-    const float r = (maxValue > 1e-9f ? std::clamp(c / maxValue, 0.0f, 1.0f) : 0.0f) * (n - 1);
+    const float gm = clamp01(sqrtMax) * (n - 1);
+    const float r = (maxValue > 1e-9f ? clamp01(c / maxValue) : 0.0f) * (n - 1);
     const int i0 = std::min(n - 2, int(gm)), j0 = std::min(n - 2, int(r));
     const float fi = gm - float(i0), fj = r - float(j0);
     const auto at = [&](int i, int j) { return table[size_t(i) * n + size_t(j)]; };
@@ -417,7 +425,7 @@ float toneLookup(const float *table, float c, float sqrtMax, float maxValue)
 EditRenderer::Pixel toneMap(EditRenderer::Pixel p, const TableBlend &blend)
 {
     const float m = std::max({p.r, p.g, p.b});
-    const float mc = std::clamp(m, 0.0f, 1.0f);
+    const float mc = clamp01(m);
     const float sm = std::sqrt(mc);
     const auto map = [&](float c) {
         const float a = toneLookup(blend.lower, c, sm, mc);
@@ -431,8 +439,8 @@ EditRenderer::Pixel toneMap(EditRenderer::Pixel p, const TableBlend &blend)
 float vibranceT(float x, float amount)
 {
     constexpr int na = fitted::vibranceAmounts, nx = fitted::vibranceSamples;
-    const float ai = std::clamp((amount + 1) * 0.5f * (na - 1), 0.0f, float(na - 1) - 1e-4f);
-    const float xi = std::clamp(x, 0.0f, 1.0f) * (nx - 1);
+    const float ai = clampIndex((amount + 1) * 0.5f * (na - 1), 0.0f, float(na - 1) - 1e-4f);
+    const float xi = clamp01(x) * (nx - 1);
     const int i0 = std::min(na - 2, int(ai)), j0 = std::min(nx - 2, int(xi));
     const float fa = ai - float(i0), fx = xi - float(j0);
     const auto at = [](int i, int j) { return fitted::vibranceCurve[size_t(i) * nx + size_t(j)]; };
@@ -616,7 +624,7 @@ double EditRenderer::vignetteFactor(double rho, double intensity)
 {
     // CIVignette (radius 2): linear light × base(rho)^intensity, base measured (EditFittedData), 0 from rho = 2 on.
     constexpr int n = fitted::vignetteSamples;
-    const double position = std::clamp(rho, 0.0, 2.0) / 2.0 * (n - 1);
+    const double position = clampIndex(rho, 0.0, 2.0) / 2.0 * (n - 1);
     const int index = std::min(n - 2, int(position));
     const double t = position - index;
     const double base = fitted::vignetteProfile[index] * (1 - t) + fitted::vignetteProfile[index + 1] * t;

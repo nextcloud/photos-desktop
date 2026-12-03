@@ -11,10 +11,12 @@
 #include <QTemporaryDir>
 
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QTest>
 
 #include <cmath>
+#include <limits>
 
 using namespace ncp::edit;
 using namespace Qt::StringLiterals;
@@ -190,6 +192,73 @@ private Q_SLOTS:
         QVERIFY(r.live && r.live->isIdentity());
         // Fractions of a second are read.
         QCOMPARE(r.updatedAt.toMSecsSinceEpoch() % 1000, 250);
+    }
+
+    void hostileNumbersAreClampedAndRenderSafely()
+    {
+        // A recipe from a shared album: every number far out of range. 2^200 is infinity as a float; before the
+        // clamps the renderer turned it into NaN and NaN into a negative table index.
+        const auto parsed = EditRecipe::parse(QByteArray(R"({"format":"nextcloud-photos-edit","version":2,
+            "original":{"name":"a.jpg","width":-5,"height":0},
+            "adjustments":{"exposure":200,"highlights":-1e300,"shadows":1e300,"vibrance":1e308,"tint":-1e308},
+            "masks":[{"target":"sky","adjustments":{"exposure":1e300,"shadows":-1e300}}],
+            "colorMixer":{"red":{"hue":1e300,"saturation":-1e300,"luminance":1e300}},
+            "curves":{"rgb":[[-1e300,1e300],[1e300,-1e300]]},
+            "raw":{"exposure":200,"temperature":1e300,"tint":-1e300,"shadowBoost":1e300,"noiseReduction":-3,
+                   "colorNoiseReduction":7,"detail":-7},
+            "live":{"keyFrameTime":1e300}})"));
+        QVERIFY(parsed.recipe);
+        const EditRecipe &r = *parsed.recipe;
+        QCOMPARE(r.edits.adjustments.exposure, 2.0);
+        QCOMPARE(r.edits.adjustments.highlights, 0.0);
+        QCOMPARE(r.edits.adjustments.shadows, 1.0);
+        QCOMPARE(r.edits.adjustments.vibrance, 1.0);
+        QCOMPARE(r.edits.adjustments.tint, -1.0);
+        QCOMPARE(r.edits.masks.size(), size_t(1));
+        QCOMPARE(r.edits.masks[0].adjustments.exposure, 2.0);
+        QCOMPARE(r.edits.masks[0].adjustments.shadows, -1.0);
+        QCOMPARE(r.edits.colorMixer[ColorMixer::Red].hue, 1.0);
+        QCOMPARE(r.edits.colorMixer[ColorMixer::Red].saturation, -1.0);
+        QVERIFY(r.raw);
+        QCOMPARE(r.raw->exposure, RawAdjustments::maximumExposure);
+        QCOMPARE(r.raw->temperature.value_or(0), RawAdjustments::maximumTemperature);
+        QCOMPARE(r.raw->tint.value_or(0), -150.0);
+        QCOMPARE(r.raw->shadowBoost, 1.0);
+        QCOMPARE(r.raw->noiseReduction.value_or(-1), 0.0);
+        QCOMPARE(r.raw->colorNoiseReduction.value_or(-1), 1.0);
+        QCOMPARE(r.raw->detail.value_or(-1), 0.0);
+        QVERIFY(r.live);
+        QCOMPARE(r.live->keyFrameTime.value_or(0), LiveEffect::maximumKeyFrameTime);
+        QVERIFY(r.original);
+        QVERIFY(!r.original->width && !r.original->height);
+
+        // Renders (the RAW approximation included) without crashing, every pixel a real colour.
+        QImage input = solid(48, 40, QColor(120, 160, 210));
+        for (int x = 0; x < 48; ++x)
+            input.setPixelColor(x, 30, QColor(255, 255, 255));
+        const QImage out = EditRenderer::render(input, r);
+        QCOMPARE(out.size(), input.size());
+
+        // The renderer on its own takes values a recipe never holds (an editor bug, a new caller) without reading
+        // outside its tables.
+        EditRecipe direct;
+        direct.edits.adjustments.exposure = 200;
+        direct.edits.adjustments.shadows = 0.5;
+        direct.edits.adjustments.highlights = 0.5;
+        direct.edits.adjustments.vibrance = 0.5;
+        direct.edits.filter = Filter::Noir;
+        direct.edits.colorMixer[ColorMixer::Blue].saturation = 0.5;
+        direct.edits.curves[ToneCurves::Rgb] = ToneCurve({{0, 0.1}, {1, 0.9}});
+        const QImage hot = EditRenderer::render(input, direct);
+        QCOMPARE(hot.size(), input.size());
+        FloatImage nan(4, 4);
+        std::fill(nan.rgb.begin(), nan.rgb.end(), std::numeric_limits<float>::quiet_NaN());
+        EditRenderer::applyAdjustments(nan, direct.edits.adjustments, true);
+        EditRenderer::applyCurves(nan, direct.edits.curves);
+        EditRenderer::applyColorMixer(nan, direct.edits.colorMixer);
+        EditRenderer::applyFilter(nan, Filter::Noir);
+        QCOMPARE(at(nan.toImage(), 1, 1).alpha(), 255);
+        QCOMPARE(EditRenderer::filter({std::nanf(""), 0.5f, 0.5f}, Filter::Mono).r, EditRenderer::filter({0, 0.5f, 0.5f}, Filter::Mono).r);
     }
 
     void writesTheLowestVersionAndOnlyChanges()

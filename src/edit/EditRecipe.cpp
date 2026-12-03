@@ -900,8 +900,12 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
             Original original;
             original.name = o.value(u"name"_s).toString();
             original.etag = o.value(u"etag"_s).toString();
-            original.width = integer(o.value(u"width"_s));
-            original.height = integer(o.value(u"height"_s));
+            const auto side = [&o](const char16_t *key) -> std::optional<int> {
+                const auto v = integer(o.value(QString::fromUtf16(key)));
+                return v && *v > 0 ? v : std::nullopt;
+            };
+            original.width = side(u"width");
+            original.height = side(u"height");
             recipe.original = original;
         }
     }
@@ -988,17 +992,22 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
     }
     if (object.value(u"raw"_s).isObject()) {
         const auto r = object.value(u"raw"_s).toObject();
+        // Every number clamped (EDIT-FORMAT §3.1): a recipe can come from anybody who shares an album, and an
+        // exposure of 2^200 is infinity in the renderer's floats. Ranges without one in §3.2 are the editor's.
+        const auto ranged = [&r](const char16_t *key, double low, double high) -> std::optional<double> {
+            if (const auto v = number(r.value(QString::fromUtf16(key))))
+                return clamp(*v, low, high);
+            return std::nullopt;
+        };
         RawAdjustments raw;
-        raw.exposure = number(r.value(u"exposure"_s)).value_or(0);
-        raw.temperature = number(r.value(u"temperature"_s));
-        raw.tint = number(r.value(u"tint"_s));
+        raw.exposure = ranged(u"exposure", -RawAdjustments::maximumExposure, RawAdjustments::maximumExposure).value_or(0);
+        raw.temperature = ranged(u"temperature", RawAdjustments::minimumTemperature, RawAdjustments::maximumTemperature);
+        raw.tint = ranged(u"tint", -150, 150);
         raw.highlightRecovery = boolean(r.value(u"highlightRecovery"_s)).value_or(false);
-        raw.shadowBoost = number(r.value(u"shadowBoost"_s)).value_or(0);
-        raw.noiseReduction = number(r.value(u"noiseReduction"_s));
-        if (const auto v = number(r.value(u"colorNoiseReduction"_s)))
-            raw.colorNoiseReduction = clamp(*v, 0, 1);
-        if (const auto v = number(r.value(u"detail"_s)))
-            raw.detail = clamp(*v, 0, 1);
+        raw.shadowBoost = ranged(u"shadowBoost", 0, 1).value_or(0);
+        raw.noiseReduction = ranged(u"noiseReduction", 0, 1);
+        raw.colorNoiseReduction = ranged(u"colorNoiseReduction", 0, 1);
+        raw.detail = ranged(u"detail", 0, 1);
         recipe.raw = raw;
     }
     if (object.value(u"live"_s).isObject()) {
@@ -1008,7 +1017,7 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
         if (effect == u"live" || effect == u"loop" || effect == u"bounce" || effect == u"longExposure")
             live.effect = effect;
         if (const auto t = number(l.value(u"keyFrameTime"_s)); t && *t >= 0)
-            live.keyFrameTime = t;
+            live.keyFrameTime = std::min(*t, LiveEffect::maximumKeyFrameTime);
         recipe.live = live;
     }
     if (object.value(u"retouch"_s).isObject()) {

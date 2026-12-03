@@ -6,6 +6,7 @@
 
 #include "SmartAlbumSync.h" // create-finish
 
+#include "domain/LocalFileName.h"
 #include "edit/EditLibrary.h"
 #include "net/Login.h"
 #include "net/PhotosApi.h"
@@ -564,10 +565,11 @@ void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUr
         } catch (const store::SqlError &) {
         }
         for (const auto &item : items) {
-            QString target = QDir(folder).filePath(item.name);
-            const QFileInfo info(target);
-            for (int n = 2; QFileInfo::exists(target); ++n)
-                target = QDir(folder).filePath(info.completeBaseName() + u" (%1)."_s.arg(n) + info.suffix());
+            // The name comes from the server: one plain file name inside the chosen folder, never a path out of it.
+            const QString target =
+                domain::LocalFileName::uniquePath(folder, domain::LocalFileName::sanitized(item.name, item.fileId));
+            if (!domain::LocalFileName::isInside(folder, target))
+                continue;
             QString cached = reader ? OfflineFiles::localFile(*reader, offlineDirectory, item.fileId, item.etag, true)
                                     : QString();
             if (cached.isEmpty())
@@ -812,14 +814,6 @@ void Session::setAlbumCollaborators(const QString &albumId, const QVariantList &
 void Session::markSignedOut()
 {
     m_account.signedOut = true;
-    Q_EMIT accountChanged();
-}
-
-void Session::updateCredentials(const QString &appPassword)
-{
-    m_connection.appPassword = appPassword;
-    m_offline->setConnection(m_connection);
-    m_account.signedOut = false;
     Q_EMIT accountChanged();
 }
 

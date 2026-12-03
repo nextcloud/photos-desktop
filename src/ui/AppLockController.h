@@ -5,7 +5,8 @@
 // process, so every window follows it. Unlocks with the system (Windows Hello, Touch ID / password on the Mac) or the
 // app PIN (Linux, and where the system has nothing set up), with lock-out delays after wrong PINs.
 // Settings: app lock on/off, "lock after" (immediately, 1, 5, 15 minutes), on screen lock, hide photo content in
-// notifications. Per device, in QSettings (`appLock/…`); the PIN's hash is in the keychain.
+// notifications. Per device, in QSettings (`appLock/…`); the PIN's hash and the count of wrong tries are in the
+// keychain.
 
 #pragma once
 
@@ -105,6 +106,8 @@ private:
     void setMessage(const QString &message);
     void setLocked(bool before);
     void verifyPin(const QString &pin, std::function<void(bool)> done);
+    /// Stores the wrong tries and the lock-out next to the PIN's hash (keychain).
+    void saveAttempts();
     void saveSettings();
     bool systemUsable() const;
 
@@ -118,6 +121,7 @@ private:
     bool m_screenLockDetectable = false;
     QString m_pinHash;
     int m_failures = 0;
+    bool m_pinCheckRunning = false;
     double m_lockedUntil = 0;
     bool m_archiveUnlocked = false;
     bool m_away = false;

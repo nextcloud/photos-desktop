@@ -25,8 +25,11 @@ bool usesDevelopmentStore()
 #ifndef NCP_HAVE_QTKEYCHAIN
     return true;
 #else
+#if !defined(NDEBUG) || defined(NCP_TEST_OVERRIDES)
+    // Debug and test builds only: a release build never moves app passwords out of the keychain into a file.
     if (qEnvironmentVariableIsSet("NCP_DEV_SECRETS"))
         return qEnvironmentVariableIntValue("NCP_DEV_SECRETS") != 0;
+#endif
 #if defined(Q_OS_MACOS) && !defined(NDEBUG)
     return true;
 #else
@@ -48,15 +51,20 @@ static QJsonObject devLoad()
     return QJsonDocument::fromJson(file.readAll()).object();
 }
 
-static void devSave(const QJsonObject &json)
+static bool devSave(const QJsonObject &json, QString *error = nullptr)
 {
     QDir().mkpath(QFileInfo(devPath()).absolutePath());
     QSaveFile file(devPath());
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(json).toJson());
-        file.commit();
-        QFile::setPermissions(devPath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    // User-only before a secret is written: the temporary file becomes the file on commit.
+    const bool ok = file.open(QIODevice::WriteOnly) &&
+                    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) &&
+                    file.write(QJsonDocument(json).toJson()) >= 0 && file.commit();
+    if (!ok) {
+        if (error)
+            *error = file.errorString();
+        file.cancelWriting();
     }
+    return ok;
 }
 
 bool write(const QString &key, const QString &secret, QString *error)
@@ -64,8 +72,7 @@ bool write(const QString &key, const QString &secret, QString *error)
     if (usesDevelopmentStore()) {
         auto json = devLoad();
         json[key] = secret;
-        devSave(json);
-        return true;
+        return devSave(json, error);
     }
 #ifdef NCP_HAVE_QTKEYCHAIN
     QKeychain::WritePasswordJob job(service);

@@ -41,8 +41,10 @@ static QString comparable(const QUrl &url)
         path.chop(1);
     if (path.endsWith(u"/index.php"))
         path.chop(10);
-    return normalized.host().toLower() + u':' + QString::number(normalized.port(normalized.scheme() == u"http" ? 80 : 443)) +
-           path.toLower();
+    // The scheme counts: a policy for https://corp does not allow http://corp.
+    const QString scheme = normalized.scheme().toLower();
+    return scheme + u"://"_s + normalized.host().toLower() + u':' +
+           QString::number(normalized.port(scheme == u"http" ? 80 : 443)) + path.toLower();
 }
 
 bool Policy::allowsServer(const QUrl &server) const
@@ -99,9 +101,13 @@ static std::optional<Policy> fromFile(const QString &path)
 
 Policy Policy::load()
 {
+#if !defined(NDEBUG) || defined(NCP_TEST_OVERRIDES)
+    // Debug and test builds only: in a release build an environment variable must not replace the organisation's
+    // policy.
     const QString overridePath = qEnvironmentVariable("NCP_POLICY_FILE");
     if (!overridePath.isEmpty())
         return fromFile(overridePath).value_or(Policy());
+#endif
 #ifdef Q_OS_WIN
     // Machine policy first (GPO/Intune), then the user's (HKCU) for values the machine does not set.
     // win-verify: registry value names are case-insensitive (an administrator may write "ServerUrl" or

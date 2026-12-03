@@ -4,6 +4,7 @@
 #include "Dav.h"
 
 #include <QDateTime>
+#include <QJsonDocument>
 #include <QLocale>
 #include <QTimeZone>
 #include <QUrl>
@@ -433,10 +434,29 @@ const XmlNode *Resource::node(const QName &name) const
 
 std::optional<QString> Resource::string(const QName &name) const
 {
+    // QXmlStreamReader has decoded the entities already; decoding again would turn a name like "a &amp; b" (sent as
+    // "a &amp;amp; b") into "a & b".
     const auto *n = node(name);
     if (!n || n->value.isEmpty())
         return std::nullopt;
-    return xmlEntitiesDecode(n->value);
+    return n->value;
+}
+
+std::optional<QString> Resource::jsonText(const QName &name) const
+{
+    auto text = string(name);
+    if (!text)
+        return text;
+    // Tolerates JSON that a server escaped once more (`&quot;` after XML decoding), as the Apple app does.
+    QJsonParseError error;
+    QJsonDocument::fromJson(text->toUtf8(), &error);
+    if (error.error != QJsonParseError::NoError && text->contains(u"&quot;")) {
+        const auto decoded = xmlEntitiesDecode(*text);
+        QJsonDocument::fromJson(decoded.toUtf8(), &error);
+        if (error.error == QJsonParseError::NoError)
+            return decoded;
+    }
+    return text;
 }
 
 std::optional<qint64> Resource::toInt64(const QName &name) const

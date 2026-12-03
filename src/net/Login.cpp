@@ -41,6 +41,26 @@ bool isUnencrypted(const QUrl &serverUrl)
     return host != u"localhost" && host != u"127.0.0.1" && host != u"::1";
 }
 
+bool needsInsecureConsent(const QUrl &serverUrl)
+{
+    if (serverUrl.scheme().toLower() != u"http")
+        return false;
+#ifndef NDEBUG
+    // Development servers on this machine (debug builds only).
+    return isUnencrypted(serverUrl);
+#else
+    return true;
+#endif
+}
+
+bool isAcceptableFlowUrl(const QUrl &url, const QUrl &serverUrl)
+{
+    if (!url.isValid() || url.host().isEmpty())
+        return false;
+    const auto scheme = url.scheme().toLower();
+    return scheme == u"https" || (scheme == u"http" && serverUrl.scheme().toLower() == u"http");
+}
+
 static Request jsonRequest(const QByteArray &method, const QUrl &url)
 {
     Request request;
@@ -113,7 +133,12 @@ Flow startFlow(const QUrl &serverUrl)
     const auto token = poll.value(u"token").toString();
     if (!login.isValid() || !endpoint.isValid() || token.isEmpty())
         throw NetworkError(NetworkError::Kind::InvalidResponse, u"login/v2"_s);
-    return {keepingEncryption(login, serverUrl), keepingEncryption(endpoint, serverUrl), token};
+    Flow flow{keepingEncryption(login, serverUrl), keepingEncryption(endpoint, serverUrl), token};
+    // The login page opens in the browser and the poll gets the app password: https only (http only when the server
+    // itself is the http server the user accepted), never another scheme (file:, javascript:, a custom handler).
+    if (!isAcceptableFlowUrl(flow.loginUrl, serverUrl) || !isAcceptableFlowUrl(flow.pollEndpoint, serverUrl))
+        throw NetworkError(NetworkError::Kind::InvalidResponse, u"login/v2"_s);
+    return flow;
 }
 
 std::optional<Credentials> poll(const Flow &flow)
@@ -174,7 +199,9 @@ std::optional<Credentials> parseLoginUrl(const QString &text, bool *onetime)
             password = QUrl::fromPercentEncoding(part.mid(9).toUtf8());
     }
     const QUrl serverUrl(server);
-    if (!serverUrl.isValid() || server.isEmpty() || user.isEmpty() || password.isEmpty())
+    const auto scheme = serverUrl.scheme().toLower();
+    if (!serverUrl.isValid() || server.isEmpty() || user.isEmpty() || password.isEmpty() || serverUrl.host().isEmpty() ||
+        (scheme != u"https" && scheme != u"http"))
         return std::nullopt;
     if (onetime)
         *onetime = isOnetime;
@@ -248,11 +275,6 @@ QString fingerprint(const QJsonObject &capabilities)
         names.append(item.toString());
     names.sort();
     return version + u"|photos "_s + photos.toObject().value(u"version").toString() + u'|' + names.join(u',');
-}
-
-QString currentFingerprint(const ServerConnection &connection)
-{
-    return fingerprint(OcsClient(connection).request("GET", u"ocs/v2.php/cloud/capabilities"_s).toObject());
 }
 
 bool isMissingApi(const NetworkError &error)

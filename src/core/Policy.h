@@ -4,7 +4,8 @@
 // Policies set by an organisation (SPEC §5.1.8; the role of MDM/AppConfig, Apple §5.1.9), with the keys of the
 // Nextcloud Files app plus `disable_backup` and `map_tile_url`: on Windows from the registry
 // (`HKLM\Software\Policies\Nextcloud GmbH\Nextcloud Photos`, deployable by GPO/Intune), on Linux (and the Mac
-// development build) from `/etc/nextcloud-photos/policy.json`; `NCP_POLICY_FILE` names another JSON file (tests).
+// development build) from `/etc/nextcloud-photos/policy.json`; `NCP_POLICY_FILE` names another JSON file (debug and test
+// builds only).
 // Ported from photos-apple: PhotosCore/ManagedConfiguration.swift.
 
 #pragma once
@@ -37,7 +38,7 @@ struct Policy
     bool disableUpdateCheck = false;
 
     bool isEmpty() const;
-    /// Whether a login to this server is allowed (same scheme-less host, port and path as `serverUrl`).
+    /// Whether a login to this server is allowed (same scheme, host, port and path as `serverUrl`).
     bool allowsServer(const QUrl &server) const;
     QVariantMap toMap() const;
 

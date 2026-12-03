@@ -157,14 +157,14 @@ std::optional<Album> album(const dav::Resource &resource, AlbumKind kind)
         album.ownerDisplayName = people.first().label;
     }
     album.title = kind == AlbumKind::Shared ? Album::titleWithoutOwnerSuffix(original, album.ownerId) : original;
-    if (const auto json = resource.string(p::dateRange)) {
+    if (const auto json = resource.jsonText(p::dateRange)) {
         const auto range = QJsonDocument::fromJson(json->toUtf8()).object();
         if (range.value(u"start").isDouble())
             album.dateStart = range.value(u"start").toDouble();
         if (range.value(u"end").isDouble())
             album.dateEnd = range.value(u"end").toDouble();
     }
-    if (const auto json = resource.string(p::filters))
+    if (const auto json = resource.jsonText(p::filters))
         album.filters.json = QJsonDocument::fromJson(json->toUtf8()).object();
     if (const auto modified = resource.httpDate(p::lastModified); modified && *modified > 0)
         album.lastModified = modified;
@@ -653,16 +653,6 @@ QUrl PhotosApi::publicPreviewUrl(FileId fileId, int size, const QString &token) 
     query.addQueryItem(u"y"_s, QString::number(size));
     query.addQueryItem(u"token"_s, token);
     return connection().url(u"index.php/apps/photos/api/v1/publicPreview/"_s + QString::number(fileId), query);
-}
-
-QUrl PhotosApi::directDownloadUrl(FileId fileId) const
-{
-    const auto data = m_ocs.request("POST", u"ocs/v2.php/apps/dav/api/v1/direct"_s, {},
-                                    {{u"fileId"_s, QString::number(fileId)}});
-    const QUrl url(data.toObject().value(u"url").toString());
-    if (!url.isValid())
-        throw NetworkError(NetworkError::Kind::InvalidResponse, u"direct download"_s);
-    return url;
 }
 
 // MARK: - Initial state

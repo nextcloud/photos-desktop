@@ -64,7 +64,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
-            visible: page.loginState !== App.LoginWaiting && page.loginState !== App.LoginCertificate
+            visible: page.loginState !== App.LoginWaiting && page.loginState !== App.LoginCertificate && page.loginState !== App.LoginInsecure
             Label { text: qsTr("Server address") }
             TextField {
                 id: address
@@ -93,9 +93,9 @@ Pane {
                 onClicked: address.connect()
             }
             Label {
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: page.loginState === App.LoginFailed && App.loginError.length > 0
+                textFormat: Text.PlainText
                 text: App.loginError
                 color: "#e01b24"
                 wrapMode: Text.Wrap
@@ -170,23 +170,54 @@ Pane {
             }
         }
 
-        // An untrusted certificate (SPEC §5.1.4)
+        // An http address: the connection is not encrypted.
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            visible: page.loginState === App.LoginCertificate
+            visible: page.loginState === App.LoginInsecure
             Label {
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.weight: Font.DemiBold
-                text: qsTr("The certificate of %1 is not trusted.").arg(App.pendingCertificate.host || "")
+                textFormat: Text.PlainText
+                text: qsTr("The connection to %1 is not encrypted.").arg(App.insecureServer)
             }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
-                text: qsTr("Only trust it if you know it belongs to your server (for example, a self-signed certificate of your own).")
+                text: qsTr("Your password and your photos would travel unprotected; anyone on the network can read and change them. Use an https:// address if your server has one.")
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Button { text: qsTr("Cancel"); highlighted: true; onClicked: App.cancelLogin() }
+                Button { text: qsTr("Connect Without Encryption"); onClicked: App.acceptInsecureServer() }
+            }
+        }
+
+        // An untrusted certificate (SPEC §5.1.4); a changed one gets a stronger warning and both fingerprints.
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            visible: page.loginState === App.LoginCertificate
+            readonly property bool changed: !!App.pendingCertificate.changed
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
+                color: parent.changed ? "#e01b24" : Theme.text
+                textFormat: Text.PlainText
+                text: parent.changed
+                      ? qsTr("The certificate of %1 has changed.").arg(App.pendingCertificate.host || "")
+                      : qsTr("The certificate of %1 is not trusted.").arg(App.pendingCertificate.host || "")
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: parent.changed
+                      ? qsTr("This server presents a different certificate than the one you trusted before. Someone may be intercepting the connection. Only trust the new certificate if your administrator told you it was replaced and the fingerprint matches.")
+                      : qsTr("Only trust it if you know it belongs to your server (for example, a self-signed certificate of your own).")
             }
             GridLayout {
                 columns: 2
@@ -197,7 +228,11 @@ Pane {
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Expires"); color: Theme.secondaryText }
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.expires || "" }
-                Label { text: qsTr("SHA-256"); color: Theme.secondaryText; Layout.alignment: Qt.AlignTop }
+                Label {
+                    text: App.pendingCertificate.changed ? qsTr("New SHA-256") : qsTr("SHA-256")
+                    color: Theme.secondaryText
+                    Layout.alignment: Qt.AlignTop
+                }
                 Label {
                     textFormat: Text.PlainText
                     // server-verify: lines break between the byte pairs, never inside one.
@@ -207,11 +242,29 @@ Pane {
                     font.family: "monospace"
                     font.pixelSize: 11
                 }
+                Label {
+                    visible: !!App.pendingCertificate.changed
+                    text: qsTr("Trusted before")
+                    color: Theme.secondaryText
+                    Layout.alignment: Qt.AlignTop
+                }
+                Label {
+                    visible: !!App.pendingCertificate.changed
+                    textFormat: Text.PlainText
+                    text: (App.pendingCertificate.previousFingerprint || "").replace(/:/g, ":\u200B")
+                    Layout.fillWidth: true
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    font.family: "monospace"
+                    font.pixelSize: 11
+                }
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                Button { text: qsTr("Cancel"); onClicked: App.cancelLogin() }
-                Button { text: qsTr("Trust Certificate"); onClicked: App.trustPendingCertificate() }
+                Button { text: qsTr("Cancel"); highlighted: !!App.pendingCertificate.changed; onClicked: App.cancelLogin() }
+                Button {
+                    text: App.pendingCertificate.changed ? qsTr("Trust New Certificate") : qsTr("Trust Certificate")
+                    onClicked: App.trustPendingCertificate()
+                }
             }
         }
 

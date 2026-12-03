@@ -93,7 +93,6 @@ public:
     static QList<int> previewBuckets() { return {64, 256, 1024, 4096}; }
     QUrl previewUrl(FileId fileId, int size, const QString &etag = {}) const;
     QUrl publicPreviewUrl(FileId fileId, int size, const QString &token) const;
-    QUrl directDownloadUrl(FileId fileId) const;
 
     static dav::Condition mimeCondition(const QStringList &mimeTypes);
 

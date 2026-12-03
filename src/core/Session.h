@@ -143,7 +143,6 @@ public:
     Q_INVOKABLE void setAlbumCollaborators(const QString &albumId, const QVariantList &collaborators);
 
     void markSignedOut();
-    void updateCredentials(const QString &appPassword);
 
 Q_SIGNALS:
     void accountChanged();

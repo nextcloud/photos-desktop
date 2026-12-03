@@ -13,6 +13,8 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
+#include <QNetworkCookie>
+#include <QNetworkCookieJar>
 #include <QNetworkReply>
 #include <QSaveFile>
 #include <QSslError>
@@ -118,7 +120,9 @@ QString NetworkError::serverMessage(const QByteArray &body)
 
 std::optional<NetworkError> NetworkError::fromStatus(int status, const QByteArray &body)
 {
-    if (status >= 200 && status < 400)
+    // Only 2xx is success: a 3xx that was not followed (another server, a redirect loop) or a 304 nobody asked for
+    // means the request did not do what it was sent for. Callers that expect 304 (If-None-Match) check it first.
+    if (status >= 200 && status < 300)
         return std::nullopt;
     const auto message = serverMessage(body);
     switch (status) {
@@ -182,9 +186,10 @@ void TrustStore::save() const
     QDir().mkpath(QFileInfo(m_path).absolutePath());
     QSaveFile file(m_path);
     if (file.open(QIODevice::WriteOnly)) {
+        // User-only before anything is written (the temporary file becomes the file).
+        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         file.write(QJsonDocument(json).toJson());
         file.commit();
-        QFile::setPermissions(m_path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
 }
 
@@ -220,6 +225,32 @@ std::optional<QSslCertificate> TrustStore::trustedCertificate(const QString &hos
 
 // MARK: - HttpClient
 
+namespace {
+/// Stores no cookies: requests authenticate with the app password (Basic auth) and need none, and one client per thread
+/// serves every account, so a cookie from one server's session must never ride along with another account's request.
+class NoCookieJar : public QNetworkCookieJar
+{
+public:
+    using QNetworkCookieJar::QNetworkCookieJar;
+    QList<QNetworkCookie> cookiesForUrl(const QUrl &) const override { return {}; }
+    bool setCookiesFromUrl(const QList<QNetworkCookie> &, const QUrl &) override { return false; }
+    bool insertCookie(const QNetworkCookie &) override { return false; }
+    bool updateCookie(const QNetworkCookie &) override { return false; }
+};
+
+int defaultPort(const QUrl &url)
+{
+    const auto scheme = url.scheme().toLower();
+    return url.port(scheme == u"https" ? 443 : scheme == u"http" ? 80 : -1);
+}
+} // namespace
+
+bool HttpClient::isSameOrigin(const QUrl &a, const QUrl &b)
+{
+    return !a.host().isEmpty() && a.scheme().compare(b.scheme(), Qt::CaseInsensitive) == 0 &&
+           a.host().compare(b.host(), Qt::CaseInsensitive) == 0 && defaultPort(a) == defaultPort(b);
+}
+
 HttpClient &HttpClient::forCurrentThread()
 {
     static QThreadStorage<HttpClient *> storage;
@@ -232,7 +263,10 @@ HttpClient::HttpClient(QObject *parent)
     : QObject(parent)
     , m_manager(new QNetworkAccessManager(this))
 {
-    m_manager->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
+    // Redirects are followed only within the same scheme, host and port (see `start`): requests carry the app password
+    // in their Authorization header, which Qt would send to wherever a redirect leads.
+    m_manager->setRedirectPolicy(QNetworkRequest::UserVerifiedRedirectPolicy);
+    m_manager->setCookieJar(new NoCookieJar(m_manager));
     m_manager->setAutoDeleteReplies(false);
     m_manager->setTransferTimeout(0);
     connect(m_manager, &QNetworkAccessManager::sslErrors, this, [](QNetworkReply *reply, const QList<QSslError> &errors) {
@@ -259,17 +293,41 @@ QNetworkReply *HttpClient::start(const Request &request)
     req.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
     req.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     req.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+    QNetworkReply *reply = nullptr;
     if (request.bodyDevice)
-        return m_manager->sendCustomRequest(req, request.method, request.bodyDevice);
-    if (request.method == "GET")
-        return m_manager->get(req);
-    if (request.method == "HEAD")
-        return m_manager->head(req);
-    return m_manager->sendCustomRequest(req, request.method, request.body);
+        reply = m_manager->sendCustomRequest(req, request.method, request.bodyDevice);
+    else if (request.method == "GET")
+        reply = m_manager->get(req);
+    else if (request.method == "HEAD")
+        reply = m_manager->head(req);
+    else
+        reply = m_manager->sendCustomRequest(req, request.method, request.body);
+    const QUrl origin = request.url;
+    connect(reply, &QNetworkReply::redirected, reply, [reply, origin](const QUrl &target) {
+        const QUrl resolved = reply->url().resolved(target);
+        if (isSameOrigin(origin, resolved)) {
+            Q_EMIT reply->redirectAllowed();
+            return;
+        }
+        qCWarning(lcHttp) << "refused a redirect to another server:" << resolved.host();
+        reply->setProperty("ncpRedirectRefused", resolved.toString(QUrl::RemoveUserInfo | QUrl::RemoveQuery));
+        reply->setProperty("ncpRedirectStatus", reply->attribute(QNetworkRequest::HttpStatusCodeAttribute));
+        reply->abort();
+    });
+    return reply;
 }
 
 std::optional<NetworkError> HttpClient::transportError(QNetworkReply *reply)
 {
+    if (const auto refused = reply->property("ncpRedirectRefused").toString(); !refused.isEmpty()) {
+        const int status = reply->property("ncpRedirectStatus").toInt();
+        NetworkError e(NetworkError::Kind::Http,
+                       QCoreApplication::translate("NetworkError", "The server redirected the request to another address (%1)")
+                           .arg(QUrl(refused).host()),
+                       status > 0 ? status : 302);
+        e.host = reply->url().host();
+        return e;
+    }
     const auto error = reply->error();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (status > 0)
@@ -434,7 +492,7 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
     drain.stop();
     if (stalled)
         throw NetworkError(NetworkError::Kind::TimedOut);
-    const auto rest = reply->readAll();
+    const auto rest = reply->isOpen() ? reply->readAll() : QByteArray(); // closed after an abort (refused redirect)
     if (file)
         file->write(rest);
     else

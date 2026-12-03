@@ -23,7 +23,7 @@ Window {
     property bool frontIsA: true
     signal closeRequested()
 
-    title: frameTitle.length > 0 ? qsTr("Photo Frame – %1").arg(frameTitle) : qsTr("Photo Frame")
+    title: !AppLock.locked && frameTitle.length > 0 ? qsTr("Photo Frame – %1").arg(frameTitle) : qsTr("Photo Frame")
     color: "black"
     flags: Qt.Window | Qt.FramelessWindowHint
     width: 1280

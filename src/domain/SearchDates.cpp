@@ -718,36 +718,6 @@ std::optional<Match> between(const Words &words, const Context &context)
     return combined(start->start, end->end, 2 + start->length + end->length, context);
 }
 
-struct Components
-{
-    int years = 0, months = 0, days = 0;
-    qint64 hours = 0, minutes = 0;
-};
-
-/// The difference between two moments in the calendar's largest units first (as Foundation's `dateComponents`).
-Components components(const QDateTime &from, const QDateTime &to, const Context &context)
-{
-    const QDateTime s = context.calendar.inZone(from);
-    const QDateTime e = context.calendar.inZone(to);
-    Components c;
-    c.years = e.date().year() - s.date().year();
-    if (s.addYears(c.years) > e)
-        --c.years;
-    QDateTime t = s.addYears(c.years);
-    c.months = (e.date().year() - t.date().year()) * 12 + e.date().month() - t.date().month();
-    if (t.addMonths(c.months) > e)
-        --c.months;
-    t = t.addMonths(c.months);
-    c.days = int(t.date().daysTo(e.date()));
-    if (t.addDays(c.days) > e)
-        --c.days;
-    t = t.addDays(c.days);
-    const qint64 seconds = t.secsTo(e);
-    c.hours = seconds / 3600;
-    c.minutes = (seconds % 3600) / 60;
-    return c;
-}
-
 } // namespace
 
 bool Context::isSouthern() const
@@ -838,50 +808,6 @@ std::optional<Match> match(const QStringList &words, int index, const Context &c
             best = found;
     }
     return best;
-}
-
-QString describe(const QDateTime &start, const QDateTime &end, const Context &context)
-{
-    const QDate first = context.calendar.inZone(start).date();
-    const QDateTime yearStart = QDate(first.year(), 1, 1).startOfDay(context.calendar.zone);
-    if (yearStart == start && yearStart.addYears(1) == end)
-        return QString::number(first.year());
-    const QDateTime monthStart = QDate(first.year(), first.month(), 1).startOfDay(context.calendar.zone);
-    if (monthStart == start && monthStart.addMonths(1) == end)
-        return monthLabel(start, context);
-    return DateRangeLabel::forRange(start, end, context.calendar);
-}
-
-std::optional<SearchFilter> shifted(const QDateTime &start, const QDateTime &end, const QString &label, int step,
-                                    const Context &context)
-{
-    const Components c = components(start, end, context);
-    const QDate first = context.calendar.inZone(start).date();
-    const bool startsYear = first.month() == 1 && first.day() == 1;
-    const bool startsMonth = first.day() == 1;
-    const bool wholeDays = c.hours == 0 && c.minutes == 0;
-    Unit u = Unit::Year;
-    int amount = 1;
-    if (startsYear && wholeDays && c.months == 0 && c.days == 0 && c.years > 0) {
-        amount = c.years;
-    } else if (startsMonth && wholeDays && c.years == 0 && c.months == 1 && c.days == 0) {
-        u = Unit::Month;
-    } else if (wholeDays && c.years == 0 && c.months == 0 && c.days == 7) {
-        u = Unit::Week;
-    }
-    const QDateTime newStart = add(start, u, step * amount);
-    const QDateTime newEnd = add(end, u, step * amount);
-    if (newEnd <= newStart)
-        return std::nullopt;
-    QString newLabel;
-    static const QRegularExpression trailingYear(u"\\d{4}$"_s);
-    const auto yearMatch = trailingYear.match(label);
-    if (u == Unit::Year && amount == 1 && yearMatch.hasMatch()) {
-        newLabel = label.left(yearMatch.capturedStart()) + QString::number(yearMatch.captured().toInt() + step);
-    } else {
-        newLabel = describe(newStart, newEnd, context);
-    }
-    return SearchFilter::dateRange(double(newStart.toSecsSinceEpoch()), double(newEnd.toSecsSinceEpoch()), newLabel);
 }
 
 } // namespace ncp::domain::SearchDates

@@ -307,23 +307,6 @@ private Q_SLOTS:
         QCOMPARE(english->start, match->start);
     }
 
-    void dateChipsMoveByTheirOwnKindOfPeriod()
-    {
-        const auto c = context();
-        const auto year = SearchDates::shifted(day(2019, 1, 1), day(2020, 1, 1), u"2019"_s, -1, c);
-        QVERIFY(year);
-        QCOMPARE(rangeOf(*year), std::optional(range(day(2018, 1, 1), day(2019, 1, 1))));
-        QCOMPARE(year->label(), u"2018"_s);
-        const auto month = SearchDates::shifted(day(2023, 12, 1), day(2024, 1, 1), u"December 2023"_s, 1, c);
-        QCOMPARE(rangeOf(*month), std::optional(range(day(2024, 1, 1), day(2024, 2, 1))));
-        QCOMPARE(month->label(), u"January 2024"_s);
-        const auto summer = SearchDates::shifted(day(2019, 6, 1), day(2019, 9, 1), u"Summer 2019"_s, -1, c);
-        QCOMPARE(rangeOf(*summer), std::optional(range(day(2018, 6, 1), day(2018, 9, 1))));
-        QCOMPARE(summer->label(), u"Summer 2018"_s);
-        const auto week = SearchDates::shifted(day(2026, 11, 16), day(2026, 11, 23), u"Last week"_s, -1, c);
-        QCOMPARE(rangeOf(*week), std::optional(range(day(2026, 11, 9), day(2026, 11, 16))));
-    }
-
     void suggestionsForTypedText()
     {
         const auto march = SearchSuggestions::dateFilters(u"march 2024"_s, context());

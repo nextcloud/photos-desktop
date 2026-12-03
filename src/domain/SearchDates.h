@@ -42,13 +42,6 @@ struct Match
 /// The longest date expression that starts at `index` of the folded `words`.
 std::optional<Match> match(const QStringList &words, int index, const Context &context);
 
-/// The same kind of period before (-1) or after (+1) a date chip's range: a year by its length in years, a month by a
-/// month, a week by a week, anything else (a season, a holiday) to the same days of another year, keeping its words.
-std::optional<SearchFilter> shifted(const QDateTime &start, const QDateTime &end, const QString &label, int step,
-                                    const Context &context);
-/// A label for a range: a year ("2019"), a month ("June 2023") or the first and last day.
-QString describe(const QDateTime &start, const QDateTime &end, const Context &context);
-
 /// Numbers in digits, ordinals ("3rd") or words ("three", "a").
 std::optional<int> number(const QString &word);
 /// 1…12 for a month name or its abbreviation, in English or the context's language.

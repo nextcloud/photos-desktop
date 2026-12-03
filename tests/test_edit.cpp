@@ -265,10 +265,12 @@ private Q_SLOTS:
 
     void tooManyStrokesAreKeptButNotRendered()
     {
+        // Built by append: some compilers read `QJsonArray{QJsonArray{...}}` as a copy, not a nested array.
+        QJsonArray onePoint;
+        onePoint.append(QJsonArray{0.5, 0.5});
         QJsonArray strokes;
         for (int i = 0; i < EditRecipe::maximumStrokes + 5; ++i)
-            strokes.append(QJsonObject{
-                {u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, QJsonArray{QJsonArray{0.5, 0.5}}}}}});
+            strokes.append(QJsonObject{{u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, onePoint}}}});
         // An area bitmap larger than the format allows, and a brush with too many points: kept, not rendered.
         strokes.append(QJsonObject{
             {u"area"_s, QJsonObject{{u"width"_s, 1000}, {u"height"_s, 1000}, {u"runs"_s, QJsonArray{1000000}}}}});

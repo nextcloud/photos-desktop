@@ -37,7 +37,7 @@ ShellIntegration::ShellIntegration(QString dataDirectory, QString command, QObje
 bool ShellIntegration::available() const
 {
 #ifdef Q_OS_LINUX
-    return true;
+    return !sandboxed();
 #else
     return false;
 #endif
@@ -64,9 +64,14 @@ bool ShellIntegration::dolphinInstalled() const
     return QFileInfo::exists(path(Kind::Dolphin));
 }
 
+bool ShellIntegration::sandboxed()
+{
+    return !qEnvironmentVariableIsEmpty("FLATPAK_ID");
+}
+
 QString ShellIntegration::launcherCommand()
 {
-    if (!qEnvironmentVariableIsEmpty("FLATPAK_ID"))
+    if (sandboxed())
         return u"flatpak run "_s + qEnvironmentVariable("FLATPAK_ID");
     QString executable = qEnvironmentVariable("APPIMAGE");
     if (executable.isEmpty())
@@ -89,6 +94,9 @@ QString ShellIntegration::withCommand(const QString &text, const QString &comman
 
 bool ShellIntegration::install(Kind kind)
 {
+    // The sandbox's data folder is not the one the file manager reads: never report an install that cannot work.
+    if (sandboxed())
+        return false;
     const QString source = kind == Kind::Nautilus ? u":/shell/nautilus/Upload to Nextcloud Photos"_s
                                                   : u":/shell/dolphin/com.nextcloud.photos.desktop"_s;
     QFile input(source);

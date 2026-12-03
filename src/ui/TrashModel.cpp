@@ -3,6 +3,8 @@
 
 #include "TrashModel.h"
 
+#include "GuardedImageResponse.h"
+
 #include "core/AppModel.h"
 #include "media/Decoders.h"
 
@@ -207,22 +209,6 @@ void TrashModel::run(Action action, const QVariantList &rows)
 // MARK: - Previews
 
 namespace {
-class TrashImageResponse : public QQuickImageResponse
-{
-public:
-    void finish(const QImage &image, const QString &error)
-    {
-        m_image = image;
-        m_error = error;
-        Q_EMIT finished();
-    }
-    QQuickTextureFactory *textureFactory() const override { return QQuickTextureFactory::textureFactoryForImage(m_image); }
-    QString errorString() const override { return m_error; }
-
-private:
-    QImage m_image;
-    QString m_error;
-};
 } // namespace
 
 TrashImageProvider::TrashImageProvider(core::AppModel *app)
@@ -232,18 +218,19 @@ TrashImageProvider::TrashImageProvider(core::AppModel *app)
 
 QQuickImageResponse *TrashImageProvider::requestImageResponse(const QString &id, const QSize &)
 {
-    auto *response = new TrashImageResponse;
+    auto *response = new GuardedImageResponse;
     const FileId fileId = id.section(u'/', 0, 0).toLongLong();
     const int size = std::clamp(id.section(u'/', 1, 1).toInt(), 64, 1024);
     // The account lives on the GUI thread; the request runs on the pool.
-    QMetaObject::invokeMethod(m_app, [app = m_app, response, fileId, size] {
+    // The view may cancel and delete the response before the work ends: only its handle is used here.
+    QMetaObject::invokeMethod(m_app, [app = m_app, handle = response->handle(), fileId, size] {
         core::Session *session = app ? app->session() : nullptr;
         if (!session) {
-            response->finish({}, u"No account"_s);
+            GuardedImageResponse::deliver(handle, {}, u"No account"_s);
             return;
         }
         const auto connection = session->connection();
-        QThreadPool::globalInstance()->start([response, connection, fileId, size] {
+        QThreadPool::globalInstance()->start([handle, connection, fileId, size] {
             try {
                 net::Request request;
                 request.url = net::Trashbin(connection).previewUrl(fileId, size);
@@ -251,12 +238,12 @@ QQuickImageResponse *TrashImageProvider::requestImageResponse(const QString &id,
                 request.header("Accept", "image/*");
                 const auto reply = net::HttpClient::forCurrentThread().send(request);
                 if (!reply.isSuccess()) {
-                    response->finish({}, u"No preview (%1)"_s.arg(reply.status));
+                    GuardedImageResponse::deliver(handle, {}, u"No preview (%1)"_s.arg(reply.status));
                     return;
                 }
-                response->finish(media::decodeData(reply.data, size), {});
+                GuardedImageResponse::deliver(handle, media::decodeData(reply.data, size));
             } catch (const net::NetworkError &error) {
-                response->finish({}, error.description());
+                GuardedImageResponse::deliver(handle, {}, error.description());
             }
         });
     });

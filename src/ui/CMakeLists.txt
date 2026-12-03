@@ -229,7 +229,7 @@ qt_add_qml_module(ncp_ui
         DiscoverModels.h DiscoverModels.cpp
         # share-offline
         AlbumSharing.h AlbumSharing.cpp
-        PublicAlbum.h PublicAlbum.cpp
+        PublicAlbum.h PublicAlbum.cpp GuardedImageResponse.h
         LinkRouter.h LinkRouter.cpp
         EditorModel.h EditorModel.cpp
         # edit2: the long exposure of Live Photos, presets' thumbnails

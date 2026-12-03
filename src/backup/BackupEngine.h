@@ -90,6 +90,9 @@ struct ImportRequest
     /// capture: a camera or phone over MTP/PTP: its files, copied to `root` (a staging folder) before their upload.
     MtpDevice mtpDevice;
     std::vector<MtpFile> mtpFiles;
+    /// Relative path (the ledger's, as the device names it) → the file to upload, when it is not `root/relativePath`
+    /// (staged MTP files, whose local names are made safe).
+    QHash<QString, QString> localPaths;
 };
 
 struct ImportResult

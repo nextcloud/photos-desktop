@@ -701,23 +701,44 @@ void BackupEngine::importNow(const ImportRequest &request)
         // time, uploaded from there and removed again, so the cache never holds more than one batch.
         auto *mtp = MtpBackend::instance();
         constexpr size_t batch = 25;
+        // The names come from the device: each one is made safe, and the result must lie below the staging folder
+        // before anything is created, written or removed (no `..`, separators or links out of it).
+        QDir().mkpath(request.root);
         for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
             ImportRequest part = request;
             part.relativePaths.clear();
             part.mtpFiles.clear();
+            part.localPaths.clear();
             part.deleteAfterUpload = false; // deleting on the device is not offered for MTP/PTP
             QStringList staged;
-            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch); ++i) {
+            QSet<QString> used;
+            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch) && !cancelled(); ++i) {
                 const auto &file = request.mtpFiles[i];
                 Q_EMIT importProgress(request.deviceId, int(i), int(request.mtpFiles.size()), file.path.section(u'/', -1));
-                const QString local = QDir(request.root).filePath(file.path);
-                QDir().mkpath(QFileInfo(local).absolutePath());
-                if (!mtp || !mtp->download(request.mtpDevice, file, local)) {
+                const QString relative = MtpBackend::safeRelativePath(file.path);
+                QString local = relative.isEmpty() ? QString() : QDir(request.root).filePath(relative);
+                // Two device paths that come out as one local name ("a:b" and "a_b", or names that differ in case only
+                // on a case-insensitive disk) get their own files.
+                for (int n = 2; !local.isEmpty() && used.contains(local.toLower()); ++n) {
+                    const qsizetype slash = relative.lastIndexOf(u'/');
+                    local = QDir(request.root).filePath(relative.left(slash + 1) +
+                                                        net::Uploader::numberedName(relative.mid(slash + 1), n));
+                }
+                if (local.isEmpty() || part.localPaths.contains(file.path) || !MtpBackend::isInside(request.root, local)) {
+                    qCWarning(lcBackup) << "unsafe device path skipped:" << file.path;
                     ++result.failed;
                     continue;
                 }
+                const QString folder = QFileInfo(local).absolutePath();
+                if (!QDir().mkpath(folder) || !MtpBackend::isInside(request.root, local) ||
+                    !mtp || !mtp->download(request.mtpDevice, file, local)) {
+                    ++result.failed;
+                    continue;
+                }
+                used.insert(local.toLower());
                 staged.append(local);
                 part.relativePaths.append(file.path);
+                part.localPaths.insert(file.path, local);
             }
             const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
             for (const auto &local : staged)
@@ -745,7 +766,7 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     for (const auto &relative : request.relativePaths) {
         if (cancelled())
             return false;
-        const QString absolute = QDir(request.root).filePath(relative);
+        const QString absolute = request.localPaths.value(relative, QDir(request.root).filePath(relative));
         const QFileInfo info(absolute);
         const auto kind = LocalFiles::kindOf(info.fileName());
         if (!info.isFile() || !kind)

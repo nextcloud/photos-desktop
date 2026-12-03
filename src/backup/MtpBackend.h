@@ -70,8 +70,19 @@ public:
 
     /// `device:mtp-<hash>` of a model and its serial or port.
     static QString deviceId(const QString &model, const QString &serialOrPort);
-    /// The staging copy of a device's file below `root`.
+    /// The staging copy of a device's file below `root`: `<root>/<device id>/<safeRelativePath(path)>`.
     static QString stagingPath(const QString &root, const QString &deviceId, const QString &path);
+
+    /// A file or folder name a device reported, made safe as one local name: `/`, `\`, `:`, NUL, control characters
+    /// and the other characters Windows refuses become `_`, as do trailing dots and spaces (so `.` and `..` cannot
+    /// stay); Windows device names (`CON`, `NUL.txt`, `COM1`…) get a leading `_`; an empty name becomes `_`.
+    static QString safeName(const QString &name);
+    /// A device path (`DCIM/100APPLE/IMG_0001.HEIC`) as a relative local path of safe names; empty segments are left
+    /// out. Empty when nothing is left.
+    static QString safeRelativePath(const QString &devicePath);
+    /// Whether `path` lies strictly below the existing folder `root`, also after resolving symbolic links of the part of
+    /// `path` that exists. Checked before anything is created, written or removed there.
+    static bool isInside(const QString &root, const QString &path);
 };
 
 } // namespace ncp::backup

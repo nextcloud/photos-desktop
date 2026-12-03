@@ -9,7 +9,13 @@
 #include <QtGlobal>
 
 #ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
+// windows.h defines these as empty macros, and the tests use them as names.
+#undef near
+#undef far
 #else
 #include <time.h>
 #endif

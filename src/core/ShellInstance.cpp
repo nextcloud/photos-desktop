@@ -16,8 +16,9 @@
 #include <QThread>
 
 #ifdef Q_OS_WIN
-#include <sddl.h>
 #include <windows.h>
+// After windows.h, in a block of its own so that sorting the includes keeps it there.
+#include <sddl.h>
 #else
 #include <unistd.h>
 #endif

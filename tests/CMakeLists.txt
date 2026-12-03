@@ -28,6 +28,9 @@ ncp_add_test(test_edit ncp_edit)
 ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple app (SPEC §7.3)
 ncp_add_test(test_editpresets ncp_edit) # edit2: presets file, merge, built-ins
 ncp_add_test(test_media ncp_media) # core-finish
+if(LIBHEIF_FOUND)
+    target_compile_definitions(test_media PRIVATE NCP_HAVE_LIBHEIF) # the HEIF decoder's tests
+endif()
 ncp_add_test(test_outbox ncp_store) # core-finish
 ncp_add_test(test_offline_files ncp_core) # offline files against the in-process server
 ncp_add_test(test_label_sync ncp_store) # tag memberships vs. the outbox

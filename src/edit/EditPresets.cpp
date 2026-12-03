@@ -37,45 +37,81 @@ QDateTime EditPresetFile::now()
     return QDateTime::fromMSecsSinceEpoch(QDateTime::currentMSecsSinceEpoch(), QTimeZone::UTC);
 }
 
-std::optional<std::vector<EditPreset>> EditPresetFile::decode(const QByteArray &json)
+std::optional<EditPresetFile::Contents> EditPresetFile::read(const QByteArray &json)
 {
     const QJsonObject root = QJsonDocument::fromJson(json).object();
-    if (root.value(u"format").toString() != format || root.value(u"version").toInt(0) > version || !root.value(u"presets").isArray())
+    if (root.value(u"format").toString() != format)
         return std::nullopt;
-    std::vector<EditPreset> result;
+    Contents contents;
+    contents.root = root;
+    if (root.value(u"version").toInt(0) > version) {
+        contents.newerVersion = true;
+        return contents;
+    }
+    if (!root.value(u"presets").isArray())
+        return std::nullopt;
     for (const auto &value : root.value(u"presets").toArray()) {
         const QJsonObject object = value.toObject();
         EditPreset preset;
+        preset.source = object;
         preset.id = object.value(u"id").toString();
         preset.updatedAt = EditRecipe::parseDate(object.value(u"updatedAt").toString());
         if (preset.id.isEmpty() || !preset.updatedAt.isValid())
             continue;
         if (object.value(u"deleted").toBool(false)) {
             preset.deleted = true;
-            result.push_back(std::move(preset));
+            contents.presets.push_back(std::move(preset));
             continue;
         }
         preset.name = object.value(u"name").toString();
         const auto parsed = EditRecipe::parse(object.value(u"recipe").toObject());
-        // A preset made by a newer version is left out (and kept by the merge only as the server has it).
+        // A preset made by a newer version (or one this version cannot read) is not shown, but kept as it is: it
+        // is merged and written back unchanged, never dropped from the file.
         if (preset.name.isEmpty() || !parsed.recipe)
-            continue;
-        preset.recipe = parsed.recipe->look();
-        result.push_back(std::move(preset));
+            preset.readable = false;
+        else
+            preset.recipe = parsed.recipe->look();
+        contents.presets.push_back(std::move(preset));
     }
-    return result;
+    return contents;
 }
 
-QByteArray EditPresetFile::encode(const std::vector<EditPreset> &presets)
+std::optional<std::vector<EditPreset>> EditPresetFile::decode(const QByteArray &json)
+{
+    auto contents = read(json);
+    if (!contents || contents->newerVersion)
+        return std::nullopt;
+    return std::move(contents->presets);
+}
+
+QByteArray EditPresetFile::encode(const std::vector<EditPreset> &presets, const QJsonObject &base)
 {
     QJsonArray list;
     for (const auto &preset : presets) {
-        QJsonObject object{{u"id"_s, preset.id}, {u"updatedAt"_s, formatDate(preset.updatedAt)}};
+        if (!preset.readable) {
+            list.append(preset.source);
+            continue;
+        }
+        // The preset as it was read, the known keys rewritten.
+        QJsonObject object = preset.source;
+        object.insert(u"id"_s, preset.id);
+        object.insert(u"updatedAt"_s, formatDate(preset.updatedAt));
         if (preset.deleted) {
+            object.remove(u"name"_s);
+            object.remove(u"recipe"_s);
             object.insert(u"deleted"_s, true);
         } else {
+            object.remove(u"deleted"_s);
             object.insert(u"name"_s, preset.name);
-            QJsonObject recipe = preset.recipe.look().toJsonObject();
+            // An unchanged look is written as it was read (keys of other apps in the recipe stay).
+            const QJsonObject read = preset.source.value(u"recipe"_s).toObject();
+            const auto parsed = read.isEmpty() ? EditRecipe::ParseResult() : EditRecipe::parse(read);
+            QJsonObject recipe;
+            if (parsed.recipe && parsed.recipe->look() == preset.recipe.look()) {
+                recipe = read;
+            } else {
+                recipe = preset.recipe.look().toJsonObject();
+            }
             recipe.remove(u"geometry"_s);
             recipe.remove(u"original"_s);
             recipe.remove(u"live"_s);
@@ -84,7 +120,10 @@ QByteArray EditPresetFile::encode(const std::vector<EditPreset> &presets)
         }
         list.append(object);
     }
-    const QJsonObject root{{u"format"_s, format}, {u"version"_s, version}, {u"presets"_s, list}};
+    QJsonObject root = base;
+    root.insert(u"format"_s, format);
+    root.insert(u"version"_s, version);
+    root.insert(u"presets"_s, list);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
@@ -180,6 +219,10 @@ struct SyncState
     QString etag;
     bool pending = false;
     bool ok = true;
+    /// The server's file as read (written back with its unknown keys).
+    QJsonObject root;
+    /// The server's file is of a newer version: never written over (EDIT-FORMAT §3.1).
+    bool serverNewer = false;
 };
 
 QString etagOf(const net::Response &response)
@@ -203,7 +246,18 @@ SyncState syncPresets(const net::ServerConnection &connection, SyncState state)
             return false;
         }
         net::HttpClient::throwIfError(response);
-        const auto remote = EditPresetFile::decode(response.data).value_or(std::vector<EditPreset>());
+        const auto contents = EditPresetFile::read(response.data);
+        state.etag = etagOf(response);
+        if (contents && contents->newerVersion) {
+            // Written by a newer app: its presets are not ours to rewrite. Ours stay on this device, unsent.
+            if (!state.serverNewer)
+                qCWarning(lcEditPresets) << "the server's presets file is of a newer version; presets are not uploaded";
+            state.serverNewer = true;
+            return true;
+        }
+        state.serverNewer = false;
+        state.root = contents ? contents->root : QJsonObject();
+        const auto remote = contents ? contents->presets : std::vector<EditPreset>();
         const auto merged = EditPresetFile::merge(state.presets, remote);
         QSet<QString> mergedKeys, remoteKeys;
         for (const auto &p : merged)
@@ -212,10 +266,11 @@ SyncState syncPresets(const net::ServerConnection &connection, SyncState state)
             remoteKeys.insert(p.id + u'|' + QString::number(p.updatedAt.toMSecsSinceEpoch()));
         state.pending = state.pending || mergedKeys != remoteKeys;
         state.presets = merged;
-        state.etag = etagOf(response);
         return true;
     };
     const auto put = [&](int attempt, auto &self) -> int {
+        if (state.serverNewer)
+            return 412;
         net::Request request;
         request.method = "PUT";
         request.url = url;
@@ -225,7 +280,7 @@ SyncState syncPresets(const net::ServerConnection &connection, SyncState state)
             request.header("If-None-Match", "*");
         else
             request.header("If-Match", '"' + state.etag.toUtf8() + '"');
-        request.body = EditPresetFile::encode(state.presets);
+        request.body = EditPresetFile::encode(state.presets, state.root);
         const auto response = dav.send(request);
         if ((response.status == 404 || response.status == 409) && attempt == 0) {
             dav.mkcolRecursive(QFileInfo(EditPresets::serverPath()).path());
@@ -241,7 +296,7 @@ SyncState syncPresets(const net::ServerConnection &connection, SyncState state)
     };
     try {
         for (int round = 0; round < 3; ++round) {
-            if (state.pending) {
+            if (state.pending && !state.serverNewer) {
                 if (put(0, put) != 412)
                     return state;
                 if (!pull())
@@ -253,13 +308,14 @@ SyncState syncPresets(const net::ServerConnection &connection, SyncState state)
             if (!etag.isEmpty() && etag == state.etag)
                 return state;
             pull();
-            if (!state.pending)
+            if (!state.pending || state.serverNewer)
                 return state;
         }
     } catch (const net::NetworkError &error) {
         if (error.status() == 404) {
             // No file yet: the first preset creates it.
             state.etag.clear();
+            state.serverNewer = false;
             if (state.pending) {
                 try {
                     put(0, put);
@@ -297,8 +353,12 @@ void EditPresets::load()
     if (!file.open(QIODevice::ReadOnly))
         return;
     const QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
-    m_presets = EditPresetFile::decode(QJsonDocument(state.value(u"file").toObject()).toJson()).value_or(std::vector<EditPreset>());
+    const QJsonObject saved = state.value(u"file").toObject();
+    m_presets = EditPresetFile::decode(QJsonDocument(saved).toJson()).value_or(std::vector<EditPreset>());
+    m_serverRoot = saved;
+    m_serverRoot.remove(u"presets"_s);
     m_serverEtag = state.value(u"serverEtag").toString();
+    m_serverNewer = state.value(u"serverNewer").toBool();
     m_pending = state.value(u"pending").toBool();
 }
 
@@ -307,8 +367,9 @@ void EditPresets::persist() const
     if (m_stateFile.isEmpty())
         return;
     QDir().mkpath(QFileInfo(m_stateFile).path());
-    const QJsonObject state{{u"file"_s, QJsonDocument::fromJson(EditPresetFile::encode(m_presets)).object()},
+    const QJsonObject state{{u"file"_s, QJsonDocument::fromJson(EditPresetFile::encode(m_presets, m_serverRoot)).object()},
                             {u"serverEtag"_s, m_serverEtag},
+                            {u"serverNewer"_s, m_serverNewer},
                             {u"pending"_s, m_pending}};
     QSaveFile file(m_stateFile);
     if (file.open(QIODevice::WriteOnly)) {
@@ -321,7 +382,7 @@ std::vector<EditPreset> EditPresets::userPresets() const
 {
     std::vector<EditPreset> list;
     for (const auto &p : m_presets)
-        if (!p.deleted)
+        if (!p.deleted && p.readable)
             list.push_back(p);
     std::stable_sort(list.begin(), list.end(), [](const EditPreset &a, const EditPreset &b) { return a.updatedAt > b.updatedAt; });
     return list;
@@ -333,7 +394,7 @@ std::optional<EditPreset> EditPresets::preset(const QString &id) const
         if (p.id == id)
             return p;
     for (const auto &p : m_presets)
-        if (p.id == id && !p.deleted)
+        if (p.id == id && !p.deleted && p.readable)
             return p;
     return std::nullopt;
 }
@@ -384,7 +445,7 @@ QString EditPresets::save(const QString &name, const EditRecipe &look)
 void EditPresets::rename(const QString &id, const QString &name)
 {
     for (auto &p : m_presets) {
-        if (p.id == id && !p.deleted && !name.trimmed().isEmpty()) {
+        if (p.id == id && !p.deleted && p.readable && !name.trimmed().isEmpty()) {
             p.name = name.trimmed();
             p.updatedAt = EditPresetFile::now();
             changed();
@@ -415,7 +476,7 @@ void EditPresets::sync()
     if (!m_connection.serverUrl.isValid())
         return;
     m_syncing = true;
-    SyncState state{m_presets, m_serverEtag, m_pending, true};
+    SyncState state{m_presets, m_serverEtag, m_pending, true, m_serverRoot, m_serverNewer};
     const auto connection = m_connection;
     QtConcurrent::run([connection, state]() { return syncPresets(connection, state); }).then(this, [this, state](const SyncState &result) {
         m_syncing = false;
@@ -424,6 +485,9 @@ void EditPresets::sync()
             const bool localChanged = !(m_presets == state.presets);
             m_presets = EditPresetFile::merge(m_presets, result.presets);
             m_serverEtag = result.etag;
+            m_serverRoot = result.root;
+            m_serverRoot.remove(u"presets"_s);
+            m_serverNewer = result.serverNewer;
             m_pending = result.pending || localChanged;
             persist();
             Q_EMIT presetsChanged();

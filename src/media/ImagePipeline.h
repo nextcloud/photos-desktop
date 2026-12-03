@@ -68,6 +68,9 @@ public:
 
 class PipelineWorker;
 
+/// An original is downloaded to make a thumbnail only up to this size (a larger one stays without).
+inline constexpr qint64 maxThumbnailOriginalBytes = qint64(50) * 1024 * 1024;
+
 class ImagePipeline : public QObject
 {
     Q_OBJECT

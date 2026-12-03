@@ -6,6 +6,7 @@
 #include "EditFittedData.h"
 #include "EditMaskProviders.h"
 
+#include <QColorSpace>
 #include <QPainter>
 #include <QPainterPath>
 #include <QThread>
@@ -21,9 +22,17 @@ namespace {
 
 constexpr double pi = 3.14159265358979323846;
 
+/// 0…1; not a number gives 0 (std::clamp passes NaN through, and int(NaN) as a table index is out of bounds).
 inline float clamp01(float v)
 {
-    return v < 0 ? 0 : (v > 1 ? 1 : v);
+    return v > 0 ? (v < 1 ? v : 1) : 0;
+}
+
+/// `low`…`high`; not a number gives `low`. For every value that becomes a table index.
+template<typename T>
+inline T clampIndex(T v, T low, T high)
+{
+    return v > low ? (v < high ? v : high) : low;
 }
 
 inline float luma709(float r, float g, float b)
@@ -383,7 +392,7 @@ inline EditRenderer::Pixel toSrgb(EditRenderer::Pixel p)
 
 inline float smoothStep(float t)
 {
-    t = std::clamp(t, 0.0f, 1.0f);
+    t = clamp01(t);
     return t * t * (3 - 2 * t);
 }
 
@@ -397,7 +406,7 @@ struct TableBlend
 
 TableBlend blendTables(const float *tables, int count, int size, double first, double step, double amount)
 {
-    const double position = std::clamp((amount - first) / step, 0.0, double(count - 1));
+    const double position = clampIndex((amount - first) / step, 0.0, double(count - 1));
     const int index = std::min(count - 2, int(position));
     return {tables + size_t(index) * size_t(size), tables + size_t(index + 1) * size_t(size), float(position - index)};
 }
@@ -406,8 +415,8 @@ TableBlend blendTables(const float *tables, int count, int size, double first, d
 float toneLookup(const float *table, float c, float sqrtMax, float maxValue)
 {
     constexpr int n = fitted::toneSize;
-    const float gm = std::clamp(sqrtMax, 0.0f, 1.0f) * (n - 1);
-    const float r = (maxValue > 1e-9f ? std::clamp(c / maxValue, 0.0f, 1.0f) : 0.0f) * (n - 1);
+    const float gm = clamp01(sqrtMax) * (n - 1);
+    const float r = (maxValue > 1e-9f ? clamp01(c / maxValue) : 0.0f) * (n - 1);
     const int i0 = std::min(n - 2, int(gm)), j0 = std::min(n - 2, int(r));
     const float fi = gm - float(i0), fj = r - float(j0);
     const auto at = [&](int i, int j) { return table[size_t(i) * n + size_t(j)]; };
@@ -417,7 +426,7 @@ float toneLookup(const float *table, float c, float sqrtMax, float maxValue)
 EditRenderer::Pixel toneMap(EditRenderer::Pixel p, const TableBlend &blend)
 {
     const float m = std::max({p.r, p.g, p.b});
-    const float mc = std::clamp(m, 0.0f, 1.0f);
+    const float mc = clamp01(m);
     const float sm = std::sqrt(mc);
     const auto map = [&](float c) {
         const float a = toneLookup(blend.lower, c, sm, mc);
@@ -431,8 +440,8 @@ EditRenderer::Pixel toneMap(EditRenderer::Pixel p, const TableBlend &blend)
 float vibranceT(float x, float amount)
 {
     constexpr int na = fitted::vibranceAmounts, nx = fitted::vibranceSamples;
-    const float ai = std::clamp((amount + 1) * 0.5f * (na - 1), 0.0f, float(na - 1) - 1e-4f);
-    const float xi = std::clamp(x, 0.0f, 1.0f) * (nx - 1);
+    const float ai = clampIndex((amount + 1) * 0.5f * (na - 1), 0.0f, float(na - 1) - 1e-4f);
+    const float xi = clamp01(x) * (nx - 1);
     const int i0 = std::min(na - 2, int(ai)), j0 = std::min(nx - 2, int(xi));
     const float fa = ai - float(i0), fx = xi - float(j0);
     const auto at = [](int i, int j) { return fitted::vibranceCurve[size_t(i) * nx + size_t(j)]; };
@@ -616,7 +625,7 @@ double EditRenderer::vignetteFactor(double rho, double intensity)
 {
     // CIVignette (radius 2): linear light × base(rho)^intensity, base measured (EditFittedData), 0 from rho = 2 on.
     constexpr int n = fitted::vignetteSamples;
-    const double position = std::clamp(rho, 0.0, 2.0) / 2.0 * (n - 1);
+    const double position = clampIndex(rho, 0.0, 2.0) / 2.0 * (n - 1);
     const int index = std::min(n - 2, int(position));
     const double t = position - index;
     const double base = fitted::vignetteProfile[index] * (1 - t) + fitted::vignetteProfile[index + 1] * t;
@@ -1291,9 +1300,10 @@ std::optional<PixelRect> pixelBounds(const RetouchStroke &stroke, int width, int
     return visible;
 }
 
-/// One stroke as a side × side mask of the window (`toSquare` maps picture pixels into it), cut at half and grown.
+/// One stroke as a side × side mask of the window (`toSquare` maps picture pixels into it), cut at half; `growth` is
+/// how far it is to be grown (in the window's pixels).
 std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int height, const QTransform &toSquare, int side,
-                                double scale)
+                                double scale, double *growth)
 {
     QImage canvas(side, side, QImage::Format_Grayscale8);
     canvas.fill(0);
@@ -1335,10 +1345,10 @@ std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int heig
             mask[size_t(y) * size_t(side) + size_t(x)] = line[x] >= 128 ? 255 : 0;
     }
     // Every stroke grows by 4 of the fill's pixels, an area at least by its `grow`.
-    double growth = 4;
+    *growth = 4;
     if (stroke.kind == RetouchStroke::Kind::Area)
-        growth = std::max(growth, stroke.grow * std::min(width, height) * scale);
-    return dilate(mask, side, side, growth);
+        *growth = std::max(*growth, stroke.grow * std::min(width, height) * scale);
+    return mask;
 }
 } // namespace
 
@@ -1348,15 +1358,20 @@ void EditRenderer::applyRetouch(FloatImage &image, const std::vector<RetouchStro
     const int width = image.width, height = image.height;
     if (strokes.empty() || width < 2 || height < 2)
         return;
-    for (size_t index = 0; index < strokes.size(); ++index) {
-        const auto own = pixelBounds(strokes[index], width, height);
+    // At most as many strokes as a recipe renders; each stroke's bounds once (an area's bounds decode its bitmap).
+    const size_t count = std::min(strokes.size(), size_t(EditRecipe::maximumStrokes));
+    std::vector<std::optional<PixelRect>> strokeBounds(count);
+    for (size_t index = 0; index < count; ++index)
+        strokeBounds[index] = pixelBounds(strokes[index], width, height);
+    for (size_t index = 0; index < count; ++index) {
+        const auto &own = strokeBounds[index];
         if (!own)
             continue;
         const PixelRect near{own->x - own->w / 4 - 2, own->y - own->h / 4 - 2, own->w * 1.5 + 4, own->h * 1.5 + 4};
         std::vector<const RetouchStroke *> together;
         PixelRect bounds = *own;
         for (size_t e = 0; e < index; ++e) {
-            if (const auto b = pixelBounds(strokes[e], width, height); b && b->intersects(near)) {
+            if (const auto &b = strokeBounds[e]; b && b->intersects(near)) {
                 together.push_back(&strokes[e]);
                 bounds = bounds.united(*b);
             }
@@ -1381,11 +1396,25 @@ void EditRenderer::applyRetouch(FloatImage &image, const std::vector<RetouchStro
             std::copy_n(image.pixel(wx, wy + y), size_t(winW) * 3, window.pixel(0, y));
         const FloatImage square = window.scaled(side, side);
 
-        std::vector<uint8_t> holes(size_t(side) * size_t(side), 0);
+        // Strokes that grow alike are grown together: growing the union is the union of the grown strokes (the
+        // same pixels), with one distance transform instead of one per stroke.
+        std::vector<std::pair<double, std::vector<uint8_t>>> byGrowth;
         for (const auto *stroke : together) {
-            const auto mask = strokeMask(*stroke, width, height, toSquare, side, (sx + sy) / 2);
+            double growth = 0;
+            const auto mask = strokeMask(*stroke, width, height, toSquare, side, (sx + sy) / 2, &growth);
+            auto group = std::find_if(byGrowth.begin(), byGrowth.end(), [&](const auto &g) { return g.first == growth; });
+            if (group == byGrowth.end()) {
+                byGrowth.emplace_back(growth, mask);
+                continue;
+            }
+            for (size_t i = 0; i < mask.size(); ++i)
+                group->second[i] = std::max(group->second[i], mask[i]);
+        }
+        std::vector<uint8_t> holes(size_t(side) * size_t(side), 0);
+        for (const auto &[growth, mask] : byGrowth) {
+            const auto grown = dilate(mask, side, side, growth);
             for (size_t i = 0; i < holes.size(); ++i)
-                holes[i] = std::max(holes[i], mask[i]);
+                holes[i] = std::max(holes[i], grown[i]);
         }
         if (std::none_of(holes.begin(), holes.end(), [](uint8_t v) { return v != 0; }))
             continue;
@@ -1549,7 +1578,13 @@ FloatImage EditRenderer::renderFloat(FloatImage image, const EditRecipe &recipe,
 
 QImage EditRenderer::render(const QImage &input, const EditRecipe &recipe, const RenderOptions &options)
 {
-    return renderFloat(FloatImage::fromImage(input), recipe, options).toImage();
+    QImage output = renderFloat(FloatImage::fromImage(input), recipe, options).toImage();
+    // The edit works on the picture's own values (Display P3 and sRGB share the transfer curve); its colour profile
+    // stays with them, so a file written from the result embeds it ("Apply edits to the file", EDIT-FORMAT §6) and
+    // wide-gamut colours are neither clipped nor shown as sRGB.
+    if (const QColorSpace space = input.colorSpace(); space.isValid() && space.colorModel() == QColorSpace::ColorModel::Rgb)
+        output.setColorSpace(space);
+    return output;
 }
 
 } // namespace ncp::edit

@@ -19,7 +19,7 @@ namespace ncp::ui {
 EditLiveFrames::EditLiveFrames(const QString &videoPath, int maxEdge, QObject *parent)
     : QObject(parent)
     , m_path(videoPath)
-    , m_maxEdge(std::max(64, maxEdge))
+    , m_sum(std::make_shared<Sum>(std::max(64, maxEdge)))
 {
     m_player.setVideoSink(&m_sink);
     connect(&m_sink, &QVideoSink::videoFrameChanged, this, &EditLiveFrames::onFrame);
@@ -38,6 +38,11 @@ EditLiveFrames::EditLiveFrames(const QString &videoPath, int maxEdge, QObject *p
     m_timeout.setSingleShot(true);
     m_timeout.setInterval(30'000);
     connect(&m_timeout, &QTimer::timeout, this, &EditLiveFrames::finish);
+}
+
+EditLiveFrames::~EditLiveFrames()
+{
+    m_sum->cancelled = true;
 }
 
 std::vector<int> EditLiveFrames::sampleWeights(const std::vector<double> &timesMs, double durationMs, int count)
@@ -59,21 +64,25 @@ void EditLiveFrames::start()
 #ifdef Q_OS_MACOS
     // testdata: Qt's Darwin backend gives a QVideoSink no frames without a window, so the long exposure always
     // failed on the Mac. AVFoundation reads the motion on a worker thread: once for the frame times, then the frames
-    // the sample times pick are added up (the sums are only touched there until `finish` runs here).
-    QtConcurrent::run([this, path = m_path] {
+    // the sample times pick are added up (the sums are only touched there until `finish` runs here). The worker holds
+    // the sums, not this object: closing the editor meanwhile stops it at the next frame, and `then` with this object
+    // as context does not run after it is gone.
+    QtConcurrent::run([sum = m_sum, path = m_path] {
         std::vector<double> times;
         if (!FilmClipReader::read(path, 0, QSize(64, 64), [&](double time, const QImage &) {
                 times.push_back(time * 1000);
-                return true;
-            }) || times.empty())
+                return !sum->cancelled;
+            }) || times.empty() || sum->cancelled)
             return;
         const double step = times.size() > 1 ? (times.back() - times.front()) / double(times.size() - 1) : 33.3;
         const auto weights = sampleWeights(times, times.back() + step);
         size_t index = 0;
         FilmClipReader::read(path, 0, QSize(), [&](double, const QImage &image) {
+            if (sum->cancelled)
+                return false;
             if (index < weights.size()) {
                 for (int i = 0; i < weights[index]; ++i)
-                    add(image);
+                    sum->add(image);
             }
             ++index;
             return index < weights.size();
@@ -98,7 +107,7 @@ void EditLiveFrames::onFrame(const QVideoFrame &frame)
         return;
     // Every sample time this frame reaches counts it (a short video with fewer frames than samples).
     while (m_next < m_targets.size() && m_targets[m_next] <= time + 1) {
-        add(image);
+        m_sum->add(image);
         ++m_next;
     }
     Q_EMIT progress(double(m_next) / double(m_targets.size()));
@@ -106,23 +115,23 @@ void EditLiveFrames::onFrame(const QVideoFrame &frame)
         finish();
 }
 
-void EditLiveFrames::add(const QImage &frame)
+void EditLiveFrames::Sum::add(const QImage &frame)
 {
-    if (m_size.isEmpty()) {
-        m_size = frame.size().scaled(m_maxEdge, m_maxEdge, Qt::KeepAspectRatio).boundedTo(frame.size());
-        m_sum.assign(size_t(m_size.width()) * size_t(m_size.height()) * 3, 0.0f);
+    if (size.isEmpty()) {
+        size = frame.size().scaled(maxEdge, maxEdge, Qt::KeepAspectRatio).boundedTo(frame.size());
+        values.assign(size_t(size.width()) * size_t(size.height()) * 3, 0.0f);
     }
-    const QImage image = frame.scaled(m_size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBX8888);
-    for (int y = 0; y < m_size.height(); ++y) {
+    const QImage image = frame.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBX8888);
+    for (int y = 0; y < size.height(); ++y) {
         const uchar *line = image.constScanLine(y);
-        float *out = m_sum.data() + size_t(y) * size_t(m_size.width()) * 3;
-        for (int x = 0; x < m_size.width(); ++x) {
+        float *out = values.data() + size_t(y) * size_t(size.width()) * 3;
+        for (int x = 0; x < size.width(); ++x) {
             out[x * 3] += line[x * 4];
             out[x * 3 + 1] += line[x * 4 + 1];
             out[x * 3 + 2] += line[x * 4 + 2];
         }
     }
-    ++m_count;
+    ++count;
 }
 
 void EditLiveFrames::finish()
@@ -132,18 +141,20 @@ void EditLiveFrames::finish()
     m_done = true;
     m_timeout.stop();
     m_player.stop();
-    if (m_count == 0) {
+    const Sum &sum = *m_sum;
+    if (sum.count == 0) {
         Q_EMIT failed();
         return;
     }
-    QImage result(m_size, QImage::Format_RGBX8888);
-    for (int y = 0; y < m_size.height(); ++y) {
+    const float count = float(sum.count);
+    QImage result(sum.size, QImage::Format_RGBX8888);
+    for (int y = 0; y < sum.size.height(); ++y) {
         uchar *line = result.scanLine(y);
-        const float *in = m_sum.data() + size_t(y) * size_t(m_size.width()) * 3;
-        for (int x = 0; x < m_size.width(); ++x) {
-            line[x * 4] = uchar(std::clamp(in[x * 3] / m_count + 0.5f, 0.0f, 255.0f));
-            line[x * 4 + 1] = uchar(std::clamp(in[x * 3 + 1] / m_count + 0.5f, 0.0f, 255.0f));
-            line[x * 4 + 2] = uchar(std::clamp(in[x * 3 + 2] / m_count + 0.5f, 0.0f, 255.0f));
+        const float *in = sum.values.data() + size_t(y) * size_t(sum.size.width()) * 3;
+        for (int x = 0; x < sum.size.width(); ++x) {
+            line[x * 4] = uchar(std::clamp(in[x * 3] / count + 0.5f, 0.0f, 255.0f));
+            line[x * 4 + 1] = uchar(std::clamp(in[x * 3 + 1] / count + 0.5f, 0.0f, 255.0f));
+            line[x * 4 + 2] = uchar(std::clamp(in[x * 3 + 2] / count + 0.5f, 0.0f, 255.0f));
             line[x * 4 + 3] = 255;
         }
     }

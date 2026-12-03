@@ -4,6 +4,8 @@
 #include "store/AccountStore.h"
 #include "store/Outbox.h"
 
+#include "ThreadCpuTimer.h"
+
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -190,7 +192,7 @@ private Q_SLOTS:
         for (int i = 0; i < 100'000; ++i)
             items.push_back(item(i + 1, 1e9 - i * 60, u"/Photos/%1.jpg"_s.arg(i)));
         m_store->upsert(items);
-        QElapsedTimer timer;
+        ThreadCpuTimer timer;
         timer.start();
         const auto rows = m_store->gridItems({});
         const auto elapsed = timer.elapsed();

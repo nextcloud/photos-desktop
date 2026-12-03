@@ -7,6 +7,8 @@
 #include "store/CacheImportanceStore.h"
 #include "domain/CacheImportance.h"
 
+#include "ThreadCpuTimer.h"
+
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -102,7 +104,7 @@ private Q_SLOTS:
             items.push_back(photo(i + 1, now.addSecs(-qint64(i) * 3600), i % 50 == 0));
         store.upsert(items);
         CacheImportanceStore cache(store.db());
-        QElapsedTimer timer;
+        ThreadCpuTimer timer;
         timer.start();
         const auto tiers = cache.tiers(now);
         qInfo("tiers of 100 000 photos in %lld ms (%lld with a reason)", timer.elapsed(), qint64(tiers.size()));

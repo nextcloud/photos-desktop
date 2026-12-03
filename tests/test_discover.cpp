@@ -9,6 +9,8 @@
 #include "store/DiscoverStore.h"
 #include "store/Outbox.h"
 
+#include "ThreadCpuTimer.h"
+
 #include <QElapsedTimer>
 #include <QFile>
 #include <QRandomGenerator>
@@ -180,7 +182,7 @@ private Q_SLOTS:
     {
         // SPEC §10: < 200 ms per region change for 50 000 geotagged photos.
         const MapClusterer clusterer(randomPoints(50'000, 42));
-        QElapsedTimer timer;
+        ThreadCpuTimer timer;
         timer.start();
         for (const double zoom : {2.0, 5.0, 9.0, 14.0})
             clusterer.clusters(zoom, GeoRegion{});

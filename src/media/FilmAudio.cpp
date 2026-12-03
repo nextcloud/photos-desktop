@@ -5,6 +5,8 @@
 
 #include <QAudioBuffer>
 #include <QAudioDecoder>
+#include <QScopeGuard>
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -67,7 +69,22 @@ Pcm decode(const QString &path, int rate, int channels, double maxSeconds, QStri
         return {};
     }
     QEventLoop loop;
+#ifdef Q_OS_APPLE
+    // Qt's AVFoundation decoder still has a block queued on its reading queue after stop(); destroying the decoder at
+    // once lets that block use the freed dispatch queues (a crash seen with files without sound). The stopped decoder
+    // is handed to the main thread and deleted a few seconds later instead.
+    auto *owned = new QAudioDecoder;
+    QAudioDecoder &decoder = *owned;
+    const auto release = qScopeGuard([owned] {
+        owned->disconnect();
+        owned->moveToThread(QCoreApplication::instance()->thread());
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [owned] {
+            QTimer::singleShot(3000, QCoreApplication::instance(), [owned] { delete owned; });
+        }, Qt::QueuedConnection);
+    });
+#else
     QAudioDecoder decoder;
+#endif
     Pcm native;
     native.channels = channels;
     bool failed = false;

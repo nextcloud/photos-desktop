@@ -115,6 +115,10 @@ private:
 
     QPointer<core::Session> m_session;
     bool m_loading = false;
+    /// A reload asked for while one runs: runs again once it is done (its data may be stale).
+    bool m_loadAgain = false;
+    /// Counts loads; a finished load for an earlier account (or replaced load) is dropped.
+    quint64 m_loadGeneration = 0;
     int m_year = 0;
     std::shared_ptr<domain::GlobeTravel> m_history;
     QVariantList m_trips, m_places, m_legs, m_continents;

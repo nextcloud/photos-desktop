@@ -165,6 +165,8 @@ private Q_SLOTS:
         QCOMPARE(read(u"rated 2"_s), QList{SearchFilter::rating(2)});
         QCOMPARE(read(u"at least 3 stars"_s), QList{SearchFilter::rating(3)});
         QCOMPARE(read(u"three-star snow"_s), (QList{SearchFilter::rating(3), SearchFilter::label(u"snow"_s)}));
+        QCOMPARE(read(u"5-stars"_s), QList{SearchFilter::rating(5)});
+        QCOMPARE(read(u"4-stars beach"_s), (QList{SearchFilter::rating(4), SearchFilter::label(u"beach"_s)}));
         QCOMPARE(read(u"photos only"_s), QList{SearchFilter::photos()});
         QCOMPARE(read(u"no videos"_s), QList{SearchFilter::photos()});
         QCOMPARE(read(u"clips with Ben"_s), (QList{SearchFilter::videos(), SearchFilter::person(u"Ben"_s)}));

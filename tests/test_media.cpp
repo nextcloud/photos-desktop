@@ -11,6 +11,7 @@
 #include <QColorSpace>
 #include <QFile>
 #include <QImage>
+#include <QImageReader>
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QTest>
@@ -24,7 +25,7 @@ class TestMedia : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void heifKeepsItsColourSpace()
+    void heifKeepsItsColourSpaceAndHonoursTheAllocationLimit()
     {
 #ifndef NCP_HAVE_LIBHEIF
         QSKIP("built without libheif");
@@ -39,6 +40,15 @@ private Q_SLOTS:
         QCOMPARE(image.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
         QCOMPARE(image.colorSpace().transferFunction(), QColorSpace::TransferFunction::SRgb);
 
+        // libheif decodes at full size, bypassing QImageReader: the same limit applies before anything is allocated.
+        QVERIFY(fitsAllocationLimit(QSize(8000, 8000)));
+        QVERIFY(!fitsAllocationLimit(QSize(100000, 100000)));
+        QVERIFY(!fitsAllocationLimit(QSize(0, 10)));
+        const int saved = QImageReader::allocationLimit();
+        QImageReader::setAllocationLimit(1); // MB: 1024 × 512 × 4 bytes is 2 MB
+        const QImage refused = decodeData(data, 0, u"image/heic"_s);
+        QImageReader::setAllocationLimit(saved);
+        QVERIFY(refused.isNull());
 #endif
     }
 

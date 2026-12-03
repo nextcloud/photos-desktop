@@ -99,6 +99,16 @@ static QImage decodeWithQt(QIODevice *device, int maxPixels, const TileTarget &t
     return scaleForTile(scaledToFit(std::move(image), maxPixels), maxPixels, tile);
 }
 
+bool fitsAllocationLimit(QSize size, int bytesPerPixel)
+{
+    if (size.width() <= 0 || size.height() <= 0)
+        return false;
+    const qint64 limitMb = QImageReader::allocationLimit();
+    if (limitMb <= 0)
+        return true;
+    return qint64(size.width()) * qint64(size.height()) * bytesPerPixel <= limitMb * 1024 * 1024;
+}
+
 #ifdef NCP_HAVE_LIBHEIF
 namespace {
 /// The colour space of an nclx box (ITU-T H.273 code points), from the primaries libheif decoded.
@@ -169,24 +179,49 @@ static QImage decodeHeif(heif_context *context, int maxPixels)
         if (heif_image_handle_get_thumbnail(handle, id, &thumbnail).code == heif_error_Ok)
             source = thumbnail;
     }
-    heif_image *image = nullptr;
-    const auto error = heif_decode_image(source, &image, heif_colorspace_RGB, heif_chroma_interleaved_RGBA, nullptr);
+    // libheif always decodes at full size (there is no scaled decode, only the thumbnail above): a picture larger
+    // than Qt's image readers would allocate is not decoded at all (a few bytes of HEIF can claim gigapixels).
+    const QSize claimed(heif_image_handle_get_width(source), heif_image_handle_get_height(source));
     QImage result;
-    if (error.code == heif_error_Ok && image) {
-        int stride = 0;
-        const uint8_t *data = heif_image_get_plane_readonly(image, heif_channel_interleaved, &stride);
-        const int width = heif_image_get_width(image, heif_channel_interleaved);
-        const int height = heif_image_get_height(image, heif_channel_interleaved);
-        if (data && width > 0 && height > 0)
-            result = QImage(data, width, height, stride, QImage::Format_RGBA8888).copy();
-        heif_image_release(image);
+    if (fitsAllocationLimit(claimed, 4)) {
+        heif_image *image = nullptr;
+        const auto error = heif_decode_image(source, &image, heif_colorspace_RGB, heif_chroma_interleaved_RGBA, nullptr);
+        if (error.code == heif_error_Ok && image) {
+            int stride = 0;
+            const uint8_t *data = heif_image_get_plane_readonly(image, heif_channel_interleaved, &stride);
+            const int width = heif_image_get_width(image, heif_channel_interleaved);
+            const int height = heif_image_get_height(image, heif_channel_interleaved);
+            if (data && width > 0 && height > 0)
+                result = QImage(data, width, height, stride, QImage::Format_RGBA8888).copy();
+            heif_image_release(image);
+        }
+        if (!result.isNull())
+            result.setColorSpace(heifColorSpace(handle));
     }
-    if (!result.isNull())
-        result.setColorSpace(heifColorSpace(handle));
     if (thumbnail)
         heif_image_handle_release(thumbnail);
     heif_image_handle_release(handle);
     return scaledToFit(std::move(result), maxPixels);
+}
+
+/// A context with libheif's own limits as tight as ours (libheif 1.19 and later), so that parsing and decoding
+/// allocate no more than Qt's image readers would either.
+static heif_context *allocHeifContext()
+{
+    heif_context *context = heif_context_alloc();
+#if LIBHEIF_NUMERIC_VERSION >= ((1 << 24) | (19 << 16))
+    if (heif_security_limits *limits = heif_context_get_security_limits(context)) {
+        const qint64 limitMb = QImageReader::allocationLimit();
+        if (limitMb > 0) {
+            const uint64_t bytes = uint64_t(limitMb) * 1024 * 1024;
+            if (limits->max_image_size_pixels == 0 || limits->max_image_size_pixels > bytes / 4)
+                limits->max_image_size_pixels = bytes / 4;
+            if (limits->max_memory_block_size == 0 || limits->max_memory_block_size > bytes)
+                limits->max_memory_block_size = bytes;
+        }
+    }
+#endif
+    return context;
 }
 #endif
 
@@ -259,7 +294,7 @@ QImage decodeFileForTile(const QString &path, int maxPixels, const TileTarget &t
     Q_UNUSED(mimeType) // only the HEIF and RAW decoders look at it
 #ifdef NCP_HAVE_LIBHEIF
     if (isHeif(mimeType, path)) {
-        heif_context *context = heif_context_alloc();
+        heif_context *context = allocHeifContext();
         QImage image;
         if (heif_context_read_from_file(context, QFile::encodeName(path).constData(), nullptr).code == heif_error_Ok)
             image = decodeHeif(context, maxPixels);
@@ -291,7 +326,7 @@ QImage decodeData(const QByteArray &data, int maxPixels, const QString &mimeType
 #ifdef NCP_HAVE_LIBHEIF
     if (isHeif(mimeType) || (data.size() > 12 && data.mid(4, 4) == "ftyp" &&
                              (data.mid(8, 4) == "heic" || data.mid(8, 4) == "mif1" || data.mid(8, 4) == "avif"))) {
-        heif_context *context = heif_context_alloc();
+        heif_context *context = allocHeifContext();
         QImage image;
         if (heif_context_read_from_memory_without_copy(context, data.constData(), size_t(data.size()), nullptr).code ==
             heif_error_Ok)

@@ -41,6 +41,7 @@ bool isVerifiable(const LedgerEntry &entry)
     case MatchReason::ServerDestination: // same name and size: maybe another photo
     case MatchReason::ServerTimeSize:    // same second and size: maybe another photo
     case MatchReason::ServerTimeName:    // name only
+    case MatchReason::ServerConverted:   // a converted copy is not the original
     case MatchReason::DesktopClient:     // the desktop client would delete it on the server too
     case MatchReason::User:
         return false;

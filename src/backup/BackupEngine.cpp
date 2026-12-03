@@ -280,7 +280,8 @@ void BackupEngine::reconcile(std::vector<Work *> &batch, bool force)
         locals.push_back(r);
     }
     const auto candidates = m_remote->candidates(start - 2, end + 2);
-    BackupMatcher::Index index(candidates, locals);
+    // One server file is the copy of one local file (or of several with the same content) in the whole pass.
+    BackupMatcher::Index index(candidates, locals, &m_claimed);
     for (Work *w : toCheck) {
         if (const auto match = index.match(w->entry.resource())) {
             w->entry.state = LedgerState::Matched;
@@ -410,6 +411,7 @@ void BackupEngine::runPassNow(bool force)
         m_status.total = int(work.size());
         m_status.done = 0;
         m_reservedNames.clear();
+        m_claimed.clear();
         for (size_t from = 0; from < work.size(); from += batchSize) {
             std::vector<Work *> batch;
             for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)
@@ -771,6 +773,7 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     }
     try {
         hashLayer(work);
+        m_claimed.clear();
         for (size_t from = 0; from < work.size(); from += batchSize) {
             std::vector<Work *> batch;
             for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)

@@ -207,6 +207,8 @@ private:
     BackupStatus m_status;
     qint64 m_lastPublish = 0;
     QHash<QString, QSet<QString>> m_reservedNames;
+    /// Server files the reconciliation matched in this pass (layer 4): one is not the copy of two different files.
+    BackupMatcher::Index::Claims m_claimed;
 };
 
 } // namespace ncp::backup

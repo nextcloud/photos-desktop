@@ -82,7 +82,10 @@ private Q_SLOTS:
     {
         const auto r = local(u"DSC.HEIC"_s); // no number in the name
         const auto c = remote(u"/Photos/Photo 26-09-21.jpg"_s, 0, 999, 999, 3024, 4032); // rotated still matches
-        QVERIFY(reason(r, {c}, {r}) == MatchReason::ServerTimeSize);
+        // Its own reason: a converted copy has other bytes, so it never counts as a verified copy.
+        QVERIFY(reason(r, {c}, {r}) == MatchReason::ServerConverted);
+        QCOMPARE(toString(MatchReason::ServerConverted), u"serverConverted"_s);
+        QVERIFY(matchReasonFromString(u"serverConverted"_s) == MatchReason::ServerConverted);
         // Two candidates of that second: no decision by pixel size.
         const auto d = remote(u"/Photos/Photo 26-09-21 (2).jpg"_s, 0, 999, 998, 4032, 3024);
         QVERIFY(!reason(r, {c, d}, {r}));
@@ -161,6 +164,49 @@ private Q_SLOTS:
         const LocalResource edit{u"a"_s, MediaKind::Image, t0, u"IMG_E1234.HEIC"_s, 1000, std::nullopt, std::nullopt,
                                  LocalResource::Rendition::Edited};
         QVERIFY(reason(first, {files}, {first, edit}) == MatchReason::ServerTimeName);
+    }
+
+    void sameSizeInOneSecondIsAmbiguous()
+    {
+        // Two different local files of one second with the same size: the size cannot say which one the server has.
+        auto first = local(u"DSC_0001.JPG"_s, 0, 2'000'000);
+        auto second = local(u"DSC_0002.JPG"_s, 0.3, 2'000'000);
+        first.contentHash = u"aa"_s;
+        second.contentHash = u"bb"_s;
+        const auto c = remote(u"/Photos/holiday.jpg"_s, 0, 999, 2'000'000);
+        QVERIFY(!reason(first, {c}, {first, second}));
+        QVERIFY(!reason(second, {c}, {first, second}));
+        QVERIFY(reason(first, {c}, {first}) == MatchReason::ServerTimeSize);
+        // The same content twice (a copy in two folders) is one photo.
+        second.contentHash = u"AA"_s;
+        QVERIFY(reason(first, {c}, {first, second}) == MatchReason::ServerTimeSize);
+    }
+
+    void oneServerFileIsClaimedOnce()
+    {
+        // The exact copy takes the server file; another local file whose name would agree does not get it as well.
+        auto exact = local(u"DSC.HEIC"_s, 0, 2'000'000);
+        auto named = local(u"IMG_1234.HEIC"_s, 0.5, 1'000);
+        exact.contentHash = u"aa"_s;
+        named.contentHash = u"bb"_s;
+        const auto c = remote(u"/Photos/IMG_1234.HEIC"_s, 0, 999, 2'000'000);
+        QVERIFY(reason(named, {c}, {exact, named}) == MatchReason::ServerTimeName); // alone: by name
+        BackupMatcher::Index index({c}, {exact, named});
+        QVERIFY(index.match(exact));
+        QVERIFY(!index.match(named));
+        // The same file asked again keeps its match; so does another file with the same content.
+        QVERIFY(index.match(exact));
+        auto copy = exact;
+        copy.localIdentifier = u"copy"_s;
+        QVERIFY(index.match(copy));
+
+        // Claims shared between the batches of a pass.
+        BackupMatcher::Index::Claims claims;
+        BackupMatcher::Index first({c}, {exact}, &claims);
+        QVERIFY(first.match(exact));
+        BackupMatcher::Index second({c}, {named}, &claims);
+        QVERIFY(!second.match(named));
+        QCOMPARE(claims.size(), 1);
     }
 
     void differentKindOrTime()

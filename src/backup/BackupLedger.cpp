@@ -59,6 +59,7 @@ LocalResource LedgerEntry::resource() const
     r.byteSize = size;
     r.pixelWidth = pixelWidth;
     r.pixelHeight = pixelHeight;
+    r.contentHash = sha256;
     if (BackupMatcher::isRawName(r.originalName))
         r.rendition = LocalResource::Rendition::Raw;
     else if (BackupMatcher::isEditedName(r.originalName))

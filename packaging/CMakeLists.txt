@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# Package files (SPEC §14): the icon renderer used at build time (hicolor PNGs on Linux, MSIX logos in the release
+# Package files (SPEC §13.7): the icon renderer used at build time (hicolor PNGs on Linux, MSIX logos in the release
 # workflow) and, on Linux, the AppStream metainfo and the icons for `cmake --install`. The desktop entry is installed
 # by shell/CMakeLists.txt.
 qt_add_executable(ncp-render-icon tools/render-icon.cpp)

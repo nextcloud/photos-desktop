@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# win-shell: checks the Explorer integration of a build on a CI runner (SPEC §8.4).
+# win-shell: checks the Explorer integration of a build on a CI runner (SPEC-2026-11-27 §8.4).
 #   -Exe <path>               the app (deployed or installed)
 #   -Installed                the MSI is installed: "Send to › Nextcloud Photos" and the "Upload to Nextcloud Photos"
 #                             verbs (images, videos, folders) must be there and point to -Exe; the launches below go

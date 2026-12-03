@@ -5,12 +5,22 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 # Nextcloud Photos for Windows and Linux — Specification
 
-Version 1 · 2026-11-30 · Status: ready for implementation
+Version 1 · 2026-11-30, updated 2026-12-03 · Status: v1 in progress (what is built: `STATUS.md`)
 
 This document says **what** to build and the decisions behind it. It is written for the engineer (or Claude Code session)
 who implements the app. The decisions in §2 were made by the product owner, Frank Karlitschek, in an interview on
 2026-11-30. Don't ask about them again. Change them only when the owner asks. Where this spec leaves something open,
 pick the conventional solution, write it down in the repo's `docs/SPEC.md` (§13.1) and go on.
+
+> **2026-12-03, owner decision: the spec follows the code.** The code in `nextcloud/photos-desktop` at that date is the
+> base of v1. Where this spec and the code disagreed, the spec was changed to describe the code, not the other way
+> round: C++23, CMake ≥ 3.25, Qt 6.10 as the minimum, GitHub Actions CI next to the local `scripts/check.sh`, a
+> repository with its history, SQLite from the system or vcpkg, edit recipes up to version 2, the self-updater, the
+> extra packages (MSIX, portable zip, AppImage) and the automation interface in release builds behind
+> `NCP_AUTOMATION=1`. Roadmap features that were already built are marked **implemented ahead of the v1 milestones**
+> (§14) instead of being removed. v1 requirements that are not built yet stay in this spec and are marked **open**
+> (§13). The spec of 2026-11-27 that the code was first written against is kept in `archive/` with a map of its
+> section numbers to this one.
 
 ---
 
@@ -20,6 +30,8 @@ pick the conventional solution, write it down in the repo's `docs/SPEC.md` (§13
 |---|---|
 | `SPEC.md` | This specification: product, decisions, architecture, features, milestones. |
 | `HANDOFF.md` | How to hand this spec to Claude Code. |
+| `STATUS.md` | What is built, how it was verified, and what is open, per milestone (§12). |
+| `archive/SPEC-2026-11-27.md` | The earlier spec the first code was written against. `archive/SPEC-section-map.md` maps its section numbers (still cited as "SPEC §n" in older code comments) to this spec's. |
 | `reference/server/photos-server-api.md` | **Wire formats** of the Nextcloud Photos server app (WebDAV, OCS, SEARCH bodies, albums, sharing, places, faces, previews, versions per Nextcloud release). Section numbers are cited as `server-api §n`. |
 | `reference/server/photos-extended-api.md` | Extended Photos features that exist on development servers and may land upstream. It also holds the **constants of the client algorithms** (stacks, memories, duplicates, search parsing) that every client ports exactly. Cited as `extended-api <anchor>`. |
 | `reference/apple-app/SPEC.md` | The full spec of **Nextcloud Photos for Apple platforms** (github.com/nextcloud/photos-apple). Use it for inspiration and for details that this spec only names. It is not a requirement list for this app. Cited as `Apple §n`. |
@@ -74,36 +86,39 @@ unless they want to.
 
 ## 2. Decisions (final)
 
-**Owner** = decided by the owner on 2026-11-30. **Spec** = a default chosen while writing this spec; the owner may
-change it, and the implementer may refine it with a written reason.
+**Owner** = decided by the owner on 2026-11-30, or on 2026-12-03 where the row says so ("the spec follows the code").
+**Spec** = a default chosen while writing this spec; the owner may change it, and the implementer may refine it with a
+written reason.
 
 | Topic | Decision | By |
 |---|---|---|
 | Name, identity | **Nextcloud Photos**, official Nextcloud branding, published by Nextcloud GmbH. | Owner |
-| Repository | **github.com/nextcloud/photos-desktop**, starting with a **clean history**. A repository with that name already exists and holds an earlier, abandoned attempt. Before implementation starts, the owner archives or renames it (for example to `photos-desktop-old`), then a fresh repository is created. Don't look at, copy from or mention the old code. | Owner |
+| Repository | **github.com/nextcloud/photos-desktop**, **with its history**: the code that is there on 2026-12-03 is the v1 base (no fresh repository, no history rewrite). The earlier, abandoned attempt was renamed to `photos-desktop-old`; don't look at, copy from or mention that code. | Owner (2026-12-03) |
 | Platforms | **Windows and Linux** are the release platforms. macOS builds are for development only. | Owner |
 | Technology | **Qt 6 with Qt Quick/QML for the UI, C++ for everything else.** This is the same base as the Nextcloud desktop client. | Owner |
-| Minimum versions | **Windows 11** (x64). **Current Linux distributions**: Ubuntu 24.04 LTS and newer, Fedora 41+, Debian 13, openSUSE Tumbleweed, with KDE Plasma 6 and GNOME 46+, on Wayland and X11. **Qt 6.8 LTS or newer. C++20.** | Owner |
+| Minimum versions | **Windows 11** (x64). **Current Linux distributions**: Ubuntu 24.04 LTS and newer, Fedora 41+, Debian 13, openSUSE Tumbleweed, with KDE Plasma 6 and GNOME 46+, on Wayland and X11. **Qt 6.10 or newer** (what CI, the release builds and the Flatpak's KDE runtime 6.10 use). **C++23. CMake ≥ 3.25.** | Owner (2026-12-03) |
 | Look | **Native on each platform.** Windows: Windows 11 / Fluent look (Qt's `FluentWinUI3` style, Mica backdrop, Segoe Fluent Icons). Linux follows the desktop: Breeze on KDE (`org.kde.desktop` style when installed), an Adwaita-like look on GNOME and other desktops. Nextcloud blue is the accent unless the platform's accent colour is chosen in Settings (§6.5). | Owner |
-| Scope of this spec | **A solid core v1, with the rest as a roadmap.** §7 lists the v1 features. §14 lists the Apple app's further features as later milestones. | Owner |
+| Scope of this spec | **A solid core v1, with the rest as a roadmap.** §7 lists the v1 features. §14 lists the Apple app's further features as later milestones. Roadmap features that are already built stay in the app; §14 marks them "implemented ahead of the v1 milestones". | Owner (amended 2026-12-03) |
 | Desktop sync client | **Independent, but aware.** The app has its own server connection and cache and works without the sync client. If the sync client is installed, the app offers its accounts at login and reads **locally synced copies** instead of downloading the same files again (§5.6). It never writes inside sync folders. | Owner |
 | Backup | **Watched folders**, **camera and memory-card import**, and **phone import** (Android via MTP/PTP, iPhone via PTP). Duplicate protection is a core requirement (§7.17). | Owner |
 | Offline | **Cache plus pinned albums.** The whole library index and recently seen thumbnails are cached. Users can pin albums, people, places or a selection to keep the originals on disk. | Owner |
 | Server | **Nextcloud 33 and later.** Core features work with the Photos app that ships with each of these versions. Extended features are detected **at runtime** (§5.3). | Owner |
 | Server changes | **As few as possible.** Prefer client-side solutions that use existing APIs. Use the optional companion APIs (`SERVER-COMPANION.md`) when a server has them, and fall back otherwise. If a feature can't work without a server change, flag it before work on it starts. | Owner (standing rule) |
 | Licence | **GPL-2.0-or-later**, the same as the Nextcloud desktop client. Code from `nextcloud/desktop` may be reused with attribution, for example account handling, Login Flow v2 and credential storage. REUSE-compliant SPDX headers everywhere. | Owner |
-| Editing | **Basic editing, compatible with the Apple app.** Non-destructive edit recipes in the format of `EDIT-FORMAT.md`, so an edit made on the Mac shows on the PC and the other way round. v1 reads and writes recipe **version 1**. Version 2 comes later (§14). | Owner |
+| Editing | **Editing compatible with the Apple app.** Non-destructive edit recipes in the format of `EDIT-FORMAT.md`, so an edit made on the Mac shows on the PC and the other way round. The app reads and writes recipe **versions 1 and 2** (version 2 is implemented ahead of the milestones, §14 R1); it writes version 2 only when a recipe uses a version-2 tool. | Owner (2026-12-03) |
 | AI | **Server first, plus what the operating system provides.** Faces, tags and captions come from the server (Recognize, Assistant/TaskProcessing). On the device the app uses only OS-provided AI, for example Windows OCR (`Windows.Media.Ocr`). The app never ships, downloads or runs ML models of its own. Classic image processing that is not ML is fine. | Owner |
 | Accounts | **Several accounts, one active per window.** Backup is bound to one account. | Owner |
 | Privacy | **Optional app lock** (Windows Hello on Windows, an app PIN on Linux). The **Archive (hidden photos) always asks for authentication.** | Owner |
-| Desktop integration (v1) | **Tray icon and background backup**: the app runs in the tray, can start with the session and backs up while its window is closed. Other integrations are on the roadmap (§14): default image viewer, "Send to" in the file manager, system notifications, desktop search. | Owner |
-| Packaging (v1) | **Windows: signed MSI and winget. Linux: Flatpak on Flathub.** The Microsoft Store, AppImage and distribution packages are on the roadmap. | Owner |
+| Desktop integration (v1) | **Tray icon and background backup**: the app runs in the tray, can start with the session and backs up while its window is closed. Other integrations are on the roadmap (§14 R3): default image viewer, "Send to" in the file manager, system notifications, desktop search. All four are implemented ahead of the v1 milestones. | Owner |
+| Packaging (v1) | **Windows: signed MSI and winget. Linux: Flatpak on Flathub.** The release workflow also builds an **MSIX**, a **portable zip** and an **AppImage** (implemented ahead, §14 R4); publishing to the Microsoft Store and distribution packages stay on the roadmap. | Owner (amended 2026-12-03) |
+| Updates | **The app updates itself** where no store does it: it checks a signed feed (Ed25519; GitHub releases until Nextcloud's feed exists, §15). The MSI build downloads the installer, verifies its SHA-256 and installs it after asking, never while uploads, a backup or a device import run; the AppImage shows where to get the new image (and carries zsync data for AppImageUpdate). winget, Flathub and the Store update their packages themselves. | Owner (2026-12-03) |
 | Map | **OpenStreetMap through Qt Location.** The tile server is configurable (for example a company's own), and the app follows OSM's tile usage policy. | Owner |
 | Languages | **All languages of Nextcloud's Transifex from the start**, right-to-left included. | Owner |
-| Development and testing | Build and run on the **owner's Mac** for fast iteration. Test on **local Windows 11 and Linux VMs**. Build and run headless on the **devel server** (Linux, Xvfb). GitHub Actions is **not** part of v1 (all checks run from local scripts, §11). CI can be added later. | Owner |
+| Development and testing | Build and run on the **owner's Mac** for fast iteration. Test on **local Windows 11 and Linux VMs**. Build and run headless on the **devel server** (Linux, Xvfb). **GitHub Actions CI is kept**: `build.yml` builds Linux, Windows and macOS with warnings as errors, runs the unit tests (on Windows also on a real desktop session and against the installed MSI) and REUSE; `release.yml` builds the packages. The same checks run locally with `scripts/check.sh` / `scripts/check.ps1` (§11), for machines and times without Actions. | Owner (2026-12-03) |
+| Automation | The automation interface (§11.3) is **in every build**: debug builds answer it, release builds only when the environment has `NCP_AUTOMATION=1` (CI drives the installed app that way). It is local to the user's session (the single-instance socket) and never listens on the network. | Owner (2026-12-03) |
 | App id | `com.nextcloud.photos` (Flatpak id, D-Bus name, Windows AppUserModelID `Nextcloud.Photos`). | Spec |
-| Data paths | Use the app's own folder name `NextcloudPhotos`, never `Nextcloud`. The Nextcloud desktop client owns `…/Nextcloud/`, and Qt's default organisation/application paths would nest inside it. | Spec |
-| Persistence | SQLite (vendored amalgamation, ≥ 3.45, WAL, FTS5 with the trigram tokenizer) through a small own C++ wrapper. Qt SQL is not used, because the app needs control over pragmas, FTS5 and the SQLite version on every platform. | Spec |
+| Data paths | Use the app's own folder name `nextcloud-photos` (the application name, with an empty organisation name; `nextcloud-photos-qt` for the macOS development build), never `Nextcloud`. The Nextcloud desktop client owns `…/Nextcloud/`, and Qt's default organisation/application paths would nest inside it. | Spec (as built) |
+| Persistence | SQLite (≥ 3.45, WAL, FTS5 with the trigram tokenizer) through a small own C++ wrapper. **Not vendored:** CMake finds the system's SQLite (`find_package(SQLite3 REQUIRED)`): the distribution's or Homebrew's for development, vcpkg's `sqlite3[fts5]` on Windows, the KDE runtime's in the Flatpak. Older than 3.45, the search index falls back to trigrams without `remove_diacritics`. Qt SQL is not used, because the app needs control over pragmas and FTS5. | Owner (2026-12-03) |
 | Photo grid | A custom C++ `QQuickItem` that renders through the scene graph (§6.4). | Spec (verify with a spike in D0) |
 
 ---
@@ -112,14 +127,19 @@ change it, and the implementer may refine it with a written reason.
 
 ### 3.1 Toolchain
 
-- **Language:** C++20. Use no compiler extensions. Every warning is an error in the project's own code (`/W4 /WX` on
+- **Language:** C++23. Use no compiler extensions. Every warning is an error in the project's own code (`/W4 /WX` on
   MSVC, `-Wall -Wextra -Werror` on GCC/Clang). Third-party code is exempt.
-- **Compilers:** MSVC 2022 (17.10+) on Windows; GCC 13+ or Clang 17+ on Linux; Apple Clang on macOS for development.
-- **Build:** CMake ≥ 3.27 with Ninja. One top-level `CMakePresets.json` with presets per platform and build type.
-- **Qt:** 6.8 LTS is the minimum and must keep building. Developers may use newer Qt, but don't use any API newer than
-  6.8 without a version check. Modules: Core, Gui, Quick, QuickControls2, Qml, Network, Concurrent, Svg, Multimedia,
-  Location, Positioning, ShaderTools; DBus on Linux.
-- **Dependencies on Windows:** vcpkg in manifest mode, with a checked-in `vcpkg.json` and a pinned baseline.
+- **Compilers:** MSVC 2022 (17.10+) on Windows; GCC 12+ (the AppImage is built with GCC 12 on the oldest supported
+  glibc) or Clang 17+ on Linux; Apple Clang on macOS for development. `NCP_WARNINGS_AS_ERRORS` is on by default.
+- **Build:** CMake ≥ 3.25 with Ninja. One top-level `CMakePresets.json`: `dev-debug`, `release`, `release-all-deps`
+  (every optional library of §3.2 required, `NCP_REQUIRE_ALL_DEPS`) and `windows-release-all-deps` (vcpkg toolchain).
+- **Qt:** 6.10 is the minimum and must keep building (CI uses 6.10.1, the Flatpak the KDE runtime 6.10). Developers may
+  use newer Qt, but don't use any API newer than 6.10 without a version check. Modules: Core, Gui, Widgets, Quick,
+  QuickControls2, Qml, Network, Concurrent, Svg, Multimedia, Location, Positioning, ShaderTools, LinguistTools, Test,
+  QuickTest; DBus on Linux. Optional, each switching a part on: Quick3D (the travel globe), WebSockets (notify_push),
+  PrintSupport (printing).
+- **Dependencies on Windows:** vcpkg (CI and the release workflow install the packages in classic mode; a checked-in
+  `vcpkg.json` with a pinned baseline is **open**).
 - **Dependencies on Linux:** distribution packages for development; Flatpak modules for releases.
 - **Dependencies on macOS:** Homebrew for development.
 
@@ -127,13 +147,14 @@ change it, and the implementer may refine it with a written reason.
 
 | Library | Use | Licence |
 |---|---|---|
-| Qt 6.8+ | everything | LGPL-3.0 |
-| SQLite amalgamation (vendored) | store | public domain |
+| Qt 6.10+ | everything | LGPL-3.0 (Qt Quick 3D, optional, for the globe: GPL-3.0) |
+| SQLite 3.45+ with FTS5 (system, Homebrew, vcpkg or the Flatpak runtime) | store | public domain |
 | QtKeychain | credentials (Windows Credential Manager, Secret Service/KWallet on Linux, Keychain on macOS) | BSD-3-Clause |
-| libheif (+ libde265 for decoding) | HEIC/HEIF/AVIF decoding and HEIC encoding for edited copies | LGPL-3.0 |
+| libheif (+ libde265 for decoding, x265 for encoding) | HEIC/HEIF/AVIF decoding and HEIC encoding for edited copies (encoding is **open**: copies are JPEG or PNG today; the Flatpak already builds libheif with x265) | LGPL-3.0 (x265: GPL-2.0-or-later) |
 | LibRaw | RAW thumbnails and decoding | LGPL-2.1 / CDDL-1.0 |
 | Exiv2 | reading and writing EXIF/XMP/IPTC (capture time, GPS, orientation, camera details) | GPL-2.0-or-later |
 | libgphoto2 (Linux only) | camera and phone import over PTP/MTP (§7.18) | LGPL-2.1 |
+| minizip (zlib's, or minizip-ng's compatibility API) | reading Google Takeout and iCloud exports in place (§14 R9, implemented ahead) | Zlib |
 | C++/WinRT and the Windows SDK (Windows only) | Windows Hello, OCR, metered network, power state, Mica, portable devices (WPD) | MIT / Windows SDK |
 
 Video uses **Qt Multimedia** with its FFmpeg backend. HEVC and other patented codecs: on Windows, prefer the
@@ -162,30 +183,40 @@ before its milestone is done (§11).
 
 ### 4.1 Repository layout
 
+As built (2026-12-03):
+
 ```
 photos-desktop/
-  CMakeLists.txt  CMakePresets.json  vcpkg.json
+  CMakeLists.txt  CMakePresets.json
   src/
     model/        value types, ids, feature flags; no I/O, no Qt GUI (QtCore only)
     domain/       pure algorithms: day grouping, stacks, memories, duplicates, search parsing, backup matching,
-                  edit-recipe parsing/merging; depends only on model
+                  films, culling, organising rules …; depends only on model
     net/          HTTP client, DAV/OCS clients, XML builders and parsers, Login Flow v2, feature detection,
                   chunked upload
     store/        SQLite wrapper, schema and migrations, queries, sync engine, outbox
-    media/        image decoding, preview cache, image pipeline, editing renderer, video and Live Photo loading
-    backup/       watched folders, device import (WPD / gphoto2 / mounted cards), ledger, matcher, upload queue
-    platform/     the platform layer: windows/, linux/, macos/ (tray, autostart, Hello/PIN, power and network
-                  state, OCR, device detection, desktop-client discovery, look detection)
-    core/         composition root: accounts, credentials, per-account services, app-wide state, single instance
-    ui/           C++ view models exposed to QML, PhotoGrid item, image providers
-    qml/          QML: screens, components, the looks (Fluent, Breeze, Adwaita-like)
-    app/          main(), command-line handling, resources, icons, .desktop/.metainfo, Windows resources
-  tests/          unit tests per module (Qt Test), fixtures recorded from servers, QML tests
-  packaging/      windows/ (WiX MSI, winget manifests), flatpak/ (com.nextcloud.photos.yml)
-  scripts/        build, test, lint, REUSE, l10n, test-server and VM helper scripts
-  docs/           SPEC.md (copy of this file), STATUS.md, ARCHITECTURE.md, TESTING.md, reference/
-  LICENSES/  REUSE.toml  .clang-format  .clang-tidy
+    media/        image decoding, preview cache, image pipeline, video and Live Photo loading
+    edit/         edit recipes (versions 1 and 2), recipe sync, CPU renderer, GPU renderer (QRhi shaders), presets
+    backup/       watched folders and their watchers (ReadDirectoryChangesW / inotify / UDisks2), device import
+                  (WPD / gphoto2 / mounted cards), library imports, ledger, matcher, upload queue
+    platform/     the platform layer: tray, autostart, Hello/PIN, notifications, wallpaper; linux/, macos/
+    core/         composition root: accounts, credentials, per-account services, app-wide state, policies, updater
+    ui/           C++ view models exposed to QML, PhotoGrid item, image providers; qml/ with the screens,
+                  components and the looks (Fluent, Breeze, Adwaita-like), Theme.qml, Automation.qml
+    app/          main(), command-line handling, single instance, Windows resources
+    screensaver/  the Windows screen saver (NextcloudPhotos.scr)
+  shell/          file-manager integration: Explorer command (Windows), Dolphin, Nautilus, KRunner, GNOME Shell search
+  tests/          one Qt Test suite per area (test_*.cpp), fixtures recorded from servers, golden renders
+  packaging/      windows/ (WiX MSI, MSIX manifest, winget manifests), linux/ (Flatpak manifests, metainfo), tools/
+  scripts/        check.sh / check.ps1 (§11.1), renumber-spec-refs.py
+  tools/          golden-render export (macOS), fitted edit tables, translation and performance helpers
+  i18n/           Qt Linguist files (photos_<lang>.ts; .tx/config for Transifex)
+  docs/           SPEC.md (this file), STATUS.md, PERFORMANCE.md, ACCESSIBILITY.md, UPSTREAM.md, reference/, archive/
+  .github/        workflows/build.yml, workflows/release.yml
+  LICENSES/  REUSE.toml  .clang-format  .clang-tidy  .tx/
 ```
+
+`docs/ARCHITECTURE.md` and `docs/TESTING.md` (D0) are **open**.
 
 Modules depend downwards only: `model ← domain ← net/store/media ← backup ← core ← ui ← app`. `platform` is used by
 `core`, `backup` and `ui` through interfaces. `domain` is pure and can be unit-tested without a server or a GUI.
@@ -246,11 +277,11 @@ Modules depend downwards only: `model ← domain ← net/store/media ← backup 
 - The tray icon shows the state: idle, uploading, paused, error. Hovering over the icon shows the state as text.
 - **Start with the session:** set up during backup setup, and changeable in Settings. On Windows, a per-user
   `Run` registry entry. On Linux, an XDG autostart entry. Inside Flatpak, request it through the Background portal
-  (`org.freedesktop.portal.Background.RequestBackground` with `autostart`). Started this way, the app starts minimised
-  to the tray (`--background`).
+  (`org.freedesktop.portal.Background.RequestBackground` with `autostart`; **in progress**). Started this way, the app
+  starts minimised to the tray (`--minimized`).
 - GNOME without the AppIndicator extension has no tray. There the app detects the missing StatusNotifierWatcher, shows
   the backup state in its window only, and keeps running in the background through the Background portal while backup
-  is on. Settings explains the situation.
+  is on. Settings explains the situation. (**Open:** the detection and the explanation are not built yet.)
 
 ### 4.5 Logging and diagnostics
 
@@ -285,11 +316,14 @@ operations appear in a "Couldn't sync" banner with Retry and Discard.
 - **Also handled:** `nc://login/…` links, public album links
   (`https://<host>/index.php/apps/photos/public/<token>`) and web links of a logged-in server
   (`…/index.php/apps/photos/…`).
-- **Command line:**
-  - `--background`;
-  - `--open <link>`;
-  - `--profile <name>` (development only: a separate data folder and instance name);
-  - `--automation <socket>` (debug builds only, §11.3).
+- **Command line** (as built; every option goes to the running instance, §4.4):
+  - `--minimized` (start in the tray);
+  - links and local files as positional arguments (a file opens in the local viewer);
+  - `--upload <files…> [--album <name>] [--folder <path>]` (what the file-manager integration calls);
+  - `--self-test` (start, load the main window and Settings, quit; used on every package);
+  - `--automation <command>` (§11.3);
+  - the environment variable `NCP_PROFILE=<name>` gives a separate data folder and instance name (development and
+    tests).
 
 ### 4.9 Branding
 
@@ -302,6 +336,9 @@ One `Brand` type holds:
 - the help, privacy and source URLs.
 
 Nothing else hard-codes branding.
+
+**Open:** there is no `Brand` type yet; the name, colours, URLs and the default upload folder are still written where
+they are used.
 
 ---
 
@@ -521,12 +558,14 @@ The Apple app keeps small JSON files in the user's own Nextcloud, in the hidden 
 
 | File | Use in v1 | Format |
 |---|---|---|
-| `edits/<fileId>.json` | read and write, recipe version 1 (§7.15) | `EDIT-FORMAT.md` |
-| `album-covers.json` | read; write when the user picks a cover on a server without `nc:cover` | Apple §16.8 |
+| `edits/<fileId>.json` | read and write, recipe versions 1 and 2 (§7.15) | `EDIT-FORMAT.md` |
+| `album-covers.json` | read; write when the user picks a cover on a server without `nc:cover` (**open**) | Apple §16.8 |
 | `smart-albums.json` | read and write (§7.7). Conditions this app doesn't know are kept and match nothing here. A smart album with such conditions shows "Edit on the device that created it". | Apple §16.4.1 |
-| `settings.json` | read and write the keys this app has: square tiles, stack similar photos, album sort orders | Apple §22.5 |
+| `settings.json` | read and write the keys this app has: square tiles, stack similar photos, album sort orders (**open**) | Apple §22.5 |
 
-Other files (`people.json`, `folder-rules.json`, `edit-presets.json`, `family.json` …) are left alone in v1.
+Implemented ahead of the v1 milestones: `edit-presets.json` (editor presets shared with the Apple app, §14 R1) and the
+folder-rules lease `folder-rules.lock` (§14 R8). Other files (`people.json`, `folder-rules.json`, `family.json` …) are
+left alone.
 
 ---
 
@@ -578,7 +617,7 @@ in Settings → Appearance (for testing, also with `NCP_LOOK=windows|kde|gnome`)
 | | Windows | KDE Plasma | GNOME and others |
 |---|---|---|---|
 | Controls | Qt Quick Controls `FluentWinUI3` | `org.kde.desktop` (qqc2-desktop-style) when installed; else Fusion with the Breeze palette | own Adwaita-like control styling over Basic (libadwaita colours, radii, spacing) |
-| Window | Mica backdrop (`DwmSetWindowAttribute` `DWMWA_SYSTEMBACKDROP_TYPE`), native title bar, Windows 11 corner rounding | native decorations | client-side header bar (title and actions in one bar) where the compositor allows; else native decorations |
+| Window | Mica backdrop (`DwmSetWindowAttribute` `DWMWA_SYSTEMBACKDROP_TYPE`; **open**), native title bar, Windows 11 corner rounding | native decorations | client-side header bar (title and actions in one bar) where the compositor allows; else native decorations |
 | Icons | Segoe Fluent Icons (system font) | the Breeze icon theme by name, bundled fallback | Adwaita symbolic icons by name, bundled fallback |
 | Accent | Nextcloud blue; option "Use Windows accent colour" | Nextcloud blue; option "Use system accent colour" | Nextcloud blue; option "Use system accent colour" (portal `org.freedesktop.appearance.accent-color`) |
 | Light/dark | follows Windows (`QStyleHints::colorScheme`) | follows Plasma | follows `org.freedesktop.appearance.color-scheme` |
@@ -703,7 +742,8 @@ as parity tests (§11.1).
   - show in Library;
   - copy;
   - print (`QPrinter`, a fit-to-page dialog).
-- **VW-4** **Extract text:**
+- **VW-4** **Extract text** (**open**: the server's OCR provider is detected and listed in Settings › Advanced, but
+  there is no Extract text panel yet, and Windows OCR is not built):
   - The server's TaskProcessing OCR (`core:image2text:ocr`) when available.
   - On Windows, else `Windows.Media.Ocr` on the shown image.
   - The text appears in a side panel and can be selected and copied.
@@ -884,11 +924,13 @@ them. Restore, delete permanently, empty (confirmed). Authentication is required
   - Stored in `editRecipe` and queued through the outbox, so editing works offline.
   - Unknown keys are kept: read-modify-write the JSON object.
 - **ED-2 Versions:**
-  - The app knows **version 1**. It shows recipes of version 1.
-  - For a recipe of version 2 or newer, the photo shows the original with a small "Edited on another device" badge.
+  - The app knows **versions 1 and 2** (owner, 2026-12-03). It shows and edits recipes of both, and writes version 2
+    only when a recipe uses a version-2 tool.
+  - For a recipe of version 3 or newer, the photo shows the original with a small "Edited on another device" badge.
     The editor says "This edit was made with a newer version of Nextcloud Photos". It offers "Revert to original" (after
     a confirmation) but never overwrites the recipe silently.
-- **ED-3 The editor** (a full-window mode), with the tools of recipe version 1:
+- **ED-3 The editor** (a full-window mode), with the tools of recipe version 1 (the version-2 tools — curves, the colour
+  mixer, masks, remove objects, presets, RAW and Live Photo panels, batch apply — are implemented ahead, §14 R1):
   - geometry: crop (free, original, square, 4:3, 16:9, 3:2, with an aspect lock), rotate 90°, straighten ±45°, flip;
   - auto-enhance;
   - adjustments: exposure, brightness, contrast, highlights, shadows, saturation, vibrance, warmth, tint, sharpness,
@@ -896,14 +938,14 @@ them. Restore, delete permanently, empty (confirmed). Authentication is required
   - filters: vivid, vivid warm, vivid cool, dramatic, mono, silvertone, noir;
   - before/after (hold B or the button), undo and redo, reset;
   - Done saves the recipe.
-- **ED-4 Rendering** (`media/edit`), in the exact order of `EDIT-FORMAT.md` §4.1, steps 1, 3, 4, 8 and 9 for version 1:
+- **ED-4 Rendering** (`src/edit`), in the exact order of `EDIT-FORMAT.md` §4.1 (all steps of versions 1 and 2):
   - A GPU path (a Qt Quick `ShaderEffect` / RHI shader chain) for the live preview and the grid. A CPU path (the same
     formulas in C++, multithreaded) for full-resolution export and tests.
   - Geometry is exact (§4.8).
   - Adjustments follow the formulas of §4.2.
-  - Filters approximate Core Image's photo effects with 3D LUTs (33³) shipped with the app. Create the LUTs once by
-    measuring Core Image on the owner's Mac (a script in `scripts/`, run on macOS). Check them in, with the measuring
-    script, so they are reproducible.
+  - Filters approximate Core Image's photo effects with tables measured from Core Image on the owner's Mac and fitted
+    to the Apple app's output (`src/edit/EditFittedData.cpp`, made by `tools/fit-tables.py` from the golden renders of
+    `tools/golden-renders/`, run on macOS). They are checked in with the scripts, so they are reproducible.
   - Auto-enhance is the app's own classic algorithm: histogram-based exposure, contrast, white balance and
     saturation. Its result is computed when the user turns it on and is **not** written into the recipe beyond
     `autoEnhance: true`. It may look different from the Apple app's result, which is acceptable and expected.
@@ -917,9 +959,10 @@ them. Restore, delete permanently, empty (confirmed). Authentication is required
   - Export offers "Edited" (default) or "Original".
 - **ED-6** "Revert to original" deletes the recipe (with `If-Match`).
 - **ED-7** "Save as copy": writes `<name> (edited).<ext>` next to the original (JPEG, or HEIC when the original is
-  HEIC; EXIF, GPS and dates kept, orientation reset) and adds the copy to the same own albums. "Apply edits to the file"
-  follows `EDIT-FORMAT.md` §6 exactly (the version label "Original (Nextcloud Photos)", then the PUT with `If-Match`).
-  Both are in the editor's "More" menu.
+  HEIC — HEIC encoding is **open**, copies are JPEG (PNG for PNG originals) today; EXIF, GPS and dates kept,
+  orientation reset) and adds the copy to the same own albums. "Apply edits to the file" follows `EDIT-FORMAT.md` §6
+  exactly (the version label "Original (Nextcloud Photos)", then the PUT with `If-Match`). Both are in the editor's
+  "More" menu.
 - **ED-8 Metadata editing** (requires `metadataEdit`, Nextcloud ≥ 35):
   - Capture date and time, and location, for one or many photos.
   - Date modes: keep, shift by ±days/hours/minutes (intervals are kept), or set an absolute value. Location: a map
@@ -1070,8 +1113,10 @@ The result of the first pass is shown and reviewable. A skipped item can be forc
   be unplugged as soon as staging is complete; the screen says when.
 - **Live Photos** from iPhones (`IMG_1234.HEIC` + `IMG_1234.MOV`) are paired and linked as in §7.16. RAW+JPEG pairs are
   uploaded as they are; the server and app stack them.
-- **Inside Flatpak:** PTP/MTP needs USB access (`--device=all`, as other photo-import apps on Flathub use).
-  Document this in the Flathub listing.
+- **Inside Flatpak:** PTP/MTP needs USB access: libgphoto2 opens the USB device nodes (`/dev/bus/usb`) itself. The
+  manifest uses `--device=all`, as other photo-import apps on Flathub do. Flatpak's narrower `--device=usb` needs
+  Flatpak 1.15.11 or newer on the host, which Ubuntu 24.04 (Flatpak 1.14) lacks; switch to it when every supported
+  distribution has it. Document this in the Flathub listing.
 
 ### 7.19 Offline — D2
 
@@ -1163,8 +1208,8 @@ The result of the first pass is shown and reviewable. A skipped item can be forc
 ### 8.4 Local data
 
 - The app's data lives in the user's profile:
-  - Windows: `%LOCALAPPDATA%\NextcloudPhotos`;
-  - Linux: `$XDG_DATA_HOME/NextcloudPhotos` and `$XDG_CACHE_HOME/NextcloudPhotos`;
+  - Windows: `%LOCALAPPDATA%\nextcloud-photos`;
+  - Linux: `$XDG_DATA_HOME/nextcloud-photos` and `$XDG_CACHE_HOME/nextcloud-photos`;
   - Flatpak: its own `~/.var/app/…`.
 - These folders are not world-readable (Linux `0700`). No extra encryption at rest: the OS account and disk encryption
   protect them.
@@ -1236,16 +1281,22 @@ Benchmarks for the store queries and the domain algorithms run on a synthetic 10
   visual parity test of ED-4.
 - **Backup matcher tests:** fixtures with bursts, Files-style names, JPEG-converted copies and shifted EXIF times.
   Assert no duplicate uploads and no missed uploads.
-- **Integration tests** (opt-in through `NCP_IT_SERVER`, `NCP_IT_USER`, `NCP_IT_PASSWORD`; never commit credentials)
-  against:
+- **Integration tests** (**open**; opt-in through `NCP_IT_SERVER`, `NCP_IT_USER`, `NCP_IT_PASSWORD`; never commit
+  credentials) against:
   - a **stock** server (upstream Photos of the release), to verify every fallback;
   - a **Nextcloud 33** server, the oldest supported version;
   - an **extended** server (all extended Photos features, the test library).
-- **QML tests** (`qmltestrunner`) for components with logic.
-- **One script runs everything:** `scripts/check.sh` runs format, lint (clang-tidy on changed files), the build with
-  warnings as errors, unit tests, REUSE and translation checks. It runs on macOS, Linux and Windows (Git Bash or
-  PowerShell with the same steps). There is no CI in v1. Every PR states where `check.sh` passed (Mac / Windows VM /
-  Linux VM or devel).
+- **QML tests** (`qmltestrunner`) for components with logic (**open**; the screens are checked through the automation
+  interface, §11.3, today).
+- **One script runs everything:** `scripts/check.sh` runs clang-format on the changed lines (`git clang-format`; most
+  of the code predates the checked-in `.clang-format`) and clang-tidy on the changed files, when they are installed;
+  the build with warnings as errors (`cmake --preset dev-debug`); the unit tests; REUSE (when `reuse` is installed);
+  and a well-formedness check of the translation files. It runs on macOS and Linux; `scripts/check.ps1` does the same
+  steps on Windows (MSVC, vcpkg). Both exit non-zero when a step fails.
+- **CI** (kept, owner 2026-12-03): `.github/workflows/build.yml` runs the same build and tests on Linux, Windows and
+  macOS on every push and pull request, plus the Windows-only tests on a real desktop session, an installed-app job
+  (MSI install, tray, screen saver, self-update to a newer MSI) and REUSE. Every PR states where its checks passed (CI,
+  or `check.sh` on the Mac / Windows VM / Linux VM or devel when Actions is unavailable).
 
 ### 11.2 Environments
 
@@ -1262,20 +1313,23 @@ Setting up the VMs (which hypervisor, USB passthrough, shared folders) is a docu
 ### 11.3 Seeing the UI without taking over the owner's screen
 
 The owner uses the Mac while agents work. **Never send synthetic mouse or keyboard input to the owner's desktop.**
-Instead, debug builds have an **automation interface**: `--automation <socket>`, a local socket with JSON commands. It
-supports:
+Instead, the app has an **automation interface**: a second launch with `--automation "<command> [argument]"` hands the
+command to the running instance through the single-instance socket (§4.4) and prints its answer (`ok …` or
+`error: …`). The commands live in `src/ui/qml/Automation.qml` (and `screenshot` in `main.cpp`). Among them:
 
 - `navigate <route>`;
-- `select <ids>`;
-- `open-viewer <fileId>`;
+- `select <index>`, `select-all`;
+- `viewer <index>`, `close-viewer`;
 - `state` (the current screen, counts, sync state);
 - `screenshot <file>` (renders the window offscreen with `QQuickWindow::grabWindow`, so the screen can be locked or
   covered);
-- `resize <w> <h>`;
+- `resize <w>x<h>`;
 - `look <windows|kde|gnome>`;
-- `quit`.
+- feature commands for the tours (backup, editor, films, updates, tray …).
 
-UI tours for screenshots and checks use this interface. It is compiled out of release builds.
+UI tours for screenshots and checks use this interface. Debug builds always answer. **Release builds answer only when
+the running app's environment has `NCP_AUTOMATION=1`** (owner, 2026-12-03); otherwise they reply
+`error: automation is off`. CI uses this to check the installed app (tray, updater).
 
 ### 11.4 Manual test plan
 
@@ -1322,10 +1376,24 @@ Each milestone ends with:
 
 The owner decides on merging each milestone.
 
+**State on 2026-12-03** (the code is the v1 base; details and evidence in `STATUS.md`):
+
+| Milestone | State | Open v1 items |
+|---|---|---|
+| D0 Foundation | built | `Brand` type (§4.9); `vcpkg.json`; `docs/ARCHITECTURE.md`, `docs/TESTING.md`; QML tests and `NCP_IT_*` integration tests (§11.1) |
+| D1 Browse and view | built | — |
+| D2 Albums, sharing, upload, offline | built | `album-covers.json`, `settings.json` (§5.7) |
+| D3 Backup and import | built | Background-portal autostart in the Flatpak (**in progress**); GNOME without a tray: detection and explanation (§4.4) |
+| D4 Discover | built | Extract text: the panel, server OCR and Windows OCR (VW-4) |
+| D5 Edit and tidy | built | HEIC encoding for "Save as copy" (ED-7) |
+| D6 Release | partly | Mica backdrop (§6.3); signing, winget submission, Flathub submission (§15); `docs/RELEASE-CHECKLIST.md`; translations (Transifex, §15) |
+
+Roadmap items that are already built are listed in §14.
+
 ### 13.1 D0 — Foundation
 
-- **Repository:** the fresh `nextcloud/photos-desktop`, CMake, presets, vcpkg, the module layout (§4.1), licences,
-  REUSE, `.clang-format`/`.clang-tidy`, `scripts/check.sh`.
+- **Repository:** `nextcloud/photos-desktop` (with its history, §2), CMake, presets, the module layout (§4.1), licences,
+  REUSE, `.clang-format`/`.clang-tidy`, `scripts/check.sh`, CI.
 - **Docs:** this spec is `docs/SPEC.md` in the repo, next to `docs/reference/`. Keep it up to date in every PR that
   changes a decision.
 - **Code:**
@@ -1388,7 +1456,7 @@ Clean up, slideshow polish, set as desktop background, printing.
 - **Packaging:**
   - Windows: a signed MSI (WiX, per-user and per-machine install, upgrades, URL scheme registration, start menu
     entry) and the winget manifest;
-  - Linux: the Flatpak manifest for Flathub (KDE runtime ≥ 6.8, the `.metainfo.xml` with screenshots, the minimal
+  - Linux: the Flatpak manifest for Flathub (KDE runtime ≥ 6.10, the `.metainfo.xml` with screenshots, the minimal
     permissions listed in the manifest with reasons).
 - **Product:** all translations wired up, the accessibility pass, the performance pass against §10, the README as a
   product page with screenshots on Windows, KDE and GNOME, and `docs/RELEASE-CHECKLIST.md`.
@@ -1400,34 +1468,46 @@ Clean up, slideshow polish, set as desktop background, printing.
 
 ## 14. Roadmap (after v1)
 
-Ordered by the expected value for users. Each item points to the Apple app's design where one exists.
+Ordered by the expected value for users. Each item points to the Apple app's design where one exists. **Ahead** means
+implemented ahead of the v1 milestones (owner, 2026-12-03: it stays; `STATUS.md` has the evidence); **partly** names
+what is built.
 
-| # | Item | Notes |
-|---|---|---|
-| R1 | **Edit recipe version 2** | curves and the colour mixer (exact formulas, `EDIT-FORMAT.md` §4.4–4.5), noise reduction, masks where the OS segments images (Windows AI APIs on Copilot+ PCs; none on Linux, where masks are skipped and the photo shows the original), removed objects with the classic fill of §4.9, presets (`edit-presets.json`), copy and paste edits. |
-| R2 | **Local photos in the Library** | not-yet-backed-up photos of watched folders shown in the timeline with a badge (Apple §21.1). |
-| R3 | **Desktop integrations** | default image viewer for local files (with "Upload to Nextcloud"), "Send to Nextcloud Photos" / "Add to album" in Explorer, Dolphin and Nautilus, system notifications (shared albums, On this day, backup done), Windows Search and the KRunner/GNOME Shell search providers. |
-| R4 | **More packaging** | Microsoft Store (MSIX), AppImage, Windows ARM64 release, Linux aarch64 Flatpak. |
-| R5 | **CI** | GitHub Actions for builds and tests on Windows, Linux and macOS, nightly integration tests. |
-| R6 | **Photographer tools** | culling with flags and stars (Apple §15), compare view, an external editor round-trip, a RAW workflow. |
-| R7 | **Memories, richer** | memory films with music, Year in Review (Apple §15). |
-| R8 | **Organising** | the full smart album builder, batch fixes for time, place and name, GPX geotagging, folder rules (Apple §16.4). |
-| R9 | **Imports** | Google Takeout, iCloud export, OneDrive (Apple §15.7, §7.18.10). |
-| R10 | **HDR display** | gain-map photos and HDR video on HDR screens (Windows advanced colour, Wayland colour management). |
-| R11 | **People without Recognize** | only if the OS provides face analysis (a Windows AI API); never an own model. |
-| R12 | **Family library / partner sharing** | Apple §7.6 SH-8, §16.7. |
-| R13 | **Synced settings, more** | `people.json`, `folder-rules.json` and the rest of `settings.json` (§5.7). |
+| # | Item | Notes | State |
+|---|---|---|---|
+| R1 | **Edit recipe version 2** | curves and the colour mixer (exact formulas, `EDIT-FORMAT.md` §4.4–4.5), noise reduction, masks where the OS segments images (Windows AI APIs on Copilot+ PCs; none on Linux, where masks are skipped and the photo shows the original), removed objects with the classic fill of §4.9, presets (`edit-presets.json`), copy and paste edits. | Ahead (OS masks: the Windows AI segmentation is a stub, masks change nothing there yet) |
+| R2 | **Local photos in the Library** | not-yet-backed-up photos of watched folders shown in the timeline with a badge (Apple §21.1). | Ahead |
+| R3 | **Desktop integrations** | default image viewer for local files (with "Upload to Nextcloud"), "Send to Nextcloud Photos" / "Add to album" in Explorer, Dolphin and Nautilus, system notifications (shared albums, On this day, backup done), Windows Search and the KRunner/GNOME Shell search providers. | Ahead, except Windows Search |
+| R4 | **More packaging** | Microsoft Store (MSIX), AppImage, Windows ARM64 release, Linux aarch64 Flatpak. | Partly: MSIX (unsigned), portable zip and AppImage (with the self-updater, §2) are built by `release.yml`; Store, ARM64 and aarch64 open |
+| R5 | **CI** | GitHub Actions for builds and tests on Windows, Linux and macOS, nightly integration tests. | Ahead (kept, §2); nightly integration tests open |
+| R6 | **Photographer tools** | culling with flags and stars (Apple §15), compare view, an external editor round-trip, a RAW workflow. | Ahead |
+| R7 | **Memories, richer** | memory films with music, Year in Review (Apple §15). | Ahead (also Through the years and export as video) |
+| R8 | **Organising** | the full smart album builder, batch fixes for time, place and name, GPX geotagging, folder rules (Apple §16.4). | Ahead |
+| R9 | **Imports** | Google Takeout, iCloud export, OneDrive (Apple §15.7, §7.18.10). | Partly: Google Takeout, iCloud exports and folders; OneDrive open |
+| R10 | **HDR display** | gain-map photos and HDR video on HDR screens (Windows advanced colour, Wayland colour management). | Open |
+| R11 | **People without Recognize** | only if the OS provides face analysis (a Windows AI API); never an own model. | Open |
+| R12 | **Family library / partner sharing** | Apple §7.6 SH-8, §16.7. | Ahead (family library) |
+| R13 | **Synced settings, more** | `people.json`, `folder-rules.json` and the rest of `settings.json` (§5.7). | Open (the folder-rules lease is built) |
+
+**Also implemented ahead of the v1 milestones**, from the Apple app's later rounds (Apple §15–§19) and the desktop
+features of the 2026-11-27 spec (`archive/`): the Windows screen saver; wallpaper and lock-screen shuffle; photo frame;
+photo of the day; add from phone (QR code); stickers; postcards; collages and cards (with printing); then and now; the
+travel globe (Qt Quick 3D, flat-map fallback); weekly prompts; colour from the photo and living covers; guest mode; the
+command palette and the rule-based natural-language search; similar photos and Insights; motion (Apple §17); the
+importance-aware cache (Apple §18); the editable sidebar (Apple §19); notify_push; free up space; the bandwidth limit.
+They follow the Apple app's design; their requirement ids are those of the Apple spec.
 
 ---
 
 ## 15. Prerequisites and open items (need the owner or Nextcloud GmbH)
 
-1. **Repository:** archive or rename the existing `nextcloud/photos-desktop`, then create the fresh repository (§2).
+1. ~~**Repository:** archive or rename the existing `nextcloud/photos-desktop`, then create the fresh repository (§2).~~
+   Done differently (2026-12-03): the old attempt is `photos-desktop-old`; `photos-desktop` keeps its history.
 2. **Code signing:** a Windows code-signing certificate (Nextcloud GmbH's, an EV or Azure Trusted Signing account)
    for the MSI and the binaries. Until then, builds are unsigned test builds.
 3. **winget:** the publisher identity (`Nextcloud.Photos`).
 4. **Flathub:** the submission under `com.nextcloud.photos`; Flathub's domain verification for nextcloud.com.
-5. **Transifex:** a Transifex resource for the app and the translation bot set up by the Nextcloud team.
+5. **Transifex:** a Transifex resource for the app and the translation bot set up by the Nextcloud team. `.tx/config`
+   is in the repo with a placeholder project slug to replace.
 6. **Codecs:** confirm how HEVC/HEIC decoding is shipped on Windows (OS decoders vs. bundled libde265/FFmpeg) and in
    the Flatpak (the FFmpeg extension).
 7. **Test servers:** a server with Recognize and a TaskProcessing provider (OCR, text2text) for People and AI tests. The

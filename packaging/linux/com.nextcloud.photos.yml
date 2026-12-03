@@ -1,8 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Flatpak manifest (SPEC §14): KDE runtime (Qt 6 + KF6, so the KDE look can use Kirigami/qqc2-desktop-style),
-# libraries the runtime lacks as modules, permissions as SPEC §10.
+# Flatpak manifest (SPEC §13.7 D6): KDE runtime (Qt 6 + KF6, so the KDE look can use Kirigami/qqc2-desktop-style),
+# libraries the runtime lacks as modules, the permissions below with their reasons.
+#
+# Local builds and CI build the working tree (the `dir` source of the last module). For Flathub, the same manifest
+# with that source replaced by the git source commented out there (a tag and its commit).
 app-id: com.nextcloud.photos
 runtime: org.kde.Platform
 runtime-version: '6.10'
@@ -14,7 +17,12 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # USB cameras and phones (PTP/MTP) for device import (SPEC §8.2); justified on Flathub.
+  # Import from cameras and phones over USB (PTP/MTP, SPEC §7.18): libgphoto2 opens the raw USB device nodes
+  # (/dev/bus/usb/…) itself, which no portal offers. `--device=usb` would be enough, but it needs Flatpak 1.15.11 or
+  # newer on the host (older Flatpak does not grant it), and Ubuntu 24.04, a supported distribution (SPEC §2), has
+  # Flatpak 1.14, where device import would silently find nothing. Hence `--device=all`, as other photo-import apps on
+  # Flathub; switch to `--device=usb` once every supported distribution has Flatpak 1.15.11 or newer. Justified in the
+  # Flathub listing.
   - --device=all
   - --filesystem=xdg-pictures
   # The Nextcloud desktop client's accounts and sync folders, read only (SPEC §5.6).
@@ -39,9 +47,20 @@ modules:
       - type: archive
         url: https://github.com/strukturag/libde265/releases/download/v1.0.16/libde265-1.0.16.tar.gz
         sha256: b92beb6b53c346db9a8fae968d686ab706240099cdd5aff87777362d668b0de7
+  # HEIC encoding (SPEC §3.2, §7.15 ED-7: "Save as copy" of a HEIC original writes HEIC) through libheif's x265 encoder.
+  - name: x265
+    buildsystem: cmake-ninja
+    subdir: source
+    # CMAKE_POLICY_VERSION_MINIMUM: x265's CMakeLists asks for an old CMake that CMake 4 no longer accepts.
+    config-opts: [-DENABLE_CLI=OFF, -DENABLE_SHARED=ON, -DENABLE_PIC=ON, -DCMAKE_POLICY_VERSION_MINIMUM=3.5]
+    cleanup: ['*.a']
+    sources:
+      - type: archive
+        url: https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.1.tar.gz
+        sha256: a31699c6a89806b74b0151e5e6a7df65de4b49050482fe5ebf8a4379d7af8f29
   - name: libheif
     buildsystem: cmake-ninja
-    config-opts: [-DWITH_EXAMPLES=OFF, -DWITH_GDK_PIXBUF=OFF, -DENABLE_PLUGIN_LOADING=OFF, -DWITH_X265=OFF, -DWITH_AOM_ENCODER=OFF]
+    config-opts: [-DWITH_EXAMPLES=OFF, -DWITH_GDK_PIXBUF=OFF, -DENABLE_PLUGIN_LOADING=OFF, -DWITH_X265=ON, -DWITH_AOM_ENCODER=OFF]
     sources:
       - type: archive
         url: https://github.com/strukturag/libheif/releases/download/v1.20.2/libheif-1.20.2.tar.gz
@@ -78,7 +97,7 @@ modules:
       - type: archive
         url: https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/0.15.0.tar.gz
         sha256: f4254dc8f0933b06d90672d683eab08ef770acd8336e44dfa030ce041dc2ca22
-  # Cameras and phones over PTP/MTP (SPEC §8.2; feat/qt-capture links libgphoto2 when pkg-config finds it).
+  # Cameras and phones over PTP/MTP (SPEC §7.18; feat/qt-capture links libgphoto2 when pkg-config finds it).
   - name: libexif
     config-opts: [--disable-static, --disable-docs, --disable-nls]
     sources:
@@ -97,5 +116,11 @@ modules:
     buildsystem: cmake-ninja
     config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF]
     sources:
+      # Local builds and CI: the working tree.
       - type: dir
         path: ../..
+      # Flathub: replace the dir source above with the release's tag and commit.
+      # - type: git
+      #   url: https://github.com/nextcloud/photos-desktop.git
+      #   tag: v0.1.0
+      #   commit: <the tag's commit>

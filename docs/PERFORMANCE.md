@@ -1,6 +1,6 @@
 # Performance
 
-How the budgets of [SPEC §12](SPEC.md#12-performance-budgets) are measured, what was measured on 2026-11-28 (D8), what
+How the budgets of [SPEC §10](SPEC.md#10-performance-budgets) are measured, what was measured on 2026-11-28 (D8), what
 was fixed, and what the reference PCs still have to show. The numbers below are from development machines; the budgets
 are for the two reference PCs (mid-range Windows 11 and Fedora/GNOME laptops), which have not been measured yet.
 
@@ -145,7 +145,8 @@ the scroll; the OpenGL backend keeps far less: 57 MB idle). The heap is about 22
 effect: an autorelease pool around every frame of the render thread, `QQuickWindow::releaseResources()`, the basic
 render loop (it gives the driver's memory back sooner after a scroll, not during it).
 
-**Budget:** the footprint on the Mac counts GPU memory (unified memory), so it is the sum of the two budgets of §12; with
+**Budget:** the footprint on the Mac counts GPU memory (unified memory), so it is the sum of the two budgets of the
+archived spec's §12 ("resident < 600 MB, GPU textures < 512 MB"; SPEC §10 now has one: < 800 MB working set); with
 the driver's own ~170 MB the app stays at 0.82–1.03 GB while scrolling and returns to 0.6–0.9 GB. The CPU side alone
 (footprint minus graphics and surfaces) is about 400 MB at the peak, and the textures are far below 512 MB: on the
 reading "resident < 600 MB, GPU textures < 512 MB" the budget is met; on the reading "the whole footprint < 600 MB" it is

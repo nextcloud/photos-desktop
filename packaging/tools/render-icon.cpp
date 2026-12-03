@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Renders the app icon (an SVG) to square PNGs with Qt's own SVG renderer, at build time: the hicolor sizes for Linux
-// (SPEC §14) and the MSIX logos for Windows. Usage: ncp-render-icon <input.svg> <output.png> <size> [<padding %>]
+// (SPEC §13.7) and the MSIX logos for Windows. Usage: ncp-render-icon <input.svg> <output.png> <size> [<padding %>]
 
 #include <QCoreApplication>
 #include <QImage>

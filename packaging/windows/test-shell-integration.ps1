@@ -66,7 +66,14 @@ if ($Installed) {
 $env:NCP_PROFILE = 'shellci'
 $env:NCP_AUTOMATION = '1'
 $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = '1'
-$started = $launches | ForEach-Object { Start-Process -FilePath $_[0] -ArgumentList $_[1] -PassThru }
+# Each launch's own log (Qt logs to the debugger otherwise), shown below when something goes wrong.
+$env:QT_FORCE_STDERR_LOGGING = '1'
+$index = 0
+$started = $launches | ForEach-Object {
+    ++$index
+    $log = Join-Path $env:RUNNER_TEMP "shell-launch-$index"
+    Start-Process -FilePath $_[0] -ArgumentList $_[1] -PassThru -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+}
 Write-Host "$($started.Count) launches started"
 
 function Automation([string] $command) {
@@ -97,6 +104,10 @@ for ($i = 0; $i -lt 90 -and -not $request; ++$i) {
 $started | ForEach-Object { Write-Host ("launch {0}: {1}, exit code {2}, ended {3:HH:mm:ss.fff}" -f $_.Id,
     $(if ($_.HasExited) { 'quit' } else { 'running' }), $(if ($_.HasExited) { $_.ExitCode } else { '-' }),
     $(if ($_.HasExited) { $_.ExitTime } else { Get-Date })) }
+foreach ($log in Get-ChildItem $env:RUNNER_TEMP -Filter 'shell-launch-*') {
+    $text = Get-Content $log.FullName -Raw
+    if ($text) { Write-Host "::group::$($log.Name)"; Write-Host $text; Write-Host '::endgroup::' }
+}
 $running = @($started | Where-Object { -not $_.HasExited })
 Get-Process nextcloud-photos -ErrorAction SilentlyContinue | Format-Table Id, StartTime, Path | Out-String | Write-Host
 try {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "backup/LocalFiles.h"
 #include "core/LocalFiles.h"
 #include "core/ShellIntegration.h"
 #include "net/Uploader.h"
@@ -97,6 +98,17 @@ private Q_SLOTS:
         QVERIFY(!isMedia(u"Makefile"_s));
         QVERIFY(core::LocalFiles::isVideo(u"clip.MOV"_s));
         QVERIFY(!core::LocalFiles::isVideo(u"IMG_1.jpg"_s));
+        // Manual uploads take exactly what the backup takes (one classifier), with paths too.
+        for (const auto &ext : {u"jpg"_s, u"heic"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"mp4"_s, u"mov"_s, u"m4v"_s,
+                                u"3gp"_s, u"webp"_s, u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"xmp"_s, u"aae"_s, u"bmp"_s,
+                                u"svg"_s}) {
+            const QString name = u"/a.b/IMG_1."_s + ext;
+            const auto kind = backup::LocalFiles::kindOf(u"IMG_1."_s + ext);
+            QCOMPARE(isMedia(name), kind.has_value());
+            QCOMPARE(core::LocalFiles::isVideo(name), kind == MediaKind::Video);
+        }
+        QVERIFY(!isMedia(u"IMG_1.xmp"_s));
+        QVERIFY(!isMedia(u"IMG_1.aae"_s));
     }
 
     void expandForUpload()

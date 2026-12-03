@@ -25,6 +25,21 @@ namespace ncp::net {
 namespace p = dav::prop;
 using Headers = QList<std::pair<QByteArray, QByteArray>>;
 
+namespace {
+const dav::QName &checksumsProperty()
+{
+    static const dav::QName name = p::oc(u"checksums");
+    return name;
+}
+} // namespace
+
+bool UploadedFile::hasSha256(const QString &sha256) const
+{
+    if (sha256.isEmpty())
+        return false;
+    return checksums.contains(u"sha256:"_s + sha256.toLower());
+}
+
 Uploader::Uploader(ServerConnection connection, CancelTokenPtr cancel)
     : m_dav(std::move(connection), cancel)
     , m_cancel(std::move(cancel))
@@ -102,6 +117,25 @@ QString Uploader::joinPath(const QString &folder, const QString &name)
     return base + name;
 }
 
+QStringList Uploader::parseChecksums(const dav::XmlNode *checksums)
+{
+    QStringList result;
+    if (!checksums)
+        return result;
+    QStringList texts{checksums->value};
+    for (const auto &child : checksums->children)
+        texts.append(child.value);
+    for (const auto &text : texts) {
+        for (const auto &part : text.split(u' ', Qt::SkipEmptyParts)) {
+            const QString entry = part.trimmed().toLower();
+            const qsizetype colon = entry.indexOf(u':');
+            if (colon > 0 && colon < entry.size() - 1)
+                result.append(entry);
+        }
+    }
+    return result;
+}
+
 QUrl Uploader::uploadFolderUrl(const QString &name) const
 {
     return m_dav.connection().davUrl(u"uploads/"_s + m_dav.connection().userId + u'/' + name);
@@ -156,12 +190,14 @@ UploadedFile Uploader::upload(const QString &localFile, const QString &folder, c
         try {
             return transfer(localFile, target, progress);
         } catch (const NetworkError &error) {
-            // The name was taken after it was found free: nothing was overwritten. A file of this size there is this
-            // upload (its answer got lost); anything else gets the next free name.
+            // The name was taken after it was found free: nothing was overwritten. A file there with the checksum this
+            // upload sent is this upload (its answer got lost); anything else gets the next free name.
             if (error.kind() != NetworkError::Kind::PreconditionFailed || attempt >= maxNameAttempts)
                 throw;
-            if (auto existing = existingFile(target.path, target.size))
-                return *existing;
+            if (!target.digest.isEmpty()) {
+                if (auto existing = existingFile(target.path, target.size, target.digest))
+                    return *existing;
+            }
         }
     }
 }
@@ -174,10 +210,10 @@ UploadedFile Uploader::uploadTo(const QString &localFile, const QString &path, c
     try {
         return transfer(localFile, target, progress);
     } catch (const NetworkError &error) {
-        // 412: a file took the name. One of this size is this upload whose answer got lost; anything else is the
-        // caller's to decide (nothing was overwritten).
-        if (error.kind() == NetworkError::Kind::PreconditionFailed) {
-            if (auto existing = existingFile(path, target.size))
+        // 412: a file took the name. One with the checksum this upload sent is this upload whose answer got lost;
+        // anything else — a file of the same size included — is the caller's to decide (nothing was overwritten).
+        if (error.kind() == NetworkError::Kind::PreconditionFailed && !target.digest.isEmpty()) {
+            if (auto existing = existingFile(path, target.size, target.digest))
                 return *existing;
         }
         throw;
@@ -338,14 +374,15 @@ Response Uploader::assemble(const QString &name, const Target &target, const Hea
     try {
         response = HttpClient::forCurrentThread().send(move, m_cancel);
     } catch (const NetworkError &error) {
-        // The server may have put the file together although its answer got lost; a second MOVE would fail.
-        if (error.kind() != NetworkError::Kind::Cancelled && existingFile(target.path, target.size))
+        // The server may have put the file together although its answer got lost; a second MOVE would fail. Only taken
+        // as done when the file there has this upload's checksum (when one was sent).
+        if (error.kind() != NetworkError::Kind::Cancelled && existingFile(target.path, target.size, target.digest))
             return done;
         throw;
     }
     if (response.isSuccess())
         return response;
-    if ((response.status == 404 || response.status >= 500) && existingFile(target.path, target.size))
+    if ((response.status == 404 || response.status >= 500) && existingFile(target.path, target.size, target.digest))
         return done;
     // 412: another file took the name meanwhile; this upload starts again under the next free name.
     if (response.status == 412)
@@ -382,7 +419,8 @@ QMap<int, qint64> Uploader::existingChunks(const QUrl &folder) const
 std::optional<UploadedFile> Uploader::stat(const QString &path) const
 {
     try {
-        const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId, p::size, p::contentLength, p::etag});
+        const auto found = m_dav.propfind(m_dav.connection().filesUrl(path), 0,
+                                          {p::fileId, p::size, p::contentLength, p::etag, checksumsProperty()});
         if (found.empty())
             return std::nullopt;
         const auto &resource = found.front();
@@ -392,6 +430,7 @@ std::optional<UploadedFile> Uploader::stat(const QString &path) const
         file.size = resource.toInt64(p::size).value_or(resource.toInt64(p::contentLength).value_or(-1));
         file.etag = resource.string(p::etag).value_or(QString());
         file.etag.remove(u'"');
+        file.checksums = parseChecksums(resource.node(checksumsProperty()));
         return file;
     } catch (const NetworkError &error) {
         if (error.kind() == NetworkError::Kind::NotFound)
@@ -400,11 +439,13 @@ std::optional<UploadedFile> Uploader::stat(const QString &path) const
     }
 }
 
-std::optional<UploadedFile> Uploader::existingFile(const QString &path, qint64 size) const
+std::optional<UploadedFile> Uploader::existingFile(const QString &path, qint64 size, const QString &sha256) const
 {
     try {
         auto file = stat(path);
         if (!file || file->size != size || file->fileId <= 0)
+            return std::nullopt;
+        if (!sha256.isEmpty() && !file->hasSha256(sha256))
             return std::nullopt;
         file->alreadyThere = true;
         return file;

@@ -59,6 +59,7 @@ LocalResource LedgerEntry::resource() const
     r.byteSize = size;
     r.pixelWidth = pixelWidth;
     r.pixelHeight = pixelHeight;
+    r.contentHash = sha256;
     if (BackupMatcher::isRawName(r.originalName))
         r.rendition = LocalResource::Rendition::Raw;
     else if (BackupMatcher::isEditedName(r.originalName))
@@ -122,7 +123,8 @@ std::optional<LedgerEntry> BackupLedger::doneBySha(const QString &sha256) const
         return std::nullopt;
     auto s = m_db.prepare(u"SELECT "_s + columns +
                           u" FROM backupFile WHERE sha256 = ? AND state IN ('uploaded', 'matched') AND serverPath IS NOT NULL "
-                          u"ORDER BY updatedAt DESC LIMIT 1"_s);
+                          u"ORDER BY (state = 'uploaded' OR matchedBy IN ('ownUpload', 'serverHash')) DESC, updatedAt DESC "
+                          u"LIMIT 1"_s);
     s.bind(1, sha256);
     if (s.step())
         return read(s);

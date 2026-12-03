@@ -102,7 +102,16 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
 
 BackupModel::~BackupModel()
 {
+    cancelFreeUp();
     detach();
+    // Quitting: every engine has been cancelled; wait until each has really stopped (an upload, a hash, a device
+    // transfer ends at its next cancel check) instead of tearing a thread down under it.
+    for (const auto &[account, thread] : std::exchange(m_stopping, {})) {
+        if (thread) {
+            thread->wait();
+            delete thread.data();
+        }
+    }
 }
 
 QString BackupModel::settingsPath()
@@ -130,11 +139,18 @@ void BackupModel::attach()
         Q_EMIT statusChanged();
         return;
     }
+    // An engine of this account that is still winding down works on the same ledger: it stops first.
+    for (auto it = m_stopping.begin(); it != m_stopping.end();) {
+        if (it->first == wanted && it->second)
+            it->second->wait();
+        it = it->second && it->second->isRunning() ? std::next(it) : m_stopping.erase(it);
+    }
     m_engineAccount = wanted;
     m_engine = new backup::BackupEngine(session->databasePath(), session->connection(), session->features(),
                                         {AppModel::dataRoot(), AppModel::cacheRoot()});
-    m_engine->moveToThread(&m_thread);
-    connect(&m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
+    m_thread = new QThread;
+    m_engine->moveToThread(m_thread);
+    connect(m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
     connect(this, &BackupModel::engineSettings, m_engine, &backup::BackupEngine::updateSettings);
     connect(this, &BackupModel::engineFeatures, m_engine, &backup::BackupEngine::updateFeatures);
     connect(this, &BackupModel::enginePass, m_engine, [this, engine = m_engine](bool force) {
@@ -169,6 +185,10 @@ void BackupModel::attach()
             parts << tr("%n failed", "", result.failed);
         if (result.deleted > 0)
             parts << tr("%n deleted from the device", "", result.deleted);
+        if (result.keptUnverified > 0)
+            parts << tr("%n kept on the device because the server copy could not be verified", "", result.keptUnverified);
+        if (result.trashFailed > 0)
+            parts << tr("%n kept on the device because it could not be moved to the trash", "", result.trashFailed);
         if (!result.error.isEmpty())
             parts << result.error;
         Q_EMIT message(parts.isEmpty() ? tr("Nothing to import.") : parts.join(u" · "_s));
@@ -183,8 +203,8 @@ void BackupModel::attach()
             Q_EMIT settingsChanged();
         });
     }
-    m_thread.setObjectName(u"Backup"_s);
-    m_thread.start(QThread::LowPriority);
+    m_thread->setObjectName(u"Backup"_s);
+    m_thread->start(QThread::LowPriority);
     apply();
     updatePause();
     requestPass();
@@ -194,17 +214,30 @@ void BackupModel::attach()
 
 void BackupModel::detach()
 {
-    if (m_engine)
-        m_engine->cancel();
-    if (m_thread.isRunning()) {
-        m_thread.quit();
-        m_thread.wait(15'000);
-    }
+    cancelFreeUp(); // it works for the account that is going away
+    stopEngine();
     m_engine = nullptr;
     m_engineAccount.clear();
     m_passQueued.store(false);
     if (m_layer)
         configureLayer(); // capture
+}
+
+void BackupModel::stopEngine()
+{
+    if (m_engine) {
+        m_engine->cancel();
+        // No new work for it: the next engine gets the model's requests.
+        disconnect(this, nullptr, m_engine, nullptr);
+    }
+    QThread *thread = std::exchange(m_thread, nullptr);
+    if (!thread)
+        return;
+    // The thread ends once the cancelled call returns (the engine is deleted with it); never reused for another
+    // engine.
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->quit();
+    m_stopping.append({m_engineAccount, thread});
 }
 
 void BackupModel::apply()
@@ -277,10 +310,13 @@ void BackupModel::freeUp(bool includeRecent)
     m_freeUpBusy = true;
     Q_EMIT freeUpChanged();
     const auto connection = m_session->connection();
-    QtConcurrent::run([plan, includeRecent, connection] {
-        return backup::CaptureFreeUp::run(*plan, includeRecent, connection);
+    const auto features = m_session->features();
+    m_freeUpCancel = std::make_shared<net::CancelToken>();
+    QtConcurrent::run([plan, includeRecent, connection, features, cancel = m_freeUpCancel] {
+        return backup::CaptureFreeUp::run(*plan, includeRecent, connection, cancel, {}, features);
     }).then(this, [this](const backup::CaptureFreeUp::Result &result) {
         m_freeUpBusy = false;
+        m_freeUpCancel.reset();
         m_freeUpData.reset();
         m_freeUpPlan.clear();
         QStringList parts;
@@ -290,12 +326,20 @@ void BackupModel::freeUp(bool includeRecent)
             parts << tr("%n kept because the server copy could not be verified", "", result.notVerified);
         if (result.failed > 0)
             parts << tr("%n could not be moved to the trash", "", result.failed);
+        if (result.cancelled)
+            parts << tr("Stopped");
         if (!result.error.isEmpty())
             parts << result.error;
         Q_EMIT freeUpChanged();
         Q_EMIT freeUpFinished(parts.join(u" · "_s));
         Q_EMIT message(parts.join(u" · "_s));
     });
+}
+
+void BackupModel::cancelFreeUp()
+{
+    if (m_freeUpCancel)
+        m_freeUpCancel->cancel();
 }
 
 // MARK: - Backup you can see (capture, SPEC §8.1.5)

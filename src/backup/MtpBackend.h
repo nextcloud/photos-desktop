@@ -57,8 +57,10 @@ public:
     virtual std::vector<MtpDevice> devices() = 0;
     /// Photos and videos on the device, any folder (hidden and system folders skipped).
     virtual std::vector<MtpFile> list(const MtpDevice &device, const std::atomic<bool> *cancel = nullptr) = 0;
-    /// Copies a file to `localPath` (its folder exists) and sets its modification time to the device's.
-    virtual bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath) = 0;
+    /// Copies a file to `localPath` (its folder exists) and sets its modification time to the device's. Stops (false,
+    /// nothing left behind) when `cancel` is set, between the pieces the device sends where the API allows.
+    virtual bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                          const std::atomic<bool> *cancel = nullptr) = 0;
     /// The device's own thumbnail when it has one, else a picture from the file (small files only); null on failure.
     virtual QImage thumbnail(const MtpDevice &device, const MtpFile &file, int maxPixels) = 0;
     /// Forget open connections (a device was unplugged).
@@ -70,8 +72,19 @@ public:
 
     /// `device:mtp-<hash>` of a model and its serial or port.
     static QString deviceId(const QString &model, const QString &serialOrPort);
-    /// The staging copy of a device's file below `root`.
+    /// The staging copy of a device's file below `root`: `<root>/<device id>/<safeRelativePath(path)>`.
     static QString stagingPath(const QString &root, const QString &deviceId, const QString &path);
+
+    /// A file or folder name a device reported, made safe as one local name: `/`, `\`, `:`, NUL, control characters
+    /// and the other characters Windows refuses become `_`, as do trailing dots and spaces (so `.` and `..` cannot
+    /// stay); Windows device names (`CON`, `NUL.txt`, `COM1`…) get a leading `_`; an empty name becomes `_`.
+    static QString safeName(const QString &name);
+    /// A device path (`DCIM/100APPLE/IMG_0001.HEIC`) as a relative local path of safe names; empty segments are left
+    /// out. Empty when nothing is left.
+    static QString safeRelativePath(const QString &devicePath);
+    /// Whether `path` lies strictly below the existing folder `root`, also after resolving symbolic links of the part of
+    /// `path` that exists. Checked before anything is created, written or removed there.
+    static bool isInside(const QString &root, const QString &path);
 };
 
 } // namespace ncp::backup

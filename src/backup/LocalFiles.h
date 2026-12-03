@@ -43,9 +43,10 @@ struct LocalFile
 
 namespace LocalFiles {
 
-/// The media kind of a file name by its extension (timeline types + RAW); nothing for other files.
+/// The media kind of a file name by its extension (timeline types + TIFF, JPEG XL and RAW); nothing for other files.
+/// The app's one classifier of local files: backup, device import and manual uploads (`core::LocalFiles`) use it.
 std::optional<MediaKind> kindOf(const QString &fileName);
-QString mimeTypeOf(const QString &fileName);
+/// `.xmp` / `.aae`: uploaded next to their photo when the user wants, never media themselves.
 bool isSidecar(const QString &fileName);
 /// Temporary, partial and system files (`*.part`, `*.tmp`, `~$*`, `.~lock*`, `.DS_Store`, desktop-client
 /// placeholders `*.nextcloud`…).
@@ -60,6 +61,8 @@ QString sha256(const QString &path, const std::atomic<bool> *cancel = nullptr);
 
 /// A file is taken only after it has not changed for this long (SPEC §8.1.1).
 inline constexpr double stableSeconds = 10;
+/// Whether the modification time is at least `stableSeconds` old. Never true for a time in the future: the engine
+/// takes such a file when two passes saw it unchanged.
 bool isStable(double mtime, double now);
 
 /// A folder offered in setup when it exists (SPEC §8.1.1).

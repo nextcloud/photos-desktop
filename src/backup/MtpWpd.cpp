@@ -256,7 +256,7 @@ std::vector<MtpFile> MtpWpd::list(const MtpDevice &device, const std::atomic<boo
     return files;
 }
 
-bool MtpWpd::download(const MtpDevice &device, const MtpFile &file, const QString &localPath)
+bool MtpWpd::download(const MtpDevice &device, const MtpFile &file, const QString &localPath, const std::atomic<bool> *cancel)
 {
     QMutexLocker lock(&m_mutex);
     ComScope com;
@@ -267,8 +267,11 @@ bool MtpWpd::download(const MtpDevice &device, const MtpFile &file, const QStrin
     QFile out(partial);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
-    const bool ok = readResource(portable.Get(), file.objectId, WPD_RESOURCE_DEFAULT, 0,
-                                 [&out](const char *data, qint64 size) { return out.write(data, size) == size; });
+    // Stops between the pieces the device sends when the import is cancelled.
+    const auto sink = [&out, cancel](const char *data, qint64 size) {
+        return !(cancel && cancel->load()) && out.write(data, size) == size;
+    };
+    const bool ok = readResource(portable.Get(), file.objectId, WPD_RESOURCE_DEFAULT, 0, sink);
     out.close();
     portable->Close();
     if (!ok || (file.size > 0 && QFileInfo(partial).size() != file.size)) {

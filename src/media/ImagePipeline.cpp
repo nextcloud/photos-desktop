@@ -453,18 +453,31 @@ private:
         const QString cacheKey = key.cacheKey();
         m_inflight.insert(cacheKey, reply);
         ++m_running;
-        // Originals larger than 50 MB are not downloaded for a thumbnail.
+        // Originals larger than 50 MB are not downloaded for a thumbnail: by the announced length, and (no
+        // Content-Length, chunked) by what has come. A small read buffer makes the network thread wait for us (else
+        // it reads on into memory however much the server sends).
+        reply->setReadBufferSize(qint64(1) << 20);
+        auto received = std::make_shared<QByteArray>();
         connect(reply, &QNetworkReply::metaDataChanged, this, [reply] {
-            if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > 50ll * 1024 * 1024)
+            if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > maxThumbnailOriginalBytes)
                 reply->abort();
         });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, key, cacheKey, target] {
+        connect(reply, &QNetworkReply::readyRead, this, [reply, received] {
+            *received += reply->readAll();
+            if (received->size() > maxThumbnailOriginalBytes)
+                reply->abort();
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply, key, cacheKey, target, received] {
             m_inflight.remove(cacheKey);
             --m_running;
             reply->deleteLater();
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            const auto data = reply->readAll();
-            if (status >= 200 && status < 300 && !data.isEmpty()) {
+            // An aborted download (too large, cancelled) is not a picture: its first part is never stored.
+            QByteArray data;
+            if (reply->error() == QNetworkReply::NoError)
+                data = *received + reply->readAll();
+            received->clear();
+            if (status >= 200 && status < 300 && !data.isEmpty() && data.size() <= maxThumbnailOriginalBytes) {
                 QDir().mkpath(QFileInfo(target).absolutePath());
                 QSaveFile file(target);
                 if (file.open(QIODevice::WriteOnly)) {

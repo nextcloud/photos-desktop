@@ -10,15 +10,85 @@
 #include <QBuffer>
 #include <QColorSpace>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QtConcurrent/QtConcurrentRun>
+
+#include <atomic>
 
 using namespace ncp::media;
 using namespace Qt::StringLiterals;
+
+namespace {
+/// Answers every request with an endless body (no Content-Length, closed at the end): a server that never says how
+/// large a file is. Counts what it got out before the client hung up.
+class EndlessServer : public QObject
+{
+public:
+    EndlessServer()
+    {
+        m_thread.start();
+        moveToThread(&m_thread);
+        QMetaObject::invokeMethod(this, [this] { listen(); }, Qt::BlockingQueuedConnection);
+    }
+    ~EndlessServer() override
+    {
+        QMetaObject::invokeMethod(this, [this] { m_server->close(); delete m_server; }, Qt::BlockingQueuedConnection);
+        m_thread.quit();
+        m_thread.wait();
+    }
+    QUrl url() const { return QUrl(u"http://127.0.0.1:%1/"_s.arg(m_port)); }
+    static constexpr qint64 total = qint64(400) << 20;
+    std::atomic<qint64> sent = 0;
+    std::atomic<bool> hungUp = false;
+
+private:
+    void listen()
+    {
+        m_server = new QTcpServer;
+        m_server->listen(QHostAddress::LocalHost);
+        m_port = m_server->serverPort();
+        connect(m_server, &QTcpServer::newConnection, this, [this] {
+            while (auto *socket = m_server->nextPendingConnection()) {
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+                    if (!socket->readAll().contains("\r\n\r\n") || socket->property("answered").toBool())
+                        return;
+                    socket->setProperty("answered", true);
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nConnection: close\r\n\r\n");
+                    more(socket);
+                });
+                connect(socket, &QTcpSocket::bytesWritten, this, [this, socket] { more(socket); });
+                connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+                    hungUp = true;
+                    socket->deleteLater();
+                });
+            }
+        });
+    }
+    void more(QTcpSocket *socket)
+    {
+        static const QByteArray chunk(1 << 20, 'j');
+        while (socket->state() == QAbstractSocket::ConnectedState && socket->bytesToWrite() < (4 << 20) && sent < total) {
+            socket->write(chunk);
+            sent += chunk.size();
+        }
+        if (sent >= total && socket->bytesToWrite() == 0)
+            socket->disconnectFromHost();
+    }
+
+    QThread m_thread;
+    QTcpServer *m_server = nullptr;
+    quint16 m_port = 0;
+};
+} // namespace
 
 class TestMedia : public QObject
 {
@@ -75,6 +145,27 @@ private Q_SLOTS:
             QTest::qWait(50);
         }
         QVERIFY(true);
+    }
+
+    void originalWithoutLengthStopsAtTheCap()
+    {
+        // No preview on the server, so the original is fetched for a thumbnail; it never says how large it is.
+        EndlessServer server;
+        QTemporaryDir dir;
+        ImagePipeline pipeline(dir.filePath(u"cache"_s), ncp::net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"pw"_s));
+        QSignalSpy failed(&pipeline, &ImagePipeline::failed);
+        ImageKey key;
+        key.fileId = 77;
+        key.etag = u"e1"_s;
+        key.path = u"/huge.jpg"_s;
+        key.mimeType = u"image/jpeg"_s;
+        key.hasPreview = false;
+        pipeline.request(key);
+        QTRY_VERIFY_WITH_TIMEOUT(failed.count() == 1, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(server.hungUp.load(), 10000);
+        // Stopped soon after the cap, not at the end of the file; nothing kept as the original.
+        QVERIFY2(server.sent.load() < maxThumbnailOriginalBytes * 2, QByteArray::number(server.sent.load()).constData());
+        QVERIFY(!QFileInfo::exists(CachePaths::original(dir.filePath(u"cache"_s), key.fileId, key.etag, key.path)));
     }
 
     void rangeHeader()

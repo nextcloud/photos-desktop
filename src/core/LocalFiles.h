@@ -21,7 +21,8 @@
 
 namespace ncp::core::LocalFiles {
 
-/// Whether a file name looks like a photo or video (by its extension; RAW and HEIC included).
+/// Whether a file name looks like a photo or video (by its extension; RAW and HEIC included). The backup's classifier
+/// (`backup::LocalFiles::kindOf`), so manual uploads and the backup take the same files.
 bool isMedia(const QString &fileName);
 bool isVideo(const QString &fileName);
 

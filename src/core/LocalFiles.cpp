@@ -3,6 +3,7 @@
 
 #include "LocalFiles.h"
 
+#include "backup/LocalFiles.h"
 #include "media/Decoders.h"
 
 #include <QDir>
@@ -37,22 +38,7 @@ namespace ncp::core::LocalFiles {
 
 namespace {
 
-const QStringList &extraPhotoSuffixes()
-{
-    static const QStringList suffixes{u"heic"_s, u"heif"_s, u"hif"_s, u"avif"_s, u"dng"_s, u"cr2"_s, u"cr3"_s, u"crw"_s,
-                                      u"nef"_s,  u"nrw"_s,  u"arw"_s, u"srf"_s,  u"sr2"_s, u"raf"_s, u"orf"_s, u"rw2"_s,
-                                      u"rwl"_s,  u"srw"_s,  u"pef"_s, u"x3f"_s,  u"3fr"_s, u"iiq"_s, u"erf"_s, u"mrw"_s,
-                                      u"jxl"_s};
-    return suffixes;
-}
-
-const QStringList &extraVideoSuffixes()
-{
-    static const QStringList suffixes{u"mov"_s, u"mp4"_s, u"m4v"_s, u"3gp"_s, u"mkv"_s, u"webm"_s, u"avi"_s, u"mts"_s,
-                                      u"m2ts"_s};
-    return suffixes;
-}
-
+/// For what the viewer shows only; which files count as media is `isMedia`.
 QString mimeOf(const QString &fileName)
 {
     static const QMimeDatabase database;
@@ -140,21 +126,12 @@ void addFolder(const QString &folder, const QString &subfolder, std::vector<Uplo
 
 bool isMedia(const QString &fileName)
 {
-    const QString suffix = QFileInfo(fileName).suffix().toLower();
-    if (suffix.isEmpty())
-        return false;
-    if (extraPhotoSuffixes().contains(suffix) || extraVideoSuffixes().contains(suffix))
-        return true;
-    if (suffix == u"svg" || suffix == u"svgz" || suffix == u"ico" || suffix == u"xcf" || suffix == u"psd")
-        return false;
-    const QString mime = mimeOf(fileName);
-    return mime.startsWith(u"image/") || mime.startsWith(u"video/");
+    return backup::LocalFiles::kindOf(QFileInfo(fileName).fileName()).has_value();
 }
 
 bool isVideo(const QString &fileName)
 {
-    const QString suffix = QFileInfo(fileName).suffix().toLower();
-    return extraVideoSuffixes().contains(suffix) || mimeOf(fileName).startsWith(u"video/");
+    return backup::LocalFiles::kindOf(QFileInfo(fileName).fileName()) == MediaKind::Video;
 }
 
 QString localPath(const QString &pathOrUrl)

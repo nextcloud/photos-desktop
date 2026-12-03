@@ -337,6 +337,25 @@ private Q_SLOTS:
 
     // MARK: Sources and exclusions
 
+    void mediaTypes()
+    {
+        // The one classifier of local files (backup, device import, manual uploads).
+        const QStringList images{u"jpg"_s, u"JPEG"_s, u"heic"_s, u"heif"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"webp"_s,
+                                 u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"tif"_s, u"jxl"_s};
+        const QStringList videos{u"mp4"_s, u"mov"_s, u"MOV"_s, u"m4v"_s, u"3gp"_s};
+        const QStringList others{u"xmp"_s, u"aae"_s, u"txt"_s, u"svg"_s, u"pdf"_s, u"psd"_s};
+        for (const auto &ext : images)
+            QVERIFY2(LocalFiles::kindOf(u"IMG_1."_s + ext) == MediaKind::Image, qPrintable(ext));
+        for (const auto &ext : videos)
+            QVERIFY2(LocalFiles::kindOf(u"VID_1."_s + ext) == MediaKind::Video, qPrintable(ext));
+        for (const auto &ext : others)
+            QVERIFY2(!LocalFiles::kindOf(u"IMG_1."_s + ext), qPrintable(ext));
+        QVERIFY(!LocalFiles::kindOf(u"jpg"_s));
+        QVERIFY(!LocalFiles::kindOf(u".jpg"_s));
+        QVERIFY(LocalFiles::isSidecar(u"IMG_1.XMP"_s));
+        QVERIFY(LocalFiles::isSidecar(u"IMG_1.aae"_s));
+    }
+
     void exclusions()
     {
         for (const auto &name : {u"IMG_1.JPG.part"_s, u"x.tmp"_s, u"~$doc.jpg"_s, u".~lock.photo.jpg#"_s, u".DS_Store"_s, u"Thumbs.db"_s,

@@ -52,12 +52,13 @@ namespace LocalFiles {
 namespace {
 const QHash<QString, QString> &mimeByExtension()
 {
-    // The timeline's types (Apple §5.3 defaults and extended lists) plus TIFF and RAW (SPEC §8.1.1).
+    // The timeline's types (Apple §5.3 defaults and extended lists) plus TIFF, JPEG XL and RAW (SPEC §8.1.1).
     static const QHash<QString, QString> map{
         {u"jpg"_s, u"image/jpeg"_s},  {u"jpeg"_s, u"image/jpeg"_s},       {u"jpe"_s, u"image/jpeg"_s},
         {u"png"_s, u"image/png"_s},   {u"heic"_s, u"image/heic"_s},       {u"heif"_s, u"image/heif"_s},
         {u"hif"_s, u"image/heif"_s},  {u"webp"_s, u"image/webp"_s},       {u"avif"_s, u"image/avif"_s},
         {u"gif"_s, u"image/gif"_s},   {u"tif"_s, u"image/tiff"_s},        {u"tiff"_s, u"image/tiff"_s},
+        {u"jxl"_s, u"image/jxl"_s},
         {u"mp4"_s, u"video/mp4"_s},   {u"mov"_s, u"video/quicktime"_s},   {u"m4v"_s, u"video/x-m4v"_s},
         {u"webm"_s, u"video/webm"_s}, {u"mkv"_s, u"video/x-matroska"_s},  {u"3gp"_s, u"video/3gpp"_s},
         {u"mts"_s, u"video/mp2t"_s},  {u"m2ts"_s, u"video/mp2t"_s},       {u"avi"_s, u"video/x-msvideo"_s},
@@ -102,11 +103,6 @@ std::optional<MediaKind> kindOf(const QString &fileName)
     if (mime.isEmpty())
         return std::nullopt;
     return mime.startsWith(u"video/") ? MediaKind::Video : MediaKind::Image;
-}
-
-QString mimeTypeOf(const QString &fileName)
-{
-    return mimeByExtension().value(extensionOf(fileName), u"application/octet-stream"_s);
 }
 
 bool isSidecar(const QString &fileName)

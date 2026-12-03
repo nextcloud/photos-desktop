@@ -306,6 +306,40 @@ private Q_SLOTS:
         }
     }
 
+    void masksKeepWhatThisVersionDoesNotKnow()
+    {
+        QJsonArray masks;
+        masks.append(QJsonObject{{u"target"_s, u"sky"_s},
+                                 {u"feather"_s, 0.3},
+                                 {u"adjustments"_s, QJsonObject{{u"exposure"_s, -0.4}, {u"clarity"_s, 0.5}}}});
+        // No adjustment this version knows: renders nothing here, kept for the app that knows `clarity`.
+        masks.append(QJsonObject{{u"target"_s, u"people"_s}, {u"adjustments"_s, QJsonObject{{u"clarity"_s, 0.2}}}});
+        for (int i = 0; i < EditRecipe::maximumMasks; ++i)
+            masks.append(QJsonObject{{u"target"_s, u"subject"_s}, {u"adjustments"_s, QJsonObject{{u"exposure"_s, 0.01 * (i + 1)}}}});
+        const QJsonObject root{{u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"masks"_s, masks}};
+        auto parsed = EditRecipe::parse(root);
+        QVERIFY(parsed.recipe);
+        EditRecipe &r = *parsed.recipe;
+        QCOMPARE(int(r.edits.masks.size()), EditRecipe::maximumMasks);
+        // The user changes the first mask: its unknown keys stay, inside and outside its adjustments.
+        r.edits.masks[0].adjustments.exposure = -0.8;
+        r.edits.masks[0].inverted = true;
+        const auto written = r.toJsonObject().value(u"masks"_s).toArray();
+        QCOMPARE(written.size(), masks.size());
+        const QJsonObject first = written[0].toObject();
+        QCOMPARE(first.value(u"feather"_s).toDouble(), 0.3);
+        QCOMPARE(first.value(u"inverted"_s).toBool(), true);
+        QCOMPARE(first.value(u"adjustments"_s).toObject().value(u"clarity"_s).toDouble(), 0.5);
+        QCOMPARE(first.value(u"adjustments"_s).toObject().value(u"exposure"_s).toDouble(), -0.8);
+        // The mask this version cannot render and the one beyond the limit are written back unchanged.
+        QVERIFY(written.contains(masks[1]));
+        QVERIFY(written.contains(masks[masks.size() - 1]));
+        // A look copied into a preset or another photo carries the unknown keys too.
+        EditRecipe target;
+        target.applyLook(r.look(), false);
+        QCOMPARE(target.toJsonObject().value(u"masks"_s).toArray()[0].toObject().value(u"feather"_s).toDouble(), 0.3);
+    }
+
     void writesTheLowestVersionAndOnlyChanges()
     {
         EditRecipe r;
@@ -768,10 +802,12 @@ private Q_SLOTS:
         QVERIFY(!EditRenderer::skyMask(FloatImage::fromImage(solid(100, 100, QColor(40, 120, 30)))));
 
         EditRecipe recipe;
-        MaskAdjustment sky{MaskTarget::Sky, false, {}};
+        MaskAdjustment sky;
+        sky.target = MaskTarget::Sky;
         sky.adjustments.exposure = -1;
         recipe.edits.masks.push_back(sky);
-        MaskAdjustment people{MaskTarget::People, false, {}};
+        MaskAdjustment people;
+        people.target = MaskTarget::People;
         people.adjustments.exposure = 2;
         recipe.edits.masks.push_back(people);
         const QImage out = EditRenderer::render(photo, recipe);

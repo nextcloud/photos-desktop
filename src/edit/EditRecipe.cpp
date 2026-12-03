@@ -986,6 +986,7 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
             MaskAdjustment mask;
             mask.target = *target;
             mask.inverted = boolean(o.value(u"inverted"_s)).value_or(false);
+            mask.source = o;
             const auto a = o.value(u"adjustments"_s).toObject();
             for (const auto &s : Adjustments::specs()) {
                 if (!s.inMasks)
@@ -993,8 +994,12 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
                 if (const auto v = number(a.value(QString::fromUtf16(s.name))))
                     mask.adjustments.*s.member = clamp(*v, s.minimum, s.maximum);
             }
+            // Masks beyond the limit and masks without an adjustment this version knows render nothing here; they
+            // are kept as they are (another app may know what they do).
             if (!mask.isIdentity() && int(edits.masks.size()) < maximumMasks)
                 edits.masks.push_back(mask);
+            else
+                recipe.m_unknownMasks.append(value);
         }
     }
     if (object.value(u"raw"_s).isObject()) {
@@ -1172,13 +1177,21 @@ QJsonObject EditRecipe::toJsonObject() const
 
     QJsonArray masks;
     for (const auto &mask : n.masks) {
-        QJsonObject o{{u"target"_s, maskTargetName(mask.target)}};
+        // The mask as it was read, its known keys rewritten (keys of other apps stay, EDIT-FORMAT §7.4).
+        QJsonObject o = mask.source;
+        o[u"target"_s] = maskTargetName(mask.target);
         if (mask.inverted)
             o[u"inverted"_s] = true;
-        QJsonObject values;
+        else
+            o.remove(u"inverted"_s);
+        QJsonObject values = mask.source.value(u"adjustments"_s).toObject();
         for (const auto &s : Adjustments::specs()) {
-            if (s.inMasks && mask.adjustments.*s.member != s.neutral)
-                values[QString::fromUtf16(s.name)] = mask.adjustments.*s.member;
+            if (!s.inMasks)
+                continue;
+            const QString name = QString::fromUtf16(s.name);
+            values.remove(name);
+            if (mask.adjustments.*s.member != s.neutral)
+                values[name] = mask.adjustments.*s.member;
         }
         o[u"adjustments"_s] = values;
         masks.append(o);

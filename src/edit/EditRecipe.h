@@ -210,8 +210,14 @@ struct MaskAdjustment
     MaskTarget target = MaskTarget::Subject;
     bool inverted = false;
     Adjustments adjustments;
+    /// The JSON the mask was read from: keys of other apps (in the mask and in its adjustments) stay on rewrite
+    /// (EDIT-FORMAT §7.4). Not part of what the mask renders, so not compared.
+    QJsonObject source;
     bool isIdentity() const { return adjustments.isIdentity(true); }
-    bool operator==(const MaskAdjustment &) const = default;
+    bool operator==(const MaskAdjustment &other) const
+    {
+        return target == other.target && inverted == other.inverted && adjustments == other.adjustments;
+    }
 };
 
 // MARK: Removed objects (EDIT-FORMAT §4.9)
@@ -381,7 +387,8 @@ public:
 private:
     /// The JSON the recipe was read from (unknown keys are kept on rewrite).
     QJsonObject m_source;
-    /// Masks and strokes of kinds this version does not know: kept on rewrite, never rendered.
+    /// Masks and strokes of kinds this version does not know, beyond the limits, or (masks) without any adjustment
+    /// this version knows: kept on rewrite as they were, never rendered.
     QJsonArray m_unknownMasks;
     QJsonArray m_unknownStrokes;
 };

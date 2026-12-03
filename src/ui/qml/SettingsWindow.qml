@@ -12,6 +12,9 @@ import Nextcloud.Photos.Core
 /// Settings of Windows and Mac apps and GNOME's preferences window are.
 ApplicationWindow {
     id: settings
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 760
     height: 600 // linux-pass: all pages fit below GNOME's header bar
     minimumWidth: 600

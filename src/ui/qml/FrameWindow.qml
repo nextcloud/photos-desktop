@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// previews (works offline), keeping the display awake. Any key or click ends it; ←/→ step, Space pauses.
 Window {
     id: frame
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property string frameSource: "favorites"
     property string frameKey: ""

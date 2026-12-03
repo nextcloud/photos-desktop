@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// A window of its own, so it never mixes with the library of the account shown.
 ApplicationWindow {
     id: publicWindow
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property alias link: album.link
     property int viewerIndex: -1

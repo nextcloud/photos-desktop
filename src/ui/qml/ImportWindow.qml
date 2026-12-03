@@ -12,6 +12,9 @@ import Nextcloud.Photos.Core
 /// verified upload"; what to do the next time this device is connected.
 ApplicationWindow {
     id: importWindow
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 980
     height: 720
     minimumWidth: 640

@@ -626,6 +626,7 @@ FocusScope {
                             Icon {
                                 Layout.rightMargin: Theme.margin
                                 iconId: "back"
+                                mirrorInRtl: false
                                 rotation: editorSettings.historyOpen ? 90 : -90
                                 size: 12
                                 color: Theme.secondaryText

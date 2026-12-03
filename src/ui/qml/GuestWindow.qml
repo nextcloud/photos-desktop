@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// window cannot be closed; "End Guest Mode" asks for the owner (system authentication or the app PIN).
 Window {
     id: guest
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property int albumIndex: 0
     property int viewerIndex: -1

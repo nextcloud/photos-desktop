@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// duplicates (pause and resume), and end with "Welcome home".
 ApplicationWindow {
     id: win
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 860
     height: 680
     minimumWidth: 620

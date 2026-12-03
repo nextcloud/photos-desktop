@@ -148,6 +148,8 @@ struct FilmExportJob : public QObject
 {
     FilmExporter *owner = nullptr;
     QPointer<core::Session> session;
+    /// The session's pipeline; used on this (the main) thread only.
+    QPointer<media::ImagePipeline> pipeline;
     media::FilmFrameRenderer::Input input;
     std::vector<media::ImageKey> keys;
     QString scoreFile;
@@ -252,7 +254,53 @@ struct FilmExportJob : public QObject
         timeout.stop();
         if (session)
             disconnect(session->pipeline(), nullptr, this, nullptr);
+        snapshotPictures();
         nextClipOrRender();
+    }
+
+    /// What the render thread draws the shots from, taken here on the pipeline's own thread: the decodes in memory,
+    /// the preview folder and the edit hook. The render thread never touches the pipeline (a QPointer is no guard
+    /// across threads, and the account may close while the film renders); reading previews and rendering edits
+    /// happen there without it.
+    void snapshotPictures()
+    {
+        if (keys.empty())
+            return;
+        struct Pictures
+        {
+            QString directory;
+            std::shared_ptr<media::RenditionHook> hook;
+            std::vector<QImage> cached;
+            std::vector<QImage> fallback;
+        };
+        auto pictures = std::make_shared<Pictures>();
+        pictures->cached.resize(keys.size());
+        pictures->fallback.resize(keys.size());
+        if (pipeline) {
+            pictures->directory = pipeline->cacheDirectory();
+            pictures->hook = pipeline->renditionHook();
+            for (size_t i = 0; i < keys.size(); ++i) {
+                pictures->cached[i] = pipeline->cached(keys[i]);
+                if (pictures->cached[i].isNull())
+                    pictures->fallback[i] = pipeline->bestCached(keys[i].fileId, keys[i].etag, 4096);
+            }
+        }
+        input.picture = [keys = keys, pictures](int shot) -> QImage {
+            if (shot < 0 || size_t(shot) >= keys.size())
+                return {};
+            const auto &key = keys[size_t(shot)];
+            QImage image = pictures->cached[size_t(shot)];
+            if (image.isNull() && !pictures->directory.isEmpty()) {
+                QImageReader reader(media::CachePaths::preview(pictures->directory, key));
+                reader.setAutoTransform(true);
+                image = reader.read();
+                if (!image.isNull() && !key.edit.isEmpty() && pictures->hook)
+                    image = pictures->hook->render(key, image);
+            }
+            if (image.isNull())
+                image = pictures->fallback[size_t(shot)];
+            return image;
+        };
     }
 
     // MARK: Clips
@@ -784,25 +832,8 @@ void FilmExporter::start(const QString &requestedPath)
         if (shot.kind == FilmShot::Kind::Video || shot.kind == FilmShot::Kind::LivePhoto)
             job->clipShots.push_back(int(i));
     }
-    QPointer<media::ImagePipeline> guard = pipeline;
-    job->input.picture = [keys = job->keys, guard](int shot) -> QImage {
-        if (!guard || shot < 0 || size_t(shot) >= keys.size())
-            return {};
-        const auto &key = keys[size_t(shot)];
-        QImage image = guard->cached(key);
-        if (image.isNull()) {
-            QImageReader reader(media::CachePaths::preview(guard->cacheDirectory(), key));
-            reader.setAutoTransform(true);
-            image = reader.read();
-            if (!image.isNull() && !key.edit.isEmpty()) {
-                if (const auto hook = guard->renditionHook())
-                    image = hook->render(key, image);
-            }
-        }
-        if (image.isNull())
-            image = guard->bestCached(key.fileId, key.etag, 4096);
-        return image;
-    };
+    // The pictures are taken from the pipeline when they are ready (snapshotPictures), not from the render thread.
+    job->pipeline = pipeline;
     job->input.clipFrame = [clips = job->clips](int shot, double elapsed) -> QImage {
         const auto it = clips->constFind(shot);
         return it == clips->constEnd() ? QImage() : it->at(elapsed);

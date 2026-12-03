@@ -376,6 +376,7 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
     QTimer drain;
     drain.setSingleShot(true);
     const bool throttle = file && Bandwidth::download().isLimited();
+    bool truncated = false;
     if (throttle)
         reply->setReadBufferSize(64 * 1024);
     const auto pull = [&] {
@@ -396,10 +397,15 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
             return;
         }
         const auto chunk = reply->readAll();
-        if (file)
+        if (file) {
             file->write(chunk);
-        else
+        } else {
             data += chunk;
+            if (request.maxBytes > 0 && data.size() > request.maxBytes && !truncated) {
+                truncated = true;
+                reply->abort();
+            }
+        }
     });
     connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
     QTimer poll;
@@ -441,6 +447,13 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
         data += rest;
     if (cancel && cancel->isCancelled())
         throw NetworkError(NetworkError::Kind::Cancelled);
+    if (truncated) {
+        // Stopped here (an abort, not a transport failure): what came so far, marked as incomplete.
+        Response response = responseFrom(reply.get());
+        response.data = std::move(data);
+        response.truncated = true;
+        return response;
+    }
     if (auto error = transportError(reply.get()))
         throw *error;
     Response response = responseFrom(reply.get());

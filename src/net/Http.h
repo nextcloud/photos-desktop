@@ -40,6 +40,8 @@ struct Request
     bool retry = false;
     /// Streams the body into this file instead of memory.
     QString downloadTo;
+    /// A body kept in memory stops after more than this many bytes (0: no limit); the response is then `truncated`.
+    qint64 maxBytes = 0;
 
     Request &header(const QByteArray &name, const QByteArray &value)
     {
@@ -54,6 +56,8 @@ struct Response
     QHash<QByteArray, QByteArray> headers; // lower-case names
     QByteArray data;
     QUrl url;
+    /// The body grew past the request's `maxBytes`: the transfer was stopped and `data` is incomplete.
+    bool truncated = false;
 
     QByteArray header(const QByteArray &name) const { return headers.value(name.toLower()); }
     bool isSuccess() const { return status >= 200 && status < 300; }

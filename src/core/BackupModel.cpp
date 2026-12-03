@@ -104,6 +104,14 @@ BackupModel::~BackupModel()
 {
     cancelFreeUp();
     detach();
+    // Quitting: every engine has been cancelled; wait until each has really stopped (an upload, a hash, a device
+    // transfer ends at its next cancel check) instead of tearing a thread down under it.
+    for (const auto &[account, thread] : std::exchange(m_stopping, {})) {
+        if (thread) {
+            thread->wait();
+            delete thread.data();
+        }
+    }
 }
 
 QString BackupModel::settingsPath()
@@ -131,11 +139,18 @@ void BackupModel::attach()
         Q_EMIT statusChanged();
         return;
     }
+    // An engine of this account that is still winding down works on the same ledger: it stops first.
+    for (auto it = m_stopping.begin(); it != m_stopping.end();) {
+        if (it->first == wanted && it->second)
+            it->second->wait();
+        it = it->second && it->second->isRunning() ? std::next(it) : m_stopping.erase(it);
+    }
     m_engineAccount = wanted;
     m_engine = new backup::BackupEngine(session->databasePath(), session->connection(), session->features(),
                                         {AppModel::dataRoot(), AppModel::cacheRoot()});
-    m_engine->moveToThread(&m_thread);
-    connect(&m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
+    m_thread = new QThread;
+    m_engine->moveToThread(m_thread);
+    connect(m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
     connect(this, &BackupModel::engineSettings, m_engine, &backup::BackupEngine::updateSettings);
     connect(this, &BackupModel::engineFeatures, m_engine, &backup::BackupEngine::updateFeatures);
     connect(this, &BackupModel::enginePass, m_engine, [this, engine = m_engine](bool force) {
@@ -188,8 +203,8 @@ void BackupModel::attach()
             Q_EMIT settingsChanged();
         });
     }
-    m_thread.setObjectName(u"Backup"_s);
-    m_thread.start(QThread::LowPriority);
+    m_thread->setObjectName(u"Backup"_s);
+    m_thread->start(QThread::LowPriority);
     apply();
     updatePause();
     requestPass();
@@ -200,17 +215,29 @@ void BackupModel::attach()
 void BackupModel::detach()
 {
     cancelFreeUp(); // it works for the account that is going away
-    if (m_engine)
-        m_engine->cancel();
-    if (m_thread.isRunning()) {
-        m_thread.quit();
-        m_thread.wait(15'000);
-    }
+    stopEngine();
     m_engine = nullptr;
     m_engineAccount.clear();
     m_passQueued.store(false);
     if (m_layer)
         configureLayer(); // capture
+}
+
+void BackupModel::stopEngine()
+{
+    if (m_engine) {
+        m_engine->cancel();
+        // No new work for it: the next engine gets the model's requests.
+        disconnect(this, nullptr, m_engine, nullptr);
+    }
+    QThread *thread = std::exchange(m_thread, nullptr);
+    if (!thread)
+        return;
+    // The thread ends once the cancelled call returns (the engine is deleted with it); never reused for another
+    // engine.
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->quit();
+    m_stopping.append({m_engineAccount, thread});
 }
 
 void BackupModel::apply()

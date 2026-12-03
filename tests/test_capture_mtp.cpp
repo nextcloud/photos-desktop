@@ -29,11 +29,18 @@ class FakeMtp : public backup::MtpBackend
 {
 public:
     QStringList written;
+    /// Called with the cancel flag at the start of every download.
+    std::function<void(const std::atomic<bool> *)> onDownload;
     QString name() const override { return u"fake"_s; }
     std::vector<backup::MtpDevice> devices() override { return {}; }
     std::vector<backup::MtpFile> list(const backup::MtpDevice &, const std::atomic<bool> *) override { return {}; }
-    bool download(const backup::MtpDevice &, const backup::MtpFile &file, const QString &localPath) override
+    bool download(const backup::MtpDevice &, const backup::MtpFile &file, const QString &localPath,
+                  const std::atomic<bool> *cancel) override
     {
+        if (onDownload)
+            onDownload(cancel);
+        if (cancel && cancel->load())
+            return false;
         QFile out(localPath);
         if (!out.open(QIODevice::WriteOnly))
             return false;
@@ -181,6 +188,39 @@ private Q_SLOTS:
         QVERIFY(!QFileInfo::exists(request.root)); // the staging folder is gone afterwards
     }
 
+    void importStopsWhenCancelled()
+    {
+        // The device transfer gets the engine's cancel flag; after a cancel no further file is copied.
+        QTemporaryDir dir;
+        const QString database = dir.filePath(u"library.sqlite"_s);
+        {
+            store::AccountStore store(database);
+            store.migrate();
+        }
+        FakeMtp fake;
+        backup::MtpBackend::setInstance(&fake);
+        backup::BackupEngine engine(database, net::ServerConnection(QUrl(u"http://127.0.0.1:1"_s), u"a"_s, u"a"_s, u"x"_s),
+                                    {}, {});
+        int calls = 0;
+        fake.onDownload = [&](const std::atomic<bool> *cancel) {
+            QVERIFY(cancel);
+            if (++calls == 1)
+                engine.cancel(); // from another thread in the app: the user stops the import
+        };
+        backup::ImportRequest request;
+        request.deviceId = u"device:mtp-test"_s;
+        request.root = backup::MtpBackend::stagingPath(dir.filePath(u"staging"_s), request.deviceId, {});
+        for (int i = 0; i < 5; ++i)
+            request.mtpFiles.push_back({u"DCIM/IMG_%1.JPG"_s.arg(i), 10, 1'750'000'000, {}});
+        QSignalSpy finished(&engine, &backup::BackupEngine::importFinished);
+        engine.importFiles(request);
+        backup::MtpBackend::setInstance(nullptr);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(calls, 1);
+        QVERIFY(fake.written.isEmpty());
+        QVERIFY(!QFileInfo::exists(request.root));
+    }
+
     void directoryBrowseCamera()
     {
 #ifndef NCP_HAVE_GPHOTO2
@@ -206,7 +246,12 @@ private Q_SLOTS:
 
         const QString staged = backup::MtpBackend::stagingPath(m_staging.path(), device.id, files[0].path);
         QDir().mkpath(QFileInfo(staged).absolutePath());
-        QVERIFY(backend->download(device, files[0], staged));
+        const std::atomic<bool> stop{true};
+        QVERIFY(!backend->download(device, files[0], staged, &stop)); // cancelled: nothing left behind
+        QVERIFY(!QFileInfo::exists(staged));
+        QVERIFY(!QFileInfo::exists(staged + u".part"_s));
+        const std::atomic<bool> go{false};
+        QVERIFY(backend->download(device, files[0], staged, &go));
         QFile copy(staged);
         QVERIFY(copy.open(QIODevice::ReadOnly));
         QCOMPARE(copy.readAll(), m_jpeg);

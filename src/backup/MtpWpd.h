@@ -21,7 +21,8 @@ public:
     QString name() const override { return QStringLiteral("Windows Portable Devices"); }
     std::vector<MtpDevice> devices() override;
     std::vector<MtpFile> list(const MtpDevice &device, const std::atomic<bool> *cancel = nullptr) override;
-    bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath) override;
+    bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                  const std::atomic<bool> *cancel = nullptr) override;
     QImage thumbnail(const MtpDevice &device, const MtpFile &file, int maxPixels) override;
 
 private:

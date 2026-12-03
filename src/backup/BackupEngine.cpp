@@ -745,7 +745,7 @@ void BackupEngine::importNow(const ImportRequest &request)
                 }
                 const QString folder = QFileInfo(local).absolutePath();
                 if (!QDir().mkpath(folder) || !MtpBackend::isInside(request.root, local) ||
-                    !mtp || !mtp->download(request.mtpDevice, file, local)) {
+                    !mtp || !mtp->download(request.mtpDevice, file, local, &m_cancelled)) {
                     ++result.failed;
                     continue;
                 }

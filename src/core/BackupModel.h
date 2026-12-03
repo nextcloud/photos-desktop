@@ -247,9 +247,15 @@ private:
     AppModel *m_app;
     QPointer<Session> m_session;
     backup::BackupSettings m_settings;
-    QThread m_thread;
+    /// The engine's own thread; a new engine always gets a new one (SPEC §4.4: one backup thread).
+    QThread *m_thread = nullptr;
     backup::BackupEngine *m_engine = nullptr;
     QString m_engineAccount;
+    /// Threads of engines that were cancelled and are winding down (account → thread); waited for before an engine
+    /// of the same account starts, and on quit.
+    QList<std::pair<QString, QPointer<QThread>>> m_stopping;
+    /// Stops the engine: cancels it and lets its thread finish (in `m_stopping` until it has).
+    void stopEngine();
     backup::BackupStatus m_status;
     backup::SystemConditions *m_conditions = nullptr;
     backup::FolderWatcher *m_watcher = nullptr;

@@ -57,8 +57,10 @@ public:
     virtual std::vector<MtpDevice> devices() = 0;
     /// Photos and videos on the device, any folder (hidden and system folders skipped).
     virtual std::vector<MtpFile> list(const MtpDevice &device, const std::atomic<bool> *cancel = nullptr) = 0;
-    /// Copies a file to `localPath` (its folder exists) and sets its modification time to the device's.
-    virtual bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath) = 0;
+    /// Copies a file to `localPath` (its folder exists) and sets its modification time to the device's. Stops (false,
+    /// nothing left behind) when `cancel` is set, between the pieces the device sends where the API allows.
+    virtual bool download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                          const std::atomic<bool> *cancel = nullptr) = 0;
     /// The device's own thumbnail when it has one, else a picture from the file (small files only); null on failure.
     virtual QImage thumbnail(const MtpDevice &device, const MtpFile &file, int maxPixels) = 0;
     /// Forget open connections (a device was unplugged).

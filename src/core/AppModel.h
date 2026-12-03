@@ -94,6 +94,9 @@ public:
 Q_SIGNALS:
     void sessionChanged();
     void accountsChanged();
+    /// An account is being removed: emitted before its session closes and its files are deleted. Whatever holds its
+    /// database open elsewhere (the upload worker) closes it in the slot.
+    void accountRemoving(const QString &accountId);
     void loginChanged();
     void loginSucceeded();
     void message(const QString &text);

@@ -505,6 +505,7 @@ void AppModel::removeAccount(const QString &accountId, bool revoke)
     }
     if (!removed)
         return;
+    Q_EMIT accountRemoving(accountId);
     const auto password = Secrets::read(accountId);
     if (m_session && m_session->accountId() == accountId) {
         m_session->shutdown();

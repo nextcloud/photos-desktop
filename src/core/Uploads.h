@@ -49,6 +49,8 @@ public:
     UploadWorker();
     ~UploadWorker() override;
     void run(const UploadTask &task);
+    /// Closes the cached connections to account databases, except the one at `keepPath` (on the worker's thread).
+    void dropStores(const QString &keepPath = {});
 
 Q_SIGNALS:
     void progress(int id, qint64 sent, qint64 total);
@@ -123,6 +125,11 @@ public:
 
     void shutdown();
 
+    /// Where an upload asked for while another account (or none) was open goes when the open account changes.
+    enum class Route { Send, Keep, Drop };
+    /// `requestAccount` is empty when no account was open when it was asked for (it goes to the first one signed in).
+    static Route route(const QString &requestAccount, const QString &openAccount, bool signedIn, const QStringList &accounts);
+
 Q_SIGNALS:
     void summaryChanged();
     /// A file is on the server now.
@@ -150,6 +157,9 @@ private:
         QString error;
         QString remotePath;
         FileId fileId = 0;
+        /// The account the upload is for; it is sent only through a session of this account.
+        QString accountId;
+        QString databasePath;
         QPointer<Session> session;
         net::CancelTokenPtr cancel;
     };
@@ -160,6 +170,8 @@ private:
         QString albumId;
         QString albumName;
         QString folder;
+        /// The account that was open (signed out) when it was asked for; empty when there was none.
+        QString accountId;
     };
 
     int enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder);
@@ -167,7 +179,11 @@ private:
     void onProgress(int id, qint64 sent, qint64 total);
     void onFinished(int id, qint64 fileId, const QString &remotePath, bool indexed, const QString &error, bool cancelled);
     void addToAlbum(Session *session, const QString &albumId, FileId fileId, const QString &remotePath);
+    void addToAlbumLater(const Job &job, FileId fileId, const QString &remotePath);
     void flushPending();
+    /// An account is removed (before its files are deleted): its uploads stop, its database is closed.
+    void accountRemoving(const QString &accountId);
+    QStringList knownAccounts() const;
     int rowOf(int id) const;
     void changed(int row);
 

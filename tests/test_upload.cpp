@@ -3,6 +3,7 @@
 
 #include "core/LocalFiles.h"
 #include "core/ShellIntegration.h"
+#include "core/Uploads.h"
 #include "net/Uploader.h"
 
 #include <QDir>
@@ -70,6 +71,24 @@ private Q_SLOTS:
         QCOMPARE(Uploader::joinPath(u"/Photos"_s, u"a.jpg"_s), u"/Photos/a.jpg"_s);
         QCOMPARE(Uploader::joinPath(u"Photos/"_s, u"a.jpg"_s), u"/Photos/a.jpg"_s);
         QCOMPARE(Uploader::joinPath(u""_s, u"a.jpg"_s), u"/a.jpg"_s);
+    }
+
+    void pendingUploadsGoOnlyToTheirAccount()
+    {
+        using core::Uploads;
+        using R = Uploads::Route;
+        const QStringList accounts{u"alice@a"_s, u"bob@b"_s};
+        // Asked for while alice was open but signed out: never into bob's account.
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"bob@b"_s, true, accounts), R::Keep);
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"alice@a"_s, false, accounts), R::Keep); // still signed out
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"alice@a"_s, true, accounts), R::Send);
+        QCOMPARE(Uploads::route(u"alice@a"_s, {}, false, accounts), R::Keep); // no account open
+        // Asked for before any account was open: the first one signed in.
+        QCOMPARE(Uploads::route({}, u"bob@b"_s, true, accounts), R::Send);
+        QCOMPARE(Uploads::route({}, u"bob@b"_s, false, accounts), R::Keep);
+        // Its account was removed: dropped.
+        QCOMPARE(Uploads::route(u"carol@c"_s, u"bob@b"_s, true, accounts), R::Drop);
+        QCOMPARE(Uploads::route(u"carol@c"_s, {}, false, accounts), R::Drop);
     }
 
     void checksum()

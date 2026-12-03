@@ -100,6 +100,8 @@ endif()
 # media-finish: poster frames of videos, upload/download throttling.
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
+# Login and connection security: http consent, Login Flow URLs, policy schemes, redirects, 3xx, cookies, export names.
+ncp_add_test(test_security ncp_core)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 # memory-perf: previews decoded at the tile size.
 ncp_add_test(test_tiledecode ncp_media ncp_domain)

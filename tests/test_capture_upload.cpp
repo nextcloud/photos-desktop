@@ -738,6 +738,19 @@ private Q_SLOTS:
         trashed.clear();
         result = CaptureFreeUp::run(plan, true, connectionTo(dav), nullptr, trash);
         QCOMPARE(trashed, (QStringList{u"old.jpg"_s, u"recent.jpg"_s, u"etag.jpg"_s}));
+        QVERIFY(!result.cancelled);
+
+        // Cancelled: stops after the file it is at.
+        trashed.clear();
+        const auto cancel = std::make_shared<net::CancelToken>();
+        result = CaptureFreeUp::run(plan, true, connectionTo(dav), cancel, [&](const QString &path) {
+            trashed.append(QFileInfo(path).fileName());
+            cancel->cancel();
+            return true;
+        });
+        QCOMPARE(trashed, QStringList{u"old.jpg"_s});
+        QVERIFY(result.cancelled);
+        QVERIFY(result.error.isEmpty());
     }
 };
 

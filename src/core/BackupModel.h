@@ -181,6 +181,8 @@ public:
     Q_INVOKABLE void prepareFreeUp();
     /// Verifies on the server and moves the files to the trash; `freeUpFinished` with what happened.
     Q_INVOKABLE void freeUp(bool includeRecent);
+    /// Stops a running free up after the file it is at (files already in the trash stay there).
+    Q_INVOKABLE void cancelFreeUp();
 
     // Setup and options
     Q_INVOKABLE void setEnabled(bool on);
@@ -277,6 +279,7 @@ private:
     bool m_freeUpBusy = false;
     bool m_disabledByPolicy = false; // server-verify
     std::shared_ptr<const void> m_freeUpData;
+    net::CancelTokenPtr m_freeUpCancel;
     void configureLayer(); // capture
 };
 

@@ -141,7 +141,7 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
     const BackupRemote remote(connection, features, cancel);
     auto cancelled = [&] { return cancel && cancel->isCancelled(); };
     for (const auto &candidate : plan.candidates) {
-        if (cancelled())
+        if ((result.cancelled = cancelled()))
             break;
         if (candidate.recent && !includeRecent)
             continue;
@@ -152,7 +152,7 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
         // The file must still be the one that was backed up: size, time and content, read again now (the plan may be
         // old).
         if (!localUnchanged(candidate.entry, candidate.localPath, cancel)) {
-            if (cancelled())
+            if ((result.cancelled = cancelled()))
                 break;
             ++result.notVerified;
             continue;
@@ -162,7 +162,9 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
             verified = verifyOnServer(candidate.entry, uploader, &remote);
         } catch (const net::NetworkError &error) {
             // Without an answer nothing is removed; the rest would fail the same way.
-            if (error.kind() != net::NetworkError::Kind::Cancelled)
+            if (error.kind() == net::NetworkError::Kind::Cancelled)
+                result.cancelled = true;
+            else
                 result.error = error.description();
             break;
         }
@@ -170,7 +172,7 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
             ++result.notVerified;
             continue;
         }
-        if (cancelled())
+        if ((result.cancelled = cancelled()))
             break;
         const bool moved = moveToTrash ? moveToTrash(candidate.localPath) : QFile::moveToTrash(candidate.localPath);
         if (moved) {

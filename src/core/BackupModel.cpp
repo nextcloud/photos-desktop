@@ -102,6 +102,7 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
 
 BackupModel::~BackupModel()
 {
+    cancelFreeUp();
     detach();
 }
 
@@ -194,6 +195,7 @@ void BackupModel::attach()
 
 void BackupModel::detach()
 {
+    cancelFreeUp(); // it works for the account that is going away
     if (m_engine)
         m_engine->cancel();
     if (m_thread.isRunning()) {
@@ -277,10 +279,13 @@ void BackupModel::freeUp(bool includeRecent)
     m_freeUpBusy = true;
     Q_EMIT freeUpChanged();
     const auto connection = m_session->connection();
-    QtConcurrent::run([plan, includeRecent, connection] {
-        return backup::CaptureFreeUp::run(*plan, includeRecent, connection);
+    const auto features = m_session->features();
+    m_freeUpCancel = std::make_shared<net::CancelToken>();
+    QtConcurrent::run([plan, includeRecent, connection, features, cancel = m_freeUpCancel] {
+        return backup::CaptureFreeUp::run(*plan, includeRecent, connection, cancel, {}, features);
     }).then(this, [this](const backup::CaptureFreeUp::Result &result) {
         m_freeUpBusy = false;
+        m_freeUpCancel.reset();
         m_freeUpData.reset();
         m_freeUpPlan.clear();
         QStringList parts;
@@ -290,12 +295,20 @@ void BackupModel::freeUp(bool includeRecent)
             parts << tr("%n kept because the server copy could not be verified", "", result.notVerified);
         if (result.failed > 0)
             parts << tr("%n could not be moved to the trash", "", result.failed);
+        if (result.cancelled)
+            parts << tr("Stopped");
         if (!result.error.isEmpty())
             parts << result.error;
         Q_EMIT freeUpChanged();
         Q_EMIT freeUpFinished(parts.join(u" · "_s));
         Q_EMIT message(parts.join(u" · "_s));
     });
+}
+
+void BackupModel::cancelFreeUp()
+{
+    if (m_freeUpCancel)
+        m_freeUpCancel->cancel();
 }
 
 // MARK: - Backup you can see (capture, SPEC §8.1.5)

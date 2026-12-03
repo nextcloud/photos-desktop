@@ -81,6 +81,8 @@ struct Result
     int notVerified = 0;
     /// Could not be moved to the trash: kept.
     int failed = 0;
+    /// Stopped by `cancel` before the end.
+    bool cancelled = false;
     QString error;
 };
 

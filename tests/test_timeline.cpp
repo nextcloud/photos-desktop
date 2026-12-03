@@ -87,6 +87,21 @@ private Q_SLOTS:
         QVERIFY(LibraryZoom::granularity(9) == Granularity::Year);
     }
 
+    void dayHeadersFollowTheLocale()
+    {
+        // Monday, 3 March 2025, seen later that year: the weekday and the day in the language's order and punctuation.
+        const QDate date(2025, 3, 3);
+        const QDate today(2025, 11, 24);
+        const QLocale before;
+        QLocale::setDefault(QLocale(QLocale::German, QLocale::Germany));
+        QCOMPARE(HeaderLabel::day(date, today), QStringLiteral("Montag, 3. März"));
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        QCOMPARE(HeaderLabel::day(date, today), QStringLiteral("Monday, March 3"));
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedKingdom));
+        QCOMPARE(HeaderLabel::day(date, today), QStringLiteral("Monday, 3 March"));
+        QLocale::setDefault(before);
+    }
+
     void largeLibraryPerformance()
     {
         // SPEC §12: grouping and laying out 100 000 items stays far below a frame budget on the reference PCs.

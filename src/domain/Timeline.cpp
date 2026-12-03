@@ -3,6 +3,8 @@
 
 #include "Timeline.h"
 
+#include "DateText.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QLocale>
@@ -141,7 +143,7 @@ QString day(const QDate &date, const QDate &today)
     if (ago > 1 && ago < 7)
         return locale.dayName(date.dayOfWeek(), QLocale::LongFormat);
     if (date.year() == today.year())
-        return locale.toString(date, QStringLiteral("dddd, d MMMM"));
+        return locale.toString(date, DateText::weekdayDateFormat(locale));
     return locale.toString(date, QLocale::LongFormat);
 }
 

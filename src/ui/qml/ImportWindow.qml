@@ -315,4 +315,7 @@ ApplicationWindow {
         timelineFolders: Backup.timelineFolders
         onChosen: path => destination.text = path
     }
+
+    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §10).
+    LockScreen {}
 }

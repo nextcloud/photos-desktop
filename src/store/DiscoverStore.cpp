@@ -8,6 +8,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace ncp::store {
@@ -354,6 +356,8 @@ PhotoMemberships DiscoverStore::memberships(FileId fileId)
         row.name = people.text(0);
         (row.isNamed() ? result.people : unnamed).push_back(row);
     }
+    // Unnamed clusters by their numeric id ("2" before "17"), not as text.
+    std::ranges::stable_sort(unnamed, {}, [](const PersonRow &row) { return row.name.toLongLong(); });
     result.people.insert(result.people.end(), unnamed.begin(), unnamed.end());
 
     // tagItem is keyed (tagId, fileId): one primary-key probe per tag instead of a scan of every assignment.

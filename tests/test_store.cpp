@@ -109,7 +109,10 @@ private Q_SLOTS:
         auto archived = item(4, now - 100, u"/.archive/Photos/c.jpg"_s);
         archived.isArchived = true;
         archived.uploadedAt = now - 100;
-        m_store->upsert({oldPhotoNewUpload, newPhotoOldUpload, noUploadTime, archived});
+        auto motion = item(5, now - 3600, u"/Photos/scan-1975.MOV"_s, MediaKind::Video);
+        motion.isLivePhotoVideo = true;
+        motion.uploadedAt = now - 3600;
+        m_store->upsert({oldPhotoNewUpload, newPhotoOldUpload, noUploadTime, archived, motion});
 
         MediaFilter recent;
         recent.source = MediaFilter::Source::Recent;

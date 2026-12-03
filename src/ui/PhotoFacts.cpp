@@ -35,7 +35,9 @@ PhotoFacts::PhotoFacts(QObject *parent) : QObject(parent)
                                                    u"tag"_s,   u"tagItem"_s,   u"insightsExif"_s};
                 const bool media = tables.contains(u"media"_s);
                 if (media) m_mediaDirty = true;
-                if (media || (m_fileId > 0 && tables.intersects(watched))) m_coalesce.start();
+                // Not restarted while it runs: a long sync would otherwise never let it fire.
+                if ((media || (m_fileId > 0 && tables.intersects(watched))) && !m_coalesce.isActive())
+                    m_coalesce.start();
             });
 }
 
@@ -83,8 +85,11 @@ void PhotoFacts::reload()
                 m_albums.append(QVariantMap{{u"albumId"_s, album.id}, {u"title"_s, album.title}});
             for (const auto &person : memberships.people)
                 m_people.append(QVariantMap{{u"name"_s, person.name}, {u"isNamed"_s, person.isNamed()}});
-            for (const auto &tag : memberships.tags)
-                m_tags.append(QVariantMap{{u"tagId"_s, tag.id}, {u"name"_s, tag.name}, {u"color"_s, tag.color}});
+            for (const auto &tag : memberships.tags) {
+                // The server's colour has no '#' ("ff0000"); QML needs one (as TagModel's ColorRole).
+                const QString color = tag.color.isEmpty() || tag.color.startsWith(u'#') ? tag.color : u'#' + tag.color;
+                m_tags.append(QVariantMap{{u"tagId"_s, tag.id}, {u"name"_s, tag.name}, {u"color"_s, color}});
+            }
         } catch (const store::SqlError &error) {
             qCWarning(lcPhotoFacts) << error.message();
         }

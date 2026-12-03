@@ -217,7 +217,6 @@ struct FilmExportJob : public QObject
     void start()
     {
         owner->setProgress(0, FilmExporter::tr("Preparing pictures…"));
-        auto *pipeline = session ? session->pipeline() : nullptr;
         if (pipeline) {
             connect(pipeline, &media::ImagePipeline::loaded, this, [this](const QString &key) { pictureDone(key); });
             connect(pipeline, &media::ImagePipeline::failed, this, [this](const QString &key) { pictureDone(key); });

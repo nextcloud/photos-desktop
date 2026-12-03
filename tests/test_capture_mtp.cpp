@@ -132,10 +132,13 @@ private Q_SLOTS:
         QVERIFY(!MtpBackend::isInside(root, root + u"/../IMG.JPG"_s));
         QVERIFY(!MtpBackend::isInside(root, dir.filePath(u"staging2/IMG.JPG"_s)));
         QVERIFY(!MtpBackend::isInside(root, u"/etc/passwd"_s));
-        // A link inside the staging folder that points out of it.
+#ifndef Q_OS_WIN
+        // A link inside the staging folder that points out of it. (On Windows QFile::link makes a .lnk shortcut,
+        // which paths do not pass through: there the file would be inside.)
         QVERIFY(QDir().mkpath(dir.filePath(u"outside"_s)));
         QVERIFY(QFile::link(dir.filePath(u"outside"_s), root + u"/DCIM"_s));
         QVERIFY(!MtpBackend::isInside(root, root + u"/DCIM/IMG.JPG"_s));
+#endif
         QVERIFY(!MtpBackend::isInside(dir.filePath(u"missing"_s), dir.filePath(u"missing/IMG.JPG"_s)));
     }
 

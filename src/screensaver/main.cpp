@@ -118,8 +118,12 @@ void reportLater(const std::function<QJsonObject()> &state, bool quit)
         if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
             file.write(QJsonDocument(state()).toJson(QJsonDocument::Compact));
         file.close();
-        if (quit)
+        if (quit) {
+            // quit() does nothing outside QApplication::exec(); a message box runs its own loop and ends when closed.
+            if (QWidget *modal = QApplication::activeModalWidget())
+                modal->close();
             QApplication::quit();
+        }
     });
 }
 

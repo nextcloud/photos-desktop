@@ -161,8 +161,10 @@ public:
     /// Converts a finished reply into a response or a transport error.
     static Response responseFrom(QNetworkReply *reply);
     static std::optional<NetworkError> transportError(QNetworkReply *reply);
-    /// Throws the error an HTTP status stands for.
+    /// Throws the error an HTTP status stands for (anything but 2xx).
     static void throwIfError(const Response &response);
+    /// Same scheme, host (case-insensitive) and port (default ports filled in): where redirects may lead.
+    static bool isSameOrigin(const QUrl &a, const QUrl &b);
 
     QNetworkAccessManager *manager() const { return m_manager; }
 

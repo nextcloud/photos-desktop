@@ -31,6 +31,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
@@ -42,6 +43,7 @@ ColumnLayout {
         }
         Label {
             id: valueText
+            textFormat: Text.PlainText
             text: {
                 if (!row.isSet && row.unsetText.length > 0)
                     return row.unsetText

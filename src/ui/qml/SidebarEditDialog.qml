@@ -59,6 +59,7 @@ Dialog {
             section.property: "group"
             section.criteria: ViewSection.FullString
             section.delegate: Label {
+                textFormat: Text.PlainText
                 required property string section
                 text: section
                 font: Theme.captionFont
@@ -106,6 +107,7 @@ Dialog {
                         size: 16
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: rowDelegate.text
                         elide: Text.ElideRight

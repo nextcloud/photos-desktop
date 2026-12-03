@@ -42,10 +42,12 @@ AbstractButton {
                 color: chip.applied ? Theme.accent : Theme.secondaryText
             }
             Label {
+                textFormat: Text.PlainText
                 text: chip.text
                 font.weight: chip.applied ? Font.DemiBold : Font.Normal
             }
             Label {
+                textFormat: Text.PlainText
                 visible: chip.kindLabel.length > 0 && !chip.removable
                 text: chip.kindLabel
                 color: Theme.tertiaryText

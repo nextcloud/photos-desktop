@@ -35,6 +35,7 @@ ColumnLayout {
         onLimitChosen: value => TransferLimits.downloadLimit = value
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.secondaryText
@@ -52,7 +53,7 @@ ColumnLayout {
         signal modeChosen(string value)
         signal limitChosen(int value)
         spacing: 8
-        Label { text: row.label; color: Theme.secondaryText; Layout.preferredWidth: 110 }
+        Label { textFormat: Text.PlainText; text: row.label; color: Theme.secondaryText; Layout.preferredWidth: 110 }
         ComboBox {
             id: modeBox
             Accessible.name: row.label
@@ -82,6 +83,7 @@ ColumnLayout {
             text: qsTr("KB/s")
         }
         Label {
+            textFormat: Text.PlainText
             visible: row.mode === "automatic"
             color: Theme.secondaryText
             text: qsTr("%1 KB/s on metered connections").arg(Number(row.automatic).toLocaleString(Qt.locale(), "f", 0))

@@ -32,6 +32,7 @@ ItemDelegate {
             radius: 16
             color: Theme.accentFill // d8-quality: contrast of the initials
             Label {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: App.session ? App.session.initials : "?"
                 color: "white"
@@ -52,12 +53,14 @@ ItemDelegate {
             spacing: 0
             Layout.fillWidth: true
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: App.session ? App.session.displayName : ""
                 elide: Text.ElideRight
                 font.weight: Font.DemiBold
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: App.session ? (App.session.signedOut ? qsTr("Signed out – sign in again") : App.session.host) : ""
                 elide: Text.ElideMiddle

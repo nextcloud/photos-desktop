@@ -93,6 +93,7 @@ Dialog {
                     Rectangle { anchors.fill: parent; z: -1; color: Theme.placeholder }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     anchors.top: thumb.bottom
                     anchors.topMargin: 2
                     width: parent.width - 8
@@ -116,6 +117,7 @@ Dialog {
             text: qsTr("No photo with a location yet.")
         }
         Label {
+            textFormat: Text.PlainText
             visible: !!dialog.pickedPhoto
             color: Theme.secondaryText
             text: dialog.pickedPhoto ? qsTr("%1 · %2, %3").arg(dialog.pickedPhoto.name)

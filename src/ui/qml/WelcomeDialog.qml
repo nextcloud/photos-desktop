@@ -48,6 +48,7 @@ Dialog {
         spacing: 14
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: qsTr("Your photos and videos in %1 are being indexed on this computer, so the library opens and scrolls without waiting for the server — also offline. New photos show up in Recently Added.")
@@ -125,12 +126,14 @@ Dialog {
             Layout.fillWidth: true
             spacing: 4
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: step.title
                 font: Theme.sectionFont
                 wrapMode: Text.Wrap
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: step.text
                 color: Theme.secondaryText

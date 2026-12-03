@@ -45,6 +45,7 @@ Rectangle {
                 font.bold: true
             }
             Label {
+                textFormat: Text.PlainText
                 text: Updates.state === "waiting"
                       ? qsTr("Version %1 is installed after the uploads.").arg(Updates.availableVersion)
                       : qsTr("Nextcloud Photos %1 is ready to download.").arg(Updates.availableVersion)

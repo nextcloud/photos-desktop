@@ -83,6 +83,7 @@ ApplicationWindow {
         focus: true
         ScrollBar.vertical: ScrollBar {}
         header: Label {
+            textFormat: Text.PlainText
             width: grid.width
             visible: album.description.length > 0
             height: visible ? implicitHeight : 0
@@ -179,6 +180,7 @@ ApplicationWindow {
             text: album.state === PublicAlbumModel.Failed ? qsTr("The album could not be opened") : qsTr("This album is empty")
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -278,6 +280,7 @@ ApplicationWindow {
                 onClicked: publicWindow.closeViewer()
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 color: "white"

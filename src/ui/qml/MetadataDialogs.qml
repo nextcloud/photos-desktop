@@ -74,6 +74,7 @@ Item {
             width: 420
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
@@ -116,6 +117,7 @@ Item {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: (dateDialog.info.editable || 0) > 0
@@ -160,6 +162,7 @@ Item {
             width: 480
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
@@ -226,6 +229,7 @@ Item {
                 font: Theme.smallFont
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 visible: setPlace.checked && positionField.text.length > 0
                 text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toFixed(5))

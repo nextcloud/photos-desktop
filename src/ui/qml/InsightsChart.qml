@@ -47,6 +47,7 @@ ColumnLayout {
             contentItem: RowLayout {
                 spacing: 10
                 Label {
+                    textFormat: Text.PlainText
                     Layout.preferredWidth: Math.min(220, chart.width * 0.38)
                     text: row.modelData.label
                     elide: Text.ElideRight
@@ -64,6 +65,7 @@ ColumnLayout {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.preferredWidth: chart.kind === "rates" ? 110 : 60
                     horizontalAlignment: Text.AlignRight
                     text: chart.kind === "rates" ? qsTr("%1 % · %2 of %3").arg(Math.round(row.modelData.rate * 100)).arg(row.modelData.count).arg(row.modelData.total)
@@ -124,6 +126,7 @@ ColumnLayout {
                             }
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             horizontalAlignment: Text.AlignHCenter

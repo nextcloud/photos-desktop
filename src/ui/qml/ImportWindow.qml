@@ -107,6 +107,7 @@ ApplicationWindow {
             width: days.width
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: modelData.title
                 font: Theme.sectionFont
             }
@@ -147,6 +148,7 @@ ApplicationWindow {
                             color: Qt.rgba(0, 0, 0, 0.6)
                             Label {
                                 id: markLabel
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 color: "white"
                                 font: Theme.smallFont
@@ -166,6 +168,7 @@ ApplicationWindow {
                         }
                         // photographer: the culling mark given here.
                         Label {
+                            textFormat: Text.PlainText
                             readonly property string markText: window.cull
                                 ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
                             visible: markText.length > 0
@@ -283,6 +286,7 @@ ApplicationWindow {
                 Component.onCompleted: currentIndex = Math.max(0, indexOfValue(Backup.deviceChoice(Backup.importDeviceId)))
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.columnSpan: 3
                 Layout.fillWidth: true
                 text: Backup.importProgressText

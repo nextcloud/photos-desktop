@@ -188,12 +188,14 @@ Popup {
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText
                     }
                     Label {
+                        textFormat: Text.PlainText
                         text: entry.title
                         elide: Text.ElideRight
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.text
                         Layout.fillWidth: entry.subtitle.length === 0
                     }
                     Label {
+                        textFormat: Text.PlainText
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
@@ -202,6 +204,7 @@ Popup {
                         Layout.fillWidth: true
                     }
                     Label {
+                        textFormat: Text.PlainText
                         text: entry.kindLabel
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
                         font: Theme.smallFont

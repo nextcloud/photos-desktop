@@ -44,8 +44,9 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Theme.secondaryText
@@ -77,13 +78,14 @@ ColumnLayout {
             onClicked: rules.runNow()
         }
         BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: rules.running; visible: running }
-        Label { id: status; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
+        Label { id: status; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
     }
 
     Label { Layout.topMargin: 8; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
     Repeater {
         model: rules.log
         delegate: Label {
+            textFormat: Text.PlainText
             required property var modelData
             Layout.fillWidth: true
             wrapMode: Text.Wrap

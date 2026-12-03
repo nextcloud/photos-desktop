@@ -110,6 +110,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     spacing: 10
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("An import did not finish: %1").arg((importer.unfinished.sources || []).join(", "))
@@ -130,8 +131,8 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     spacing: 2
-                    Label { text: modelData.title; font: Theme.sectionFont }
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
+                    Label { textFormat: Text.PlainText; text: modelData.title; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
                     Label {
                         visible: modelData.link.length > 0
                         textFormat: Text.RichText // the fixed links of the list above
@@ -179,12 +180,14 @@ ApplicationWindow {
             spacing: 12
             Item { implicitHeight: 6 }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: Theme.margin
                 text: qsTr("%n photo(s)", "", win.plan.photos || 0) + " · " + qsTr("%n video(s)", "", win.plan.videos || 0)
                       + " · " + win.formatBytes(win.plan.bytes || 0)
                 font: Theme.titleFont
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: Theme.margin
                 visible: text.length > 0
                 color: Theme.secondaryText
@@ -204,11 +207,12 @@ ApplicationWindow {
                         color: Theme.placeholder
                         implicitHeight: chip.implicitHeight + 8
                         implicitWidth: chip.implicitWidth + 20
-                        Label { id: chip; anchors.centerIn: parent; text: modelData.name + "  " + modelData.count }
+                        Label { id: chip; textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData.name + "  " + modelData.count }
                     }
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
@@ -225,6 +229,7 @@ ApplicationWindow {
                 visible: (win.plan.albums || []).length > 0
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
@@ -270,6 +275,7 @@ ApplicationWindow {
             Repeater {
                 model: win.plan.skipped || []
                 delegate: Label {
+                    textFormat: Text.PlainText
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
@@ -289,7 +295,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
-                    Label { Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
                     ToolButton {
                         icon.name: Theme.iconName("close")
                         icon.source: Theme.iconSource("close")
@@ -310,6 +316,7 @@ ApplicationWindow {
         visible: importer.phase === "running" || importer.phase === "paused"
         spacing: 12
         Label {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             text: importer.phase === "paused" ? qsTr("Import paused") : qsTr("Bringing your photos home…")
             font: Theme.titleFont
@@ -322,10 +329,12 @@ ApplicationWindow {
             indeterminate: importer.phase === "running" && !importer.progress.total
         }
         Label {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("%1 of %2").arg(importer.progress.done || 0).arg(importer.progress.total || 0)
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideMiddle
@@ -334,12 +343,14 @@ ApplicationWindow {
             text: importer.progress.current || ""
         }
         Label {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             color: Theme.secondaryText
             text: qsTr("%1 uploaded · %2 already there · %3 failed").arg(importer.progress.uploaded || 0)
                       .arg(importer.progress.matched || 0).arg(importer.progress.failed || 0)
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: importer.error.length > 0
             wrapMode: Text.Wrap
@@ -397,11 +408,13 @@ ApplicationWindow {
                 font.weight: Font.DemiBold
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("%n photo(s) and video(s)", "", (win.result.uploaded || 0) + (win.result.matched || 0))
                 font: Theme.titleFont
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignHCenter
                 color: Theme.secondaryText
                 text: [(win.result.albums || []).length > 0 ? qsTr("%n album(s)", "", win.result.albums.length) : "",
@@ -435,8 +448,8 @@ ApplicationWindow {
                         required property var modelData
                         Layout.columnSpan: 1
                         spacing: 8
-                        Label { text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
-                        Label { text: String(modelData[1]); font.weight: Font.DemiBold }
+                        Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
+                        Label { textFormat: Text.PlainText; text: String(modelData[1]); font.weight: Font.DemiBold }
                     }
                 }
             }
@@ -450,6 +463,7 @@ ApplicationWindow {
             Repeater {
                 model: win.result.skipped || []
                 delegate: Label {
+                    textFormat: Text.PlainText
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
@@ -463,6 +477,7 @@ ApplicationWindow {
             Repeater {
                 model: win.result.failures || []
                 delegate: Label {
+                    textFormat: Text.PlainText
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin

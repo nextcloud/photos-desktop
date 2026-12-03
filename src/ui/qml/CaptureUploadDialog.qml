@@ -84,6 +84,7 @@ Dialog {
                 Layout.fillWidth: true
                 spacing: 2
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -95,6 +96,7 @@ Dialog {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: Theme.secondaryText
                     font: Theme.smallFont
@@ -169,6 +171,7 @@ Dialog {
                 spacing: 8
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: dialog.folder
                     elide: Text.ElideMiddle

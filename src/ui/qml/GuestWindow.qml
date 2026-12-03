@@ -84,12 +84,14 @@ Window {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: GuestMode.albumTitles.length === 1
                     text: GuestMode.albumTitles.length === 1 ? GuestMode.albumTitles[0] : ""
                     color: Theme.secondaryText
                 }
                 Item { Layout.fillWidth: true }
                 Label {
+                    textFormat: Text.PlainText
                     visible: GuestMode.message.length > 0
                     text: GuestMode.message
                     color: Theme.isWindows ? "#c42b1c" : "#e01b24"

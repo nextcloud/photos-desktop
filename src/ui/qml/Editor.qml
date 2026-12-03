@@ -262,6 +262,7 @@ FocusScope {
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: Theme.margin
                         Layout.topMargin: 2
                         Layout.bottomMargin: 4
@@ -310,6 +311,7 @@ FocusScope {
                                 EditorSlider { model: editorModel; name: "noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1 }
                                 EditorSlider { model: editorModel; name: "colorNoiseReduction"; label: qsTr("Color Noise"); from: 0; to: 1 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     visible: editorModel.maskNote.length > 0
                                     text: editorModel.maskNote
@@ -458,6 +460,7 @@ FocusScope {
                                     }
                                 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     anchors.top: thumbFrame.bottom
                                     anchors.topMargin: 2
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -545,6 +548,7 @@ FocusScope {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
                                 text: colorPanel.names[colorPanel.band]
                                 font: Theme.sectionFont
@@ -605,6 +609,7 @@ FocusScope {
                         contentItem: RowLayout {
                             spacing: 6
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
                                 text: historyToggle.text
                                 font: Theme.captionFont

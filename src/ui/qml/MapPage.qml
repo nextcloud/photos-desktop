@@ -296,6 +296,7 @@ Page {
                                 border.width: 1.5
                                 Label {
                                     id: countLabel
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: marker.itemCount > 9999 ? Math.round(marker.itemCount / 1000) + "k"
                                                                    : marker.itemCount.toLocaleString(Qt.locale(), "f", 0)
@@ -440,6 +441,7 @@ Page {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 12

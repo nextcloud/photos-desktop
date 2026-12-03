@@ -87,12 +87,14 @@ Page {
             color: Theme.tertiaryText
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: page.kind === "shared" ? qsTr("No shared albums") : qsTr("No albums yet")
             font: Theme.titleFont
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap

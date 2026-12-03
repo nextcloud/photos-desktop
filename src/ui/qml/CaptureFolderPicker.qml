@@ -172,6 +172,7 @@ Dialog {
                     spacing: 10
                     Icon { iconId: "folder"; size: 20; color: Theme.accent }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: row.modelData.name
                         elide: Text.ElideMiddle
@@ -191,6 +192,7 @@ Dialog {
                 visible: running
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 48
                 horizontalAlignment: Text.AlignHCenter
@@ -208,6 +210,7 @@ Dialog {
             Layout.margins: 12
             spacing: 8
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 color: Theme.secondaryText

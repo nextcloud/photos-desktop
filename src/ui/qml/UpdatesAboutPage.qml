@@ -37,6 +37,7 @@ ColumnLayout {
                 font: Theme.sectionFont
             }
             Label {
+                textFormat: Text.PlainText
                 text: qsTr("Version %1").arg(Updates.currentVersion)
                 color: Theme.secondaryText
             }
@@ -44,6 +45,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.secondaryText
@@ -58,6 +60,7 @@ ColumnLayout {
         font: Theme.sectionFont
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: Updates.supported && text.length > 0
         wrapMode: Text.Wrap
@@ -78,6 +81,7 @@ ColumnLayout {
         text: qsTr("Uploads or the backup are running. The installer starts when they have finished.")
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: text.length > 0
         wrapMode: Text.Wrap
@@ -104,6 +108,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         visible: Updates.supported && text.length > 0
         text: Updates.lastCheckText
         color: Theme.tertiaryText

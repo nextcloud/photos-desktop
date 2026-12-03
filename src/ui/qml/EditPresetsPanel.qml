@@ -59,6 +59,7 @@ ColumnLayout {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.top: frame.bottom
                 anchors.topMargin: 2
                 anchors.horizontalCenter: parent.horizontalCenter

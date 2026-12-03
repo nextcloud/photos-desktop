@@ -34,6 +34,7 @@ Item {
 
     /// A number that counts up from 0 when the card is shown.
     component CountUp: Text {
+        textFormat: Text.PlainText
         property int value: 0
         property real shown: card.current || card.reduceMotion ? value : 0
         Behavior on shown {
@@ -47,6 +48,7 @@ Item {
         font.weight: Font.Bold
     }
     component Caption: Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
@@ -98,6 +100,7 @@ Item {
         spacing: 10
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             color: Qt.rgba(1, 1, 1, 0.8)
@@ -144,6 +147,7 @@ Item {
         Item { Layout.fillHeight: true; visible: card.cardData.kind !== "bestOf" }
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             visible: card.cardData.kind === "intro"
@@ -241,7 +245,7 @@ Item {
                         color: Qt.rgba(1, 1, 1, 0.15)
                         Image { anchors.fill: parent; source: modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
-                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: modelData.name }
+                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: modelData.name }
                     Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; text: qsTr("%n photo(s)", "", modelData.count) }
                 }
             }

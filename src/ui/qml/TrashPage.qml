@@ -177,6 +177,7 @@ Page {
                 wrapMode: Text.Wrap
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
@@ -217,6 +218,7 @@ Page {
         title: qsTr("Delete %n item(s) permanently?", "", page.selectedRows.length)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.Wrap
             text: qsTr("%1 will be removed from your Nextcloud. This can't be undone.").arg(App.formatBytes(trash.sizeOf(page.selectedRows)))

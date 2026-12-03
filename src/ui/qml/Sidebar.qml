@@ -288,6 +288,7 @@ Rectangle {
 
         // Backup summary (D3, Apple §21.1.2): only while backup is on.
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 12
@@ -332,6 +333,7 @@ Rectangle {
                         color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.accent
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: Uploads.summary
                         font: Theme.smallFont
@@ -352,6 +354,7 @@ Rectangle {
 
         // Sync status, quiet unless something is happening.
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 12
@@ -533,6 +536,7 @@ Rectangle {
         }
         Label {
             id: label
+            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.leftMargin: Theme.isWindows ? 16 : 18
             anchors.bottom: parent.bottom

@@ -164,6 +164,7 @@ Page {
                 value: videoExporter.progress
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
@@ -274,6 +275,7 @@ Page {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 8
@@ -288,6 +290,7 @@ Page {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: spotCard.modelData.title
                     elide: Text.ElideRight
@@ -363,6 +366,7 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: 12
                 Label {
+                    textFormat: Text.PlainText
                     text: yearCard.modelData.year
                     color: "white"
                     font.pixelSize: 34
@@ -503,6 +507,7 @@ Page {
             scale: player.moment.toScale
         }
         Label {
+            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: 32
@@ -530,6 +535,7 @@ Page {
     }
 
     component YearBadge: Label {
+        textFormat: Text.PlainText
         anchors.margins: 12
         color: "white"
         font.pixelSize: 30

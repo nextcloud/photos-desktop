@@ -146,6 +146,7 @@ Window {
         spacing: 2
         Label {
             id: clockLabel
+            textFormat: Text.PlainText
             color: "white"
             font.pixelSize: Math.round(frame.height / 10)
             font.weight: Font.Light
@@ -154,6 +155,7 @@ Window {
         }
         Label {
             id: dateLabel
+            textFormat: Text.PlainText
             color: "white"
             font.pixelSize: Math.round(frame.height / 40)
             style: Text.Raised

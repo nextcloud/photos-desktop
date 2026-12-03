@@ -224,6 +224,7 @@ Page {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
@@ -263,6 +264,7 @@ Page {
 
                 Caption { text: qsTr("Sharing"); visible: postcard.sent }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
@@ -323,6 +325,7 @@ Page {
     }
 
     component Caption: Label {
+        textFormat: Text.PlainText
         Layout.leftMargin: 16
         Layout.topMargin: 6
         font: Theme.captionFont

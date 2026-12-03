@@ -37,14 +37,15 @@ Dialog {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 4
-                    Label { text: modelData.title; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; text: modelData.title; font: Theme.sectionFont }
                     Repeater {
                         model: modelData.rows
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { text: modelData[0]; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: modelData[0]; Layout.fillWidth: true }
                             Label {
+                                textFormat: Text.PlainText
                                 text: modelData[1]
                                 padding: 3
                                 leftPadding: 7

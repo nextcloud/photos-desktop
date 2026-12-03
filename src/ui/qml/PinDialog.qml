@@ -124,6 +124,7 @@ Dialog {
         width: dialog.availableWidth
         spacing: 8
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: dialog.mode === "set"

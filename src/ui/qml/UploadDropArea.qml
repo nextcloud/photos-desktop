@@ -66,6 +66,7 @@ DropArea {
                 spacing: 8
                 Icon { iconId: "upload"; size: 18; color: "white" }
                 Label {
+                    textFormat: Text.PlainText
                     color: "white"
                     font.weight: Font.DemiBold
                     text: area.albumTitle.length > 0 ? qsTr("Upload to “%1”").arg(area.albumTitle)

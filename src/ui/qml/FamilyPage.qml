@@ -225,6 +225,7 @@ Page {
                 text: qsTr("The family folder is not one of your timeline folders: moved photos leave your Library.")
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: Theme.margin
                 visible: family.busy
                 text: family.progressText
@@ -263,9 +264,10 @@ Page {
                                 }
                             }
                         }
-                        Label { Layout.fillWidth: true; text: card.modelData.title; font: Theme.sectionFont; wrapMode: Text.Wrap }
-                        Label { Layout.fillWidth: true; text: card.modelData.subtitle; color: Theme.secondaryText; wrapMode: Text.Wrap }
+                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: card.modelData.title; font: Theme.sectionFont; wrapMode: Text.Wrap }
+                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: card.modelData.subtitle; color: Theme.secondaryText; wrapMode: Text.Wrap }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: family.mode === "move" ? qsTr("Move them to “%1”?").arg(family.folder.split("/").pop())
                                                          : qsTr("Copy them to “%1”?").arg(family.folder.split("/").pop())

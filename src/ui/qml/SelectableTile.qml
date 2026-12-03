@@ -57,6 +57,7 @@ Item {
             color: Theme.tertiaryText
         }
         Label {
+            textFormat: Text.PlainText
             visible: tile.showsVideo || tile.badge.length > 0
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -104,11 +105,13 @@ Item {
         anchors.right: parent.right
         spacing: 1
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: tile.title
             elide: Text.ElideMiddle
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: text.length > 0
             text: tile.subtitle

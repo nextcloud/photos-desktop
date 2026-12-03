@@ -92,6 +92,7 @@ Pane {
                 onClicked: address.connect()
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: page.loginState === App.LoginFailed && App.loginError.length > 0
                 text: App.loginError
@@ -174,6 +175,7 @@ Pane {
             spacing: 8
             visible: page.loginState === App.LoginCertificate
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.weight: Font.DemiBold
@@ -189,13 +191,14 @@ Pane {
                 columns: 2
                 columnSpacing: 12
                 Label { text: qsTr("Issued to"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Issued by"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Expires"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.expires || "" }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.expires || "" }
                 Label { text: qsTr("SHA-256"); color: Theme.secondaryText; Layout.alignment: Qt.AlignTop }
                 Label {
+                    textFormat: Text.PlainText
                     // server-verify: lines break between the byte pairs, never inside one.
                     text: (App.pendingCertificate.fingerprint || "").replace(/:/g, ":\u200B")
                     Layout.fillWidth: true
@@ -221,6 +224,7 @@ Pane {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: 16

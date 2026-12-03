@@ -183,6 +183,7 @@ Item {
                 text: modelData.tip
                 Accessible.name: text
                 contentItem: Label {
+                    textFormat: Text.PlainText
                     text: modelData.label
                     color: "#222222"
                     font.pixelSize: 18

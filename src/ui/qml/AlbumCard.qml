@@ -106,12 +106,14 @@ ItemDelegate {
             layer.enabled: true
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: card.cardTitle
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: card.cardSubtitle
             color: Theme.secondaryText

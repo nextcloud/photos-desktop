@@ -26,58 +26,60 @@
                   WorkingDirectory="INSTALLFOLDER" Icon="AppIcon">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="Nextcloud.Photos" />
         </Shortcut>
-        <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
-    <!-- Default apps: the app can be chosen as viewer for images and videos (SPEC §8.5). -->
+    <!-- Default apps: the app can be chosen as viewer for images and videos (SPEC §8.5). Registry values use HKMU so that
+         a per-machine install registers for every user and a per-user one stays in HKCU. -->
     <Component Id="Capabilities" Directory="INSTALLFOLDER" Guid="3B8E2D51-9A7C-4F6E-B0D3-1C2A5E4F6D88">
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" Name="ApplicationName" Type="string" Value="Nextcloud Photos" KeyPath="yes" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" Name="ApplicationDescription" Type="string" Value="Your photos and videos, from your own Nextcloud" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".jpg" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".jpeg" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".png" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".heic" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".webp" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".dng" Type="string" Value="NextcloudPhotos.Image" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".mp4" Type="string" Value="NextcloudPhotos.Video" />
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".mov" Type="string" Value="NextcloudPhotos.Video" />
-      <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Nextcloud Photos" Type="string" Value="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\NextcloudPhotos.Image\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\NextcloudPhotos.Video\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" Name="ApplicationName" Type="string" Value="Nextcloud Photos" KeyPath="yes" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" Name="ApplicationDescription" Type="string" Value="Your photos and videos, from your own Nextcloud" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".jpg" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".jpeg" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".png" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".heic" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".webp" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".dng" Type="string" Value="NextcloudPhotos.Image" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".mp4" Type="string" Value="NextcloudPhotos.Video" />
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities\FileAssociations" Name=".mov" Type="string" Value="NextcloudPhotos.Video" />
+      <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="Nextcloud Photos" Type="string" Value="Software\Nextcloud GmbH\Nextcloud Photos\Capabilities" />
+      <RegistryValue Root="HKMU" Key="Software\Classes\NextcloudPhotos.Image\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKMU" Key="Software\Classes\NextcloudPhotos.Video\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
       <!-- nextcloudphotos:// deep links (SPEC §4.8). nc:// stays with the desktop client. -->
-      <RegistryValue Root="HKCU" Key="Software\Classes\nextcloudphotos" Type="string" Value="URL:Nextcloud Photos" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\nextcloudphotos" Name="URL Protocol" Type="string" Value="" />
-      <RegistryValue Root="HKCU" Key="Software\Classes\nextcloudphotos\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKMU" Key="Software\Classes\nextcloudphotos" Type="string" Value="URL:Nextcloud Photos" />
+      <RegistryValue Root="HKMU" Key="Software\Classes\nextcloudphotos" Name="URL Protocol" Type="string" Value="" />
+      <RegistryValue Root="HKMU" Key="Software\Classes\nextcloudphotos\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; &quot;%1&quot;" />
     </Component>
 
     <!-- win-shell: Explorer integration (SPEC §8.4). "Send to › Nextcloud Photos" (Explorer appends the selected files to
          the shortcut's arguments) and "Upload to Nextcloud Photos" in the context menu of photos, videos and folders
          (Windows 11: under "Show more options"; the first-level command is the MSIX's IExplorerCommand). The classic
          verb starts the app once per selected file (MultiSelectModel=Player lifts Explorer's limit of 15); the app
-         collects launches that come at once into one Upload dialog. All per user, removed on uninstall. -->
+         collects launches that come at once into one Upload dialog. All in HKMU (the user's hive for per-user installs, the
+         machine's for per-machine ones, like the files), removed on uninstall. -->
     <StandardDirectory Id="SendToFolder">
       <Component Id="SendToShortcut" Guid="3FA03C51-5670-4F73-B033-EDBB1640F210">
         <Shortcut Id="SendTo" Name="Nextcloud Photos" Description="Upload to Nextcloud Photos"
                   Target="[INSTALLFOLDER]nextcloud-photos.exe" Arguments="--upload --" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
-        <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="SendToShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="SendToShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
     <Component Id="ExplorerUploadVerb" Directory="INSTALLFOLDER" Guid="8095C2D9-41BD-4918-9CA9-5E8F83ED6DCE">
-      <RegistryValue Root="HKCU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="ExplorerUploadVerb" Type="integer" Value="1" KeyPath="yes" />
-      <RegistryKey Root="HKCU" Key="Software\Classes\SystemFileAssociations\image\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
+      <RegistryValue Root="HKMU" Key="Software\Nextcloud GmbH\Nextcloud Photos" Name="ExplorerUploadVerb" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryKey Root="HKMU" Key="Software\Classes\SystemFileAssociations\image\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
         <RegistryValue Name="MUIVerb" Type="string" Value="Upload to Nextcloud Photos" />
         <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot;,0" />
         <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />
         <RegistryValue Key="command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; --upload -- &quot;%1&quot;" />
       </RegistryKey>
-      <RegistryKey Root="HKCU" Key="Software\Classes\SystemFileAssociations\video\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
+      <RegistryKey Root="HKMU" Key="Software\Classes\SystemFileAssociations\video\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
         <RegistryValue Name="MUIVerb" Type="string" Value="Upload to Nextcloud Photos" />
         <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot;,0" />
         <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />
         <RegistryValue Key="command" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot; --upload -- &quot;%1&quot;" />
       </RegistryKey>
-      <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
+      <RegistryKey Root="HKMU" Key="Software\Classes\Directory\shell\NextcloudPhotos.Upload" ForceDeleteOnUninstall="yes">
         <RegistryValue Name="MUIVerb" Type="string" Value="Upload to Nextcloud Photos" />
         <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLFOLDER]nextcloud-photos.exe&quot;,0" />
         <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />

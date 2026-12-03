@@ -15,6 +15,7 @@
 #include <QWindow>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace Qt::StringLiterals;
@@ -23,6 +24,9 @@ namespace ncp::ui {
 
 namespace {
 const QString pinKey = u"app-lock-pin"_s;
+// Wrong PIN tries and the lock-out ("<failures> <lockedUntil>"), next to the PIN's hash in the keychain: settings files
+// are easy to edit, the keychain is not.
+const QString attemptsKey = u"app-lock-pin-attempts"_s;
 
 double now()
 {
@@ -70,9 +74,20 @@ AppLockController::AppLockController(QObject *parent)
     m_state = domain::AppLockState(lockSettings);
     m_lockOnScreenLock = settings.value(u"appLock/onScreenLock"_s, true).toBool();
     m_hideNotificationContent = settings.value(u"appLock/hideNotificationContent"_s, false).toBool();
-    m_failures = settings.value(u"appLock/failures"_s, 0).toInt();
-    m_lockedUntil = settings.value(u"appLock/lockedUntil"_s, 0).toDouble();
     m_pinHash = core::Secrets::read(pinKey).value_or(QString());
+    if (!m_pinHash.isEmpty()) {
+        const auto attempts = core::Secrets::read(attemptsKey).value_or(QString()).split(u' ');
+        m_failures = attempts.value(0).toInt();
+        m_lockedUntil = attempts.value(1).toDouble();
+        // Earlier versions kept them in the settings: the stricter of both counts.
+        if (settings.contains(u"appLock/failures"_s)) {
+            m_failures = std::max(m_failures, settings.value(u"appLock/failures"_s, 0).toInt());
+            m_lockedUntil = std::max(m_lockedUntil, settings.value(u"appLock/lockedUntil"_s, 0).toDouble());
+            settings.remove(u"appLock/failures"_s);
+            settings.remove(u"appLock/lockedUntil"_s);
+            saveAttempts();
+        }
+    }
     // server-verify: an organisation's policy turns the lock on (once it can be unlocked: a PIN or the system's
     // authentication) and keeps it on (SPEC §5.1.8, Apple §5.1.9).
     m_enforced = core::Policy::load().enforcePasscodeLock;
@@ -230,17 +245,26 @@ void AppLockController::unlock()
     });
 }
 
+void AppLockController::saveAttempts()
+{
+    if (m_failures == 0 && m_lockedUntil == 0)
+        core::Secrets::remove(attemptsKey);
+    else
+        core::Secrets::write(attemptsKey, QString::number(m_failures) + u' ' + QString::number(m_lockedUntil, 'f', 3));
+}
+
 void AppLockController::verifyPin(const QString &pin, std::function<void(bool)> done)
 {
-    if (lockoutRemaining() > 0 || m_pinHash.isEmpty()) {
+    // One check at a time: tries started while one runs would all be checked before the first failure counts.
+    if (m_pinCheckRunning || lockoutRemaining() > 0 || m_pinHash.isEmpty()) {
         done(false);
         return;
     }
+    m_pinCheckRunning = true;
     setAuthenticating(true);
     const QString stored = m_pinHash;
     QtConcurrent::run([pin, stored] { return core::PinHash::verify(pin, stored); }).then(this, [this, done](bool ok) {
-        setAuthenticating(false);
-        QSettings settings;
+        const bool changed = ok ? (m_failures != 0 || m_lockedUntil != 0) : true;
         if (ok) {
             m_failures = 0;
             m_lockedUntil = 0;
@@ -254,8 +278,10 @@ void AppLockController::verifyPin(const QString &pin, std::function<void(bool)> 
             }
             setMessage(tr("Wrong PIN."));
         }
-        settings.setValue(u"appLock/failures"_s, m_failures);
-        settings.setValue(u"appLock/lockedUntil"_s, m_lockedUntil);
+        if (changed)
+            saveAttempts();
+        m_pinCheckRunning = false;
+        setAuthenticating(false);
         Q_EMIT lockoutChanged();
         done(ok);
     });
@@ -298,9 +324,7 @@ void AppLockController::setPin(const QString &pin)
         m_pinHash = hash;
         m_failures = 0;
         m_lockedUntil = 0;
-        QSettings settings;
-        settings.setValue(u"appLock/failures"_s, 0);
-        settings.setValue(u"appLock/lockedUntil"_s, 0);
+        saveAttempts();
         setMessage({});
         Q_EMIT pinChanged();
         if (m_enforced && !enabled()) // server-verify: policy enforce_passcode_lock, now that it can be unlocked
@@ -315,6 +339,9 @@ void AppLockController::removePin()
         return;
     core::Secrets::remove(pinKey);
     m_pinHash.clear();
+    m_failures = 0;
+    m_lockedUntil = 0;
+    saveAttempts();
     Q_EMIT pinChanged();
     // Without the system's authentication there is no way to unlock: the lock goes off too.
     if (!systemUsable() && enabled())

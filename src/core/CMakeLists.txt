@@ -20,6 +20,12 @@ target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)
+# NCP_POLICY_FILE and NCP_DEV_SECRETS are honoured in debug builds and in builds with the unit tests only (the release
+# packages are built with NCP_BUILD_TESTS=OFF): a variable in the environment must not lift an organisation's policy or
+# move app passwords out of the keychain.
+if(NCP_BUILD_TESTS)
+    target_compile_definitions(ncp_core PRIVATE NCP_TEST_OVERRIDES)
+endif()
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)
     target_compile_definitions(ncp_core PRIVATE NCP_HAVE_QTKEYCHAIN)

@@ -603,9 +603,10 @@ FocusScope {
                         hoverEnabled: true
                         text: qsTr("History")
                         Accessible.role: Accessible.Button
-                        // The open state as screen readers know it (expanded/collapsed), not as a description.
-                        Accessible.expandable: true
-                        Accessible.expanded: editorSettings.historyOpen
+                        // The open state as a state screen readers announce, not as a description. (A toggle's checked
+                        // state: Accessible.expandable/expanded do not exist in Qt 6.10, and the window would not load.)
+                        Accessible.checkable: true
+                        Accessible.checked: editorSettings.historyOpen
                         onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
                         background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
                         contentItem: RowLayout {

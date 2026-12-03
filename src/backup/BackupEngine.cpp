@@ -871,16 +871,23 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
         // Delete from the device only when the server copy is verified by content: our own upload or a content
         // match, the card's file read again (still the hashed one), and the server listing this file with the same
         // size, file id and content (checksum, or still our upload's version). Matches by name, size, time or
-        // destination and converted copies never qualify (SPEC §8.1.6, Apple §7.18.8).
-        if (request.deleteAfterUpload && CaptureFreeUp::isVerifiable(w.entry)) {
+        // destination and converted copies never qualify (SPEC §8.1.6, Apple §7.18.8). The file goes to the trash;
+        // when that is not possible (no trash on the card) it stays and the summary says so — never deleted outright.
+        if (request.deleteAfterUpload && w.entry.isDone()) {
             bool verified = false;
-            try {
-                verified = CaptureFreeUp::localUnchanged(w.entry, w.absolutePath, m_cancel) &&
-                           CaptureFreeUp::verifyOnServer(w.entry, *m_uploader, m_remote.get());
-            } catch (const NetworkError &) {
+            if (CaptureFreeUp::isVerifiable(w.entry)) {
+                try {
+                    verified = CaptureFreeUp::localUnchanged(w.entry, w.absolutePath, m_cancel) &&
+                               CaptureFreeUp::verifyOnServer(w.entry, *m_uploader, m_remote.get());
+                } catch (const NetworkError &) {
+                }
             }
-            if (verified && (QFile::moveToTrash(w.absolutePath) || QFile::remove(w.absolutePath)))
+            if (!verified)
+                ++result.keptUnverified;
+            else if (m_moveToTrash ? m_moveToTrash(w.absolutePath) : QFile::moveToTrash(w.absolutePath))
                 ++result.deleted;
+            else
+                ++result.trashFailed;
         }
     }
     return true;

@@ -101,7 +101,12 @@ struct ImportResult
     int uploaded = 0;
     int alreadyThere = 0;
     int failed = 0;
+    /// "Delete from the device after import": moved to the trash.
     int deleted = 0;
+    /// Kept on the device: the server copy could not be verified by content (SPEC §8.1.6).
+    int keptUnverified = 0;
+    /// Kept on the device: it could not be moved to the trash (never deleted outright instead).
+    int trashFailed = 0;
     QString error;
 };
 
@@ -130,6 +135,8 @@ public:
     static net::UploadedFile uploadChecked(const net::Uploader &uploader, const QString &localPath, const QString &folder,
                                            const QString &fileName, qint64 size, double captureTime, const QString &sha256,
                                            QSet<QString> &reserved, const net::Uploader::Progress &progress = {});
+    /// How files leave a card after a verified import; `QFile::moveToTrash` unless a test sets another.
+    void setMoveToTrash(std::function<bool(const QString &)> moveToTrash) { m_moveToTrash = std::move(moveToTrash); }
     /// Back-off after a failure: 2^attempts minutes, at most 6 h.
     static double retryDelay(int attempts);
     /// Passes in a row that ask for another one soon because files are still being written.
@@ -206,6 +213,7 @@ private:
     QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;
     std::atomic<bool> m_cancelled{false};
+    std::function<bool(const QString &)> m_moveToTrash;
     /// Owned by `setPaused` (any thread); an import does not change it.
     std::atomic<bool> m_paused{false};
     /// An import the user started is uploading (engine thread only): it goes on while the backup is paused.

@@ -528,6 +528,41 @@ private Q_SLOTS:
         QVERIFY(engine.isPaused());
     }
 
+    void cardDeleteAfterImportOnlyVerifiedAndOnlyToTheTrash()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        CardImport card;
+        card.put(u"DCIM/100CANON/IMG_0001.JPG"_s, "uploaded now");
+        card.put(u"DCIM/100CANON/IMG_0002.JPG"_s, "same size AB");
+        card.put(u"DCIM/100CANON/IMG_0003.JPG"_s, "no trash here");
+        dav.addFile(u"files/alice/Photos/IMG_0002.jpg"_s, "same size XY"); // name and size only, other content
+        backup::BackupEngine engine(card.database, connectionTo(dav), {}, {});
+        backup::BackupSettings settings;
+        settings.subfolders = backup::Subfolders::None;
+        engine.updateSettings(settings);
+        QStringList trashed;
+        engine.setMoveToTrash([&trashed](const QString &path) {
+            if (path.endsWith(u"IMG_0003.JPG"_s))
+                return false; // a card without a trash
+            trashed.append(QFileInfo(path).fileName());
+            return true;
+        });
+        auto request = card.request({u"DCIM/100CANON/IMG_0001.JPG"_s, u"DCIM/100CANON/IMG_0002.JPG"_s,
+                                     u"DCIM/100CANON/IMG_0003.JPG"_s});
+        request.deleteAfterUpload = true;
+        const auto result = runImport(engine, request);
+        QCOMPARE(result.uploaded, 2);
+        QCOMPARE(result.alreadyThere, 1);
+        QCOMPARE(trashed, QStringList{u"IMG_0001.JPG"_s});
+        QCOMPARE(result.deleted, 1);
+        QCOMPARE(result.keptUnverified, 1); // IMG_0002: same name and size on the server is not a verified copy
+        QCOMPARE(result.trashFailed, 1);    // IMG_0003: stays, not deleted outright
+        QVERIFY(QFileInfo::exists(card.card + u"/DCIM/100CANON/IMG_0002.JPG"_s));
+        QVERIFY(QFileInfo::exists(card.card + u"/DCIM/100CANON/IMG_0003.JPG"_s));
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/IMG_0002.jpg"_s).data, QByteArray("same size XY"));
+    }
+
     // MARK: Watched folders (SPEC §8.1.1)
 
     void futureTimesSettleAfterTwoPasses()

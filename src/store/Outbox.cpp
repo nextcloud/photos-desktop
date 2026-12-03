@@ -58,6 +58,8 @@ QString PendingOperation::kindName(Kind kind)
         return u"albumCollaborators"_s;
     case Kind::Metadata:
         return u"metadata"_s;
+    case Kind::UserConfig:
+        return u"userConfig"_s;
     }
     return {};
 }
@@ -176,6 +178,8 @@ void enqueue(AccountStore &store, const PendingOperation &op)
                 db.run(u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
                        {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
             break;
+        case K::UserConfig:
+            break; // kept by the session (features.json), not in the database
         }
         QJsonObject payload = op.payload;
         payload[u"path"_s] = op.path;
@@ -301,6 +305,11 @@ void Outbox::run()
                 case K::AlbumAdd:
                 case K::AlbumRemove:
                     entry.albums = {albumId};
+                    break;
+                case K::UserConfig:
+                    // In order per key: the album ordering does it ("config:<key>" is no album id).
+                    entry.albums = {u"config:"_s + row.operation.payload.value(u"key").toString()};
+                    entry.albumStructural = true;
                     break;
                 default:
                     break;
@@ -596,6 +605,9 @@ void Outbox::execute(const PendingOperation &op)
     case K::Metadata:
         executeMetadata(api, op);
         break;
+    case K::UserConfig:
+        api.setUserConfig(op.payload.value(u"key").toString(), op.payload.value(u"value").toString());
+        break;
     }
 }
 
@@ -670,6 +682,9 @@ void Outbox::undo(const PendingOperation &op)
     case K::AlbumAdd:
     case K::AlbumRemove:
         Q_EMIT albumChanged(op.payload.value(u"albumId").toString());
+        break;
+    case K::UserConfig:
+        Q_EMIT userConfigRefused();
         break;
     // Tags (discover): the membership goes back to what it was.
     case K::TagAssign:

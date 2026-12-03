@@ -142,6 +142,15 @@ public:
     /// Sets the collaborators of an own album (users, groups, `{type: 3}` for a public link) through the outbox.
     Q_INVOKABLE void setAlbumCollaborators(const QString &albumId, const QVariantList &collaborators);
 
+    /// The Photos user config on the server (SPEC §4.7, TL-7, Apple §7.25): changed here at once and written back
+    /// through the outbox. Folders are absolute paths without `..`; returns false (and changes nothing) otherwise.
+    /// New timeline folders re-index the library.
+    Q_INVOKABLE bool setTimelineFolders(const QStringList &folders);
+    Q_INVOKABLE bool setUploadFolder(const QString &folder);
+    /// A user config value as the server's config API takes it (`photosSourceFolders` is a JSON list), or an empty
+    /// string for a path the server would refuse.
+    static QString userConfigValue(const QString &key, const QStringList &folders);
+
     void markSignedOut();
     void updateCredentials(const QString &appPassword);
 
@@ -170,6 +179,9 @@ Q_SIGNALS:
 private:
     void loadFeatures();
     void saveFeatures();
+    void writeUserConfig(const QString &key, const QString &value);
+    /// Values of the user config still waiting in the outbox (they win over what the server answers meanwhile).
+    void applyPendingUserConfig(PhotosUserConfig &config);
     void onStatus(const store::SyncStatus &status);
     void updateSummary();
     QList<FileId> ids(const QVariantList &list) const;

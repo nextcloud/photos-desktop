@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QLoggingCategory>
@@ -148,6 +149,7 @@ void Session::start()
     connect(m_outbox, &store::Outbox::unauthorized, this, &Session::unauthorized);
     connect(m_outbox, &store::Outbox::albumChanged, this, [this](const QString &id) { refreshAlbum(id, true); });
     connect(m_outbox, &store::Outbox::albumsChanged, this, [this] { refreshAlbums(true); });
+    connect(m_outbox, &store::Outbox::userConfigRefused, this, &Session::detectFeatures);
     connect(m_outbox, &store::Outbox::filesChanged, this, [this] {
         // Give the server a moment, then pick up what changed.
         QTimer::singleShot(1500, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
@@ -301,6 +303,79 @@ void Session::saveFeatures()
     }
 }
 
+QString Session::userConfigValue(const QString &key, const QStringList &folders)
+{
+    // As the server validates (photos-server-api.md §2.2): absolute, no "..".
+    QJsonArray clean;
+    for (QString folder : folders) {
+        folder = folder.trimmed();
+        while (folder.size() > 1 && folder.endsWith(u'/'))
+            folder.chop(1);
+        if (!folder.startsWith(u'/') || folder.split(u'/').contains(u".."_s))
+            return {};
+        if (!clean.contains(folder))
+            clean.append(folder);
+    }
+    if (clean.isEmpty())
+        return {};
+    if (key == u"photosLocation")
+        return clean.size() == 1 ? clean.first().toString() : QString();
+    return QString::fromUtf8(QJsonDocument(clean).toJson(QJsonDocument::Compact));
+}
+
+bool Session::setTimelineFolders(const QStringList &folders)
+{
+    const QString value = userConfigValue(u"photosSourceFolders"_s, folders);
+    if (value.isEmpty())
+        return false;
+    writeUserConfig(u"photosSourceFolders"_s, value);
+    // The sync engine sees other folders and builds the index again.
+    Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue));
+    return true;
+}
+
+bool Session::setUploadFolder(const QString &folder)
+{
+    const QString value = userConfigValue(u"photosLocation"_s, {folder});
+    if (value.isEmpty())
+        return false;
+    writeUserConfig(u"photosLocation"_s, value);
+    return true;
+}
+
+void Session::writeUserConfig(const QString &key, const QString &value)
+{
+    if (m_features.userConfig.rawValue(key) == value)
+        return;
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::UserConfig;
+    op.payload[u"key"_s] = key;
+    op.payload[u"value"_s] = value;
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+        return;
+    }
+    m_features.userConfig.apply(key, value);
+    saveFeatures();
+    Q_EMIT featuresUpdated(m_features);
+    Q_EMIT featuresChanged();
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::applyPendingUserConfig(PhotosUserConfig &config)
+{
+    try {
+        auto statement = m_store->db().prepare(u"SELECT json_extract(payload, '$.key'), json_extract(payload, '$.value') "
+                                               u"FROM operation WHERE kind = 'userConfig' AND state = 'pending' ORDER BY id"_s);
+        while (statement.step())
+            config.apply(statement.text(0), statement.text(1));
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "pending config:" << error.message();
+    }
+}
+
 void Session::detectFeatures()
 {
     if (m_detecting)
@@ -329,9 +404,11 @@ void Session::detectFeatures()
         }
         if (!result.first)
             return;
-        const bool foldersChanged = result.first->userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
+        ServerFeatures detected = *result.first;
+        applyPendingUserConfig(detected.userConfig);
+        const bool foldersChanged = detected.userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
         const bool first = m_features.detectedAt <= 0;
-        m_features = *result.first;
+        m_features = detected;
         saveFeatures();
         Q_EMIT featuresUpdated(m_features);
         Q_EMIT featuresChanged();

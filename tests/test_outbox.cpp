@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -337,6 +338,35 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(f.sent(), 6000);
         QVERIFY(f.server.files.value(u"/Photos/a.jpg"_s).favorite);
         QVERIFY(f.server.files.value(u"/Photos/b.jpg"_s).favorite);
+    }
+
+    void userConfigIsWrittenInOrder()
+    {
+        Fixture f;
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Pictures"_s}});
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {},
+                {{u"key"_s, u"photosSourceFolders"_s}, {u"value"_s, u"[\"/Photos\",\"/Camera\"]"_s}});
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Uploads"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+        QCOMPARE(f.server.config.value(u"photosLocation"_s), u"/Uploads"_s); // the later one last
+        QCOMPARE(f.server.config.value(u"photosSourceFolders"_s), u"[\"/Photos\",\"/Camera\"]"_s);
+        QCOMPARE(f.server.count("PUT", u"/apps/photos/api/v1/config/photosLocation"_s), 2);
+        const auto put = f.server.requests.last();
+        QCOMPARE(put.headers.value("ocs-apirequest"), QByteArray("true")); // the route's CSRF check
+    }
+
+    void refusedUserConfigIsReadAgain()
+    {
+        Fixture f;
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PUT" ? std::optional(400) : std::nullopt;
+        };
+        QSignalSpy refused(f.outbox.get(), &Outbox::userConfigRefused);
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/a/../b"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QCOMPARE(refused.count(), 1);
     }
 };
 

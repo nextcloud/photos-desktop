@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2). Ported from photos-apple:
+// d8-quality: the importance-aware cache (SPEC §5.5, Apple §18.2). Ported from photos-apple:
 // Tests/PhotosDomainTests/CacheImportanceTests.swift (same inputs and expected outputs).
 
 #include "domain/CacheImportance.h"

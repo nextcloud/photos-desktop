@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app's HTTP client on QNetworkAccessManager (SPEC §4.3): one per thread, with the app's own certificate trust.
+// The app's HTTP client on QNetworkAccessManager (SPEC §4.2): one per thread, with the app's own certificate trust.
 // Worker threads (sync, outbox, backup) use the blocking `send()`, which runs a local event loop; GUI-side code uses
 // `start()` and the reply's signals. Ported in spirit from photos-apple: PhotosNetworking/HTTP/*.swift.
 

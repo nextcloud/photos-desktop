@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Keeps the local index in sync with the server (SPEC §5.4): initial sync with keyset paging, incremental sync by root
+// Keeps the local index in sync with the server (SPEC §5.5): initial sync with keyset paging, incremental sync by root
 // ETag and delta SEARCH, the favourites check, and a resumable reconciliation with the mass-delete guard. Lives on its
 // own thread; all network calls are blocking there. Ported from photos-apple: PhotosStore/Sync/SyncEngine.swift.
 

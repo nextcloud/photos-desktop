@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The command palette (Ctrl+K / ⌘K, SPEC §6.3, Apple §16.2): one field that goes anywhere and does anything —
+/// The command palette (Ctrl+K / ⌘K, SPEC §6.2, Apple §16.2): one field that goes anywhere and does anything —
 /// commands, destinations, albums, smart albums, places, people, tags, years, and searches typed in words.
 /// A floating panel over the window; a click outside or Escape closes it.
 Popup {

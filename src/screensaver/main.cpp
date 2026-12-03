@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Windows screen saver (SPEC §8.8): `NextcloudPhotos.scr /s` shows the album chosen in Settings › Wallpaper & Look
-// (or with `/c`) full screen on every display, cross-fading between the previews that the app keeps on this computer;
+// The Windows screen saver (SPEC-2026-11-27 §8.8): `NextcloudPhotos.scr /s` shows the album chosen in Settings ›
+// Wallpaper & Look (or with `/c`) full screen on every display, cross-fading between the previews that the app keeps on
+// this computer;
 // `/p <hwnd>` draws the same into the preview of Windows' screen saver settings. It reads the account's database and
 // preview cache read-only and never touches the network; while the app lock is on it shows nothing. win-verify: run
 // on GitHub's Windows runners by tests/test_win_screensaver.cpp (`/s`, `/p` in a window of the test, `/c`); compiled
@@ -251,7 +252,7 @@ int main(int argc, char *argv[])
             parentWindow = arguments.at(1).toULongLong();
     }
 
-    // Nothing while the app lock is on (SPEC §10): no photos, and no album titles in the settings either.
+    // Nothing while the app lock is on (SPEC §8): no photos, and no album titles in the settings either.
     const bool locked = QSettings().value(u"appLock/enabled"_s, false).toBool();
 
     if (mode == u"c") {

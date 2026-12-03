@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Non-destructive edit recipes (SPEC §7.3, docs/reference/apple/EDIT-FORMAT.md §3): what the editor did to a photo, as
-// a small versioned JSON document stored in the user's own files (`/.nextcloud-photos/edits/<fileId>.json`). Versions 1
-// and 2 are read and written; keys this version does not know are kept when a recipe is rewritten.
-// Ported from photos-apple: PhotosMedia/Editing/EditRecipe.swift, PhotoEditing.swift (PhotoEdits), CropRect.swift,
+// Non-destructive edit recipes (SPEC §7.15, docs/reference/apple-app/EDIT-FORMAT.md §3): what the editor did to a
+// photo, as a small versioned JSON document stored in the user's own files (`/.nextcloud-photos/edits/<fileId>.json`).
+// Versions 1 and 2 are read and written; keys this version does not know are kept when a recipe is rewritten. Ported
+// from photos-apple: PhotosMedia/Editing/EditRecipe.swift, PhotoEditing.swift (PhotoEdits), CropRect.swift,
 // ToneCurve.swift, ColorMixer.swift, EditMasks.swift (MaskAdjustment), InpaintingRecipe.swift.
 
 #pragma once

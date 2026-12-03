@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Uploads local files into the user's files (SPEC §7.17 via Apple §7.17): one WebDAV PUT for files up to 10 MB,
+// Uploads local files into the user's files (SPEC §7.16 via Apple §7.17): one WebDAV PUT for files up to 10 MB,
 // Nextcloud chunking v2 above (MKCOL `uploads/<uid>/<id>`, numbered chunk PUTs with `Destination` and
 // `OC-Total-Length`, the final MOVE of `.file`). `X-OC-MTime`/`X-OC-CTime` from the file, `OC-Checksum: SHA256:<hex>`,
 // a taken name gets " (2)", " (3)"… and nothing is ever overwritten (`If-None-Match: *`, `Overwrite: F`).
 // Blocking; for worker threads. Cancellable through the CancelToken.
 // The one uploader of the app: manual uploads use `upload()` (a taken name gets the next free one), the backup
-// (SPEC §8.1.4 layer 5) decides the name itself and uses `uploadTo()` (exactly this path, never overwritten).
+// (SPEC §7.17.4 layer 5) decides the name itself and uses `uploadTo()` (exactly this path, never overwritten).
 // Ported from photos-apple: PhotosNetworking/Upload/Uploader.swift (manual-upload path, `ConflictPolicy.rename`).
 
 #pragma once

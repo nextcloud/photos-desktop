@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Sidebar and pages (SPEC §6.3): the slim sidebar of the Apple Mac app, adapted per platform.
+/// Sidebar and pages (SPEC §6.2): the slim sidebar of the Apple Mac app, adapted per platform.
 Item {
     id: root
 

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Films on this computer (SPEC §7.1 → Apple §16.6): the styles' scores as sound, and frames rendered for the video export
-// in the film's style. Cases ported from photos-apple: PhotosMediaTests/FilmsR6MediaTests.swift (FilmScoreSynthTests,
-// FilmLookFilterTests), FilmExporterTests.swift.
+// Films on this computer (SPEC-2026-11-27 §7.1 → Apple §16.6): the styles' scores as sound, and frames rendered for the
+// video export in the film's style. Cases ported from photos-apple: PhotosMediaTests/FilmsR6MediaTests.swift
+// (FilmScoreSynthTests, FilmLookFilterTests), FilmExporterTests.swift.
 
 #include "domain/FilmBeat.h"
 #include "media/FilmFrameRenderer.h"

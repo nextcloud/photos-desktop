@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// memory-perf: previews are decoded to the size a tile shows them at (SPEC §12: < 600 MB while scrolling 100 000
+// memory-perf: previews are decoded to the size a tile shows them at (SPEC §10: < 600 MB while scrolling 100 000
 // items), not to the server bucket's. A 460 px tile of the 1024 bucket was a 1024 × 768 decode and texture (3 MB);
 // filled to 460 px it is 613 × 460 (1.1 MB). The sizes are bucketed in steps of about a fifth, so tiles of one zoom
 // level share their decodes and a window resize does not decode everything again; a larger decode that is at most half

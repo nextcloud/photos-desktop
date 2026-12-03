@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The editable sidebar (SPEC §6.3, Apple §19.1): which rows are in the first group ("pinned") and which in Utilities,
+// The editable sidebar (SPEC §6.2, Apple §19.1): which rows are in the first group ("pinned") and which in Utilities,
 // their order, which are hidden, and the albums pinned to the top of the Albums group. Library cannot be hidden or
 // unpinned; All Albums and Shared stay in their group (they can be hidden). Rows the stored layout does not know (added
 // by a later version) appear where the default puts them. Stored as JSON per account; the default stores nothing.

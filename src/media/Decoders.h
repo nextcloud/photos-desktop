@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Image decoding (SPEC §4.6): Qt's image readers (JPEG, PNG, WebP, GIF, TIFF), libheif (HEIC/HEIF/AVIF) and LibRaw
+// Image decoding (SPEC §5.5): Qt's image readers (JPEG, PNG, WebP, GIF, TIFF), libheif (HEIC/HEIF/AVIF) and LibRaw
 // (RAW/DNG), with EXIF orientation applied, scaled while decoding where the format allows. BlurHash decoding.
 
 #pragma once

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Setting the app PIN (twice) or entering it for the Archive (SPEC §10): at least 6 digits or characters; wrong tries
+/// Setting the app PIN (twice) or entering it for the Archive (SPEC §8): at least 6 digits or characters; wrong tries
 /// lock out for a while.
 Dialog {
     id: dialog

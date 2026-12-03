@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# linux-polish: the GNOME look's controls (SPEC §6.2). Not a full style: a few of Fusion's controls drawn the libadwaita
+# linux-polish: the GNOME look's controls (SPEC §6.3). Not a full style: a few of Fusion's controls drawn the libadwaita
 # way (buttons, header-bar buttons, switches, check and radio buttons, entries, drop-downs, dialogs, popover menus,
 # tooltips, toggle groups, scales, overlay scroll bars, progress bars); everything else falls back to Fusion.
 set(NCP_ADWAITA_QML

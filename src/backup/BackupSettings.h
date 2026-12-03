@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Backup options and sources (SPEC §8.1.1, §8.1.2, §8.2), kept as JSON in the app's data folder. Older files keep
+// Backup options and sources (SPEC §7.17.1, §7.17.2, §7.18), kept as JSON in the app's data folder. Older files keep
 // the defaults of options they do not have. Ported in spirit from photos-apple: PhotosBackup/BackupSettings.swift.
 
 #pragma once
@@ -16,7 +16,7 @@
 
 namespace ncp::backup {
 
-/// A watched folder (SPEC §8.1.1).
+/// A watched folder (SPEC §7.17.1).
 struct BackupSource
 {
     /// Stable id: the folder's path and its volume (`folder:<hash>`), or a device's serial (`device:<id>`).
@@ -35,7 +35,7 @@ struct BackupSource
     bool operator==(const BackupSource &) const = default;
 };
 
-/// What to do when a device is plugged in (SPEC §8.2), remembered per device.
+/// What to do when a device is plugged in (SPEC §7.18), remembered per device.
 enum class DeviceChoice { Ask, AlwaysImport, Ignore };
 QString toString(DeviceChoice choice);
 DeviceChoice deviceChoiceFromString(const QString &text);
@@ -71,7 +71,8 @@ struct BackupSettings
     /// Keep running in the tray when the window is closed (default on once backup is on, SPEC §4.4).
     bool keepRunning = true;
     bool startAtLogin = false;
-    /// capture: photos that are not backed up yet stand in the Library with a badge (SPEC §8.1.5); older files keep it on.
+    /// capture: photos that are not backed up yet stand in the Library with a badge (SPEC §7.17.5); older files keep it
+    /// on.
     bool showInLibrary = true;
     /// The user saw the first-run summary and started the uploads.
     bool firstRunConfirmed = false;

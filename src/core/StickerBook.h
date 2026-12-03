@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The sticker book (SPEC §15.8.2, Apple §15.8.2): the stickers made in the app, per account, on this device — a folder
+// The sticker book (Apple §15.8.2, Apple §15.8.2): the stickers made in the app, per account, on this device — a folder
 // of transparent PNGs with a JSON list, in the same format as the Apple app's book (`stickers.json`, `<UUID>.png`),
 // so a book copied from a Mac or iPhone can be imported as it is. Stickers are not uploaded (as in the Apple app).
 //
@@ -65,8 +65,9 @@ std::vector<StickerStroke> strokesFromJson(const QJsonArray &array);
 QStringList styles();
 } // namespace StickerCutout
 
-/// Subject segmentation by the system (SPEC §9): the Windows App SDK's image object extractor on Copilot+ PCs. This
-/// build has no Windows App SDK, so it is never available and "Make Sticker" uses the manual cut-out everywhere.
+/// Subject segmentation by the system (SPEC-2026-11-27 §9): the Windows App SDK's image object extractor on Copilot+
+/// PCs. This build has no Windows App SDK, so it is never available and "Make Sticker" uses the manual cut-out
+/// everywhere.
 namespace StickerSegmenter {
 bool isAvailable();
 /// Why it is not available, for the UI.

@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The files of one or more exports the user picked for Import Library… (SPEC §7.1 row §15.7, Apple §15.7): unpacked
-// folders, ZIP parts (read in place, never unpacked as a whole), or folders holding them. Exports of several services can
-// be picked together; the source adapters (`LibraryImportPlanner`) tell them apart by their files. Blocking; for a
-// worker thread.
-// Ported from photos-apple: PhotosBackup/Import/ExportFiles.swift.
+// The files of one or more exports the user picked for Import Library… (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7):
+// unpacked folders, ZIP parts (read in place, never unpacked as a whole), or folders holding them. Exports of several
+// services can be picked together; the source adapters (`LibraryImportPlanner`) tell them apart by their files.
+// Blocking; for a worker thread. Ported from photos-apple: PhotosBackup/Import/ExportFiles.swift.
 
 #pragma once
 

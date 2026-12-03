@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Recursive folder watching with inotify (Linux, SPEC §8.1.1): one watch per folder, added for new subfolders as they
+// Recursive folder watching with inotify (Linux, SPEC §7.17.1): one watch per folder, added for new subfolders as they
 // appear. `fs.inotify.max_user_watches` running out (ENOSPC) → `limitReached` and FolderWatcher rescans instead;
 // `IN_Q_OVERFLOW` → `overflowed` (a full pass).
 

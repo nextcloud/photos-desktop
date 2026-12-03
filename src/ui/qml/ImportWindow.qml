@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Import from a camera, memory card or phone (SPEC §8.2): the device's photos and videos grouped by day, marked New,
+/// Import from a camera, memory card or phone (SPEC §7.18): the device's photos and videos grouped by day, marked New,
 /// Already on your Nextcloud or Imported before; destination and optional album; "Delete from the device after a
 /// verified upload"; what to do the next time this device is connected.
 ApplicationWindow {
@@ -76,7 +76,7 @@ ApplicationWindow {
         color: Theme.secondaryText
     }
 
-    // photographer: culling keys in the import (SPEC §8.2, Apple §15.2) on the tile under the pointer or clicked last:
+    // photographer: culling keys in the import (SPEC §7.18, Apple §15.2) on the tile under the pointer or clicked last:
     // P and 1–5 select it, X deselects it; the marks are given to the files once they are on the server.
     property string cullPath: ""
     function cullKey(text) {
@@ -244,7 +244,7 @@ ApplicationWindow {
                     text: Backup.folder
                     selectByMouse: true
                 }
-                // capture: the server folder browser (SPEC §8.2, §8.4)
+                // capture: the server folder browser (SPEC §7.18, SPEC-2026-11-27 §8.4)
                 Button {
                     text: qsTr("Choose…")
                     enabled: !!App.session
@@ -323,6 +323,6 @@ ApplicationWindow {
         onChosen: path => destination.text = path
     }
 
-    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §10).
+    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §8).
     LockScreen {}
 }

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Travel (SPEC §15.6, Apple TG-1…TG-3): the globe with the places and the trips' legs (Qt Quick 3D; the flat map
+/// Travel (Apple §15.6, Apple TG-1…TG-3): the globe with the places and the trips' legs (Qt Quick 3D; the flat map
 /// without it), the year or all years, the stats line and the trips newest first; "Countries" lists the countries per
 /// continent with the share of the world's 195.
 Page {

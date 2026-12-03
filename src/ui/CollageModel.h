@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The collage and card editor (SPEC §15.8.3, Apple §15.8.3): 1–12 photos (from a selection, an album or a memory,
+// The collage and card editor (Apple §15.8.3, Apple §15.8.3): 1–12 photos (from a selection, an album or a memory,
 // chosen by CollagePicker when there are more), the four layouts, four themes, four formats, the desktop's spacing,
 // corner radius and background colour, title and subtitle; swap, remove, shuffle. The preview and the export are
 // drawn by the same code (QPainter); the export is a JPEG or PNG (3000 px on the long edge) saved to a folder or

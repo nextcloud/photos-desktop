@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Culling (SPEC §7.1 row §15.2; Apple §15.2): ratings 1–5 and the flags Pick / Rejected, kept on the server as
-// collaborative system tags with fixed names (`★` … `★★★★★`, `Pick`, `Rejected`) so every device and the web see the
+// Culling (SPEC-2026-11-27 §7.1 row §15.2; Apple §15.2): ratings 1–5 and the flags Pick / Rejected, kept on the server
+// as collaborative system tags with fixed names (`★` … `★★★★★`, `Pick`, `Rejected`) so every device and the web see the
 // same. The keys photographers know (P X U 0–5), what a tag means, what has to change on a file, and the grid filters.
 // Pure. Ported from photos-apple: PhotosModel/Culling.swift.
 

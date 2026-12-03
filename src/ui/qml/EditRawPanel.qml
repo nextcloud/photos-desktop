@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 
-/// The RAW tool (SPEC §7.3, EDIT-FORMAT §3.2 `raw`): how a camera RAW is developed — exposure on top of the camera's,
+/// The RAW tool (SPEC §7.15, EDIT-FORMAT §3.2 `raw`): how a camera RAW is developed — exposure on top of the camera's,
 /// white balance, highlight recovery, shadows, noise and detail. Unset values keep what the camera recorded.
 ScrollView {
     id: panel

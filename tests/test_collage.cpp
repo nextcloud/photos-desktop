@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Collage layouts and photo choice, sticker subjects and packs, postcard rules (SPEC §15.8.2, §15.8.3, §16.7.1).
+// Collage layouts and photo choice, sticker subjects and packs, postcard rules (Apple §15.8.2, §15.8.3, §16.7.1).
 // Cases ported from photos-apple: PhotosDomainTests/ExtrasTests.swift (CollageLayoutTests, CollagePickerTests,
 // StickerSubjectsTests) and FamilyTests.swift (PostcardTests).
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Design tokens per platform (SPEC §6.2): metrics, colours and icons follow Windows 11, KDE Plasma, GNOME or macOS.
+// Design tokens per platform (SPEC §6.3): metrics, colours and icons follow Windows 11, KDE Plasma, GNOME or macOS.
 
 pragma Singleton
 
@@ -173,7 +173,7 @@ QtObject {
         "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
-        // Discover: app lock and the Archive (SPEC §10).
+        // Discover: app lock and the Archive (SPEC §8).
         "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
         // photographer: culling, similar photos, Insights (Apple §15.2, §15.5, §16.5)
         "star": { win: 0xE734, gnome: "starred-symbolic", kde: "rating" },
@@ -187,10 +187,10 @@ QtObject {
         "window-minimize": { win: 0xE921, gnome: "window-minimize-symbolic", kde: "window-minimize-symbolic" },
         "window-maximize": { win: 0xE922, gnome: "window-maximize-symbolic", kde: "window-maximize-symbolic" },
         "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" },
-        // delight-a: Add from Phone, Guest Mode (SPEC §8.9, §16.8).
+        // delight-a: Add from Phone, Guest Mode (SPEC-2026-11-27 §8.9, Apple §16.8).
         "phone": { win: 0xE8EA, gnome: "phone-symbolic", kde: "smartphone" },
         "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" },
-        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (SPEC §15.7, §16.4).
+        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (Apple §15.7, §16.4).
         "import-library": { win: 0xE896, gnome: "document-import-symbolic", kde: "document-import" },
         "route": { win: 0xE816, gnome: "mark-location-symbolic", kde: "routeplanning" },
         "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },

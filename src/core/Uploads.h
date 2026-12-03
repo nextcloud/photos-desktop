@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Manual uploads (SPEC §7.17, Apple §7.17): the transfers list the UI shows (progress per file, cancel, retry, a
+// Manual uploads (SPEC §7.16, Apple §7.17): the transfers list the UI shows (progress per file, cancel, retry, a
 // summary while uploads run) and the worker thread that sends one file at a time with `net::Uploader`. Destination:
 // the Photos upload folder (`photosLocation`), or that folder and then an album. After an upload the new file goes into
 // the local index (its properties fetched by file id), so it shows up before the next sync.

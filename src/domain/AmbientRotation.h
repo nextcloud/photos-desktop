@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// How photos take turns on the desktop, the lock screen, in the photo frame and on living album covers (SPEC §8.8,
-// §16.8; Apple §15.4): a fixed order per source (in order, or shuffled with a seed from the source), every photo once
-// before any comes again, time slots counted from 1970 so a restart continues where it was. Also which part of a photo
-// fills a screen.
-// Ported from photos-apple: PhotosCore/Ambient/AmbientRotation.swift.
+// How photos take turns on the desktop, the lock screen, in the photo frame and on living album covers (SPEC-2026-11-27
+// §8.8, §16.8; Apple §15.4): a fixed order per source (in order, or shuffled with a seed from the source), every photo
+// once before any comes again, time slots counted from 1970 so a restart continues where it was. Also which part of a
+// photo fills a screen. Ported from photos-apple: PhotosCore/Ambient/AmbientRotation.swift.
 
 #pragma once
 

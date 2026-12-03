@@ -64,9 +64,9 @@ ApplicationWindow {
                         { key: "library", title: qsTr("Library"), icon: "library" },
                         { key: "storage", title: qsTr("Storage"), icon: "download" },
                         { key: "server", title: qsTr("Server"), icon: "info" },
-                        // Discover: app lock (SPEC §10)
+                        // Discover: app lock (SPEC §8)
                         { key: "privacy", title: qsTr("Privacy"), icon: "lock" },
-                        // D3, capture: Backup and the Upload dialog (SPEC §8.1, §8.4) with their bandwidth limits
+                        // D3, capture: Backup and the Upload dialog (SPEC §7.17, SPEC-2026-11-27 §8.4) with their bandwidth limits
                         { key: "backup", title: qsTr("Backup & Uploads"), icon: "upload" },
                         // delight-a: wallpaper, photo frame, screen saver, photo colours
                         { key: "wallpaper", title: qsTr("Wallpaper & Look"), icon: "photo" },
@@ -174,7 +174,7 @@ ApplicationWindow {
                         wrapMode: Text.Wrap
                         text: qsTr("Previews and recently viewed originals are kept on this computer so the library opens fast and works offline. They are removed automatically when the space is used up.")
                     }
-                    // d8-quality: the preview cache's limit and use (SPEC §4.6, Apple §18.2.3).
+                    // d8-quality: the preview cache's limit and use (SPEC §5.5, Apple §18.2.3).
                     CacheSettingsSection {}
                     Button {
                         text: qsTr("Clear Cache")
@@ -233,7 +233,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
-                // capture: Uploads (SPEC §8.4)
+                // capture: Uploads (SPEC-2026-11-27 §8.4)
                 CaptureUploadSettings {
                     visible: settings.page === "backup" // Backup & Uploads
                     Layout.fillWidth: true
@@ -241,7 +241,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
-                // media-finish: bandwidth limits (SPEC §8.1.2) under Backup and Uploads.
+                // media-finish: bandwidth limits (SPEC §7.17.2) under Backup and Uploads.
                 TransferLimitsSettings {
                     visible: settings.page === "backup"
                     Layout.fillWidth: true
@@ -249,7 +249,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
-                // Discover: Privacy (SPEC §10).
+                // Discover: Privacy (SPEC §8).
                 PrivacySettings {
                     visible: settings.page === "privacy"
                     Layout.fillWidth: true
@@ -257,7 +257,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
-                // Map (discover, SPEC §6.6): the tile server.
+                // Map (discover, SPEC §7.8): the tile server.
                 SettingsGroup {
                     visible: settings.page === "privacy" // the tile server is a privacy choice
                     title: qsTr("Map")
@@ -318,7 +318,7 @@ ApplicationWindow {
                     }
                 }
 
-                // delight-a: Settings › Wallpaper & Look (SPEC §8.8, §16.8)
+                // delight-a: Settings › Wallpaper & Look (SPEC-2026-11-27 §8.8, Apple §16.8)
                 AmbientSettingsPage {
                     visible: settings.page === "wallpaper"
                     Layout.fillWidth: true
@@ -326,7 +326,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.margin
                 }
 
-                // organize: folder rules (SPEC §16.4.4)
+                // organize: folder rules (Apple §16.4.4)
                 FolderRulesSettings {
                     visible: settings.page === "library" // folder rules sort what reaches the library
                     Layout.fillWidth: true
@@ -339,7 +339,7 @@ ApplicationWindow {
                     visible: settings.page === "advanced"
                 }
 
-                // File manager (Linux; SPEC §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
+                // File manager (Linux; SPEC-2026-11-27 §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
                 SettingsGroup {
                     visible: settings.page === "advanced" && ShellIntegration.available
                     title: qsTr("File Manager")
@@ -395,7 +395,7 @@ ApplicationWindow {
                     }
                 }
 
-                // packaging: About, with the update check (SPEC §8.10).
+                // packaging: About, with the update check (SPEC §2).
                 UpdatesAboutPage {
                     visible: settings.page === "about"
                     Layout.fillWidth: true
@@ -408,7 +408,7 @@ ApplicationWindow {
         }
     }
 
-    // Discover: the lock screen covers this window too (SPEC §10).
+    // Discover: the lock screen covers this window too (SPEC §8).
     LockScreen {}
 
     Dialog {

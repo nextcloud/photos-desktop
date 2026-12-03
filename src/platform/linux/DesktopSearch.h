@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Desktop search on Linux (SPEC §8.6): a KRunner D-Bus runner (`org.kde.krunner1`, object `/runner`) and a GNOME Shell
-// search provider (`org.gnome.Shell.SearchProvider2`, object `/com/nextcloud/photos/SearchProvider`), both on the bus
-// name `com.nextcloud.photos.SearchProvider` (registered in shell/). They answer with what the provider function finds
-// (albums, places, smart albums, "Search photos for …"); it answers nothing while the app is locked.
+// Desktop search on Linux (SPEC-2026-11-27 §8.6): a KRunner D-Bus runner (`org.kde.krunner1`, object `/runner`) and a
+// GNOME Shell search provider (`org.gnome.Shell.SearchProvider2`, object `/com/nextcloud/photos/SearchProvider`), both
+// on the bus name `com.nextcloud.photos.SearchProvider` (registered in shell/). They answer with what the provider
+// function finds (albums, places, smart albums, "Search photos for …"); it answers nothing while the app is locked.
 // Compile-checked only on the development Mac; unverified on KDE Plasma and GNOME.
 
 #pragma once

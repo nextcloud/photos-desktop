@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// When the backup pauses by itself (SPEC §8.1.2): metered network (QNetworkInformation), no network, on battery
+// When the backup pauses by itself (SPEC §7.17.2): metered network (QNetworkInformation), no network, on battery
 // (optional; Windows GetSystemPowerStatus, Linux /sys/class/power_supply, macOS IOKit power sources).
 // Ported in spirit from photos-apple: PhotosBackup/SystemConditionsMonitor.swift.
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Start at login (SPEC §8.3): the command the entry starts — the image itself for an AppImage (not its temporary
+// Start at login (SPEC §4.4): the command the entry starts — the image itself for an AppImage (not its temporary
 // mount), desktop-entry quoting on Linux, and the command line the Background portal gets inside Flatpak.
 
 #include "platform/Autostart.h"

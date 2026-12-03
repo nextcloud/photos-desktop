@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A year in numbers, "Wrapped" style (SPEC §7.1 → Apple §15.1 MF-3), computed on this computer from the local index.
-// Every number is true: a card whose number would be zero or meaningless is left out rather than padded.
+// A year in numbers, "Wrapped" style (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-3), computed on this computer from the
+// local index. Every number is true: a card whose number would be zero or meaningless is left out rather than padded.
 // Ported from photos-apple: PhotosDomain/YearInReview.swift.
 
 #pragma once

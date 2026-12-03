@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Bandwidth limits (SPEC §8.1.2, Settings › Backup): one limit for uploads and one for downloads, shared by every
+// Bandwidth limits (SPEC §7.17.2, Settings › Backup): one limit for uploads and one for downloads, shared by every
 // transfer of the app (all threads together stay under it). Uploads — manual ones and the backup, which both go through
 // `net::Uploader` — read their body through a `ThrottledDevice`; file downloads (`Request::downloadTo`: offline files,
 // renditions) read the reply no faster than the limit (a small read buffer makes TCP slow the server down). Previews,

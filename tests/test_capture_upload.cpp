@@ -3,7 +3,7 @@
 //
 // The one uploader (`net::Uploader`) against a small in-process WebDAV server: exact-path uploads that never
 // overwrite, checksums and modification times, chunked upload v2 that resumes from the chunks the server has, and the
-// backup's destination check (SPEC §8.1.4 layer 5) on top of it.
+// backup's destination check (SPEC §7.17.4 layer 5) on top of it.
 
 #include "backup/BackupEngine.h"
 #include "backup/CaptureFreeUp.h"
@@ -501,7 +501,7 @@ private Q_SLOTS:
         QCOMPARE(third.path, u"/Photos/IMG_3 (2).JPG"_s);
     }
 
-    // MARK: Card import (SPEC §8.2)
+    // MARK: Card import (SPEC §7.18)
 
     void cardImportKeepsThePause()
     {
@@ -563,7 +563,7 @@ private Q_SLOTS:
         QCOMPARE(dav.entries.value(u"files/alice/Photos/IMG_0002.jpg"_s).data, QByteArray("same size XY"));
     }
 
-    // MARK: Watched folders (SPEC §8.1.1)
+    // MARK: Watched folders (SPEC §7.17.1)
 
     void futureTimesSettleAfterTwoPasses()
     {
@@ -614,7 +614,7 @@ private Q_SLOTS:
         QCOMPARE(retries, backup::BackupEngine::maxUnstableRetries);
     }
 
-    // MARK: Folder watching (SPEC §8.1.1)
+    // MARK: Folder watching (SPEC §7.17.1)
 
     void watchRelevantNames()
     {
@@ -627,7 +627,7 @@ private Q_SLOTS:
         QVERIFY(!WatchBackend::isRelevantName(QString()));
     }
 
-    // MARK: Free up space (SPEC §8.1.6)
+    // MARK: Free up space (SPEC-2026-11-27 §8.1.6)
 
     void freeUpOnlyVerifiedUploads()
     {

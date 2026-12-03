@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Add from Phone…" (SPEC §8.9): a QR code of a temporary upload-only link. Photos sent from the phone's browser land
+/// "Add from Phone…" (SPEC-2026-11-27 §8.9): a QR code of a temporary upload-only link. Photos sent from the phone's browser land
 /// in "From phone/<date>" of the upload folder and, from an album, in the album. Closing deletes the link.
 Dialog {
     id: dialog

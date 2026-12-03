@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Choose a folder on your Nextcloud (SPEC §8.4, §8.1.1): a breadcrumb, the subfolders of the folder shown, "New
+/// Choose a folder on your Nextcloud (SPEC-2026-11-27 §8.4, SPEC §7.17.1): a breadcrumb, the subfolders of the folder shown, "New
 /// Folder". Used by the Upload dialog and for the backup's destination. `chosen(path)` when the user picks one.
 Dialog {
     id: picker

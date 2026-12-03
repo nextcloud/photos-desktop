@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Uploads that come from outside the app's own Upload command (SPEC §8.4, §8.7, §4.8): the file manager's actions,
-// "Send to", files dropped on the window and `--upload` on the command line. Unless "Upload without asking" is on, they
-// wait for the Upload dialog (account, destination folder, optional album); the QML singleton `UploadRouter` hands the
-// dialog one request at a time. The upload itself is `Uploads` (the transfers list).
+// Uploads that come from outside the app's own Upload command (SPEC-2026-11-27 §8.4, SPEC §6.4, §4.8): the file
+// manager's actions, "Send to", files dropped on the window and `--upload` on the command line. Unless "Upload without
+// asking" is on, they wait for the Upload dialog (account, destination folder, optional album); the QML singleton
+// `UploadRouter` hands the dialog one request at a time. The upload itself is `Uploads` (the transfers list).
 
 #pragma once
 

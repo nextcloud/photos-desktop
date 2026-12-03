@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// QML models of Discover (SPEC §7.7, §7.12, §16.2): memories, search with suggestions and chips, smart albums kept on
-// this device, and the command palette. Queries and computations run off the GUI thread and follow the account
+// QML models of Discover (SPEC §7.7, §7.12, Apple §16.2): memories, search with suggestions and chips, smart albums
+// kept on this device, and the command palette. Queries and computations run off the GUI thread and follow the account
 // database's changes, like the models in Models.h.
 
 #pragma once

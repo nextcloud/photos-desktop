@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Manual upload and local files (SPEC §7.17, §8.5, §8.7): the platform's file dialogs, the transfers view, messages
+/// Manual upload and local files (SPEC §7.16, SPEC-2026-11-27 §8.5, SPEC §6.4): the platform's file dialogs, the transfers view, messages
 /// when uploads finish, and the local viewer for files opened from a file manager. One instance in Main.qml
 /// (`window.uploadController`); it fills the window only to host the local viewer.
 Item {
@@ -46,7 +46,7 @@ Item {
         return count
     }
 
-    /// capture: files from outside the app (a drop, the file manager, the command line) ask first (SPEC §8.4).
+    /// capture: files from outside the app (a drop, the file manager, the command line) ask first (SPEC-2026-11-27 §8.4).
     function requestUpload(urls, albumId) {
         UploadRouter.request(urls, albumId || "")
     }
@@ -141,12 +141,12 @@ Item {
         parent: Overlay.overlay
     }
 
-    // capture: the Upload dialog (account, folder, album) for uploads from outside the app (SPEC §8.4).
+    // capture: the Upload dialog (account, folder, album) for uploads from outside the app (SPEC-2026-11-27 §8.4).
     CaptureUploadDialog {
         id: uploadDialog
         parent: Overlay.overlay
     }
-    // capture: free up space (SPEC §8.1.6).
+    // capture: free up space (SPEC-2026-11-27 §8.1.6).
     CaptureFreeUpDialog {
         id: freeUpDialog
         parent: Overlay.overlay

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Draws both sides of a postcard (SPEC §16.7.1, Apple `PostcardRenderer`) with QPainter, at the size of
+// Draws both sides of a postcard (Apple §16.7.1, Apple `PostcardRenderer`) with QPainter, at the size of
 // `domain::PostcardLayout` (1800 × 1200 px, upright for upright photos): the front in one of four styles with the
 // optional "Greetings from" lettering, the back with the heading, the handwritten message, a perforated stamp, a
 // postmark with place and date and the "To:" line. Thread-safe (pure function of its input), so it runs off the GUI

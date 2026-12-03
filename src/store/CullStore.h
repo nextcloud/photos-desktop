@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The photographer's tables and queries on the account database (SPEC §7.1 rows §15.2, §15.5, §16.5):
+// The photographer's tables and queries on the account database (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5):
 // - ratings and flags as the index has them: the culling system tags (`domain::CullTags`) and their files, which
 //   `LabelSync` copies from the server and the outbox's tag operations change at once;
 // - culling marks given in the import window, waiting for their files to reach the server (`cullPendingMark`);

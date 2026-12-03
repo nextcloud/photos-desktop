@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The pure parts of the updater (SPEC §8.10): version comparison, which package this copy of the app came from, and
+// The pure parts of the updater (SPEC §2): version comparison, which package this copy of the app came from, and
 // reading the update feed (Nextcloud's signed feed, §17) or GitHub's "latest release" answer. No network, no OS calls.
 
 #pragma once
@@ -89,7 +89,7 @@ inline constexpr auto manifestSignatureName = "update.json.sig";
 /// The HTTPS download address of the release asset named exactly `name`; empty when the release has none.
 QString githubAssetUrl(const QJsonObject &release, const QString &name);
 
-/// What the updater may do with what a feed offers (SPEC §8.10; fails closed):
+/// What the updater may do with what a feed offers (SPEC §2; fails closed):
 /// - with a public key built in, only a feed (or GitHub manifest) with a valid signature is used at all, anything else
 ///   is an error;
 /// - without one, the app only says that a newer version exists and opens the release page; it never downloads;

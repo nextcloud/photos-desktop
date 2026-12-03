@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// capture: cameras and phones over MTP/PTP (SPEC §8.2). Without a device the libgphoto2 backend is tested against
+// capture: cameras and phones over MTP/PTP (SPEC §7.18). Without a device the libgphoto2 backend is tested against
 // gphoto2's "Directory Browse" virtual camera (a folder as a camera, `NCP_GPHOTO2_DIRECTORY`).
 
 #include "backup/BackupEngine.h"

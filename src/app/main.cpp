@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Entry point: single instance, native style per platform (SPEC §6.2), QML engine, image providers.
+// Entry point: single instance, native style per platform (SPEC §6.3), QML engine, image providers.
 
 #include "core/AppModel.h"
 #include "core/ShellIntegration.h"
@@ -20,7 +20,7 @@
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
-// delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC §8.8, §16.8)
+// delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC-2026-11-27 §8.8, Apple §16.8)
 #include "ui/AmbientWallpaper.h"
 #include "ui/AppLockController.h"
 #include "ui/GuestModeController.h"
@@ -148,7 +148,7 @@ int main(int argc, char *argv[])
     // Automation for screenshots and UI smoke tests (debug builds, or NCP_AUTOMATION=1): sent to the running instance.
     QCommandLineOption automation(u"automation"_s, u"Send an automation command to the running app."_s, u"command"_s);
     parser.addOption(automation);
-    // Manual upload from the command line and file-manager hooks (SPEC §4.8, §8.4; feat/qt-upload).
+    // Manual upload from the command line and file-manager hooks (SPEC §4.8, SPEC-2026-11-27 §8.4; feat/qt-upload).
     QCommandLineOption upload(u"upload"_s, QApplication::translate("main", "Upload the files and folders to Nextcloud Photos."));
     parser.addOption(upload);
     QCommandLineOption album(u"album"_s, QApplication::translate("main", "Add the uploaded files to this album (created when missing)."),
@@ -157,7 +157,7 @@ int main(int argc, char *argv[])
     QCommandLineOption folder(u"folder"_s, QApplication::translate("main", "Upload into this folder of your Nextcloud instead of the Photos upload folder."),
                               QApplication::translate("main", "path"));
     parser.addOption(folder);
-    // packaging: smoke test of a deployed build (release workflow): start, load the window, quit (SPEC §14).
+    // packaging: smoke test of a deployed build (release workflow): start, load the window, quit (SPEC §13.7).
     QCommandLineOption selfTest(u"self-test"_s, u"Start, load the main window and Settings, then quit."_s);
     selfTest.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(selfTest);
@@ -169,7 +169,8 @@ int main(int argc, char *argv[])
         const QFileInfo info(argument);
         arguments.append(!argument.contains(u"://"_s) && info.exists() ? info.absoluteFilePath() : argument);
     }
-    // win-shell: files from the Windows share sheet (MSIX share target) are uploaded like `--upload FILES…` (SPEC §8.4).
+    // win-shell: files from the Windows share sheet (MSIX share target) are uploaded like `--upload FILES…`
+    // (SPEC-2026-11-27 §8.4).
     const QStringList shared = ncp::platform::ShellShareTarget::takeSharedFiles(
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/shared"_s);
     arguments += shared;
@@ -237,7 +238,8 @@ int main(int argc, char *argv[])
     model.setLockCheck([] { return ncp::ui::AppLockController::instance()->locked(); });
     // Manual uploads (feat/qt-upload); destroyed before the model.
     ncp::core::Uploads uploads(&model);
-    // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC §8.4).
+    // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC-2026-11-27
+    // §8.4).
     ncp::core::CaptureUploadRouter uploadRouter(&model, &uploads);
     // win-shell: uploads handed over in quick succession (one launch per file from Explorer) make one Upload dialog.
     ncp::core::ShellUploadBatcher uploadBatcher([&uploadRouter](const QStringList &paths, const QString &albumName, const QString &folder) {
@@ -245,7 +247,7 @@ int main(int argc, char *argv[])
     }, 1000, 6000); // launches that waited for this one connect one at a time (one named-pipe instance on Windows)
     ncp::core::ShellIntegration shellIntegration;
 
-    // Native look per platform (SPEC §6.2).
+    // Native look per platform (SPEC §6.3).
     const QString desktop = model.desktop();
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         if (desktop == u"windows")
@@ -278,11 +280,11 @@ int main(int argc, char *argv[])
                          [](Qt::ColorScheme scheme) { QApplication::setPalette(adwaitaPalette(scheme == Qt::ColorScheme::Dark)); });
     }
 
-    // Backup, device import, tray and start at login (D3, SPEC §8.1–§8.3). Closing the window keeps the app running
-    // while backup is on and "Keep running in the background" is set.
+    // Backup, device import, tray and start at login (D3, SPEC-2026-11-27 §8.1–§8.3). Closing the window keeps the app
+    // running while backup is on and "Keep running in the background" is set.
     ncp::core::BackupModel backup(&model);
     ncp::platform::Tray *tray = nullptr;
-    // delight-a: the wallpaper shuffle keeps the app running in the background too (SPEC §8.8).
+    // delight-a: the wallpaper shuffle keeps the app running in the background too (SPEC-2026-11-27 §8.8).
     auto *wallpaper = ncp::ui::AmbientWallpaper::instance();
     const auto applyBackground = [&app, &backup, wallpaper] {
         app.setQuitOnLastWindowClosed(!backup.keepRunningInBackground() && !wallpaper->enabled());
@@ -298,7 +300,7 @@ int main(int argc, char *argv[])
     // media-finish: bandwidth limits apply from the start, not only once the settings were opened.
     ncp::ui::TransferLimits::instance();
 
-    // packaging: updates for MSI and AppImage builds (SPEC §8.10), never installed while transfers run.
+    // packaging: updates for MSI and AppImage builds (SPEC §2), never installed while transfers run.
     ncp::core::Updates updates;
     updates.setTransfersRunning([&uploads, &backup] { return uploads.running() || backup.running() || backup.importRunning(); });
     if (!parser.isSet(selfTest))
@@ -310,7 +312,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
-    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §8.2)
+    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §7.18)
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
@@ -447,7 +449,7 @@ int main(int argc, char *argv[])
         });
     }
 
-    // win-shell: a photo opened at start shows before the account's first sync begins (SPEC §8.5).
+    // win-shell: a photo opened at start shows before the account's first sync begins (SPEC-2026-11-27 §8.5).
     bool openingLocal = false;
     for (const auto &argument : uploading ? QStringList() : arguments)
         openingLocal = openingLocal || (!argument.contains(u"://"_s) && QFileInfo(argument).isFile());
@@ -504,7 +506,8 @@ int main(int argc, char *argv[])
         QMetaObject::invokeMethod(window, "openArguments", Qt::QueuedConnection, Q_ARG(QVariant, items));
         return true;
     };
-    // Local files given at start go to the local viewer with absolute paths (SPEC §8.5); links stay as they are.
+    // Local files given at start go to the local viewer with absolute paths (SPEC-2026-11-27 §8.5); links stay as they
+    // are.
     QStringList startItems;
     for (const auto &argument : uploading ? QStringList() : parser.positionalArguments())
         startItems.append(QFileInfo::exists(argument) ? QFileInfo(argument).absoluteFilePath() : argument);

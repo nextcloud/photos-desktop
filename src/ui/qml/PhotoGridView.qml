@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The grid with its scrolling, sticky month, year scrubber, empty state and context menu (SPEC §6.5).
+/// The grid with its scrolling, sticky month, year scrubber, empty state and context menu (SPEC §6.4).
 Item {
     id: view
 
@@ -24,7 +24,7 @@ Item {
     /// How far the grid is scrolled (the Library folds its memories strip away once the timeline scrolls).
     readonly property alias contentY: flick.contentY
 
-    /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §8.1.5, §8.5).
+    /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §7.17.5, SPEC-2026-11-27 §8.5).
     function activate(index) {
         const fileId = grid.model ? grid.model.fileIdAt(index) : 0
         if (fileId < 0) {
@@ -89,7 +89,7 @@ Item {
             onActivated: index => view.activate(index)
             onQuickLookRequested: index => window.openViewer(grid.model, index)
             onDeleteRequested: window.commands.remove.trigger()
-            // Drag the selection out as files (SPEC §8.7; feat/qt-upload).
+            // Drag the selection out as files (SPEC §6.4; feat/qt-upload).
             onDragRequested: if (App.session) PhotoDrag.start(grid, App.session, grid.selectedFileIds())
             onContextMenuRequested: (index, x, y) => {
                 contextMenu.index = index
@@ -185,7 +185,7 @@ Item {
         }
     }
 
-    // Empty and loading states (SPEC §6.7).
+    // Empty and loading states (SPEC §6.6).
     ColumnLayout {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
@@ -221,7 +221,7 @@ Item {
         visible: running
     }
 
-    // Files and folders from a file manager: upload, and add to the album shown (SPEC §8.7; feat/qt-upload).
+    // Files and folders from a file manager: upload, and add to the album shown (SPEC §6.4; feat/qt-upload).
     UploadDropArea {
         anchors.fill: parent
         albumId: view.albumId
@@ -253,7 +253,7 @@ Item {
         id: contextMenu
         property int index: -1
         readonly property int selected: grid.selectionCount
-        // capture: local photos that are not backed up yet among the selection (SPEC §8.1.5).
+        // capture: local photos that are not backed up yet among the selection (SPEC §7.17.5).
         property int localSelected: 0
         onAboutToShow: localSelected = Backup.library.localCount(grid.selectedFileIds())
         MenuItem {
@@ -357,7 +357,7 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.adjustLocation(grid.selectedFileIds())
         }
-        // organize: batch fixes, GPX geotagging (SPEC §16.4.2, §16.4.3)
+        // organize: batch fixes, GPX geotagging (Apple §16.4.2, §16.4.3)
         MenuItem {
             text: qsTr("Set Location from Photo…")
             enabled: contextMenu.selected > 0
@@ -373,7 +373,7 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.organize.rename(grid.selectedFileIds())
         }
-        // delight-b: collage, postcard, sticker (SPEC §15.8.3, §16.7.1, §15.8.2)
+        // delight-b: collage, postcard, sticker (Apple §15.8.3, §16.7.1, §15.8.2)
         MenuSeparator {}
         MenuItem { action: window.commands.createCollage }
         MenuItem { action: window.commands.sendPostcard; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }

@@ -60,7 +60,7 @@ Page {
     }
 
     header: PageHeader {
-        // delight-a: the album's cover colour as a wash (SPEC §16.8).
+        // delight-a: the album's cover colour as a wash (Apple §16.8).
         wash: page.albumId.length > 0 && page.album.cover ? AmbientLook.headerWash(AmbientLook.blurhash(page.album.cover), Theme.dark)
                                                             : "transparent"
         title: page.album.title || page.title
@@ -91,7 +91,7 @@ Page {
             visible: page.albumId.length > 0 && !page.album.isShared
             onClicked: window.uploadController.chooseFiles(page.albumId)
         }
-        // delight-a: Add from Phone (SPEC §8.9)
+        // delight-a: Add from Phone (SPEC-2026-11-27 §8.9)
         HeaderButton {
             text: qsTr("Add from Phone…")
             iconId: "phone"

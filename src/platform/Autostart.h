@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Start at login (SPEC §8.3), minimised to the tray (`--minimized`): the Windows Run key (per-user installs; MSIX's
+// Start at login (SPEC §4.4), minimised to the tray (`--minimized`): the Windows Run key (per-user installs; MSIX's
 // StartupTask is a follow-up), an XDG autostart file on Linux, a LaunchAgent on the Mac (development builds only; off
 // by default). AppImage: the entry starts the image ($APPIMAGE), not the executable in its temporary mount. Flatpak
 // (FLATPAK_ID set): the sandbox cannot write the host's autostart folder, so the XDG Background portal's

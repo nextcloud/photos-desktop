@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The backup engine (SPEC §8.1): one pass walks the sources, brings the ledger up to date (SHA-256, capture time),
+// The backup engine (SPEC §7.17): one pass walks the sources, brings the ledger up to date (SHA-256, capture time),
 // runs the duplicate protection (layers 1–5, §8.1.4) and uploads what the server does not have. Lives on its own
 // thread (the "hashing/backup thread" of §4.4); every call blocks that thread only. Device imports (§8.2) go through
 // the same ledger, matcher and uploader. Ported in spirit from photos-apple: PhotosBackup/BackupEngine*.swift.
@@ -34,7 +34,7 @@ namespace ncp::backup {
 
 class BackupRemote;
 
-/// Progress for the UI (SPEC §8.1.5, Apple §7.18.7).
+/// Progress for the UI (SPEC §7.17.5, Apple §7.18.7).
 struct BackupStatus
 {
     enum class Phase {
@@ -76,7 +76,7 @@ struct BackupStatus
     bool isRunning() const { return phase == Phase::Scanning || phase == Phase::Reconciling || phase == Phase::Uploading; }
 };
 
-/// A device import (SPEC §8.2): the chosen files of a card or camera.
+/// A device import (SPEC §7.18): the chosen files of a card or camera.
 struct ImportRequest
 {
     QString deviceId;
@@ -103,7 +103,7 @@ struct ImportResult
     int failed = 0;
     /// "Delete from the device after import": moved to the trash.
     int deleted = 0;
-    /// Kept on the device: the server copy could not be verified by content (SPEC §8.1.6).
+    /// Kept on the device: the server copy could not be verified by content (SPEC-2026-11-27 §8.1.6).
     int keptUnverified = 0;
     /// Kept on the device: it could not be moved to the trash (never deleted outright instead).
     int trashFailed = 0;

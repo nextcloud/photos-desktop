@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › About (SPEC §8.10): the version, how this copy is updated and, for MSI and AppImage builds, the update
+/// Settings › About (SPEC §2): the version, how this copy is updated and, for MSI and AppImage builds, the update
 /// check: "Check for Updates", "Download and Install" (MSI; waits for uploads and the backup), the release page.
 ColumnLayout {
     id: page

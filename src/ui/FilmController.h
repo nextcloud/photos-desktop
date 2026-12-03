@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The memory film player's model (SPEC §7.1 → Apple §15.1 MF-1, §16.6): loads a memory's pictures from the index, builds
-// the film's plan in the chosen style and music, runs the clock, and tells the Qt Quick player what is on screen (the
-// layers, each segment's picture or clip, the camera's window, the map flight, the look). The style and music are
-// remembered per memory on this computer (last 300). Also plays "Through the years" (FS-1) as a time-lapse of faces.
-// Ported in spirit from photos-apple: PhotosAppUI/Discover/MemoryFilmModel.swift, FilmStyles.swift, MemoryMusic.swift.
+// The memory film player's model (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-1, §16.6): loads a memory's pictures from the
+// index, builds the film's plan in the chosen style and music, runs the clock, and tells the Qt Quick player what is on
+// screen (the layers, each segment's picture or clip, the camera's window, the map flight, the look). The style and
+// music are remembered per memory on this computer (last 300). Also plays "Through the years" (FS-1) as a time-lapse of
+// faces. Ported in spirit from photos-apple: PhotosAppUI/Discover/MemoryFilmModel.swift, FilmStyles.swift,
+// MemoryMusic.swift.
 
 #pragma once
 

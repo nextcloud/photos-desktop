@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// create-finish: the account's smart albums shared with the user's other devices and the Apple app (SPEC §16.4,
+// create-finish: the account's smart albums shared with the user's other devices and the Apple app (Apple §16.4,
 // Apple §16.4.1) through `/.nextcloud-photos/smart-albums.json` (`domain::SmartAlbumList`). After each sync (at most
 // every 2 minutes) and shortly after a smart album was saved, renamed or deleted here: this device's albums are
 // compared with the list as last merged (changes are stamped, deletions become tombstones), the server's file is read,

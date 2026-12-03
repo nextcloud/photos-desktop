@@ -10,7 +10,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Geotag from GPS Track… (SPEC §7.1 row §16.4, Apple §16.4.3): load GPX or KML files, adjust the camera clock offset
+/// Geotag from GPS Track… (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.3): load GPX or KML files, adjust the camera clock offset
 /// (or let it be suggested), the tolerance and the longest gap to interpolate over, and see the track with each matched
 /// photo on the map before anything changes.
 Dialog {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notices changes in the watched folders (SPEC §8.1.1). Linux and Windows watch natively and recursively
+// Notices changes in the watched folders (SPEC §7.17.1). Linux and Windows watch natively and recursively
 // (`WatchBackend`: inotify, ReadDirectoryChangesW); when that is not possible (the inotify watch limit) and on the
 // Mac, QFileSystemWatcher watches each folder of small trees and big trees are rescanned periodically. Every source is
 // rescanned daily, and lost events (queue overflow) start a pass.

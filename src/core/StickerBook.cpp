@@ -227,8 +227,8 @@ namespace StickerSegmenter {
 bool isAvailable()
 {
 #ifdef Q_OS_WIN
-    // Windows AI (SPEC §9): the Windows App SDK's ImageObjectExtractor (Microsoft.Windows.AI.Imaging) on Copilot+ PCs.
-    // The SDK is not part of this build; a build with it defines NCP_HAVE_WINDOWS_APP_SDK and asks
+    // Windows AI (SPEC-2026-11-27 §9): the Windows App SDK's ImageObjectExtractor (Microsoft.Windows.AI.Imaging) on
+    // Copilot+ PCs. The SDK is not part of this build; a build with it defines NCP_HAVE_WINDOWS_APP_SDK and asks
     // ImageObjectExtractor::GetReadyState() here.
 #ifdef NCP_HAVE_WINDOWS_APP_SDK
 #error "Windows AI segmentation is not implemented yet"

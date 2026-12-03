@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The edit recipes of one account (SPEC §7.3): the local copy, optimistic saves and reverts that the sync worker sends
+// The edit recipes of one account (SPEC §7.15): the local copy, optimistic saves and reverts that the sync worker sends
 // to the server, the pull on sync completion (at most every few minutes) and when a photo is viewed, the edited
 // renditions the grid and the viewer show (rendered from the server's previews, cached on disk by recipe digest),
 // Copy/Paste Edits, Image ▸ Rotate, and the edit written into a file (EDIT-FORMAT §6). Lives on the GUI thread.

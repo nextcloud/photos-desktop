@@ -55,7 +55,7 @@ Page {
             visible: page.isNamed
             onClicked: window.playThroughTheYears(page.personName)
         }
-        // create-finish: the person's sticker pack (SPEC §15.8.2).
+        // create-finish: the person's sticker pack (Apple §15.8.2).
         HeaderButton {
             text: qsTr("Make Sticker Pack…")
             iconId: "sticker"

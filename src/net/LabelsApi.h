@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The server APIs of the Discover features (docs/reference/photos-server-api.md §8, §13, §15): people (Recognize),
-// system tags, and folder listings. Blocking; for worker threads.
-// Ported from photos-apple: PhotosNetworking/Photos/DiscoverAPI.swift, LabelsAPI.swift, FolderListing.swift.
+// The server APIs of the Discover features (docs/reference/server/photos-server-api.md §8, §13, §15): people
+// (Recognize), system tags, and folder listings. Blocking; for worker threads. Ported from photos-apple:
+// PhotosNetworking/Photos/DiscoverAPI.swift, LabelsAPI.swift, FolderListing.swift.
 
 #pragma once
 

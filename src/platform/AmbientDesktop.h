@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The operating system's side of the ambient features (SPEC §8.8, §16.8): setting the desktop and lock-screen picture,
-// keeping the display awake while the photo frame shows, and the system's "reduce motion" setting.
+// The operating system's side of the ambient features (SPEC-2026-11-27 §8.8, Apple §16.8): setting the desktop and
+// lock-screen picture, keeping the display awake while the photo frame shows, and the system's "reduce motion" setting.
 // - Linux: the XDG Wallpaper portal (`SetWallpaperFile` with a file descriptor; desktop, lock screen or both on GNOME
 //   and Plasma), `org.freedesktop.ScreenSaver.Inhibit` (else the Inhibit portal), GNOME's `enable-animations` through
 //   the Settings portal and Plasma's `AnimationDurationFactor`.
@@ -47,7 +47,7 @@ bool reduceMotion();
 
 } // namespace AmbientDesktop
 
-/// Keeps the display on while it lives (the photo frame, SPEC §8.8). Released in the destructor.
+/// Keeps the display on while it lives (the photo frame, SPEC-2026-11-27 §8.8). Released in the destructor.
 class FrameAwake
 {
 public:

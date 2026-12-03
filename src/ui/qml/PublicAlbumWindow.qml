@@ -107,7 +107,7 @@ ApplicationWindow {
                 color: Theme.placeholder
                 Image {
                     anchors.fill: parent
-                    // The bucket that fills the tile in device pixels (SPEC §4.6).
+                    // The bucket that fills the tile in device pixels (SPEC §5.5).
                     readonly property int bucket: grid.cellWidth * Screen.devicePixelRatio > 256 ? 1024 : 256
                     source: album.previewSource(tile.index, bucket)
                     sourceSize: Qt.size(bucket, bucket)
@@ -158,7 +158,7 @@ ApplicationWindow {
         }
     }
 
-    // Loading and errors (SPEC §6.7).
+    // Loading and errors (SPEC §6.6).
     BusyIndicator {
         anchors.centerIn: parent
         running: album.state === PublicAlbumModel.Loading || album.state === PublicAlbumModel.Idle

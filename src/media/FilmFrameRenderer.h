@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Renders a memory film's frames into images (SPEC §7.1 → Apple §15.1 MF-2): the same plan, camera moves, title card,
-// map flights and look as the player, composited with QPainter so the video export is deterministic and runs on a
-// worker thread. Pictures are graded once with the style's colour matrix when they are loaded; vignette, grain, flicker
-// and the jittering gate are drawn over every frame.
-// Ported in spirit from photos-apple: PhotosMedia/FilmExporter.swift, PhotosMedia/FilmLookFilter.swift.
+// Renders a memory film's frames into images (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-2): the same plan, camera moves,
+// title card, map flights and look as the player, composited with QPainter so the video export is deterministic and
+// runs on a worker thread. Pictures are graded once with the style's colour matrix when they are loaded; vignette,
+// grain, flicker and the jittering gate are drawn over every frame. Ported in spirit from photos-apple:
+// PhotosMedia/FilmExporter.swift, PhotosMedia/FilmLookFilter.swift.
 
 #pragma once
 

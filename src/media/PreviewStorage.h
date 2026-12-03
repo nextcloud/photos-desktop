@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// How previews are kept on disk (SPEC §4.6): as WebP (quality 80), the role HEIC plays in the Apple app (Apple
+// How previews are kept on disk (SPEC §5.5): as WebP (quality 80), the role HEIC plays in the Apple app (Apple
 // §18.3.3) — smaller files that decode fast on every platform. Needs Qt's WebP image plugin (qtimageformats); without
 // it, or when WebP would not be smaller, the server's bytes are kept as they came.
 

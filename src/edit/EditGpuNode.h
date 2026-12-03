@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The scene-graph node of the GPU edit renderer (SPEC §7.3): a quad drawn with shaders/editgpu.{vert,frag} from an
+// The scene-graph node of the GPU edit renderer (SPEC §7.15): a quad drawn with shaders/editgpu.{vert,frag} from an
 // EditGpuPlan and its source picture. Used by the editor's canvas while editing; needs an RHI-based scene graph
 // (`EditGpuNode::available`), otherwise the canvas shows the CPU render.
 

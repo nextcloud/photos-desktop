@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Import Library… window's state (SPEC §7.1 row §15.7, Apple §15.7): what the user picked, the plan ("4 120 photos
-// and videos from Google Photos and iCloud Photos, 3 albums"), the destination, the running import with pause and
-// resume, and the "Welcome home" summary. The work runs on a thread of its own (`backup::LibraryImportJob`); an
-// import that did not finish is offered again after a relaunch ("Resume Import").
+// The Import Library… window's state (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7): what the user picked, the plan ("4
+// 120 photos and videos from Google Photos and iCloud Photos, 3 albums"), the destination, the running import with
+// pause and resume, and the "Welcome home" summary. The work runs on a thread of its own (`backup::LibraryImportJob`);
+// an import that did not finish is offered again after a relaunch ("Resume Import").
 
 #pragma once
 

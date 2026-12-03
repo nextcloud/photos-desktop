@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The rules of the app lock (SPEC §10, Apple §8): when the app locks (at start, after being away for the chosen time,
+// The rules of the app lock (SPEC §8, Apple §8): when the app locks (at start, after being away for the chosen time,
 // on screen lock), how long a wrong PIN locks out, which PINs are allowed. No I/O, no GUI.
 // Ported from photos-apple: PhotosCore/AppLock.swift (the state part).
 
@@ -57,7 +57,7 @@ private:
 bool isAppAway(bool appHidden, int visibleWindows, int minimisedWindows);
 
 namespace AppLockPin {
-/// At least 6 digits, or a passphrase of at least 6 characters that is not only digits (SPEC §10).
+/// At least 6 digits, or a passphrase of at least 6 characters that is not only digits (SPEC §8).
 bool isAcceptable(const QString &pin);
 /// Seconds to wait after `failures` wrong PINs in a row: none for the first 4, then 30 s, 1 min, 5 min, 15 min, 1 h.
 int lockoutSeconds(int failures);

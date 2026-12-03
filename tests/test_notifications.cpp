@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notifications without a push proxy (SPEC §5.5): the OCS list, the Photos filter and the notify_push messages.
+// Notifications without a push proxy (SPEC-2026-11-27 §5.5): the OCS list, the Photos filter and the notify_push
+// messages.
 
 #include "net/Notifications.h"
 

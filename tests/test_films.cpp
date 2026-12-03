@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Memory films (SPEC §7.1 → Apple §15.1, §16.6): camera moves, the plan cut to a rhythm, map flights, film styles, their
-// looks and scores, beat detection, travel numbers, the year in review and through the years. Cases ported from
-// photos-apple: PhotosDomainTests/MemoryFilmTests.swift, FilmsR6Tests.swift, YearInReviewTests.swift.
+// Memory films (SPEC-2026-11-27 §7.1 → Apple §15.1, §16.6): camera moves, the plan cut to a rhythm, map flights, film
+// styles, their looks and scores, beat detection, travel numbers, the year in review and through the years. Cases
+// ported from photos-apple: PhotosDomainTests/MemoryFilmTests.swift, FilmsR6Tests.swift, YearInReviewTests.swift.
 
 #include "domain/FilmBeat.h"
 #include "domain/FilmCamera.h"

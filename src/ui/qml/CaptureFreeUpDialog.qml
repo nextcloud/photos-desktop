@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Remove Backed-Up Photos from This Computer" (SPEC §8.1.6): how many photos and how much space, from which folders
+/// "Remove Backed-Up Photos from This Computer" (SPEC-2026-11-27 §8.1.6): how many photos and how much space, from which folders
 /// and devices; photos of the last 30 days only when chosen. Each file is checked on the server right before it goes
 /// to the trash.
 Dialog {

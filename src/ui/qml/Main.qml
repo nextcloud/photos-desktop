@@ -23,7 +23,7 @@ ApplicationWindow {
     // Locked: nothing of the account in the title (task switchers and the taskbar show it).
     title: !AppLock.locked && viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
     color: windowChrome.radius > 0 ? "transparent" : Theme.contentBackground
-    // linux-polish: GNOME draws its title bar in the app (client-side decorations, SPEC §6.2): the page headers are
+    // linux-polish: GNOME draws its title bar in the app (client-side decorations, SPEC §6.3): the page headers are
     // the header bar; CsdWindowChrome resizes and rounds the frameless window.
     flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     CsdWindowChrome { id: windowChrome }
@@ -38,7 +38,7 @@ ApplicationWindow {
     property var activeGrid: null
     property var mainView: contentLoader.item && App.session ? contentLoader.item : null
 
-    // MARK: Commands, shared by menus, toolbars and shortcuts (SPEC §6.4).
+    // MARK: Commands, shared by menus, toolbars and shortcuts (SPEC §6.7).
     readonly property alias commands: commandSet
     QtObject {
         id: commandSet
@@ -50,7 +50,7 @@ ApplicationWindow {
             enabled: !!App.session
             onTriggered: newAlbumDialog.open()
         }
-        // Manual upload (SPEC §7.17; feat/qt-upload): File › Upload Photos… (Ctrl+U), Upload Folder….
+        // Manual upload (SPEC §7.16; feat/qt-upload): File › Upload Photos… (Ctrl+U), Upload Folder….
         readonly property Action upload: Action {
             text: qsTr("Upload Photos…")
             icon.name: Theme.iconName("upload")
@@ -149,7 +149,7 @@ ApplicationWindow {
             text: qsTr("Sync Now")
             icon.name: Theme.iconName("sync")
             icon.source: Theme.iconSource("sync")
-            // delight-a: F5 is the photo frame (SPEC §8.8); Sync Now takes Ctrl+Shift+R as on the Mac.
+            // delight-a: F5 is the photo frame (SPEC-2026-11-27 §8.8); Sync Now takes Ctrl+Shift+R as on the Mac.
             shortcut: Theme.isMac ? "Shift+Ctrl+R" : "Ctrl+Shift+R"
             enabled: !!App.session
             onTriggered: App.session.syncNow()
@@ -296,7 +296,7 @@ ApplicationWindow {
             onTriggered: window.editTargets.forEach(id => App.session.edits.revert(id))
         }
 
-        // Discover: memories, command palette, app lock (SPEC §6.3, §7.12, §10).
+        // Discover: memories, command palette, app lock (SPEC §6.2, §7.12, §8).
         readonly property Action goMemories: Action {
             text: qsTr("Memories"); shortcut: "Ctrl+5"; enabled: !!App.session
             onTriggered: window.navigate("memories")
@@ -309,7 +309,7 @@ ApplicationWindow {
             enabled: !!App.session && !AppLock.locked
             onTriggered: discover.commandPalette.openWith("")
         }
-        // delight-a: photo frame, Add from Phone, Guest Mode (SPEC §8.8, §8.9, §16.8).
+        // delight-a: photo frame, Add from Phone, Guest Mode (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8).
         readonly property Action photoFrame: Action {
             text: qsTr("Photo Frame")
             icon.name: Theme.iconName("slideshow")
@@ -336,7 +336,7 @@ ApplicationWindow {
             enabled: !!App.session && !AppLock.locked && !GuestMode.active
             onTriggered: ambient.startGuestFor(window.mainView ? window.mainView.stack.currentItem : null)
         }
-        // organize: Import Library…, smart album builder, batch fixes, GPX geotagging (SPEC §15.7, §16.4).
+        // organize: Import Library…, smart album builder, batch fixes, GPX geotagging (Apple §15.7, §16.4).
         readonly property Action importLibrary: Action {
             text: qsTr("Import Library…")
             icon.name: Theme.iconName("import-library")
@@ -386,7 +386,7 @@ ApplicationWindow {
         readonly property Action autoAdvance: cullServices.autoAdvanceAction
         readonly property Action deleteRejected: cullServices.deleteRejectedAction
         readonly property Action goInsights: cullServices.insightsAction
-        // MARK: delight-b — collages, postcards, stickers, then and now, travel (SPEC §15.6, §15.8.2, §15.8.3, §16.7)
+        // MARK: delight-b — collages, postcards, stickers, then and now, travel (Apple §15.6, §15.8.2, §15.8.3, §16.7)
         readonly property Action createCollage: Action {
             text: qsTr("Create Collage…")
             icon.name: Theme.iconName("collage")
@@ -439,7 +439,7 @@ ApplicationWindow {
         }
         return mainView.stack.push(component, args || {})
     }
-    // delight-b: the weekly prompt's reminder while the app runs (SPEC §16.7.3).
+    // delight-b: the weekly prompt's reminder while the app runs (Apple §16.7.3).
     PromptModel {
         session: App.session
         remindersHere: true
@@ -644,7 +644,7 @@ ApplicationWindow {
                 if (!AppLock.locked)
                     App.loginWithLink(text)
             } else if (text.startsWith("/") || text.startsWith("file:") || /^[A-Za-z]:[\\/]/.test(text))
-                local.push(text) // a local file: the local viewer (SPEC §8.5; feat/qt-upload)
+                local.push(text) // a local file: the local viewer (SPEC-2026-11-27 §8.5; feat/qt-upload)
             else
                 linkHandler.open(text) // share-offline: deep links, web and public album links (SPEC §4.8)
         }
@@ -675,7 +675,7 @@ ApplicationWindow {
         LoginPage {}
     }
 
-    // Films: a memory played as a film, filling the window (SPEC §7.1, Apple §15.1).
+    // Films: a memory played as a film, filling the window (SPEC-2026-11-27 §7.1, Apple §15.1).
     readonly property bool filmActive: filmLoader.active
     function playFilm(memory) {
         filmLoader.active = true
@@ -770,7 +770,7 @@ ApplicationWindow {
         }
     }
 
-    // Import from a device (D3, SPEC §8.2): a window of its own, like Settings.
+    // Import from a device (D3, SPEC §7.18): a window of its own, like Settings.
     Loader {
         id: importWindow
         active: false
@@ -799,13 +799,13 @@ ApplicationWindow {
         }
     }
 
-    // Discover: command palette, lock screen, notifications, desktop search (SPEC §5.5, §8.6, §10, §16.2).
+    // Discover: command palette, lock screen, notifications, desktop search (SPEC-2026-11-27 §5.5, §8.6, SPEC §8, Apple §16.2).
     DiscoverServices {
         id: discover
         anchors.fill: parent
     }
 
-    // photographer: culling view, Compare, "Show Similar", "Edit in…", the culling confirmation (SPEC §7.1 rows
+    // photographer: culling view, Compare, "Show Similar", "Edit in…", the culling confirmation (SPEC-2026-11-27 §7.1 rows
     // §15.2, §15.5, §16.5).
     CullServices {
         id: cullServices
@@ -813,7 +813,7 @@ ApplicationWindow {
         z: 12
     }
 
-    // delight-a: wallpaper, photo frame, add from phone, look, guest mode (SPEC §8.8, §8.9, §16.8).
+    // delight-a: wallpaper, photo frame, add from phone, look, guest mode (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8).
     AmbientServices {
         id: ambient
     }
@@ -850,7 +850,7 @@ ApplicationWindow {
         function onMessage(text) { banner.show(text) }
     }
 
-    // packaging: "Update available" for MSI and AppImage builds (SPEC §8.10).
+    // packaging: "Update available" for MSI and AppImage builds (SPEC §2).
     UpdatesBanner {
         z: 20
         anchors.right: parent.right
@@ -938,7 +938,7 @@ ApplicationWindow {
     }
     // core-finish: Adjust Date & Time… / Adjust Location…
     MetadataDialogs { id: metadataDialogs }
-    // organize: Import Library…, smart album builder, batch fixes, GPX, folder rules (SPEC §15.7, §16.4).
+    // organize: Import Library…, smart album builder, batch fixes, GPX, folder rules (Apple §15.7, §16.4).
     readonly property alias organize: organizeServices
     OrganizeServices { id: organizeServices; anchors.fill: parent }
     function adjustDate(fileIds) { metadataDialogs.openDate(fileIds) }

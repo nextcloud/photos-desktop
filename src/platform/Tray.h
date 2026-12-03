@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The tray icon (SPEC §8.3): state and progress in the tooltip, a menu with Open, Back Up Now, Pause for 1 hour /
+// The tray icon (SPEC §4.4): state and progress in the tooltip, a menu with Open, Back Up Now, Pause for 1 hour /
 // until tomorrow / Resume, device imports and Quit; device notifications. QSystemTrayIcon is a StatusNotifierItem on
 // KDE; GNOME shows it only with the AppIndicator extension (without it the app keeps running and is reachable from
 // the launcher). The Windows taskbar progress ring is a follow-up.
@@ -36,8 +36,8 @@ public:
     bool notify(const QString &title, const QString &text);
     /// The menu's entries (automation and tests): text and enabled state.
     QStringList menuEntries() const;
-    // delight-a (SPEC §8.8, §16.8): the wallpaper shuffle keeps the tray (and the app) running and adds "Next
-    // Wallpaper"; Guest Mode leaves only Open and Quit in the menu.
+    // delight-a (SPEC-2026-11-27 §8.8, Apple §16.8): the wallpaper shuffle keeps the tray (and the app) running and
+    // adds "Next Wallpaper"; Guest Mode leaves only Open and Quit in the menu.
     void setWallpaperShuffle(bool on, std::function<void()> next);
     void setRestricted(bool restricted);
 

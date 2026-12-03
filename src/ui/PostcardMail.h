@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Hands a postcard to the user's mail app (SPEC §16.7.1). Linux: the XDG desktop portal's Email interface
+// Hands a postcard to the user's mail app (Apple §16.7.1). Linux: the XDG desktop portal's Email interface
 // (`org.freedesktop.portal.Email.ComposeEmail`) with both sides attached as file descriptors, so it works in Flatpak
 // and with any mail app the desktop knows. Windows and the Mac: `mailto:` cannot carry attachments, so the mail app
 // opens with subject and text (and the link when there is one), the pictures are saved next to each other and the

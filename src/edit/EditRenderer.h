@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The CPU reference renderer of edit recipes (SPEC §7.3, EDIT-FORMAT §4): float32, QImage in and out, used for the grid's
-// and the viewer's renditions, the editor's live preview, export and "Apply edits to the file". The steps run in the
-// order of EDIT-FORMAT §4.1: removed objects, noise reduction, auto-enhance, adjustments, curves, colour mixer, masks,
-// filter, sharpness, vignette, geometry.
+// The CPU reference renderer of edit recipes (SPEC §7.15, EDIT-FORMAT §4): float32, QImage in and out, used for the
+// grid's and the viewer's renditions, the editor's live preview, export and "Apply edits to the file". The steps run in
+// the order of EDIT-FORMAT §4.1: removed objects, noise reduction, auto-enhance, adjustments, curves, colour mixer,
+// masks, filter, sharpness, vignette, geometry.
 //
 // Curves, the colour mixer, noise-reduction radii, the fill of removed objects, the sky mask and the geometry follow
 // the format exactly. The Core Image filters the Apple app uses are matched to golden renders made by the Apple app's
@@ -68,7 +68,7 @@ float linearToSrgb(float value);
 
 /// Finds the masks of EDIT-FORMAT §4.6 on the picture before any edit. The default provider has the sky heuristic;
 /// subject, background and people need the OS's segmentation, which this platform does not offer, so they are not
-/// found and "change nothing" (SPEC §7.3).
+/// found and "change nothing" (SPEC §7.15).
 class MaskProvider
 {
 public:

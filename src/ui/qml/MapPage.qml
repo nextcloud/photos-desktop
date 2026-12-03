@@ -9,7 +9,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Places as a map (SPEC §6.6, Apple MP-1, §19.1): every geotagged photo of the index, clustered per zoom level in C++;
+/// Places as a map (SPEC §7.8, Apple MP-1, §19.1): every geotagged photo of the index, clustered per zoom level in C++;
 /// a cluster opens its photos, a single photo the viewer. Raster tiles from the configured server (default
 /// OpenStreetMap) with the attribution shown, the app's User-Agent, tiles cached on disk, no prefetching.
 Page {

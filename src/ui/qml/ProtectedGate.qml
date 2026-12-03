@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The authentication in front of the Archive and Recently Deleted (SPEC §7.13, §10; Apple §7.13): asked every time the
+/// The authentication in front of the Archive and Recently Deleted (SPEC §7.13, §8; Apple §7.13): asked every time the
 /// page is opened, independent of the app lock; locks again when the app goes to the background or the page is left.
 /// The page shows its content only while `AppLock.archiveUnlocked`.
 ColumnLayout {

@@ -65,7 +65,7 @@ MediaModel::MediaModel(QObject *parent)
                 if (tables.intersects(store::AccountStore::tablesFor(filter())))
                     schedule(m_items->empty() ? 50 : 300);
             });
-    // capture: photos not backed up yet join the Library's timeline (SPEC §8.1.5).
+    // capture: photos not backed up yet join the Library's timeline (SPEC §7.17.5).
     if (auto *layer = core::CaptureLocalLayer::instance()) {
         connect(layer, &core::CaptureLocalLayer::changed, this, [this] {
             if (core::CaptureLocalLayer::appliesTo(filter()))
@@ -211,7 +211,7 @@ void MediaModel::reload()
                     return position.value(a.fileId) < position.value(b.fileId);
                 });
             }
-            // capture: merged in one pass by time (SPEC §8.1.5).
+            // capture: merged in one pass by time (SPEC §7.17.5).
             if (const auto local = core::CaptureLocalLayer::snapshot(path); local && core::CaptureLocalLayer::appliesTo(filter))
                 return std::make_shared<const Items>(core::CaptureLocalLayer::merge(items, *local, filter));
             return std::make_shared<const Items>(std::move(items));

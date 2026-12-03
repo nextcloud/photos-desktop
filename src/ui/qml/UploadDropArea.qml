@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Files and folders dropped from a file manager (SPEC §8.7): uploaded to the Photos upload folder, and added to
+/// Files and folders dropped from a file manager (SPEC §6.4): uploaded to the Photos upload folder, and added to
 /// `albumId` when set. The app's own photos dragged out of the grid are not taken (they are on the server already).
 DropArea {
     id: area
@@ -42,7 +42,7 @@ DropArea {
         if (urls.length === 0)
             return
         drop.accept(Qt.CopyAction)
-        window.uploadController.requestUpload(urls, area.albumId) // capture: the Upload dialog (SPEC §8.4)
+        window.uploadController.requestUpload(urls, area.albumId) // capture: the Upload dialog (SPEC-2026-11-27 §8.4)
     }
 
     Rectangle {

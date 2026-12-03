@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The backup ledger (SPEC §8.1.3): table `backupFile` of the backup account's database, one row per local file
+// The backup ledger (SPEC §7.17.3): table `backupFile` of the backup account's database, one row per local file
 // (source + relative path). States as Apple §7.18.3; `matchedBy` as `MatchReason`. A file renamed or moved within the
 // sources is recognised by its SHA-256. Ported in spirit from photos-apple: PhotosBackup/BackupEngine+Ledger.swift.
 

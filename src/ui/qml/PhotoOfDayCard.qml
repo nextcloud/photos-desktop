@@ -7,8 +7,8 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The photo of the day (SPEC §7.1 row §15.8.4) as a card at the top of Memories: opens the photo; its menu sets it
-/// as the wallpaper or makes the photo of the day the wallpaper every day (SPEC §8.8).
+/// The photo of the day (SPEC-2026-11-27 §7.1 row §15.8.4) as a card at the top of Memories: opens the photo; its menu sets it
+/// as the wallpaper or makes the photo of the day the wallpaper every day (SPEC-2026-11-27 §8.8).
 ColumnLayout {
     id: root
 

@@ -7,7 +7,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The travel map without Qt Quick 3D (SPEC §15.6): the Places map's tiles with the trips' legs as great circles and the
+/// The travel map without Qt Quick 3D (Apple §15.6): the Places map's tiles with the trips' legs as great circles and the
 /// places as dots (home ringed). Same interface as GlobeView3D (`flyTo`).
 Item {
     id: flat

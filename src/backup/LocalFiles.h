@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Local files of the backup sources (SPEC §8.1.1): which files count (timeline types + RAW, sidecars), what is
+// Local files of the backup sources (SPEC §7.17.1): which files count (timeline types + RAW, sidecars), what is
 // excluded (hidden and temporary files, the app's own data, desktop-client sync folders), online-only placeholders,
 // suggested folders per platform, SHA-256 and the walk of a source.
 
@@ -59,13 +59,13 @@ bool isOnlineOnly(const QString &path);
 /// Streams the file through SHA-256 (lower-case hex); empty when it cannot be read. Stops when `cancel` is set.
 QString sha256(const QString &path, const std::atomic<bool> *cancel = nullptr);
 
-/// A file is taken only after it has not changed for this long (SPEC §8.1.1).
+/// A file is taken only after it has not changed for this long (SPEC §7.17.1).
 inline constexpr double stableSeconds = 10;
 /// Whether the modification time is at least `stableSeconds` old. Never true for a time in the future: the engine
 /// takes such a file when two passes saw it unchanged.
 bool isStable(double mtime, double now);
 
-/// A folder offered in setup when it exists (SPEC §8.1.1).
+/// A folder offered in setup when it exists (SPEC §7.17.1).
 struct SuggestedFolder
 {
     QString path;
@@ -108,7 +108,7 @@ QStringList syncFolders(const QString &configFile = configPath());
 QString syncFolderOf(const QString &path, const QStringList &folders);
 } // namespace DesktopClient
 
-/// Capture time and pixel size of a local file (SPEC §8.1.4 layer 4): EXIF `DateTimeOriginal` via Exiv2 when built
+/// Capture time and pixel size of a local file (SPEC §7.17.4 layer 4): EXIF `DateTimeOriginal` via Exiv2 when built
 /// with it (with `OffsetTimeOriginal`, else in this computer's time zone; the server reads it without an offset as UTC,
 /// which the matcher's shifted-time rule covers), the QuickTime `mvhd` box for videos, a date in the file name, else
 /// the modification time — the server's own order.

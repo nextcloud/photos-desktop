@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Clean up (SPEC §7.15, §19.3; Apple §7.15, §19.3): exact duplicates (same size, capture second and pixel size) with
-// the copy suggested to keep, and the "free up space" candidates — screenshots, screen recordings, videos over
-// 100 MiB. Conservative, because everything offered is deleted on the server. Pure.
-// Ported from photos-apple: PhotosDomain/Cleanup.swift, PhotosDomain/Stacks.swift (Duplicates),
-// PhotosDomain/SimilarShots.swift (CleanUpTotals).
+// Clean up (SPEC §7.21, Apple §19.3; Apple §7.15, §19.3): exact duplicates (same size, capture second and pixel size)
+// with the copy suggested to keep, and the "free up space" candidates — screenshots, screen recordings, videos over 100
+// MiB. Conservative, because everything offered is deleted on the server. Pure. Ported from photos-apple:
+// PhotosDomain/Cleanup.swift, PhotosDomain/Stacks.swift (Duplicates), PhotosDomain/SimilarShots.swift (CleanUpTotals).
 
 #pragma once
 

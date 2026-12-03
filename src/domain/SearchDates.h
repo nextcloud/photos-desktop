@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Dates in what people type (SPEC §16.2, Apple §16.2): "2019", "june 2023", "3 march 2021", "2021-03-03",
+// Dates in what people type (Apple §16.2, Apple §16.2): "2019", "june 2023", "3 march 2021", "2021-03-03",
 // "summer 2019", "last summer", "christmas 2022", "easter", "the 90s", "2018 to 2020", "between 2018 and 2020",
 // "last week", "3 years ago", "past 10 days", "yesterday", "recently". Month names in English and the user's language.
 // Every range is half-open (`end` exclusive) in the context's time zone; seasons follow the hemisphere of the region.

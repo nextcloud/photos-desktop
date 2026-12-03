@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// UDisks2 on the system bus (Linux, SPEC §8.2): `InterfacesAdded`/`InterfacesRemoved` of the object manager (a block
+// UDisks2 on the system bus (Linux, SPEC §7.18): `InterfacesAdded`/`InterfacesRemoved` of the object manager (a block
 // device or file system came or went) and `PropertiesChanged` of `org.freedesktop.UDisks2.Filesystem` (it was
 // mounted or unmounted, `MountPoints`) wake the DeviceWatcher.
 

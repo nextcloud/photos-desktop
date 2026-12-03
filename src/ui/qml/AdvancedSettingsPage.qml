@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Advanced (SPEC §4.5, §5.1.8): the diagnostics log and its export, and what the organisation manages.
+/// Settings › Advanced (SPEC §4.5, §5.1.9): the diagnostics log and its export, and what the organisation manages.
 ColumnLayout {
     id: page
     Layout.fillWidth: true

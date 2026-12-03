@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// memory-perf: gives the memory the C allocator keeps after decoded previews were freed back to the system (SPEC §12).
+// memory-perf: gives the memory the C allocator keeps after decoded previews were freed back to the system (SPEC §10).
 // Scrolling makes and frees a decoded tile every few milliseconds; macOS's allocator keeps the freed blocks of ~1 MB
 // dirty for reuse, which counts against the app's footprint. macOS: malloc_zone_pressure_relief; Linux (glibc):
 // malloc_trim; Windows: _heapmin. On a worker thread, at most every two seconds.

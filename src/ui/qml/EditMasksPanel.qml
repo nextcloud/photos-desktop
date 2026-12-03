@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 
-/// The Masks tool (SPEC §7.3, EDIT-FORMAT §4.6; Apple MasksPanel): adjustments of the subject, the background, the
+/// The Masks tool (SPEC §7.15, EDIT-FORMAT §4.6; Apple MasksPanel): adjustments of the subject, the background, the
 /// sky or the people, found on this computer each time the photo is drawn. A mask this computer cannot find stays in
 /// the edit (it shows on devices that can) and says so.
 ScrollView {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Weekly photo prompts and family-library suggestions (SPEC §16.7.2, §16.7.3), and the family decisions kept in the
+// Weekly photo prompts and family-library suggestions (Apple §16.7.2, §16.7.3), and the family decisions kept in the
 // account database. Cases ported from photos-apple: PhotosDomainTests/FamilyTests.swift (WeeklyPromptTests,
 // FamilySuggestionTests), PhotosStoreTests/FamilyStoreTests.swift.
 

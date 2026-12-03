@@ -1,18 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# Operating-system integration (SPEC §3.3, §4.1 `platform`).
+# Operating-system integration (SPEC §3.2, §4.1 `platform`).
 
-# Per-OS services: tray and start at login (D3); system authentication for the app lock (SPEC §10), native
+# Per-OS services: tray and start at login (D3); system authentication for the app lock (SPEC §8), native
 # notifications (§8.6) and Linux desktop search (§8.6) (Discover).
 add_library(ncp_platform STATIC
     Tray.h Tray.cpp
     Autostart.h Autostart.cpp
     PlatformAuth.h PlatformAuth.cpp
     DesktopNotifier.h DesktopNotifier.cpp)
-# delight-a: wallpaper and lock screen, keeping the display awake, reduce motion (SPEC §8.8, §16.8).
+# delight-a: wallpaper and lock screen, keeping the display awake, reduce motion (SPEC-2026-11-27 §8.8, Apple §16.8).
 target_sources(ncp_platform PRIVATE AmbientDesktop.h AmbientDesktop.cpp)
-# win-shell: the Windows share sheet's share target (MSIX, SPEC §8.4).
+# win-shell: the Windows share sheet's share target (MSIX, SPEC-2026-11-27 §8.4).
 target_sources(ncp_platform PRIVATE ShellShareTarget.h ShellShareTarget.cpp)
 target_include_directories(ncp_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_platform PUBLIC ncp_core Qt6::Widgets PRIVATE ncp_settings)

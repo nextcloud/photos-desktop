@@ -56,7 +56,7 @@ QtObject {
         case "transfers": app.uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
         case "open-local": app.uploadController.openLocal([argument]); return "opened"
         // win-shell: the local viewer's Live/rotate/Show in Library (`local state|live|rotate right|…`) and what a drag of
-        // the selection (or the viewer's photo) carries (`drag-data [virtual|files]`; SPEC §8.5, §8.7).
+        // the selection (or the viewer's photo) carries (`drag-data [virtual|files]`; SPEC-2026-11-27 §8.5, SPEC §6.4).
         case "local": { const v = app.uploadController.localViewerItem(); return v ? v.automation(argument) : "no local viewer" }
         case "upload-request": return JSON.stringify({ pending: UploadRouter.pendingCount, dialog: app.uploadController.uploadDialogRequest() })
         case "drag-data": {
@@ -618,7 +618,7 @@ QtObject {
             else if (parts[0] === "utilities") sidebar.utilitiesOpen = parts[1] !== "off"
             return l.toJson()
         }
-        // Performance (SPEC §12): the cold start, frame times while scrolling, memory.
+        // Performance (SPEC §10): the cold start, frame times while scrolling, memory.
         case "d8-perf":
             return JSON.stringify({ firstGridMs: Math.round(PerfProbe.firstGridMs), uptimeMs: Math.round(PerfProbe.uptimeMs()),
                                     residentMB: Math.round(PerfProbe.residentBytes() / 1048576), frames: d8Frames,

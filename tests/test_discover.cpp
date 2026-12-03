@@ -178,7 +178,7 @@ private Q_SLOTS:
 
     void clusteringBudget()
     {
-        // SPEC §12: < 200 ms per region change for 50 000 geotagged photos.
+        // SPEC §10: < 200 ms per region change for 50 000 geotagged photos.
         const MapClusterer clusterer(randomPoints(50'000, 42));
         QElapsedTimer timer;
         timer.start();

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// d8-quality: an accessibility audit of the windows that are open (SPEC §11), for the automation hook (`a11y-audit`).
+// d8-quality: an accessibility audit of the windows that are open (SPEC §9), for the automation hook (`a11y-audit`).
 // It walks what a screen reader gets — the QAccessible tree of each window, popups and dialogs included — and the item
 // tree behind it, and reports:
 //   - unnamed: focusable or interactive elements without a name;

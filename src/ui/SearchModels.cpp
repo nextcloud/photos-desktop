@@ -103,7 +103,7 @@ QString joinedIds(const QList<qint64> &ids)
     return parts.join(u',');
 }
 
-/// Ratings need the culling tags (SPEC §15.2), which the index does not hold yet: such chips are left out.
+/// Ratings need the culling tags (Apple §15.2), which the index does not hold yet: such chips are left out.
 QList<SearchFilter> usable(const QList<SearchFilter> &filters)
 {
     QList<SearchFilter> result;

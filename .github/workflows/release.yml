@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Release packages (SPEC §14): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
+# Release packages (SPEC §13.7): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
 # (linuxdeploy) and Flatpak bundle. Every package is started once before it is uploaded. All are workflow artifacts;
 # publishing a GitHub release from them is a separate, manual step.
 #
-# Signed updates (SPEC §8.10). The MSI and AppImage builds update from a signed manifest and fail closed:
+# Signed updates (SPEC §2). The MSI and AppImage builds update from a signed manifest and fail closed:
 #   - Key pair, made once, offline, by the release managers:
 #       openssl genpkey -algorithm ed25519 -out update-key.pem
 #       openssl pkey -in update-key.pem -pubout -outform DER | tail -c 32 | base64
@@ -172,7 +172,7 @@ jobs:
           # Qt puts executables into the build folder's root on Windows; look them up wherever they are.
           $exe = Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1
           Copy-Item $exe.FullName $deploy/
-          # win-verify: the screen saver ships next to the app (SPEC §8.8); it needs nothing the app does not.
+          # win-verify: the screen saver ships next to the app (SPEC-2026-11-27 §8.8); it needs nothing the app does not.
           Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotos.scr | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
           # win-shell: the Explorer command handler (IExplorerCommand) the MSIX's context menu loads.
@@ -186,7 +186,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The C++ runtime next to the app (app-local deployment), so no VC++ redistributable is needed.
           Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" $deploy/
-          # What must be there for the app to work (SPEC §14): fail early when windeployqt missed something.
+          # What must be there for the app to work (SPEC §13.7): fail early when windeployqt missed something.
           $required = @(
             "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll", "NextcloudPhotos.scr",
             "platforms/qwindows.dll", "multimedia/ffmpegmediaplugin.dll", "imageformats/qwebp.dll", "imageformats/qjpeg.dll",
@@ -276,7 +276,7 @@ jobs:
             & $render resources/icons/app-icon.svg "$root/Assets/$($logo[0]).png" $logo[1]
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          # The publisher must match the signing certificate; the Store reservation sets the real one (SPEC §17).
+          # The publisher must match the signing certificate; the Store reservation sets the real one (SPEC §15).
           (Get-Content packaging/windows/AppxManifest.xml.in -Raw) `
             -replace '@MSIX_PUBLISHER@', 'CN=Nextcloud GmbH, O=Nextcloud GmbH, L=Stuttgart, C=DE' `
             -replace '@MSIX_VERSION@', "$env:NUMERIC.0" `
@@ -370,7 +370,7 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           QML_SOURCES_PATHS: ${{ github.workspace }}/src/ui/qml
-          # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §8.10).
+          # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §2).
           LDAI_UPDATE_INFORMATION: "gh-releases-zsync|nextcloud|photos-desktop|latest|Nextcloud_Photos-*-x86_64.AppImage.zsync"
         run: |
           curl -fsSLo linuxdeploy "$LINUXDEPLOY_URL"

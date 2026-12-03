@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Apply a preset's look to the selected photos (SPEC §7.3, EDIT-FORMAT §5): each keeps its crop, turns and removed
+/// Apply a preset's look to the selected photos (SPEC §7.15, EDIT-FORMAT §5): each keeps its crop, turns and removed
 /// objects; RAW settings go only to photos developed from RAW. Shows its progress and can be stopped.
 Dialog {
     id: dialog

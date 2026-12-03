@@ -493,7 +493,7 @@ void Updates::releaseInstallerLock()
 
 void Updates::installWhenIdle()
 {
-    // Never while uploads, a backup or an import run (SPEC §8.10): wait and look again.
+    // Never while uploads, a backup or an import run (SPEC §2): wait and look again.
     if (m_transfersRunning && m_transfersRunning()) {
         m_waitForTransfers.start();
         if (m_state != u"waiting")

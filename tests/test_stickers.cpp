@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The sticker book and the manual cut-out (SPEC §15.8.2): the Apple app's book format, imports, masks and styles.
+// The sticker book and the manual cut-out (Apple §15.8.2): the Apple app's book format, imports, masks and styles.
 
 #include "core/StickerBook.h"
 

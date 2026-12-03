@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Rules of the smart album builder (SPEC §7.1 row §16.4, Apple §16.4.1): conditions combined with All, Any or None,
-// each one can be negated ("is not"); a group of conditions with its own All/Any gives a second level (what a search
-// with two chips of one kind becomes). Conditions: person, place (name or country code), tag, album, favourite, media
-// type (photo, video, Live Photo, screenshot, RAW), date range, taken in the last n days, older than n days, folder
-// (and below), file name, any text, camera (make, model or the camera's name contains the text) and lens
+// Rules of the smart album builder (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.1): conditions combined with All, Any
+// or None, each one can be negated ("is not"); a group of conditions with its own All/Any gives a second level (what a
+// search with two chips of one kind becomes). Conditions: person, place (name or country code), tag, album, favourite,
+// media type (photo, video, Live Photo, screenshot, RAW), date range, taken in the last n days, older than n days,
+// folder (and below), file name, any text, camera (make, model or the camera's name contains the text) and lens
 // (create-finish), matched against the EXIF Insights reads from the server. The JSON form is Apple's, so other
 // clients can read it: `{"all":[…]}`, `{"any":[…]}`, `{"not":{…}}`, conditions `{"type":"person","value":"Anna"}`.
 // Conditions this version does not know are kept as written and match nothing. Pure; the store turns a rule into SQL.

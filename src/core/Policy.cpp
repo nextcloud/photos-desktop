@@ -79,7 +79,7 @@ Policy Policy::fromMap(const QVariantMap &values)
     policy.disableLog = flag(values.value(u"disable_log"_s));
     policy.disableBackup = flag(values.value(u"disable_backup"_s));
     policy.mapTileUrl = values.value(u"map_tile_url"_s).toString().trimmed();
-    // packaging: updates (SPEC §8.10)
+    // packaging: updates (SPEC §2)
     policy.updateUrl = values.value(u"update_url"_s).toString().trimmed();
     policy.disableUpdateCheck = flag(values.value(u"disable_update_check"_s));
     return policy;

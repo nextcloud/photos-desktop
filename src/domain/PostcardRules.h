@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Postcards (SPEC §16.7.1, Apple §16.7.1): the four front styles, what the card says, where everything goes on both
+// Postcards (Apple §16.7.1, Apple §16.7.1): the four front styles, what the card says, where everything goes on both
 // sides (pure geometry, 6 × 4 in at 300 dpi), and the names of what a sent card leaves in the user's files.
 // Ported from photos-apple: PhotosDomain/Postcard.swift.
 

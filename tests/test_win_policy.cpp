@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-verify: policies from the Windows registry (SPEC §5.1.8): `Software\Policies\Nextcloud GmbH\Nextcloud Photos`
+// win-verify: policies from the Windows registry (SPEC §5.1.9): `Software\Policies\Nextcloud GmbH\Nextcloud Photos`
 // in HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE as Group Policy and Intune write them (REG_SZ and REG_DWORD), the
 // machine's values over the user's, names in any case, NCP_POLICY_FILE over both. HKLM needs administrator rights (CI
 // runners have them; elsewhere that part is skipped). A computer that already has such policies is left alone.

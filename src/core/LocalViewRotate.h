@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: rotating a local photo in the local viewer (SPEC §8.5). A JPEG turns losslessly: only its EXIF
+// win-shell: rotating a local photo in the local viewer (SPEC-2026-11-27 §8.5). A JPEG turns losslessly: only its EXIF
 // orientation (tag 0x0112 of IFD0) changes, and an XMP `tiff:Orientation` with it — the picture data stays as it is.
 // When the tag is there, two bytes of the file are rewritten in place; when it is missing, IFD0 is copied to the end
 // of the Exif block with the tag added (every other offset stays valid), or a minimal Exif block is inserted. Anything

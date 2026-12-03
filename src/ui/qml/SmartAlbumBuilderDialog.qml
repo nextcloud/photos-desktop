@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The smart album builder (SPEC §7.1 row §16.4, Apple §16.4.1): a name, All / Any / None of the conditions (each one
+/// The smart album builder (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.1): a name, All / Any / None of the conditions (each one
 /// "is" or "is not"), order and limit, with the live count and the first photos.
 Dialog {
     id: dialog

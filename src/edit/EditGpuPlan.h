@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the GPU renderer of edit recipes needs for one frame (SPEC §7.3): the uniform block and the table atlas of
+// What the GPU renderer of edit recipes needs for one frame (SPEC §7.15): the uniform block and the table atlas of
 // shaders/editgpu.frag, made from a recipe, and the source picture with the spatial steps done on the CPU (removed
 // objects, noise reduction, auto-enhance, sharpness). The live editor shows it through EditGpuNode; export,
 // thumbnails and "Apply edits to the file" keep the CPU reference renderer.

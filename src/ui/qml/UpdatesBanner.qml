@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Update available" (SPEC §8.10): a small card in the window's corner that stays until it is dismissed for this
+/// "Update available" (SPEC §2): a small card in the window's corner that stays until it is dismissed for this
 /// version or the update runs. "Details…" opens Settings › About.
 Rectangle {
     id: banner

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Utilities › Clean up (SPEC §7.15, §19.3; Apple §19.3): exact duplicates with the copy suggested to keep, large
+// Utilities › Clean up (SPEC §7.21, Apple §19.3; Apple §19.3): exact duplicates with the copy suggested to keep, large
 // videos, screenshots and screen recordings, read from the index with narrow queries off the GUI thread. Deleting
 // goes through the outbox like every delete (to the server's trash bin when it has one).
 

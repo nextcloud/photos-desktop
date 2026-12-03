@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notifications without a push proxy (SPEC §5.5): the notifications app's OCS list (polled with an ETag) and the
-// messages of the `notify_push` WebSocket. Only `app == "photos"` notifications are the app's business (Apple §7.21).
-// Ported from photos-apple: PhotosNetworking/Push/NotifyPush.swift (the protocol part).
+// Notifications without a push proxy (SPEC-2026-11-27 §5.5): the notifications app's OCS list (polled with an ETag) and
+// the messages of the `notify_push` WebSocket. Only `app == "photos"` notifications are the app's business (Apple
+// §7.21). Ported from photos-apple: PhotosNetworking/Push/NotifyPush.swift (the protocol part).
 
 #pragma once
 

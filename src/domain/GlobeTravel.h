@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Where the user has been, from the geotagged photos of the library (SPEC §15.6, Apple TG-1): visits, places, home,
+// Where the user has been, from the geotagged photos of the library (Apple §15.6, Apple TG-1): visits, places, home,
 // trips and countries, with stats such as "37 countries · 412 000 km". Built on the device from a few columns of the
 // index; a value, so any screen (the travel globe, a year in review) can build it and ask it for a year.
 //

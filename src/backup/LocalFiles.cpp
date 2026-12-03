@@ -52,7 +52,7 @@ namespace LocalFiles {
 namespace {
 const QHash<QString, QString> &mimeByExtension()
 {
-    // The timeline's types (Apple §5.3 defaults and extended lists) plus TIFF, JPEG XL and RAW (SPEC §8.1.1).
+    // The timeline's types (Apple §5.3 defaults and extended lists) plus TIFF, JPEG XL and RAW (SPEC §7.17.1).
     static const QHash<QString, QString> map{
         {u"jpg"_s, u"image/jpeg"_s},  {u"jpeg"_s, u"image/jpeg"_s},       {u"jpe"_s, u"image/jpeg"_s},
         {u"png"_s, u"image/png"_s},   {u"heic"_s, u"image/heic"_s},       {u"heif"_s, u"image/heif"_s},

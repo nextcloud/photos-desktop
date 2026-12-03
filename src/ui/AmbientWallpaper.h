@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Wallpaper and lock-screen shuffle (SPEC §8.8; Apple §15.4 desktop pictures, §15.8.4, §16.7.4): Settings › Wallpaper
-// picks a source (album, person, memory, favourites, photo of the day), an interval (hourly, daily) and the targets
-// (desktop, lock screen, both). While the app runs (also with no window, from the tray) a timer changes the picture at
-// each new time slot — slots are counted from 1970, so a restart continues where it was. The picture is the photo's
-// 4096 px preview (never an original, never an archived photo) cut to the screen's shape and size, saved as a JPEG in
-// the app's data folder (`wallpaper/`); only the current and the previous file are kept.
+// Wallpaper and lock-screen shuffle (SPEC-2026-11-27 §8.8; Apple §15.4 desktop pictures, §15.8.4, §16.7.4): Settings ›
+// Wallpaper picks a source (album, person, memory, favourites, photo of the day), an interval (hourly, daily) and the
+// targets (desktop, lock screen, both). While the app runs (also with no window, from the tray) a timer changes the
+// picture at each new time slot — slots are counted from 1970, so a restart continues where it was. The picture is the
+// photo's 4096 px preview (never an original, never an archived photo) cut to the screen's shape and size, saved as a
+// JPEG in the app's data folder (`wallpaper/`); only the current and the previous file are kept.
 
 #pragma once
 
@@ -77,8 +77,8 @@ public:
     Q_INVOKABLE void useNow(qint64 fileId);
     /// The folder of the prepared pictures.
     static QString folder();
-    /// The album the Windows screen saver shows (SPEC §8.8): stored with the account's database and preview cache, which
-    /// the screen saver reads without network (`screensaver/…` in the app's settings).
+    /// The album the Windows screen saver shows (SPEC-2026-11-27 §8.8): stored with the account's database and preview
+    /// cache, which the screen saver reads without network (`screensaver/…` in the app's settings).
     Q_INVOKABLE void setScreensaverAlbum(const QString &albumId, const QString &title);
     Q_INVOKABLE QString screensaverAlbumTitle() const;
     Q_INVOKABLE QString screensaverAlbumId() const;

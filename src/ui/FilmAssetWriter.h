@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Films (SPEC §7.1, Apple §15.1 MF-2): the Mac's own video writer (AVFoundation's AVAssetWriter) for the video export.
-// Qt's media recorder takes frames from the app (`QVideoFrameInput`) only with its FFmpeg backend; Qt builds that use
-// the native Darwin backend (Homebrew's) cannot, so on the Mac the export writes H.264/HEVC and AAC with AVFoundation
-// directly. Blocking calls for the export's worker thread. macOS only.
+// Films (SPEC-2026-11-27 §7.1, Apple §15.1 MF-2): the Mac's own video writer (AVFoundation's AVAssetWriter) for the
+// video export. Qt's media recorder takes frames from the app (`QVideoFrameInput`) only with its FFmpeg backend; Qt
+// builds that use the native Darwin backend (Homebrew's) cannot, so on the Mac the export writes H.264/HEVC and AAC
+// with AVFoundation directly. Blocking calls for the export's worker thread. macOS only.
 
 #pragma once
 

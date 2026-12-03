@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: what a drag of photos out of the app offers (SPEC §8.7), independent of the platform's drag machinery:
+// win-shell: what a drag of photos out of the app offers (SPEC §6.4), independent of the platform's drag machinery:
 // one entry per photo with a file name that is unique in the drag and valid on every file system, the local file that
 // already has its data (the desktop client's copy, an offline file, a cached original), and what to download
 // otherwise. On Windows the entries become virtual files: a `FileGroupDescriptorW` (built here, byte for byte, so it

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Import from cameras, memory cards and phones (SPEC §8.2): detection of removable volumes with a `DCIM` folder
+// Import from cameras, memory cards and phones (SPEC §7.18): detection of removable volumes with a `DCIM` folder
 // (QStorageInfo, polled and woken by UDisks2 on Linux and device notifications on Windows) and of cameras and phones
 // over MTP/PTP (`MtpBackend`: libgphoto2, Windows Portable Devices), and the
 // catalog the Import window shows: the device's photos and videos grouped by day, each marked New, Already on your

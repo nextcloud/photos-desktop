@@ -48,7 +48,7 @@ void DesktopSearchProvider::setSession(core::Session *session)
 
 QList<DesktopSearchProvider::Entry> DesktopSearchProvider::search(const QString &query) const
 {
-    // Nothing while locked (SPEC §10).
+    // Nothing while locked (SPEC §8).
     const QString trimmed = query.trimmed();
     if (!m_session || AppLockController::instance()->locked() || trimmed.size() < 2)
         return {};

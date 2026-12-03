@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Free up space (SPEC §8.1.6, Apple §7.18.8): "Remove backed-up photos from this PC" for watched folders the user
-// marked as "may be cleaned up" and for devices. Only files whose content is verified on the server qualify: the
+// Free up space (SPEC-2026-11-27 §8.1.6, Apple §7.18.8): "Remove backed-up photos from this PC" for watched folders the
+// user marked as "may be cleaned up" and for devices. Only files whose content is verified on the server qualify: the
 // ledger says uploaded by us, or matched by content (the same content as an own upload, the server's hash) — never a
 // match by name, size, time or destination, a converted copy or a desktop-client match. Right before each file goes,
 // the local file is read again (its SHA-256 must still be the ledger's) and the server must list the file with exactly

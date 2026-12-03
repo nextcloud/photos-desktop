@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Through the years" (SPEC §7.1 → Apple §16.6 FS-1): a time-lapse of one named person's face across the years. One
-// photo per month (or season, or year for long spans), the face turned so the eyes are level and scaled and moved so the
-// eyes are in the same place in every frame; the frames dissolve into each other with the date and the age. Pure
-// selection, geometry and wording. Without face landmarks on this platform, the eyes are estimated from Recognize's
-// face box (the Apple app's fallback).
-// Ported from photos-apple: PhotosDomain/ThroughTheYears.swift.
+// "Through the years" (SPEC-2026-11-27 §7.1 → Apple §16.6 FS-1): a time-lapse of one named person's face across the
+// years. One photo per month (or season, or year for long spans), the face turned so the eyes are level and scaled and
+// moved so the eyes are in the same place in every frame; the frames dissolve into each other with the date and the
+// age. Pure selection, geometry and wording. Without face landmarks on this platform, the eyes are estimated from
+// Recognize's face box (the Apple app's fallback). Ported from photos-apple: PhotosDomain/ThroughTheYears.swift.
 
 #pragma once
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Native recursive folder watching for the backup (SPEC §8.1.1): inotify on Linux (`WatchInotify`),
+// Native recursive folder watching for the backup (SPEC §7.17.1): inotify on Linux (`WatchInotify`),
 // ReadDirectoryChangesW on Windows (`WatchWindows`). The Mac keeps QFileSystemWatcher (FolderWatcher's own path).
 // A backend only says "something changed"; the backup pass walks and compares anyway. When it cannot watch everything
 // (inotify's watch limit, a lost event queue) it says so and FolderWatcher falls back to periodic rescans.

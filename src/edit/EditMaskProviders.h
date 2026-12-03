@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The masks this computer can find (SPEC §7.3, §9; EDIT-FORMAT §4.6). The sky heuristic works everywhere. Subject,
-// background and people need the operating system's segmentation: on Windows the Windows AI APIs (Windows App SDK,
-// `Microsoft.Windows.AI.Imaging.ImageObjectExtractor`, Copilot+ PCs) — wired here as a stub until the app links the
-// Windows App SDK; elsewhere none, and those masks "change nothing" while the editor says why.
+// The masks this computer can find (SPEC §7.15, SPEC-2026-11-27 §9; EDIT-FORMAT §4.6). The sky heuristic works
+// everywhere. Subject, background and people need the operating system's segmentation: on Windows the Windows AI APIs
+// (Windows App SDK, `Microsoft.Windows.AI.Imaging.ImageObjectExtractor`, Copilot+ PCs) — wired here as a stub until the
+// app links the Windows App SDK; elsewhere none, and those masks "change nothing" while the editor says why.
 
 #pragma once
 

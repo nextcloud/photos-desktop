@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The GPU edit renderer against the CPU reference renderer (SPEC §7.3): the editor's shaders (editgpu.vert/.frag) run
+// The GPU edit renderer against the CPU reference renderer (SPEC §7.15): the editor's shaders (editgpu.vert/.frag) run
 // headless through QRhi — Metal on the Mac, Direct3D 11 on Windows, OpenGL elsewhere — on the golden-render pictures,
 // and the result is compared with EditRenderer by CIEDE2000. Where no GPU API can be created (a CI machine without a
 // display or software GL) the test is skipped and says so (NCP_REQUIRE_GPU=1 makes that a failure: the Windows CI

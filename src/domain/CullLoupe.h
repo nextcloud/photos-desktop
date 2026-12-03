@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The loupe's analysis (SPEC §7.1 row §16.5; Apple §16.5.2): histogram, clipping warnings, focus peaking, and the
-// sharpness and exposure hints of the culling view — plain arithmetic on the CPU from a preview's pixels, no GPU and no
-// machine learning (SPEC §9: "classic, non-learning image processing is fine"). Also the loupe's geometry (100 %).
-// Pure. Ported from photos-apple: PhotosDomain/LoupeAnalysis.swift; the Laplacian sharpness is this app's own.
+// The loupe's analysis (SPEC-2026-11-27 §7.1 row §16.5; Apple §16.5.2): histogram, clipping warnings, focus peaking,
+// and the sharpness and exposure hints of the culling view — plain arithmetic on the CPU from a preview's pixels, no
+// GPU and no machine learning (SPEC-2026-11-27 §9: "classic, non-learning image processing is fine"). Also the loupe's
+// geometry (100 %). Pure. Ported from photos-apple: PhotosDomain/LoupeAnalysis.swift; the Laplacian sharpness is this
+// app's own.
 
 #pragma once
 

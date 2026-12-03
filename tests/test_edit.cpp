@@ -813,7 +813,7 @@ private Q_SLOTS:
         recipe.edits.masks.push_back(people);
         const QImage out = EditRenderer::render(photo, recipe);
         QVERIFY(at(out, 50, 10).blue() < 200);
-        // People cannot be found here: that mask changes nothing (SPEC §7.3).
+        // People cannot be found here: that mask changes nothing (SPEC §7.15).
         QCOMPARE(at(out, 50, 110), at(photo, 50, 110));
         QVERIFY(!DefaultMaskProvider().canFind(MaskTarget::People));
     }

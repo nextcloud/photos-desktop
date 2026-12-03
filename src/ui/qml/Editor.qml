@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The photo editor (SPEC §7.3, Apple §7.16): the photo on a dark stage, a side panel with Adjust, Crop, Filters,
+/// The photo editor (SPEC §7.15, Apple §7.16): the photo on a dark stage, a side panel with Adjust, Crop, Filters,
 /// Curves and Color, undo and redo with a history, before/after (hold \ or the button), Copy/Paste Edits, Revert to
 /// Original, Save as Copy and Apply Edits to the File. Done saves the edit recipe; the original is never changed.
 FocusScope {

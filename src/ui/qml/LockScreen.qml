@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The lock screen (SPEC §10, Apple §8): covers the whole window, above every page, the viewer and dialogs, while the
+/// The lock screen (SPEC §8, Apple §8): covers the whole window, above every page, the viewer and dialogs, while the
 /// app is locked; nothing of the account shows. Unlocks with the system (Windows Hello, Touch ID / password) or the
 /// app PIN.
 Popup {

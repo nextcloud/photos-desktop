@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Coordinates on the earth for the travel globe and "Then and now" (SPEC §15.6): great-circle distances, the middle of
+// Coordinates on the earth for the travel globe and "Then and now" (Apple §15.6): great-circle distances, the middle of
 // some coordinates across the antimeridian, a spatial grid for "everything within r metres", and the few columns of a
 // geotagged photo these features need.
 // Ported from photos-apple: PhotosDomain/Geo.swift.

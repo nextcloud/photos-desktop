@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The updater's logic (SPEC §8.10): SemVer comparison, package detection, the feed and GitHub release formats, the
+// The updater's logic (SPEC §2): SemVer comparison, package detection, the feed and GitHub release formats, the
 // daily schedule and the feed signature (RFC 8032 vectors and a feed signed with OpenSSL); what is trusted (fails
 // closed without a key), where the feed comes from (policy over the test-only NCP_UPDATE_URL) and the installer's
 // check right before it starts.

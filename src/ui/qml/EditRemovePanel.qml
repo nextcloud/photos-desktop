@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 
-/// The Remove tool (SPEC §7.3, Apple §21.5, EDIT-FORMAT §4.9): paint over an object on the photo; the painted area is
+/// The Remove tool (SPEC §7.15, Apple §21.5, EDIT-FORMAT §4.9): paint over an object on the photo; the painted area is
 /// stored in the edit and filled in from its surroundings. Every stroke is one undo step.
 ColumnLayout {
     id: panel

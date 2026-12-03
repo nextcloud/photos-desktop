@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Backup (SPEC §8.1): matcher rules (Apple §7.18.4, cases ported from photos-apple
+// Backup (SPEC §7.17): matcher rules (Apple §7.18.4, cases ported from photos-apple
 // PhotosBackupTests/BackupMatcherTests.swift), naming, ledger, sources and exclusions, media info.
 
 #include "backup/BackupLedger.h"

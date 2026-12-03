@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Wallpaper (SPEC §8.8, §16.8): the wallpaper and lock-screen shuffle, the photo frame, the Windows screen
+/// Settings › Wallpaper (SPEC-2026-11-27 §8.8, Apple §16.8): the wallpaper and lock-screen shuffle, the photo frame, the Windows screen
 /// saver's album, and the photo colours and living covers.
 ColumnLayout {
     id: page
@@ -206,7 +206,7 @@ ColumnLayout {
         onToggled: frameSettings.shuffle = checked
     }
 
-    // The Windows screen saver (SPEC §8.8): NextcloudPhotos.scr reads the album's cached previews.
+    // The Windows screen saver (SPEC-2026-11-27 §8.8): NextcloudPhotos.scr reads the album's cached previews.
     Label {
         Layout.topMargin: 12
         visible: Theme.isWindows

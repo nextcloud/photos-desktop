@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Batch fixes of a selection (SPEC §7.1 row §16.4.2, Apple §16.4.2) beyond date and time (core-finish's
+// Batch fixes of a selection (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2) beyond date and time (core-finish's
 // `MetadataEditor`): Rename… with a pattern (preview, then MOVE per file through the outbox, with the ETag; a Live
 // Photo's video gets the same name; Undo moves back), and the photos to take a position from for Set Location from
 // Photo… (the selection's located photos first, then the library's latest).

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Family library (SPEC §16.7.2, Apple §16.7.2): set up a folder the family shares and who the family is, then get
+/// Family library (Apple §16.7.2, Apple §16.7.2): set up a folder the family shares and who the family is, then get
 /// suggestions of your own photos that belong there. A tap on "Move 14" / "Copy 14" is the confirmation; nothing
 /// happens on its own, and photos you moved, copied or dismissed are not suggested again.
 Page {

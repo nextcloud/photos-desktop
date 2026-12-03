@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The Backup page (SPEC §8.1.5, Apple §7.18.7): state, progress and the current file, the first-run summary, what is
+/// The Backup page (SPEC §7.17.5, Apple §7.18.7): state, progress and the current file, the first-run summary, what is
 /// not backed up yet (local thumbnails), and the lists of failed, online-only and desktop-client files; connected
 /// devices to import from.
 Page {
@@ -43,7 +43,7 @@ Page {
                 MenuItem { text: qsTr("Pause Until Tomorrow"); onTriggered: Backup.pauseUntilTomorrow() }
             }
         }
-        // capture: free up space (SPEC §8.1.6)
+        // capture: free up space (SPEC-2026-11-27 §8.1.6)
         HeaderButton {
             text: qsTr("Free Up Space…")
             iconId: "free-up"

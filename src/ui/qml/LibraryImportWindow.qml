@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// File › Import Library… (SPEC §7.1 row §15.7, Apple §15.7 "Bring everything home"): pick Google Takeout or iCloud
+/// File › Import Library… (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7 "Bring everything home"): pick Google Takeout or iCloud
 /// Photos exports (folders or ZIP parts) or any folder, see what they hold, choose where it goes, import without
 /// duplicates (pause and resume), and end with "Welcome home".
 ApplicationWindow {
@@ -549,6 +549,6 @@ ApplicationWindow {
         }
     }
 
-    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §10).
+    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §8).
     LockScreen {}
 }

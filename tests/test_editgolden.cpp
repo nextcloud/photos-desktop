@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Golden renders (SPEC §7.3): the CPU reference renderer against renders the Apple app made of the same pictures and
+// Golden renders (SPEC §7.15): the CPU reference renderer against renders the Apple app made of the same pictures and
 // recipes (tests/fixtures/edit-golden, regenerated with tools/golden-renders). Per image the mean CIEDE2000 difference
 // must be ≤ 1.0 and the largest ≤ 3.0. A case may raise the largest ("maxLimit", with its "reason" in cases.json) where
 // a Core Image filter is approximated and a few pixels differ more. Cases marked "informational" (the fill of removed

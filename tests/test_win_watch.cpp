@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-verify: the Windows folder and device watching of the backup (SPEC §8.1.1, §8.2) on a real Windows:
+// win-verify: the Windows folder and device watching of the backup (SPEC §7.17.1, §7.18) on a real Windows:
 // ReadDirectoryChangesW (`WatchWindows`) for created, renamed and deleted files, subfolders, ignored names, a buffer
 // overflow, a watched folder that goes away and stopping; FolderWatcher on top of it; CM_Register_Notification
 // (`WatchWinDevices`) and the DeviceWatcher with a virtual disk that carries a DCIM folder (attached with diskpart, on

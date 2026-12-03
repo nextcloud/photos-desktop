@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Feeds a QML MediaPlayer with a video of the library (SPEC §4.6, Apple §5.5.3): a cached original first; otherwise
+// Feeds a QML MediaPlayer with a video of the library (SPEC §5.5, Apple §5.5.3): a cached original first; otherwise
 // streamed through `VideoStreamDevice` (byte ranges with the app's HttpClient), so playback starts before a download
 // would have finished; the downloaded original when streaming fails; and the server's MP4 rendition (feature
 // `videoRenditions`) for formats the platform's media backend can't play (WebM, Matroska, AVI).

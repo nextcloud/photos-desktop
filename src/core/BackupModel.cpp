@@ -50,7 +50,7 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
     qRegisterMetaType<backup::ImportRequest>();
     qRegisterMetaType<backup::ImportResult>();
     m_settings = backup::BackupSettings::load(settingsPath());
-    // server-verify: an organisation's policy turns backup off (SPEC §5.1.8, Apple §5.1.9).
+    // server-verify: an organisation's policy turns backup off (SPEC §5.1.9, Apple §5.1.9).
     m_disabledByPolicy = Policy::load().disableBackup;
     if (m_disabledByPolicy)
         m_settings.enabled = false;
@@ -71,7 +71,7 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
         if (choice == u"ignore")
             return;
         if (choice == u"always" && m_engine) {
-            // Automatic import (SPEC §8.2): everything new, in the background.
+            // Automatic import (SPEC §7.18): everything new, in the background.
             m_autoImporting.insert(device.id);
             m_importDevice = device;
             scanImport();
@@ -255,7 +255,7 @@ void BackupModel::apply()
     configureLayer();
 }
 
-// MARK: - Free up space (capture, SPEC §8.1.6)
+// MARK: - Free up space (capture, SPEC-2026-11-27 §8.1.6)
 
 bool BackupModel::canFreeUp() const
 {
@@ -275,7 +275,7 @@ void BackupModel::prepareFreeUp()
             sources.append(source.label.isEmpty() ? QDir::toNativeSeparators(source.path) : source.label);
         }
     }
-    // Devices (SPEC §8.2) that are plugged in: their imports went through the same ledger.
+    // Devices (SPEC §7.18) that are plugged in: their imports went through the same ledger.
     for (const auto &device : m_devices->devices()) {
         roots.insert(device.id, device.rootPath);
         sources.append(device.label);
@@ -342,7 +342,7 @@ void BackupModel::cancelFreeUp()
         m_freeUpCancel->cancel();
 }
 
-// MARK: - Backup you can see (capture, SPEC §8.1.5)
+// MARK: - Backup you can see (capture, SPEC §7.17.5)
 
 void BackupModel::configureLayer()
 {
@@ -518,7 +518,7 @@ void BackupModel::setEnabled(bool on)
         }
         m_settings.keepRunning = true;
 #ifndef Q_OS_MACOS
-        // Start at login: on once backup is turned on (SPEC §8.3); the Mac build is for development and leaves it off.
+        // Start at login: on once backup is turned on (SPEC §4.4); the Mac build is for development and leaves it off.
         if (!m_settings.startAtLogin) {
             m_settings.startAtLogin = true;
             Q_EMIT startAtLoginChanged(true);
@@ -1056,7 +1056,7 @@ void BackupModel::startImport(const QString &folder, const QString &album, bool 
             request.relativePaths.append(item.relativePath);
     }
     if (m_importDevice.isMtp()) {
-        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §8.2).
+        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §7.18).
         request.root = backup::MtpBackend::stagingPath(AppModel::cacheRoot() + u"/device-staging"_s, m_importDevice.id, {});
         request.mtpDevice = backup::DeviceWatcher::mtpDevice(m_importDevice);
         for (const auto &item : m_importItems) {

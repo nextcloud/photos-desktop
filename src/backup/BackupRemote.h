@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the backup asks the server (SPEC §8.1.4): layer 3, the companion's content-hash lookup (SERVER-COMPANION §S3),
+// What the backup asks the server (SPEC §7.17.4): layer 3, the companion's content-hash lookup (SERVER-COMPANION §S3),
 // and layer 4, the reconciliation SEARCH over the whole home for a time window. Blocking; for the backup thread.
 // Ported from photos-apple: PhotosBackup/BackupDependencies.swift (`PhotosBackupRemote.candidates`).
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Colour from the photo and living album covers for QML (SPEC §7.1 row §16.8; Apple §16.8.1, §16.8.2):
+// Colour from the photo and living album covers for QML (SPEC-2026-11-27 §7.1 row §16.8; Apple §16.8.1, §16.8.2):
 // - the photo's dominant colour from its BlurHash (8×8, no extra network), toned for the viewer's backdrop and the
 //   album header's wash (≥ 7:1 against the text on it); none with the system's increased contrast;
 // - the few key photos an album card cross-fades between (its cover first), computed off the GUI thread;

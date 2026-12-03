@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Clean up's "Similar shots" (Apple §19.3, SPEC §7.1 row §15.5): series of shots of one scene with the best shot
+/// Clean up's "Similar shots" (Apple §19.3, SPEC-2026-11-27 §7.1 row §15.5): series of shots of one scene with the best shot
 /// suggested to keep (a favourite, else the sharpest, else the middle one); a click on another shot keeps that one.
 /// Copies of one shot (RAW + JPEG) are kept or deleted together; exact copies stay with Duplicates.
 ColumnLayout {

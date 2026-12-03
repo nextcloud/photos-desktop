@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The smart album builder (SPEC §7.1 row §16.4, Apple §16.4.1): name, the rules (All / Any / None of the conditions,
-// each one negatable), order and limit, with a live count and the first photos while the user edits (recounted 250 ms
-// after the last change, on a worker thread). Edits the smart albums kept on this device (`smartAlbum` table); a saved
-// search opens as its rule and is saved as a rule album. create-finish: camera and lens conditions match the EXIF that
-// Insights reads from the server; a rule that needs them starts that reading, and the builder says how far it got.
+// The smart album builder (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.1): name, the rules (All / Any / None of the
+// conditions, each one negatable), order and limit, with a live count and the first photos while the user edits
+// (recounted 250 ms after the last change, on a worker thread). Edits the smart albums kept on this device
+// (`smartAlbum` table); a saved search opens as its rule and is saved as a rule album. create-finish: camera and lens
+// conditions match the EXIF that Insights reads from the server; a rule that needs them starts that reading, and the
+// builder says how far it got.
 
 #pragma once
 

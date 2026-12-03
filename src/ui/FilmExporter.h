@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Export as video (SPEC §7.1 → Apple §15.1 MF-2): renders the film's plan offscreen (`media::FilmFrameRenderer` on a
-// worker thread, the same plan, camera, title, flights and look as the player) and encodes it to MP4 with
-// `QMediaRecorder` fed by `QVideoFrameInput` and `QAudioBufferInput` (Qt 6.8+): H.264 (or HEVC) video and the style's
-// score as AAC sound, looped and faded in and out. 1080p or 720p at 30 frames a second; progress and Cancel. The
-// pictures are the 4096-pixel previews; videos and Live Photo motion come from the originals, decoded before rendering.
-// Also writes the year in review's cards as a video (cards cross-faded, about one picture each).
+// Export as video (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-2): renders the film's plan offscreen
+// (`media::FilmFrameRenderer` on a worker thread, the same plan, camera, title, flights and look as the player) and
+// encodes it to MP4 with `QMediaRecorder` fed by `QVideoFrameInput` and `QAudioBufferInput` (Qt 6.8+): H.264 (or HEVC)
+// video and the style's score as AAC sound, looped and faded in and out. 1080p or 720p at 30 frames a second; progress
+// and Cancel. The pictures are the 4096-pixel previews; videos and Live Photo motion come from the originals, decoded
+// before rendering. Also writes the year in review's cards as a video (cards cross-faded, about one picture each).
 // Ported in spirit from photos-apple: PhotosMedia/FilmExporter.swift, PhotosAppUI/Discover/MemoryFilmExport.swift.
 
 #pragma once

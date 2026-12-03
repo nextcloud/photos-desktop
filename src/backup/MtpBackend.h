@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Cameras and phones over MTP/PTP (SPEC §8.2): listing their photos and videos and reading them. libgphoto2 on Linux
+// Cameras and phones over MTP/PTP (SPEC §7.18): listing their photos and videos and reading them. libgphoto2 on Linux
 // and the Mac development build (`MtpGphoto`, optional pkg-config dependency `libgphoto2`), Windows Portable Devices
 // on Windows (`MtpWpd`). Devices are not mounted as folders, so the Import window lists them through this interface;
-// a file is copied to a staging folder in the cache right before its upload and removed after it (SPEC §8.2: MTP has
+// a file is copied to a staging folder in the cache right before its upload and removed after it (SPEC §7.18: MTP has
 // no partial reads the uploader could use). Every call blocks; the backends serialise access to a device themselves.
 
 #pragma once

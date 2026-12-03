@@ -104,7 +104,7 @@ private Q_SLOTS:
 
     void largeLibraryPerformance()
     {
-        // SPEC §12: grouping and laying out 100 000 items stays far below a frame budget on the reference PCs.
+        // SPEC §10: grouping and laying out 100 000 items stays far below a frame budget on the reference PCs.
         std::vector<double> stamps;
         stamps.reserve(100'000);
         double t = utc(2026, 1, 1);

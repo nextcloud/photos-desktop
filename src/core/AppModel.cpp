@@ -39,7 +39,7 @@ AppModel::AppModel(QObject *parent)
     : QObject(parent)
     , m_desktop(detectDesktop())
 {
-    // core-finish: policies and the redacted diagnostics log (SPEC §5.1.8, §4.5).
+    // core-finish: policies and the redacted diagnostics log (SPEC §5.1.9, §4.5).
     m_policy = Policy::load();
     Diagnostics::install(dataRoot() + u"/logs"_s, m_policy.disableLog);
     connect(this, &AppModel::accountsChanged, this, [this] {
@@ -169,7 +169,7 @@ bool AppModel::takeWelcome(const QString &accountId)
 void AppModel::restore()
 {
 #ifndef NDEBUG
-    // Debug builds sign in without a browser (screenshots, UI tests; SPEC §10).
+    // Debug builds sign in without a browser (screenshots, UI tests; SPEC §8).
     const auto debugLogin = qEnvironmentVariable("PHOTOS_DEBUG_LOGIN");
     if (!debugLogin.isEmpty()) {
         qCInfo(lcApp) << "debug login";
@@ -256,7 +256,7 @@ void AppModel::open(const Account &account, const QString &password)
         });
     });
     QSettings().setValue(u"currentAccount"_s, account.id());
-    // win-shell: a photo opened in the local viewer at start shows before the first sync (SPEC §8.5).
+    // win-shell: a photo opened in the local viewer at start shows before the first sync (SPEC-2026-11-27 §8.5).
     if (m_sessionStartDelay > 0) {
         QTimer::singleShot(m_sessionStartDelay, m_session, &Session::start);
         m_sessionStartDelay = 0;

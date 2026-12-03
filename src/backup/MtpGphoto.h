@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// MTP/PTP through libgphoto2 (SPEC §8.2; Linux and the Mac development build): Android phones (MTP), iPhones and
+// MTP/PTP through libgphoto2 (SPEC §7.18; Linux and the Mac development build): Android phones (MTP), iPhones and
 // cameras (PTP). One connection per device, opened on first use and kept; every call holds the backend's lock
 // (libgphoto2 is not thread-safe per camera).
 

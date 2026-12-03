@@ -158,7 +158,7 @@ void Session::start()
     m_outboxThread.setObjectName(u"Outbox"_s);
     m_outboxThread.start();
 
-    // Every 5 minutes while running (SPEC §5.3).
+    // Every 5 minutes while running (SPEC §5.4).
     m_periodicSync.setInterval(5 * 60 * 1000);
     connect(&m_periodicSync, &QTimer::timeout, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
     m_periodicSync.start();
@@ -178,7 +178,7 @@ void Session::start()
             Q_EMIT desktopClientChanged();
         });
     m_edits->start(); // Editing (D5)
-    // create-finish: smart albums shared with the user's other devices (SPEC §16.4).
+    // create-finish: smart albums shared with the user's other devices (Apple §16.4).
     SmartAlbumSync::of(this);
     // memory-perf: smart offline (SPEC §7.19, Apple §15.8.1): passes after syncs, kept previews for the pipeline.
     SmartOfflineManager::of(this);

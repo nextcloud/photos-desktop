@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Edit in…" (SPEC §7.1 row §15.2; Apple §15.2 "Edit With"): the photo editors installed on this computer (Linux:
-// GIMP, darktable, RawTherapee, Krita from their .desktop files or the PATH; Windows: Photoshop, Affinity Photo, GIMP,
-// darktable, RawTherapee, Krita from the registry's App Paths; macOS: the same apps in /Applications), plus the
-// system's default app. The original is downloaded into a private temporary folder and opened in the editor; the file
-// is watched (once a second; a save counts when the file changed and then stayed the same for a second, which covers
-// apps that save in steps or swap in a temporary file) and each save is uploaded as a new version of the photo (PUT to
-// the same path with `If-Match`, so the file id stays), or as a copy `<name> (edited).<ext>` beside it when the user
-// chose copies, the photo changed on the server (412), it is read-only, or the editor saved another format. Done
+// "Edit in…" (SPEC-2026-11-27 §7.1 row §15.2; Apple §15.2 "Edit With"): the photo editors installed on this computer
+// (Linux: GIMP, darktable, RawTherapee, Krita from their .desktop files or the PATH; Windows: Photoshop, Affinity
+// Photo, GIMP, darktable, RawTherapee, Krita from the registry's App Paths; macOS: the same apps in /Applications),
+// plus the system's default app. The original is downloaded into a private temporary folder and opened in the editor;
+// the file is watched (once a second; a save counts when the file changed and then stayed the same for a second, which
+// covers apps that save in steps or swap in a temporary file) and each save is uploaded as a new version of the photo
+// (PUT to the same path with `If-Match`, so the file id stays), or as a copy `<name> (edited).<ext>` beside it when the
+// user chose copies, the photo changed on the server (412), it is read-only, or the editor saved another format. Done
 // stops watching and removes the local copy; leftovers are removed at the next start.
 // Ported in spirit from photos-apple: PhotosAppUI/Shell/EditWith.swift (Mac only there).
 

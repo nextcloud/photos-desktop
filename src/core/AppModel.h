@@ -39,7 +39,7 @@ class AppModel : public QObject
     Q_PROPERTY(QString desktop READ desktop CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QVariantList desktopClientAccounts READ desktopClientAccounts CONSTANT)
-    // core-finish: policies (SPEC §5.1.8)
+    // core-finish: policies (SPEC §5.1.9)
     Q_PROPERTY(QVariantMap policy READ policyMap CONSTANT)
     Q_PROPERTY(bool canAddAccount READ canAddAccount NOTIFY accountsChanged)
 
@@ -72,14 +72,15 @@ public:
     QVariantMap pendingLink() const { return m_pendingLinkInfo; }
     /// "windows", "linux" or "macos".
     QString platform() const;
-    /// The look: "windows", "kde", "gnome" or "macos" (SPEC §6.2).
+    /// The look: "windows", "kde", "gnome" or "macos" (SPEC §6.3).
     QString desktop() const { return m_desktop; }
     QString version() const;
     QVariantList desktopClientAccounts() const;
 
     /// Restores the accounts and opens the last shown one. Uses PHOTOS_DEBUG_LOGIN in debug builds.
     void restore();
-    /// win-shell: the next account opened starts syncing only after `ms` (a photo opened at start shows first, SPEC §8.5).
+    /// win-shell: the next account opened starts syncing only after `ms` (a photo opened at start shows first,
+    /// SPEC-2026-11-27 §8.5).
     void deferSessionStart(int ms) { m_sessionStartDelay = ms; }
     /// Whether the app lock is locked now (login links are refused then).
     void setLockCheck(std::function<bool()> locked) { m_isLocked = std::move(locked); }
@@ -109,7 +110,7 @@ public:
     Q_INVOKABLE QString formatDate(double unixSeconds, bool withTime = false) const;
     Q_INVOKABLE QString formatDuration(double seconds) const;
 
-    // core-finish: policies (SPEC §5.1.8)
+    // core-finish: policies (SPEC §5.1.9)
     const Policy &policy() const { return m_policy; }
     QVariantMap policyMap() const { return m_policy.toMap(); }
     /// False when the organisation allows one account only and there is one.

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Weekly photo prompts (SPEC §16.7.3, Apple §16.7.3): 52 built-in themes with a one-line hint, the same theme for
+// Weekly photo prompts (Apple §16.7.3, Apple §16.7.3): 52 built-in themes with a one-line hint, the same theme for
 // everyone in the same week (counted from the week of 3 January 2024 in the user's calendar), the album a week's
 // photos go into, and when the weekly reminder goes out. No server or network is involved.
 // Ported from photos-apple: PhotosDomain/WeeklyPrompts.swift.

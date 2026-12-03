@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Then and now" (SPEC §15.6, Apple TN-1…TN-4): spots the user took photos at in several years, the photo each year
+// "Then and now" (Apple §15.6, Apple TN-1…TN-4): spots the user took photos at in several years, the photo each year
 // shows best, and the timing of the time-lapse that plays them.
 // Ported from photos-apple: PhotosDomain/ThenAndNow.swift, TimeLapsePlan.swift.
 

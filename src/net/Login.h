@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Login Flow v2, account profile, app-password revocation and remote wipe (SPEC §5.1), and feature detection
-// (SPEC §5.3). Blocking; for worker threads. Ported from photos-apple: Login/LoginFlow.swift,
+// (SPEC §5.4). Blocking; for worker threads. Ported from photos-apple: Login/LoginFlow.swift,
 // Features/FeatureDetector.swift.
 
 #pragma once

@@ -23,7 +23,7 @@ target_link_libraries(nextcloud-photos PRIVATE ncp_platform) # tray and start at
 target_link_libraries(nextcloud-photos PRIVATE ncp_adwaita ncp_adwaitaplugin) # linux-polish: GNOME look's controls
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-# Translations (SPEC §11): English source strings; photos_en.ts holds only the English plural forms, the other
+# Translations (SPEC §9): English source strings; photos_en.ts holds only the English plural forms, the other
 # languages come from Nextcloud's Transifex.
 file(GLOB NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_*.ts)
 list(REMOVE_ITEM NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts)

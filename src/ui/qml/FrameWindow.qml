@@ -8,7 +8,7 @@ import QtQuick.Window
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The photo frame (SPEC §8.8, View › Photo Frame, F5): a full-screen slideshow of an album, a memory or the
+/// The photo frame (SPEC-2026-11-27 §8.8, View › Photo Frame, F5): a full-screen slideshow of an album, a memory or the
 /// favourites with cross-fades and a slow drift (cuts with Reduce Motion), an optional clock, from the largest cached
 /// previews (works offline), keeping the display awake. Any key or click ends it; ←/→ step, Space pauses.
 Window {
@@ -211,6 +211,6 @@ Window {
         }
     }
 
-    // The app lock covers the frame too (SPEC §10).
+    // The app lock covers the frame too (SPEC §8).
     LockScreen {}
 }

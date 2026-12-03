@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The photo grid (SPEC §6.5): one QQuickItem that lays out sections from the domain code and draws only the visible
+// The photo grid (SPEC §6.4): one QQuickItem that lays out sections from the domain code and draws only the visible
 // tiles, headers and badges as scene-graph nodes from a texture cache, so 100 000+ items scroll at the display's rate.
 // It sits inside a Flickable (which scrolls it and provides the scroll bar) and follows `contentY`.
 // Selection, keyboard navigation and activation follow the platform's conventions.
@@ -148,7 +148,7 @@ private:
         bool offline = false; // share-offline: kept on this computer (SPEC §7.19)
         int cullRating = 0;   // photographer: stars and flag (0 none, 1 pick, 2 rejected), Apple §15.2
         int cullFlag = 0;
-        store::GridItem::Backup backup = store::GridItem::Backup::None; // capture: not backed up yet (SPEC §8.1.5)
+        store::GridItem::Backup backup = store::GridItem::Backup::None; // capture: not backed up yet (SPEC §7.17.5)
         QString duration;
         int width = 0, height = 0;
     };

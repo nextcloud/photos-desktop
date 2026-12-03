@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// delight-a (SPEC §8.8, §8.9, §16.8): photo of the day, colour from the photo, rotation, key photos, the QR encoder and
-// the phone upload share. Cases ported from photos-apple: PhotosDomainTests/ExtrasTests.swift (PhotoOfTheDayTests),
-// LookTests.swift (PhotoPaletteTests), FeelTests.swift (KeyPhotoTests), PhotosCoreTests/AmbientTests.swift.
-// QR fixtures (`fixtures/qr/matrix-N.txt`) were made with Core Image's CIQRCodeGenerator (level M) on macOS.
+// delight-a (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8): photo of the day, colour from the photo, rotation, key photos,
+// the QR encoder and the phone upload share. Cases ported from photos-apple: PhotosDomainTests/ExtrasTests.swift
+// (PhotoOfTheDayTests), LookTests.swift (PhotoPaletteTests), FeelTests.swift (KeyPhotoTests),
+// PhotosCoreTests/AmbientTests.swift. QR fixtures (`fixtures/qr/matrix-N.txt`) were made with Core Image's
+// CIQRCodeGenerator (level M) on macOS.
 
 #include "domain/AmbientKeyPhoto.h"
 #include "domain/AmbientPalette.h"

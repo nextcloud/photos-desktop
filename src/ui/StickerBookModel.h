@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The sticker book for QML (SPEC §15.8.2): the account's stickers, making one from a photo with the manual cut-out
+// The sticker book for QML (Apple §15.8.2): the account's stickers, making one from a photo with the manual cut-out
 // (or the system's segmentation where there is one), importing stickers made on Apple devices (PNG files or their
 // sticker book folder), copying a sticker to the clipboard as a transparent PNG, saving and deleting.
 
@@ -36,7 +36,7 @@ class StickerBookModel : public QObject
     Q_PROPERTY(double cutPhotoAspect READ cutPhotoAspect NOTIFY cutChanged)
     Q_PROPERTY(QString cutPreview READ cutPreview NOTIFY cutPreviewChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    // create-finish: a person's sticker pack (SPEC §15.8.2, Apple "Make Sticker Pack"): the photos chosen by
+    // create-finish: a person's sticker pack (Apple §15.8.2, Apple "Make Sticker Pack"): the photos chosen by
     // `StickerSubjects::packPhotos`, cut out one after the other; each starts from a head-and-shoulders lasso around
     // the face where there is no automatic segmentation.
     Q_PROPERTY(QString packPerson READ packPerson NOTIFY packChanged)

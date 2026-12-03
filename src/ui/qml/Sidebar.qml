@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The slim sidebar of the Apple Mac app (SPEC §6.3, Apple §19.1): Library, Recently Added, Favorites, Memories, People,
+/// The slim sidebar of the Apple Mac app (SPEC §6.2, Apple §19.1): Library, Recently Added, Favorites, Memories, People,
 /// Places; Albums (top albums, All Albums, Shared); More (collapsed: the other pages and the utilities); the account at
 /// the bottom.
 Rectangle {
@@ -305,7 +305,7 @@ Rectangle {
             }
         }
 
-        // Uploads while they run or when some failed (SPEC §7.17; feat/qt-upload).
+        // Uploads while they run or when some failed (SPEC §7.16; feat/qt-upload).
         AbstractButton {
             id: uploadSummary
             Layout.fillWidth: true
@@ -426,7 +426,7 @@ Rectangle {
         selected: sidebar.highlight === albumId || albumDrop.active
         onClicked: sidebar.go("album", { albumId: albumId, title: title })
         onContextMenuRequested: albumMenu.openFor(albumId, this)
-        // Files dropped on an album row: upload and add (SPEC §8.7; feat/qt-upload).
+        // Files dropped on an album row: upload and add (SPEC §6.4; feat/qt-upload).
         UploadDropArea {
             id: albumDrop
             anchors.fill: parent

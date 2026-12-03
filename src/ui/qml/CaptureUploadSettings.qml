@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Uploads (SPEC §8.4): whether files from the file manager, "Send to", drops and the command line ask
+/// Settings › Uploads (SPEC-2026-11-27 §8.4): whether files from the file manager, "Send to", drops and the command line ask
 /// where they go (the Upload dialog) or go straight to the folder used last.
 ColumnLayout {
     id: pane

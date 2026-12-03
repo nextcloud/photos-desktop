@@ -87,7 +87,7 @@ AppLockController::AppLockController(QObject *parent)
         }
     }
     // server-verify: an organisation's policy turns the lock on (once it can be unlocked: a PIN or the system's
-    // authentication) and keeps it on (SPEC §5.1.8, Apple §5.1.9).
+    // authentication) and keeps it on (SPEC §5.1.9, Apple §5.1.9).
     m_enforced = core::Policy::load().enforcePasscodeLock;
     if (m_enforced && !m_pinHash.isEmpty() && !enabled())
         setEnabled(true);

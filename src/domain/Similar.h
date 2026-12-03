@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Show Similar" and the "Similar shots" of Clean up (SPEC §7.1 row §15.5, §9; Apple §15.5, §19.3) with classic image
-// fingerprints instead of Vision feature prints: a difference hash (dHash), a DCT perceptual hash (pHash) and a coarse
-// colour histogram per photo, made from the cached 256 px preview. Two photos are as alike as a score in 0…1 made of
-// the three; the rules on top (thresholds, the 10-minute series gap, best shot, copies of one shot) are Apple's.
-// Pure. Ported from photos-apple: PhotosDomain/Similarity.swift (thresholds, SimilarSeries), SimilarShots.swift
-// (Builder, groups, isCopy), CopyStacks.swift (baseName, maximumGap).
+// "Show Similar" and the "Similar shots" of Clean up (SPEC-2026-11-27 §7.1 row §15.5, §9; Apple §15.5, §19.3) with
+// classic image fingerprints instead of Vision feature prints: a difference hash (dHash), a DCT perceptual hash (pHash)
+// and a coarse colour histogram per photo, made from the cached 256 px preview. Two photos are as alike as a score in
+// 0…1 made of the three; the rules on top (thresholds, the 10-minute series gap, best shot, copies of one shot) are
+// Apple's. Pure. Ported from photos-apple: PhotosDomain/Similarity.swift (thresholds, SimilarSeries),
+// SimilarShots.swift (Builder, groups, isCopy), CopyStacks.swift (baseName, maximumGap).
 //
 // Deviations from the Apple app (the fingerprints differ, so the numbers do):
 // - The score is not a cosine of feature prints: 0.5 × pHash agreement + 0.2 × dHash agreement + 0.3 × colour
@@ -20,7 +20,7 @@
 // - Hashes describe the whole picture's layout and colour, not what it shows: two photos of one subject from very
 //   different angles are not found (Vision would), a retake from the same spot is.
 // - Best shot: a favourite, else the sharpest (Laplacian variance of the preview, `CullLoupe`), else the middle one;
-//   Apple uses Vision's aesthetics score where this app has the classic sharpness (SPEC §7.1 row §21.4).
+//   Apple uses Vision's aesthetics score where this app has the classic sharpness (SPEC-2026-11-27 §7.1 row §21.4).
 
 #pragma once
 

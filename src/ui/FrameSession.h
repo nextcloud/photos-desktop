@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The photo frame (SPEC §8.8): the photos of an album, a memory or the favourites, in order or shuffled, each with the
-// largest preview that is already on this computer (so the frame works offline) else the 4096 px one; and, while it is
-// active, the system is asked to keep the display on.
+// The photo frame (SPEC-2026-11-27 §8.8): the photos of an album, a memory or the favourites, in order or shuffled,
+// each with the largest preview that is already on this computer (so the frame works offline) else the 4096 px one;
+// and, while it is active, the system is asked to keep the display on.
 
 #pragma once
 

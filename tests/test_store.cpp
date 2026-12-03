@@ -184,7 +184,7 @@ private Q_SLOTS:
 
     void largeLibraryQuery()
     {
-        // SPEC §12: the timeline query over 100 000 items.
+        // SPEC §10: the timeline query over 100 000 items.
         std::vector<MediaItem> items;
         items.reserve(100'000);
         for (int i = 0; i < 100'000; ++i)

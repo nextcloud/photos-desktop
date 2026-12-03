@@ -50,7 +50,7 @@ Page {
             width: flick.width - 2 * Theme.margin
             spacing: 12
 
-            // delight-a: the photo of the day (SPEC §7.1 row §15.8.4).
+            // delight-a: the photo of the day (SPEC-2026-11-27 §7.1 row §15.8.4).
             PhotoOfDayCard {
                 id: photoOfDay
                 Layout.fillWidth: true

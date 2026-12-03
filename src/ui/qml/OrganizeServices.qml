@@ -6,7 +6,7 @@ import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The window-wide parts of the organising tools (SPEC §7.1 rows §15.7, §16.4): Import Library…, the smart album
+/// The window-wide parts of the organising tools (SPEC-2026-11-27 §7.1 rows §15.7, §16.4): Import Library…, the smart album
 /// builder, Rename…, Set Location from Photo…, Geotag from GPS Track…, and the folder rules that run after each sync.
 /// One instance in the main window.
 Item {

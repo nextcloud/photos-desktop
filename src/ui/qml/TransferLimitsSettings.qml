@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-/// media-finish: Settings › Backup / Uploads › Bandwidth (SPEC §8.1.2): a limit for uploads (manual uploads and the
+/// media-finish: Settings › Backup / Uploads › Bandwidth (SPEC §7.17.2): a limit for uploads (manual uploads and the
 /// backup) and one for downloads (offline files), each "No limit", "Automatic" (only on a metered connection) or a
 /// value in KB/s.
 ColumnLayout {

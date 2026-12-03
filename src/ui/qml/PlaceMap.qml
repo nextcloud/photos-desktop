@@ -8,7 +8,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// viewer: a map with one pin, from the app's tile server (Settings › Map, SPEC §6.6): the info panel's mini map (still)
+/// viewer: a map with one pin, from the app's tile server (Settings › Map, SPEC §7.8): the info panel's mini map (still)
 /// and the location picker of Adjust Location… (`interactive`: drag to pan, wheel or +/− to zoom, click or drag the pin
 /// to choose the place). Only map tiles are loaded; no place search, no geocoding.
 Item {

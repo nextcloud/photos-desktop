@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# File-manager integration (SPEC §8.4): the launcher entry with its MIME types and "Upload" action, the Dolphin service
+# File-manager integration (SPEC-2026-11-27 §8.4): the launcher entry with its MIME types and "Upload" action, the Dolphin service
 # menu. The Nautilus script is installed per user from Settings › File manager (Nautilus has no system folder for it).
 if(UNIX AND NOT APPLE)
     include(GNUInstallDirs)
@@ -15,7 +15,7 @@ if(UNIX AND NOT APPLE)
             DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 endif()
 
-# win-shell: the Explorer command handler (IExplorerCommand) of the MSIX's context menu (SPEC §8.4).
+# win-shell: the Explorer command handler (IExplorerCommand) of the MSIX's context menu (SPEC-2026-11-27 §8.4).
 if(WIN32)
     add_subdirectory(windows)
 endif()

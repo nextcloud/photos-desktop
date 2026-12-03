@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Smart album rules over the account database, folder rules with their log, and the library import journal
-// (SPEC §15.7, §16.4).
+// (Apple §15.7, §16.4).
 
 #include "store/AccountStore.h"
 #include "store/OrganizeStore.h"

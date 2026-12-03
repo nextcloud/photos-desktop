@@ -429,7 +429,7 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
             throw NetworkError(NetworkError::Kind::Transport, file->errorString());
     }
     QEventLoop loop;
-    // media-finish: file downloads (offline files, renditions) keep to the download bandwidth limit (SPEC §8.1.2): a
+    // media-finish: file downloads (offline files, renditions) keep to the download bandwidth limit (SPEC §7.17.2): a
     // small read buffer and reads no faster than the limiter allows make TCP slow the server down.
     QTimer drain;
     drain.setSingleShot(true);

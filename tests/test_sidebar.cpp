@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// d8-quality: the editable sidebar (SPEC §6.3, Apple §19.1).
+// d8-quality: the editable sidebar (SPEC §6.2, Apple §19.1).
 
 #include "domain/SidebarLayout.h"
 

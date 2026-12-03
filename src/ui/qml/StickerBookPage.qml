@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Stickers (SPEC §15.8.2, Apple §15.8.2): the sticker book of the account on this computer, and "Make Sticker" — the
+/// Stickers (Apple §15.8.2, Apple §15.8.2): the sticker book of the account on this computer, and "Make Sticker" — the
 /// system's subject cut-out where the platform has one (Windows AI), otherwise drawing around the subject with the
 /// lasso and touching up with the brush. Stickers made on a Mac, iPhone or iPad come in with "Import…".
 /// create-finish: a person's sticker pack ("Make Sticker Pack…" on a person's page): the pack's photos one after the

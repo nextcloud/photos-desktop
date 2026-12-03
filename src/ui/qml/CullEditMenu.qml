@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import Nextcloud.Photos.Core
 
-/// Edit in ▸ (SPEC §7.1 row §15.2): the photo editors installed on this computer and the default app. The saved result
+/// Edit in ▸ (SPEC-2026-11-27 §7.1 row §15.2): the photo editors installed on this computer and the default app. The saved result
 /// goes back to the Nextcloud as a new version, or as a copy when chosen.
 Menu {
     id: menu

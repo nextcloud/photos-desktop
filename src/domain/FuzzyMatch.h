@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Forgiving matching of typed words against names, for the command palette (SPEC §16.2, Apple §16.2): "lis" finds
+// Forgiving matching of typed words against names, for the command palette (Apple §16.2, Apple §16.2): "lis" finds
 // "Lisbon", "lsbn" and "lisbn" too, "sum 19" finds "Summer 2019". Case and diacritics are ignored.
 // Ported from photos-apple: PhotosDomain/FuzzyMatch.swift.
 

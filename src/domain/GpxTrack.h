@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// GPS track geotagging (SPEC §7.1 row §16.4, Apple §16.4.3): a recorded track from GPX (`trkpt`, `wpt`, `rtept` with
+// GPS track geotagging (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.3): a recorded track from GPX (`trkpt`, `wpt`,
+// `rtept` with
 // `<time>`) or KML (`gx:Track` with `when`/`gx:coord`, placemarks with a `TimeStamp` and a `Point`), and the position
 // of each photo at its capture time: interpolated between two points up to 15 minutes apart, else the nearest point
 // within the tolerance. The camera clock offset is applied to the photos' times before matching. Pure.

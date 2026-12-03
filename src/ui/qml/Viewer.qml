@@ -179,7 +179,7 @@ FocusScope {
         }
     }
 
-    // delight-a: the photo's deep colour behind it (SPEC §16.8; black with Settings › Look or increased contrast).
+    // delight-a: the photo's deep colour behind it (Apple §16.8; black with Settings › Look or increased contrast).
     Rectangle {
         anchors.fill: parent
         color: AmbientLook.backdrop(viewer.details.blurhash || "")
@@ -427,7 +427,7 @@ FocusScope {
                 id: hover
                 onPointChanged: viewer.showChrome()
             }
-            // win-shell: drag the photo out as a file (a file manager, a mail, another app) when not zoomed in (SPEC §8.7).
+            // win-shell: drag the photo out as a file (a file manager, a mail, another app) when not zoomed in (SPEC §6.4).
             DragHandler {
                 target: null
                 enabled: viewer.zoom <= 1 && !viewer.isVideo && !!viewer.currentFileId
@@ -580,7 +580,7 @@ FocusScope {
                             // core-finish: date and location
                             MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
                             MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
-                            // delight-b: postcard, sticker, then and now (SPEC §16.7.1, §15.8.2, §15.6)
+                            // delight-b: postcard, sticker, then and now (Apple §16.7.1, §15.8.2, §15.6)
                             MenuSeparator {}
                             MenuItem { action: window.commands.sendPostcard }
                             MenuItem { action: window.commands.makeSticker }

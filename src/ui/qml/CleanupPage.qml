@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Utilities › Clean up (SPEC §7.15, §19.3; Apple §19.3): one page that answers "how do I get space back?" —
+/// Utilities › Clean up (SPEC §7.21, Apple §19.3; Apple §19.3): one page that answers "how do I get space back?" —
 /// identical copies, large videos, screenshots and screen recordings. Nothing is deleted before the user confirms.
 Page {
     id: page
@@ -165,7 +165,7 @@ Page {
                 }
             }
 
-            // photographer: similar shots (series of one scene; classic fingerprints, SPEC §7.1 row §15.5).
+            // photographer: similar shots (series of one scene; classic fingerprints, SPEC-2026-11-27 §7.1 row §15.5).
             Section {
                 iconId: "similar"
                 title: qsTr("Similar Shots")

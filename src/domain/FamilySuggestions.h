@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Family library (SPEC §16.7.2, Apple §16.7.2): finds the user's own photos that belong in the shared family folder —
+// Family library (Apple §16.7.2, Apple §16.7.2): finds the user's own photos that belong in the shared family folder —
 // photos the chosen family members are in, and photos taken on a day and at a place the family folder already has
 // photos of (an event the family shared). Nothing is ever moved without the user's confirmation; what the user moved,
 // copied or dismissed is never suggested again.

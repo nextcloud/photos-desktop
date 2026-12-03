@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the chosen exports hold, ready to import (SPEC §7.1 row §15.7, Apple §15.7 "Sources", "Nothing twice"): one
-// adapter per service, each taking the files the ones before it left (Apple's CSV files claim their folders, Google's
-// sidecars and folders next, any other photo is imported as a plain file). Copies of a photo in album folders are
-// imported once; the same photo in two exports is imported once, keeping the copy with the more exact time and
-// merging albums, caption and favourite. Pure apart from reading the small index files; for a worker thread.
-// Ported from photos-apple: PhotosBackup/Import/ImportPlan.swift (Instagram, Facebook and the Mac's Photos library are
-// not part of the desktop app).
+// What the chosen exports hold, ready to import (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7 "Sources", "Nothing
+// twice"): one adapter per service, each taking the files the ones before it left (Apple's CSV files claim their
+// folders, Google's sidecars and folders next, any other photo is imported as a plain file). Copies of a photo in album
+// folders are imported once; the same photo in two exports is imported once, keeping the copy with the more exact time
+// and merging albums, caption and favourite. Pure apart from reading the small index files; for a worker thread. Ported
+// from photos-apple: PhotosBackup/Import/ImportPlan.swift (Instagram, Facebook and the Mac's Photos library are not
+// part of the desktop app).
 
 #pragma once
 

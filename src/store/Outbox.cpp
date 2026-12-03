@@ -98,7 +98,7 @@ void enqueue(AccountStore &store, const PendingOperation &op)
 {
     auto &db = store.db();
     db.transaction([&] {
-        // Optimistic change (SPEC §5.4.5).
+        // Optimistic change (SPEC §5.4.4).
         using K = PendingOperation::Kind;
         const QString albumId = op.payload.value(u"albumId").toString();
         switch (op.kind) {
@@ -251,7 +251,7 @@ void Outbox::run()
         return;
     }
     try {
-        // Every pending operation in order; the scheduler picks what may go now (SPEC §5.4.5).
+        // Every pending operation in order; the scheduler picks what may go now (SPEC §5.4.4).
         QList<OutboxScheduler::Entry> entries;
         QHash<qint64, Row> rows;
         std::optional<double> nextDue;

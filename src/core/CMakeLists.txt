@@ -15,7 +15,7 @@ add_library(ncp_core STATIC
 target_sources(ncp_core PRIVATE OfflineFiles.h OfflineFiles.cpp)
 # core-finish: diagnostics log, policies
 target_sources(ncp_core PRIVATE Diagnostics.h Diagnostics.cpp Policy.h Policy.cpp)
-# Discover: the app PIN hash (SPEC §10).
+# Discover: the app PIN hash (SPEC §8).
 target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
@@ -53,17 +53,17 @@ endif()
 target_sources(ncp_core PRIVATE BackupModel.h BackupModel.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_backup)
 
-# photographer: culling, similar photos, Insights, external editors (SPEC §7.1 rows §15.2, §15.5, §16.5).
+# photographer: culling, similar photos, Insights, external editors (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5).
 target_sources(ncp_core PRIVATE
     CullService.h CullService.cpp
     SimilarService.h SimilarService.cpp
     InsightsService.h InsightsService.cpp
     CullEditors.h CullEditors.cpp)
-# capture: the Upload dialog's requests (SPEC §8.4).
+# capture: the Upload dialog's requests (SPEC-2026-11-27 §8.4).
 target_sources(ncp_core PRIVATE CaptureUploadRouter.h CaptureUploadRouter.cpp)
-# capture: photos not backed up yet in the Library (SPEC §8.1.5).
+# capture: photos not backed up yet in the Library (SPEC §7.17.5).
 target_sources(ncp_core PRIVATE CaptureLocalLayer.h CaptureLocalLayer.cpp)
-# packaging: updater for MSI and AppImage builds (SPEC §8.10). The feed URL and its Ed25519 public key (base64) are
+# packaging: updater for MSI and AppImage builds (SPEC §2). The feed URL and its Ed25519 public key (base64) are
 # brand settings; without a feed URL the app reads GitHub's latest release and its signed manifest. Without a key the
 # app never downloads an update, it only announces new versions (fails closed).
 set(NCP_UPDATE_FEED_URL "" CACHE STRING "Signed update feed (empty: GitHub releases of nextcloud/photos-desktop)")
@@ -80,13 +80,13 @@ endif()
 target_sources(ncp_core PRIVATE UpdateLogic.h UpdateLogic.cpp UpdateSignature.h UpdateSignature.cpp Updates.h Updates.cpp)
 target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FEED_URL}" NCP_UPDATE_PUBLIC_KEY="${NCP_UPDATE_PUBLIC_KEY}")
 target_link_libraries(ncp_core PUBLIC Qt6::Network)
-# delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
+# delight-b: the sticker book and the manual cut-out (Apple §15.8.2).
 target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)
-# create-finish: smart albums shared through the user's files (SPEC §16.4).
+# create-finish: smart albums shared through the user's files (Apple §16.4).
 target_sources(ncp_core PRIVATE SmartAlbumSync.h SmartAlbumSync.cpp)
 target_sources(ncp_core PRIVATE SmartOfflineManager.h SmartOfflineManager.cpp) # memory-perf: smart offline (Apple §15.8.1)
-# win-shell: the local viewer's Live Photo pairs, lossless rotation and "Show in Library" (SPEC §8.5); batching of
-# uploads from Explorer and the single-instance start (SPEC §8.4).
+# win-shell: the local viewer's Live Photo pairs, lossless rotation and "Show in Library" (SPEC-2026-11-27 §8.5); batching of
+# uploads from Explorer and the single-instance start (SPEC-2026-11-27 §8.4).
 target_sources(ncp_core PRIVATE
     LocalViewLive.h LocalViewLive.cpp
     LocalViewRotate.h LocalViewRotate.cpp

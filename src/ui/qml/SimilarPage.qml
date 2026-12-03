@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Show Similar" (Apple §15.5, SPEC §7.1 row §15.5): the photos most alike to one, most alike first, found on this
+/// "Show Similar" (Apple §15.5, SPEC-2026-11-27 §7.1 row §15.5): the photos most alike to one, most alike first, found on this
 /// computer with classic fingerprints of the previews. The photo's moment (alike shots minutes apart) gets "Keep Best…".
 Page {
     id: page

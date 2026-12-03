@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Insights of one account (SPEC §7.1 row §16.5; Apple §16.5.1): the server's EXIF is read lazily in the background
-// (50 photos per request, 250 ms between requests, newest first) into `insightsExif`, starting when Insights is opened
-// and continuing while the app runs; a photo is read again only after the sync saw it change (ETag). Summaries and the
-// photos behind a bar are computed on the device from those rows. One per session, created on first use as its child.
-// Ported in spirit from photos-apple: PhotosStore/Queries/InsightsStore.swift (reader).
+// Insights of one account (SPEC-2026-11-27 §7.1 row §16.5; Apple §16.5.1): the server's EXIF is read lazily in the
+// background (50 photos per request, 250 ms between requests, newest first) into `insightsExif`, starting when Insights
+// is opened and continuing while the app runs; a photo is read again only after the sync saw it change (ETag).
+// Summaries and the photos behind a bar are computed on the device from those rows. One per session, created on first
+// use as its child. Ported in spirit from photos-apple: PhotosStore/Queries/InsightsStore.swift (reader).
 //
 // Deviation: Apple pages through the timeline folders with SEARCH for libraries of 1000+ photos; here every library is
 // read by file id (simpler; ~2000 requests and some 10 minutes for 100 000 photos, in the background).

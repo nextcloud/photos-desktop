@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// media-finish: the sound of memory films (SPEC §7.1 → Apple §15.1, §16.6) besides the synthesised scores: the user's
-// own music (decoded for the beat detection and for the video export) and the videos' own sound in exports of films
-// without music. Decoding goes through Qt Multimedia's QAudioDecoder (FFmpeg on Windows and Linux, AVFoundation on the
-// Mac) in a local event loop of the calling worker thread; the mixing is plain arithmetic (unit-tested).
-// As the Apple app: music OR the clips' own sound — the clips are not mixed under music (MemoryFilmModel mutes videos
-// while music plays; FilmExporter.writeAudio uses the clips' sound only without music), faded in over a second and
-// out over at most 2.5 s.
-// Ported in spirit from photos-apple: PhotosMedia/AudioRhythm.swift, PhotosMedia/FilmExporter.swift (writeAudio).
+// media-finish: the sound of memory films (SPEC-2026-11-27 §7.1 → Apple §15.1, §16.6) besides the synthesised scores:
+// the user's own music (decoded for the beat detection and for the video export) and the videos' own sound in exports
+// of films without music. Decoding goes through Qt Multimedia's QAudioDecoder (FFmpeg on Windows and Linux,
+// AVFoundation on the Mac) in a local event loop of the calling worker thread; the mixing is plain arithmetic
+// (unit-tested). As the Apple app: music OR the clips' own sound — the clips are not mixed under music (MemoryFilmModel
+// mutes videos while music plays; FilmExporter.writeAudio uses the clips' sound only without music), faded in over a
+// second and out over at most 2.5 s. Ported in spirit from photos-apple: PhotosMedia/AudioRhythm.swift,
+// PhotosMedia/FilmExporter.swift (writeAudio).
 
 #pragma once
 

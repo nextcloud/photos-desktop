@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Mac's ambient parts (development build, SPEC §8.8): the desktop picture of every screen with NSWorkspace, an
-// IOKit assertion that keeps the display on, and the system's Reduce Motion setting.
+// The Mac's ambient parts (development build, SPEC-2026-11-27 §8.8): the desktop picture of every screen with
+// NSWorkspace, an IOKit assertion that keeps the display on, and the system's Reduce Motion setting.
 
 #include <QString>
 

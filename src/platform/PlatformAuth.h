@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The operating system's own way to confirm the user, for the app lock and the Archive (SPEC §10, §3.3): Windows Hello
+// The operating system's own way to confirm the user, for the app lock and the Archive (SPEC §8, §3.2): Windows Hello
 // (`UserConsentVerifier`), LocalAuthentication on the Mac (Touch ID or the login password). Linux has none the app
 // can use; there (and wherever the system has nothing set up) the app PIN is used instead. Also: noticing that the
 // screen was locked, where the system tells.

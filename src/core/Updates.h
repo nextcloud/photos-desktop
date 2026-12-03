@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// `Updates` in QML (SPEC §8.10): MSI and AppImage builds check the update feed daily. The feed is Nextcloud's signed
+// `Updates` in QML (SPEC §2): MSI and AppImage builds check the update feed daily. The feed is Nextcloud's signed
 // JSON (URL from the policy `update_url` or `NCP_UPDATE_FEED_URL` at configure time, key `NCP_UPDATE_PUBLIC_KEY`),
 // otherwise GitHub's latest release of nextcloud/photos-desktop with its signed manifest (`update.json` and
 // `update.json.sig`, attached by the release workflow). Fails closed: with a key built in every feed must carry a

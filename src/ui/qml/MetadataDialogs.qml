@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Adjust Date & Time… and Adjust Location… (SPEC §7.1 row §16.4.2, Apple §7.16.3, §16.4.2) for one or many photos:
+/// Adjust Date & Time… and Adjust Location… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §7.16.3, §16.4.2) for one or many photos:
 /// shift by days, hours and minutes or set the first photo's time (the others follow), one place for all or none — typed
 /// as coordinates or picked on a map (viewer; tiles only, no place search).
 /// Every change can be undone from the message that confirms it.

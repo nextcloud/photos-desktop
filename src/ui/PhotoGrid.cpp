@@ -51,7 +51,7 @@ public:
         return *it;
     }
 
-    /// d8-quality: drops the least recently drawn textures beyond `keep` textures or `budget` bytes (SPEC §12: GPU
+    /// d8-quality: drops the least recently drawn textures beyond `keep` textures or `budget` bytes (SPEC §10: GPU
     /// textures < 512 MB). Was 900 textures whatever their size: at the 1024 px bucket that is up to 2.7 GB.
     void trim(int keep, qint64 budget)
     {
@@ -154,7 +154,7 @@ PhotoGrid::PhotoGrid(QQuickItem *parent)
     m_headerFont.setPointSizeF(m_headerFont.pointSizeF() * 1.15);
     m_headerFont.setWeight(QFont::DemiBold);
     connect(&m_blurHashes, &BlurHashCache::ready, this, &QQuickItem::polish);
-    // d8-quality: tiles for screen readers (SPEC §6.5, §11).
+    // d8-quality: tiles for screen readers (SPEC §6.4, §9).
     PhotoGridAccessible::install();
     connect(this, &PhotoGrid::currentIndexChanged, this, [this] { PhotoGridAccessible::notifyCurrentChanged(this); });
 }
@@ -872,7 +872,7 @@ QSGNode *PhotoGrid::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
                 addBadge(u"live"_s, tile.rect.topLeft() + QPointF(5, culled ? 26 : 5));
             if (tile.offline && !tile.selected)
                 addBadge(u"offline"_s, tile.rect.topRight() + QPointF(-23, 5));
-            // capture: local photos not backed up yet (SPEC §8.1.5, Apple §21.1.1), top trailing corner.
+            // capture: local photos not backed up yet (SPEC §7.17.5, Apple §21.1.1), top trailing corner.
             if (tile.backup != store::GridItem::Backup::None && !tile.selected) {
                 const QString name = tile.backup == store::GridItem::Backup::Uploading ? u"backup-uploading"_s
                                      : tile.backup == store::GridItem::Backup::Failed  ? u"backup-failed"_s
@@ -1130,7 +1130,7 @@ void PhotoGrid::mousePressEvent(QMouseEvent *event)
 
 void PhotoGrid::mouseMoveEvent(QMouseEvent *event)
 {
-    // Pressing on a selected photo and moving drags the selection out as files (SPEC §8.7; feat/qt-upload).
+    // Pressing on a selected photo and moving drags the selection out as files (SPEC §6.4; feat/qt-upload).
     if (!m_banding && m_pressIndex >= 0 && (event->buttons() & Qt::LeftButton) && isSelected(m_pressIndex) &&
         (event->position() - m_pressPos).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
         m_pressIndex = -1;

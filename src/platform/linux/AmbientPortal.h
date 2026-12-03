@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The XDG desktop portals of the ambient features (SPEC §8.8): Wallpaper (`SetWallpaperFile` with a file descriptor),
-// Inhibit (keep the display on) as the fallback of `org.freedesktop.ScreenSaver`, and Settings (reduce motion).
+// The XDG desktop portals of the ambient features (SPEC-2026-11-27 §8.8): Wallpaper (`SetWallpaperFile` with a file
+// descriptor), Inhibit (keep the display on) as the fallback of `org.freedesktop.ScreenSaver`, and Settings (reduce
+// motion).
 
 #pragma once
 

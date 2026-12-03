@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// File-manager integration that the user installs from Settings › File manager (SPEC §8.4) when the package could not
-// install it (AppImage, a build from source): the GNOME Files (Nautilus) script and the KDE Dolphin service menu, both
-// calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed by
+// File-manager integration that the user installs from Settings › File manager (SPEC-2026-11-27 §8.4) when the package
+// could not install it (AppImage, a build from source): the GNOME Files (Nautilus) script and the KDE Dolphin service
+// menu, both calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed by
 // `cmake --install` on Linux). Not inside Flatpak: the sandbox has its own ~/.local/share, so the files would never
 // reach the file manager (`available` is false and installing fails there).
 //

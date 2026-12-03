@@ -71,7 +71,7 @@ void UploadWorker::run(const UploadTask &task)
                 Q_EMIT progress(task.id, sent, total);
             }
         });
-        // Into the local index right away, so the photo is in the timeline before the next sync (SPEC §7.17).
+        // Into the local index right away, so the photo is in the timeline before the next sync (SPEC §7.16).
         bool indexed = false;
         if (isBelow(uploaded.path, task.sourceFolders)) {
             try {

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The camera of a memory film (SPEC §7.1 → Apple §15.1): windows onto a picture, the slow Ken Burns move over a still
-// picture, and the camera of a map flight between two stops of a trip. Pure geometry, shared by the player and the video
-// export so both show the same film.
-// Ported from photos-apple: PhotosDomain/KenBurns.swift and MapFlight in PhotosDomain/MemoryFilm.swift.
+// The camera of a memory film (SPEC-2026-11-27 §7.1 → Apple §15.1): windows onto a picture, the slow Ken Burns move
+// over a still picture, and the camera of a map flight between two stops of a trip. Pure geometry, shared by the player
+// and the video export so both show the same film. Ported from photos-apple: PhotosDomain/KenBurns.swift and MapFlight
+// in PhotosDomain/MemoryFilm.swift.
 
 #pragma once
 

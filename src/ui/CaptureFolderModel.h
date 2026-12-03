@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A folder browser for the user's files on the server (SPEC §8.4 Upload dialog, the backup destination §8.1.1): one
-// PROPFIND (Depth 1) per folder shown, a breadcrumb from the root, "New Folder" (MKCOL). The network work runs off the
-// GUI thread; answers for a folder that is no longer shown are dropped.
+// A folder browser for the user's files on the server (SPEC-2026-11-27 §8.4 Upload dialog, the backup destination
+// §8.1.1): one PROPFIND (Depth 1) per folder shown, a breadcrumb from the root, "New Folder" (MKCOL). The network work
+// runs off the GUI thread; answers for a folder that is no longer shown are dropped.
 
 #pragma once
 

@@ -148,7 +148,7 @@ void SyncEngine::upsertFromServer(const std::vector<MediaItem> &items)
         if (!excludedByNomedia(item.path))
             wanted.push_back(item);
     }
-    // Server state wins, except for files with operations still in the outbox (SPEC §5.4.5).
+    // Server state wins, except for files with operations still in the outbox (SPEC §5.4.4).
     store().upsert(wanted, pendingFileIds());
     // What the server just listed exists: a running reconciliation walk need not look for it any more.
     if (store().syncValue(Key::reconcileWalk)) {

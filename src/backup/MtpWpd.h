@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// MTP/PTP through Windows Portable Devices (SPEC §8.2, Windows): phones and cameras as WPD devices, their objects
+// MTP/PTP through Windows Portable Devices (SPEC §7.18, Windows): phones and cameras as WPD devices, their objects
 // walked from the device object, files read through the default resource stream, thumbnails through the thumbnail
 // resource. COM is initialised per call (worker threads). Unverified: built by CI only, never run against a device.
 

@@ -31,7 +31,7 @@ struct GridItem
     bool hasPreview = true;
     /// For collection children that are not in the user's files: the DAV path, so previews and originals work.
     QString collectionPath;
-    /// capture: a local photo that is not backed up yet (SPEC §8.1.5); its file id is negative and `collectionPath`
+    /// capture: a local photo that is not backed up yet (SPEC §7.17.5); its file id is negative and `collectionPath`
     /// is the local file. 0 for server items.
     enum class Backup : quint8 { None, NotBackedUp, Uploading, Failed };
     Backup backup = Backup::None;
@@ -149,7 +149,7 @@ public:
     };
     Summary summary();
 
-    // Recently viewed (SPEC §18.2.1)
+    // Recently viewed (Apple §18.2.1)
     void noteViewed(FileId fileId);
 
 private:

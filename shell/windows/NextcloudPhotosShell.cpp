@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: "Upload to Nextcloud Photos" in Explorer's context menu as an IExplorerCommand (SPEC §8.4). The MSIX
-// declares it for photos, videos and folders (`desktop4:FileExplorerContextMenus` + a COM surrogate server in
+// win-shell: "Upload to Nextcloud Photos" in Explorer's context menu as an IExplorerCommand (SPEC-2026-11-27 §8.4). The
+// MSIX declares it for photos, videos and folders (`desktop4:FileExplorerContextMenus` + a COM surrogate server in
 // AppxManifest.xml.in), which puts it into Windows 11's first-level menu. Explorer hands the command the whole
 // selection at once; the command starts `nextcloud-photos.exe --upload -- FILES…` from the DLL's own folder, and the
 // running app shows its Upload dialog (account, folder, album). No Qt here: a plain COM in-process server.

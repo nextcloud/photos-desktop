@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// capture: the Library's layer of photos not backed up yet (SPEC §8.1.5), the Upload dialog's request summary
-// (SPEC §8.4) and the rules of Free up space (SPEC §8.1.6).
+// capture: the Library's layer of photos not backed up yet (SPEC §7.17.5), the Upload dialog's request summary
+// (SPEC-2026-11-27 §8.4) and the rules of Free up space (SPEC-2026-11-27 §8.1.6).
 
 #include "core/CaptureLocalLayer.h"
 #include "core/CaptureUploadRouter.h"

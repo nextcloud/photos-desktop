@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Weekly photo prompts (SPEC §16.7.3, Apple §16.7.3): this week's theme for everyone, the photos taken this week to add
+/// Weekly photo prompts (Apple §16.7.3, Apple §16.7.3): this week's theme for everyone, the photos taken this week to add
 /// to the album "Prompt: <theme>" (shared with the Apple app), the past prompts, and the weekly reminder. Off by default.
 Page {
     id: page

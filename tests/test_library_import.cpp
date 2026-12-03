@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Import Library… (SPEC §15.7): Takeout sidecar rules, the iCloud Photos export, plans over folders and ZIP parts, and
+// Import Library… (Apple §15.7): Takeout sidecar rules, the iCloud Photos export, plans over folders and ZIP parts, and
 // the import's matching rules on top of the backup matcher.
 
 #include "backup/LibraryImportFiles.h"

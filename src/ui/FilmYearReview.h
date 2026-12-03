@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The year in review (SPEC §7.1 → Apple §15.1 MF-3) and the people of "Through the years" (§16.6 FS-1) for QML: the
-// years with enough photos for a review, the review's cards for one year (computed on this computer from the index), the
-// year's recap memory to play as a film, and the named people to make a time-lapse of.
-// Ported in spirit from photos-apple: PhotosAppUI/Discover/YearInReviewScreen.swift, YearInReviewCards.swift,
+// The year in review (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-3) and the people of "Through the years" (§16.6 FS-1) for
+// QML: the years with enough photos for a review, the review's cards for one year (computed on this computer from the
+// index), the year's recap memory to play as a film, and the named people to make a time-lapse of. Ported in spirit
+// from photos-apple: PhotosAppUI/Discover/YearInReviewScreen.swift, YearInReviewCards.swift,
 // ThroughTheYearsScreens.swift.
 
 #pragma once

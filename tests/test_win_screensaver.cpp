@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-verify: the Windows screen saver `NextcloudPhotos.scr` (SPEC §8.8) as Windows starts it: `/s` full screen on
-// every display with the album's previews from an account database and preview cache made here (and nothing while
-// the app lock is on), ending on mouse input; `/p <hwnd>` as a child of a window of this test that ends when the
-// window goes; `/c` with and without an album to choose from, and while the app lock is on. The saver runs with its own profile (NCP_PROFILE) and
-// reports what it shows through NCP_SCREENSAVER_REPORT. Windows only; input is sent on CI runners only.
+// win-verify: the Windows screen saver `NextcloudPhotos.scr` (SPEC-2026-11-27 §8.8) as Windows starts it: `/s` full
+// screen on every display with the album's previews from an account database and preview cache made here (and nothing
+// while the app lock is on), ending on mouse input; `/p <hwnd>` as a child of a window of this test that ends when the
+// window goes; `/c` with and without an album to choose from, and while the app lock is on. The saver runs with its own
+// profile (NCP_PROFILE) and reports what it shows through NCP_SCREENSAVER_REPORT. Windows only; input is sent on CI
+// runners only.
 
 #include "media/ImagePipeline.h"
 #include "store/AccountStore.h"

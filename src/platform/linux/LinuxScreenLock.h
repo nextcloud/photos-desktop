@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The screen lock on Linux desktops (SPEC §10 "on screen lock"): `ActiveChanged(true)` of the screen saver interface
+// The screen lock on Linux desktops (SPEC §8 "on screen lock"): `ActiveChanged(true)` of the screen saver interface
 // that KDE (org.freedesktop.ScreenSaver) and GNOME (org.gnome.ScreenSaver) send on the session bus.
 // Compile-checked only on the development Mac; unverified on a Linux desktop.
 

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Previews and originals (SPEC §4.6, §5.5): memory cache → disk cache → server, with queueing (newest request first),
-// cancellation of loads nobody waits for, decoding on a thread pool, local thumbnails when the server has no preview,
-// and trimming of the disk caches (least recently used first). One per account.
-// Ported in spirit from photos-apple: PhotosMedia/ImagePipeline.swift, PreviewCache.swift.
+// Previews and originals (SPEC §5.5, SPEC-2026-11-27 §5.5): memory cache → disk cache → server, with queueing (newest
+// request first), cancellation of loads nobody waits for, decoding on a thread pool, local thumbnails when the server
+// has no preview, and trimming of the disk caches (least recently used first). One per account. Ported in spirit from
+// photos-apple: PhotosMedia/ImagePipeline.swift, PreviewCache.swift.
 
 #pragma once
 
@@ -52,7 +52,7 @@ struct ImageKey
     QString cacheKey() const;
 };
 
-/// Edit renditions (D5, SPEC §7.3): turns a decoded preview into the edited picture the grid and the viewer show.
+/// Edit renditions (D5, SPEC §7.15): turns a decoded preview into the edited picture the grid and the viewer show.
 /// Implemented by the edit library; called on the decoding threads.
 class RenditionHook
 {
@@ -129,7 +129,7 @@ public:
     qint64 diskLimit() const { return m_diskLimit; }
     qint64 diskUsage() const;
 
-    // d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2).
+    // d8-quality: the importance-aware cache (SPEC §5.5, Apple §18.2).
     /// The eviction tier of every photo that matters (CacheImportance::tier); called on the pipeline's thread when the
     /// disk cache is trimmed.
     using ImportanceProvider = std::function<QHash<FileId, quint8>()>;

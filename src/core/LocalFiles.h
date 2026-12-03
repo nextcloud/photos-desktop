@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Local photo and video files: which files of a selection or a dropped folder get uploaded (SPEC §7.17, §8.7), the
+// Local photo and video files: which files of a selection or a dropped folder get uploaded (SPEC §7.16, §6.4), the
 // neighbours of a file in its folder and what the file says about itself (the local viewer, §8.5), and whether a file
 // is on the user's Nextcloud already (a simple name + size matcher; the backup matcher of §8.1.4 replaces it).
 

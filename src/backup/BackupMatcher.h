@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Server reconciliation by time (SPEC §8.1.4 layer 4 = Apple §7.18.4 layer 4, unchanged). Pure, so the rules are
+// Server reconciliation by time (SPEC §7.17.4 layer 4 = Apple §7.18.4 layer 4, unchanged). Pure, so the rules are
 // unit-tested. Ported from photos-apple: PhotosBackup/BackupMatcher.swift.
 
 #pragma once
@@ -54,9 +54,9 @@ struct RemoteCandidate
     QString name() const { return path.section(u'/', -1); }
 };
 
-/// Why a file was considered already on the server (`matchedBy`, SPEC §8.1.3; Apple's `filesLedger` is
-/// `desktopClient` here). Only `ownUpload` and `serverHash` say the content is the same (SPEC §8.1.6): the others
-/// keep a file from being uploaded again, but never make it removable locally. `serverConverted` is rule 3 (a
+/// Why a file was considered already on the server (`matchedBy`, SPEC §7.17.3; Apple's `filesLedger` is
+/// `desktopClient` here). Only `ownUpload` and `serverHash` say the content is the same (SPEC-2026-11-27 §8.1.6): the
+/// others keep a file from being uploaded again, but never make it removable locally. `serverConverted` is rule 3 (a
 /// converted copy: other bytes).
 enum class MatchReason {
     OwnUpload,

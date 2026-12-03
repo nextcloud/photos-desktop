@@ -6,7 +6,7 @@ import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The window-wide parts of Discover (SPEC §5.5, §8.6, §10, §16.2): the command palette, the lock screen, native
+/// The window-wide parts of Discover (SPEC-2026-11-27 §5.5, §8.6, SPEC §8, Apple §16.2): the command palette, the lock screen, native
 /// notifications of the account, and the Linux desktop search providers. One instance in the main window.
 Item {
     id: services

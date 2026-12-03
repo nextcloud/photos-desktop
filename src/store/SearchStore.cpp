@@ -118,7 +118,7 @@ std::vector<GridItem> searchItems(Database &db, const QList<SearchFilter> &filte
         case K::FileType: fileTypes << filter.name; break;
         case K::Text:
         case K::Label: texts << filter.name; break;
-        // Ratings need the culling tags (SPEC §15.2), which the index does not hold yet.
+        // Ratings need the culling tags (Apple §15.2), which the index does not hold yet.
         case K::Rating: break;
         }
     }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Pure algorithms of the timeline (SPEC §6.4): grouping into months and local calendar days, sections per zoom level,
+// Pure algorithms of the timeline (SPEC §6.7): grouping into months and local calendar days, sections per zoom level,
 // the grid layout with section headers, header labels. No I/O, no GUI.
 // Ported from photos-apple: PhotosDomain/TimelineSections.swift, GridLayout.swift, LibraryZoom.swift.
 
@@ -75,7 +75,7 @@ QString month(const QDate &date);
 QString year(int year);
 } // namespace HeaderLabel
 
-/// Zoom levels of the library grid: columns for a width, and the section granularity of each level (SPEC §17.5).
+/// Zoom levels of the library grid: columns for a width, and the section granularity of each level (Apple §17.5).
 namespace LibraryZoom {
 /// Target tile sizes in device-independent pixels, from large to small.
 const std::vector<double> &tileSizes();
@@ -84,7 +84,7 @@ int columns(int level, double width);
 Granularity granularity(int level);
 } // namespace LibraryZoom
 
-/// Lays out sections as header + rows of square cells (SPEC §6.4).
+/// Lays out sections as header + rows of square cells (SPEC §6.7).
 class GridLayout
 {
 public:
@@ -133,7 +133,7 @@ private:
     int m_itemCount = 0;
 };
 
-/// Picks a preview bucket (64/256/1024/4096) for a tile of `pixels` device pixels (SPEC §5.5.1, §18.1.1).
+/// Picks a preview bucket (64/256/1024/4096) for a tile of `pixels` device pixels (SPEC §5.5, Apple §18.1.1).
 int previewBucket(double pixels);
 
 } // namespace ncp::domain

@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Backup (SPEC §8.1.1–§8.1.2, §8.3; Apple §7.18.1 Mac setup): turn backup on, the account, the destination
+/// Settings › Backup (SPEC §7.17.1–§7.17.2, §4.4; Apple §7.18.1 Mac setup): turn backup on, the account, the destination
 /// in the timeline folders with its subfolders and names, the watched folders (the platform's folder dialog), what to
 /// back up, when to pause, and running in the background.
 ColumnLayout {
@@ -89,7 +89,7 @@ ColumnLayout {
             Layout.fillWidth: true
 
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
-            // capture: the server folder browser instead of a typed path (SPEC §8.1.1, §8.4).
+            // capture: the server folder browser instead of a typed path (SPEC §7.17.1, SPEC-2026-11-27 §8.4).
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -206,7 +206,7 @@ ColumnLayout {
                         font: Theme.smallFont
                         onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
                     }
-                    // capture: free up space (SPEC §8.1.6)
+                    // capture: free up space (SPEC-2026-11-27 §8.1.6)
                     CheckBox {
                         text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
                         checked: modelData.mayCleanUp
@@ -264,7 +264,7 @@ ColumnLayout {
             checked: Backup.uploadSidecars
             onToggled: Backup.setOption("uploadSidecars", checked)
         }
-        // capture: backup you can see (SPEC §8.1.5)
+        // capture: backup you can see (SPEC §7.17.5)
         CheckBox {
             text: qsTr("Show photos that are not backed up yet in the Library")
             checked: Backup.showInLibrary

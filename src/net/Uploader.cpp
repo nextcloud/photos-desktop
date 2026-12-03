@@ -475,7 +475,7 @@ Response Uploader::send(Request request, const std::function<void(qint64)> &sent
     if (m_cancel && m_cancel->isCancelled())
         throw NetworkError(NetworkError::Kind::Cancelled);
     request.headers = m_dav.connection().standardHeaders() + request.headers;
-    // media-finish: the upload bandwidth limit (SPEC §8.1.2) for manual uploads and the backup alike; a limit changed
+    // media-finish: the upload bandwidth limit (SPEC §7.17.2) for manual uploads and the backup alike; a limit changed
     // in the middle applies at once (the limiter is asked for every piece).
     std::unique_ptr<ThrottledDevice> throttled;
     if (request.bodyDevice) {

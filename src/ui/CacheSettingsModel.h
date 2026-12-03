@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Settings › Storage › Previews (SPEC §4.6, Apple §18.2.3): how much the previews on disk take, the limit in effect
+// Settings › Storage › Previews (SPEC §5.5, Apple §18.2.3): how much the previews on disk take, the limit in effect
 // ("1.2 GB, up to 2 GB"), the choice of limit (Automatic: a twentieth of the free space, 512 MB – 4 GB; or 1–100 GB),
 // and what is decoded in memory. Sizes are measured off the GUI thread.
 

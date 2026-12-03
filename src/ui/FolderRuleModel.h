@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Folder rules (SPEC §7.1 row §16.4, Apple §16.4.4): the rules of this device (Settings › Organize), their log, and the
-// runner. Rules run after each sync (at most every 2 minutes; "Run Rules Now" forces one), on a worker thread: the
-// planner picks the photos, the actions go through the outbox (moves into date folders, album additions; albums are
-// created when missing), and every run is logged. One device at a time: before acting, the runner takes the lease
+// Folder rules (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.4): the rules of this device (Settings › Organize), their
+// log, and the runner. Rules run after each sync (at most every 2 minutes; "Run Rules Now" forces one), on a worker
+// thread: the planner picks the photos, the actions go through the outbox (moves into date folders, album additions;
+// albums are created when missing), and every run is logged. One device at a time: before acting, the runner takes the
+// lease
 // `/.nextcloud-photos/folder-rules.lock` in the user's files (the Apple app's lease: holder, device, expiry 10 minutes)
 // with a conditional write, and releases it afterwards.
 

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: "Show in Library" for a file opened in the local viewer (SPEC §8.5). The photo is found in the account's
-// library, without asking the server:
+// win-shell: "Show in Library" for a file opened in the local viewer (SPEC-2026-11-27 §8.5). The photo is found in the
+// account's library, without asking the server:
 //   1. the file lies in a folder the Nextcloud desktop client syncs: its journal names the file id of that path (SPEC
 //      §5.6; read-only), or its path below the sync folder's remote folder is a path of the index;
 //   2. otherwise the index has a photo of the same name and size, or of the same size and capture time (a copy that

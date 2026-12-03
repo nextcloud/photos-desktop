@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Colour differences for comparing renders (SPEC §7.3): CIE L*a*b* (D65) of sRGB pixels and the CIEDE2000 difference,
+// Colour differences for comparing renders (SPEC §7.15): CIE L*a*b* (D65) of sRGB pixels and the CIEDE2000 difference,
 // per image as mean, 99th percentile and maximum. Used by the golden-render and GPU/CPU tests.
 
 #pragma once

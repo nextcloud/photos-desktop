@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The Presets tool (SPEC §7.3, EDIT-FORMAT §5; Apple PresetsPanel): built-in looks and the user's own, each shown on
+/// The Presets tool (SPEC §7.15, EDIT-FORMAT §5; Apple PresetsPanel): built-in looks and the user's own, each shown on
 /// this photo. Clicking one applies its look (the crop and turns stay). The user's presets are kept in their
 /// Nextcloud and shared with the Apple app.
 ColumnLayout {

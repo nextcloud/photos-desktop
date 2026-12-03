@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app PIN as a salted PBKDF2-HMAC-SHA256 hash (SPEC §10: Argon2id where a library offers it; Qt ships PBKDF2, so the
+// The app PIN as a salted PBKDF2-HMAC-SHA256 hash (SPEC §8: Argon2id where a library offers it; Qt ships PBKDF2, so the
 // desktop app stores "pbkdf2-sha256$<iterations>$<salt>$<hash>" in the keychain and never the PIN itself).
 
 #pragma once

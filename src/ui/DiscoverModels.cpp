@@ -692,7 +692,7 @@ MapSettings::MapSettings(QObject *parent)
     // server-verify: an organisation's tile server (policy map_tile_url) replaces the user's choice.
     if (const QString managed = core::Policy::load().mapTileUrl; isValidTileUrl(managed))
         m_managedTileUrl = managed;
-    // Tiles are kept 30 days (SPEC §6.6); older ones are removed once per start, off the GUI thread.
+    // Tiles are kept 30 days (SPEC §7.8); older ones are removed once per start, off the GUI thread.
     static bool pruned = false;
     if (!pruned) {
         pruned = true;

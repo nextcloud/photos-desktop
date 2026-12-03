@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Weekly photo prompts (SPEC §16.7.3, Apple §16.7.3): off by default; this week's theme and hint, the user's own
+// Weekly photo prompts (Apple §16.7.3, Apple §16.7.3): off by default; this week's theme and hint, the user's own
 // photos of the week to add, the album "Prompt: <theme>" they go into (the Apple app's album name, so both apps add
 // to the same album), the past prompts since the prompts were turned on, and the weekly reminder.
 //

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Queries of the Discover features on the account database (SPEC §7.1 rows §7.8–§7.11): the geotagged items of the
-// map, tags and people with their memberships (copied from the server by `LabelSync`), and folder statistics.
+// Queries of the Discover features on the account database (SPEC-2026-11-27 §7.1 rows §7.8–§7.11): the geotagged items
+// of the map, tags and people with their memberships (copied from the server by `LabelSync`), and folder statistics.
 // Ported from photos-apple: PhotosStore/Queries/LibraryStore+Map.swift, PhotosStore/Sync/LabelStore.swift.
 
 #pragma once

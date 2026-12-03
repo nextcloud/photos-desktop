@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// App passwords in the OS keychain (SPEC §5.1.3, §10) via QtKeychain: Windows Credential Manager, Secret Service /
+// App passwords in the OS keychain (SPEC §8.1, §8) via QtKeychain: Windows Credential Manager, Secret Service /
 // KWallet on Linux, the macOS Keychain. Unsigned development builds on macOS keep secrets in a user-only file instead,
 // because the Keychain asks again after every rebuild (the Apple app does the same, `DevelopmentSecretStore`).
 

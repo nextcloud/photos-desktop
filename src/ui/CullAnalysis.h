@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The culling view's analysis of the photo shown (SPEC §7.1 row §16.5; Apple §16.5.2): sharpness and exposure hints,
-// focus peaking (F), clipping warnings (J) and the histogram (H), computed on the CPU from the 1024 px preview
+// The culling view's analysis of the photo shown (SPEC-2026-11-27 §7.1 row §16.5; Apple §16.5.2): sharpness and
+// exposure hints, focus peaking (F), clipping warnings (J) and the histogram (H), computed on the CPU from the 1024 px
+// preview
 // (`domain::CullLoupe`; overlays are therefore coarser than the photo at 100 %), and the exposure line from Insights'
 // EXIF. `CullOverlayItem` and `CullHistogramItem` draw them.
 

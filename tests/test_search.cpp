@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Searches typed in words, suggestions, forgiving matching and the command palette (SPEC §7.7, §16.2).
+// Searches typed in words, suggestions, forgiving matching and the command palette (SPEC §7.7, Apple §16.2).
 // Cases ported from photos-apple: PhotosDomainTests/NaturalSearchTests.swift.
 
 #include "domain/CommandPalette.h"

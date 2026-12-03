@@ -250,7 +250,7 @@ CREATE TABLE IF NOT EXISTS reconcileUnseen (fileId INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS reconcileSuspect (fileId INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS recentlyViewed (fileId INTEGER PRIMARY KEY, viewedAt REAL NOT NULL);
 
--- Backup ledger of the desktop (SPEC §8.1.3).
+-- Backup ledger of the desktop (SPEC §7.17.3).
 CREATE TABLE IF NOT EXISTS backupFile (
     sourceId TEXT NOT NULL,
     relativePath TEXT NOT NULL,
@@ -307,7 +307,7 @@ void AccountStore::migrate()
             }
             m_db.exec(QString::fromUtf16(schemaV1));
         }
-        // Backup (SPEC §8.1.3, D3): what the matcher needs of a local file that is not on the server yet, so a later
+        // Backup (SPEC §7.17.3, D3): what the matcher needs of a local file that is not on the server yet, so a later
         // pass can match and upload it from the ledger without reading the file again.
         if (version < 2) {
             m_db.exec(u"ALTER TABLE backupFile ADD COLUMN kind TEXT"_s);
@@ -340,10 +340,10 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         // photographer: culling marks from the import window, similar-photo fingerprints, Insights' EXIF facts.
         if (version < 6)
             CullStore::createSchema(m_db);
-        // organize: smart album rules, folder rules and their log, the library import journal (SPEC §15.7, §16.4).
+        // organize: smart album rules, folder rules and their log, the library import journal (Apple §15.7, §16.4).
         if (version < 7)
             Organize::createTables(m_db);
-        // delight-b: the family library's decisions (SPEC §16.7.2).
+        // delight-b: the family library's decisions (Apple §16.7.2).
         if (version < 8)
             FamilyStore::createTables(m_db);
         // create-finish: the camera's make and model for smart album rules.

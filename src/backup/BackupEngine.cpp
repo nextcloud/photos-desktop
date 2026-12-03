@@ -82,7 +82,7 @@ void BackupEngine::open()
 {
     if (m_store)
         return;
-    // This thread's own connection to the account database (SPEC §4.3: readers and the writer have their own).
+    // This thread's own connection to the account database (SPEC §4.2: readers and the writer have their own).
     m_store = std::make_unique<store::AccountStore>(m_databasePath);
     m_ledger = std::make_unique<BackupLedger>(m_store->db());
     m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
@@ -560,7 +560,7 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
                 Q_EMIT uploaded(result.fileId, result.path);
             }
         }
-        // Sidecars next to the photo, named like it (SPEC §8.1.1, "Upload sidecar files").
+        // Sidecars next to the photo, named like it (SPEC §7.17.1, "Upload sidecar files").
         if (m_settings.uploadSidecars) {
             const QString uploadedBase = BackupMatcher::baseName(result.path.section(u'/', -1));
             for (const auto &sidecar : work.sidecars) {
@@ -597,7 +597,7 @@ net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, con
                                               const QString &sha256, QSet<QString> &reserved,
                                               const net::Uploader::Progress &progress)
 {
-    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already (not uploaded again; the
+    // Layer 5 (SPEC §7.17.4): the destination's name. Same size → this file is there already (not uploaded again; the
     // caller tells a content match — the server's checksum — from a name and size match); different → the next free
     // "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a name
     // that was taken since (412), and the next pass looks again.
@@ -711,7 +711,7 @@ void BackupEngine::importNow(const ImportRequest &request)
     if (request.mtpFiles.empty()) {
         importBatch(request, result);
     } else {
-        // capture: a camera or phone over MTP/PTP (SPEC §8.2): files are copied to the staging folder a batch at a
+        // capture: a camera or phone over MTP/PTP (SPEC §7.18): files are copied to the staging folder a batch at a
         // time, uploaded from there and removed again, so the cache never holds more than one batch.
         auto *mtp = MtpBackend::instance();
         constexpr size_t batch = 25;
@@ -871,8 +871,9 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
         // Delete from the device only when the server copy is verified by content: our own upload or a content
         // match, the card's file read again (still the hashed one), and the server listing this file with the same
         // size, file id and content (checksum, or still our upload's version). Matches by name, size, time or
-        // destination and converted copies never qualify (SPEC §8.1.6, Apple §7.18.8). The file goes to the trash;
-        // when that is not possible (no trash on the card) it stays and the summary says so — never deleted outright.
+        // destination and converted copies never qualify (SPEC-2026-11-27 §8.1.6, Apple §7.18.8). The file goes to the
+        // trash; when that is not possible (no trash on the card) it stays and the summary says so — never deleted
+        // outright.
         if (request.deleteAfterUpload && w.entry.isDone()) {
             bool verified = false;
             if (CaptureFreeUp::isVerifiable(w.entry)) {

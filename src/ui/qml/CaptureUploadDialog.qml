@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The Upload dialog (SPEC §8.4): files from the file manager, "Send to", a drop on the window or `--upload` ask
+/// The Upload dialog (SPEC-2026-11-27 §8.4): files from the file manager, "Send to", a drop on the window or `--upload` ask
 /// where they go — the account (when there are several), the folder on the server (the folder browser) and an
 /// optional album — unless "Upload without asking" is on. One request at a time from `UploadRouter`.
 Dialog {

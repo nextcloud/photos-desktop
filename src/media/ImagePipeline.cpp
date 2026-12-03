@@ -291,7 +291,7 @@ private:
         }
     }
 
-    /// Decodes on the pool and delivers. With `serverData`, first stores those bytes at `path` (as WebP, SPEC §4.6).
+    /// Decodes on the pool and delivers. With `serverData`, first stores those bytes at `path` (as WebP, SPEC §5.5).
     void decodeAndDeliver(const ImageKey &key, const QString &path, int maxPixels, bool fromOriginal,
                           const QByteArray &serverData = {})
     {
@@ -343,7 +343,7 @@ private:
 
     void start(const ImageKey &key)
     {
-        // capture: a local photo that is not backed up yet (negative id, the local file as path; SPEC §8.1.5). Decoded
+        // capture: a local photo that is not backed up yet (negative id, the local file as path; SPEC §7.17.5). Decoded
         // from the file, kept in memory only; the file itself is never written or touched.
         if (key.fileId < 0 && !key.path.isEmpty()) {
             ++m_running;
@@ -495,7 +495,7 @@ private:
         });
     }
 
-    /// media-finish: a poster frame (SPEC §4.6, Apple §20.1) from a local copy, else from byte ranges of the original
+    /// media-finish: a poster frame (SPEC §5.5, Apple §20.1) from a local copy, else from byte ranges of the original
     /// (at most `VideoPoster::maxRemoteBytes`), stored like a server preview under every bucket up to its size.
     void startPoster(const ImageKey &key)
     {
@@ -613,7 +613,7 @@ ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection conne
     qRegisterMetaType<ImageKey>();
     qRegisterMetaType<MediaItem>();
     qRegisterMetaType<FileId>("ncp::FileId");
-    // d8-quality: 192 MB of decoded previews (SPEC §12: < 600 MB resident while scrolling); was a QCache of 768 MB.
+    // d8-quality: 192 MB of decoded previews (SPEC §10: < 600 MB resident while scrolling); was a QCache of 768 MB.
     // memory-perf: the decodes per file follow the memory cache (called with m_mutex held).
     m_memory.setRemovalHandler([this](const QString &key, qint64 fileId) {
         const auto found = m_variants.find(fileId);

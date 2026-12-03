@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Running an import (SPEC §7.1 row §15.7, Apple §15.7 "Nothing twice", "Metadata", "Where", "Running", "Welcome home"):
-// for each photo of the plan, oldest first, the server is asked for the photos of that day (one SEARCH per day, as the
-// backup does) and the backup matcher decides whether it is there already (`BackupMatcher::match`), then the import's
-// own rules (same name and size; Apple's minute times). New photos are uploaded unchanged with `net::Uploader`, the
-// capture time as `X-OC-MTime`, into `<destination>/<service>/<year>` (hidden ones into the archive); then favourite,
-// caption (a file comment), position (a PROPPATCH where the server edits metadata and the file has none) and albums
-// (created when missing). Photos already there still get the export's favourite and albums. A journal per plan in the
-// account database makes it resumable (pause, quit, crash); a file is unpacked when its upload starts (free space checked
-// first). memory-perf: three uploads run at a time (as the Apple app's), on a pool of their own; matching, unpacking,
-// the favourite, caption, albums and the journal stay on the job's thread, in plan order of completion.
-// Lives on its own thread; blocking network calls.
-// Ported in spirit from photos-apple: PhotosBackup/Import/LibraryImporter.swift, ImportMatcher.swift.
+// Running an import (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7 "Nothing twice", "Metadata", "Where", "Running",
+// "Welcome home"): for each photo of the plan, oldest first, the server is asked for the photos of that day (one SEARCH
+// per day, as the backup does) and the backup matcher decides whether it is there already (`BackupMatcher::match`),
+// then the import's own rules (same name and size; Apple's minute times). New photos are uploaded unchanged with
+// `net::Uploader`, the capture time as `X-OC-MTime`, into `<destination>/<service>/<year>` (hidden ones into the
+// archive); then favourite, caption (a file comment), position (a PROPPATCH where the server edits metadata and the
+// file has none) and albums (created when missing). Photos already there still get the export's favourite and albums. A
+// journal per plan in the account database makes it resumable (pause, quit, crash); a file is unpacked when its upload
+// starts (free space checked first). memory-perf: three uploads run at a time (as the Apple app's), on a pool of their
+// own; matching, unpacking, the favourite, caption, albums and the journal stay on the job's thread, in plan order of
+// completion. Lives on its own thread; blocking network calls. Ported in spirit from photos-apple:
+// PhotosBackup/Import/LibraryImporter.swift, ImportMatcher.swift.
 
 #pragma once
 

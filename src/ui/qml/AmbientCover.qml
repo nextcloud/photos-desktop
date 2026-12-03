@@ -4,7 +4,7 @@
 import QtQuick
 import Nextcloud.Photos
 
-/// A living album cover (SPEC §7.1 row §16.8; Apple §16.8.2 adapted): the cover, then every few seconds a slow
+/// A living album cover (SPEC-2026-11-27 §7.1 row §16.8; Apple §16.8.2 adapted): the cover, then every few seconds a slow
 /// cross-fade to another of the album's key photos (favourites first) and back. Still with Reduce Motion, with
 /// Settings › Wallpaper & Look › "Living album covers" off, or while the card is not on screen.
 Item {

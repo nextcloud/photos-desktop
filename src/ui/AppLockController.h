@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app lock and the Archive's authentication for QML (SPEC §10, §7.13; Apple §8, §7.13): one state for the whole
+// The app lock and the Archive's authentication for QML (SPEC §8, §7.13; Apple §8, §7.13): one state for the whole
 // process, so every window follows it. Unlocks with the system (Windows Hello, Touch ID / password on the Mac) or the
 // app PIN (Linux, and where the system has nothing set up), with lock-out delays after wrong PINs.
 // Settings: app lock on/off, "lock after" (immediately, 1, 5, 15 minutes), on screen lock, hide photo content in
@@ -38,7 +38,7 @@ class AppLockController : public QObject
     Q_PROPERTY(int lockoutRemaining READ lockoutRemaining NOTIFY lockoutChanged)
     Q_PROPERTY(bool archiveUnlocked READ archiveUnlocked NOTIFY archiveChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
-    /// server-verify: the policy `enforce_passcode_lock` (SPEC §5.1.8): the lock is on and can't be turned off.
+    /// server-verify: the policy `enforce_passcode_lock` (SPEC §5.1.9): the lock is on and can't be turned off.
     Q_PROPERTY(bool enforced READ enforced CONSTANT)
 
 public:

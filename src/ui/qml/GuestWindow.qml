@@ -8,7 +8,7 @@ import QtQuick.Window
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Guest Mode (SPEC §16.8 adapted from Apple §16.8.3): a full-screen window with only the chosen albums — a grid, a
+/// Guest Mode (Apple §16.8 adapted from Apple §16.8.3): a full-screen window with only the chosen albums — a grid, a
 /// viewer with the photo's colour behind it and a slideshow. Nothing can be shared, deleted, edited or favourited; the
 /// window cannot be closed; "End Guest Mode" asks for the owner (system authentication or the app PIN).
 Window {
@@ -167,7 +167,7 @@ Window {
         }
     }
 
-    // The viewer: the photo on its own colour (SPEC §16.8), ←/→ to page, Esc back to the grid.
+    // The viewer: the photo on its own colour (Apple §16.8), ←/→ to page, Esc back to the grid.
     Rectangle {
         id: viewer
         anchors.fill: parent

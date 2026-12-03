@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Rename… (SPEC §7.1 row §16.4.2, Apple §16.4.2): a pattern with token buttons and a start number, the new names
+/// Rename… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2): a pattern with token buttons and a start number, the new names
 /// previewed before anything changes.
 Dialog {
     id: dialog

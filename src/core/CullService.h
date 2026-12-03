@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Culling of one account (SPEC §7.1 row §15.2; Apple §15.2): the ratings and flags of the library (read from the
-// culling tags of the index and kept in memory for the grid's badges), rating and flagging through the outbox's tag
+// Culling of one account (SPEC-2026-11-27 §7.1 row §15.2; Apple §15.2): the ratings and flags of the library (read from
+// the culling tags of the index and kept in memory for the grid's badges), rating and flagging through the outbox's tag
 // operations (the tags `★` … `★★★★★`, `Pick`, `Rejected` are created on the server on first use), undo, "Delete
 // Rejected…", and the marks given in the import window that wait for their files to reach the server. One per
 // session, created on first use as its child.
@@ -48,7 +48,7 @@ public:
     /// Rejected photos of the library the user may delete (Pick wins over Rejected).
     QList<FileId> rejectedFiles();
 
-    // The import window (SPEC §8.2): marks of device files, applied once their files are on the server.
+    // The import window (SPEC §7.18): marks of device files, applied once their files are on the server.
     void setImportMark(const QString &deviceId, const QString &relativePath, const domain::CullMark &mark);
     domain::CullMark importMark(const QString &deviceId, const QString &relativePath) const;
     void applyPendingMarks();

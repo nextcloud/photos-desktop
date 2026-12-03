@@ -3,7 +3,7 @@
 //
 // win-shell: Explorer integration (command lines of the Explorer command, batching of launches, the single-instance
 // start), photos dragged out (names, the Windows FileGroupDescriptorW), and the local viewer's Live Photo pairs,
-// lossless rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
+// lossless rotation and "Show in Library" (SPEC-2026-11-27 §8.4, §8.5, SPEC §6.4).
 
 #include "ShellCommandLine.h"
 #include "core/LocalViewLibrary.h"

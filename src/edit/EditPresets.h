@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Edit presets (SPEC §7.3, EDIT-FORMAT §5): the built-in looks and the user's own, which live in one file in the
+// Edit presets (SPEC §7.15, EDIT-FORMAT §5): the built-in looks and the user's own, which live in one file in the
 // user's files (`/.nextcloud-photos/edit-presets.json`) and so are shared with the Apple app. Removed presets stay as
 // markers; two devices are merged preset by preset (the later `updatedAt`, to the millisecond, wins). Also applies a
 // look to many photos at once with progress (batch).

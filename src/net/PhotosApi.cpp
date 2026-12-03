@@ -215,7 +215,7 @@ std::optional<CollectionChild> collectionChild(const dav::Resource &resource)
     const QString childName = resource.lastPathComponent();
     const auto ownerPath = resource.string(p::collectionFileOriginalFilename);
     // Someone else's file has no path in the user's files: it is fetched through the collection, never by its name in
-    // the user's root folder, where a different file of that name may be (SPEC §8).
+    // the user's root folder, where a different file of that name may be (SPEC-2026-11-27 §8).
     const auto childPath = ownerPath ? std::nullopt : davPath(resource.href);
     const auto path = ownerPath ? ownerPath : childPath;
     if (!path)

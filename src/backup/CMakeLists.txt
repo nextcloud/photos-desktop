@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# Backup and device import (SPEC §8.1, §8.2): between media and core (§4.1).
+# Backup and device import (SPEC §7.17, §7.18): between media and core (§4.1).
 add_library(ncp_backup STATIC
     BackupMatcher.h BackupMatcher.cpp
     BackupNaming.h BackupNaming.cpp
@@ -13,9 +13,9 @@ add_library(ncp_backup STATIC
     FolderWatcher.h FolderWatcher.cpp
     SystemConditions.h SystemConditions.cpp
     DeviceImport.h DeviceImport.cpp
-    # capture: free up space (SPEC §8.1.6)
+    # capture: free up space (SPEC-2026-11-27 §8.1.6)
     CaptureFreeUp.h CaptureFreeUp.cpp
-    # capture: native recursive folder watching (SPEC §8.1.1)
+    # capture: native recursive folder watching (SPEC §7.17.1)
     WatchBackend.h WatchBackend.cpp
     WatchInotify.h WatchInotify.cpp
     WatchWindows.h WatchWindows.cpp)
@@ -29,7 +29,7 @@ if(APPLE)
     target_link_libraries(ncp_backup PRIVATE "-framework IOKit" "-framework CoreFoundation")
 endif()
 
-# capture: cameras and phones over MTP/PTP (SPEC §8.2): libgphoto2 where available (Linux, the Mac development
+# capture: cameras and phones over MTP/PTP (SPEC §7.18): libgphoto2 where available (Linux, the Mac development
 # build), Windows Portable Devices on Windows.
 target_sources(ncp_backup PRIVATE MtpBackend.h MtpBackend.cpp MtpGphoto.h MtpGphoto.cpp MtpWpd.h MtpWpd.cpp)
 if(PkgConfig_FOUND AND NOT WIN32)
@@ -43,7 +43,7 @@ if(WIN32)
     target_link_libraries(ncp_backup PRIVATE PortableDeviceGuids ole32 oleaut32 propsys)
 endif()
 
-# capture: device notifications (SPEC §8.2): UDisks2 over D-Bus on Linux (NCP_COMPILE_LINUX_DBUS: compile check
+# capture: device notifications (SPEC §7.18): UDisks2 over D-Bus on Linux (NCP_COMPILE_LINUX_DBUS: compile check
 # elsewhere), CM_Register_Notification on Windows.
 target_sources(ncp_backup PRIVATE WatchDevices.h WatchDevices.cpp WatchWinDevices.h WatchWinDevices.cpp)
 if(TARGET Qt6::DBus AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NCP_COMPILE_LINUX_DBUS))
@@ -55,7 +55,7 @@ if(WIN32)
     target_link_libraries(ncp_backup PRIVATE cfgmgr32)
 endif()
 
-# organize: Import Library… (SPEC §15.7): Google Takeout, iCloud Photos exports, other folders; ZIP parts read in place
+# organize: Import Library… (Apple §15.7): Google Takeout, iCloud Photos exports, other folders; ZIP parts read in place
 # with minizip (zlib's or minizip-ng's compatibility API, pkg-config `minizip`; optional).
 target_sources(ncp_backup PRIVATE
     LibraryImportZip.h LibraryImportZip.cpp

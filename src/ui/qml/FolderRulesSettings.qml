@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Organize (SPEC §7.1 row §16.4, Apple §16.4.4): folder rules that move newly uploaded photos into date
+/// Settings › Organize (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.4): folder rules that move newly uploaded photos into date
 /// folders or add them to an album, after each sync, one device at a time; with "Run Rules Now" and the log.
 ColumnLayout {
     id: page

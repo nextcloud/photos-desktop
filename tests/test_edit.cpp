@@ -261,6 +261,51 @@ private Q_SLOTS:
         QCOMPARE(EditRenderer::filter({std::nanf(""), 0.5f, 0.5f}, Filter::Mono).r, EditRenderer::filter({0, 0.5f, 0.5f}, Filter::Mono).r);
     }
 
+    void tooManyStrokesAreKeptButNotRendered()
+    {
+        QJsonArray strokes;
+        for (int i = 0; i < EditRecipe::maximumStrokes + 5; ++i)
+            strokes.append(QJsonObject{{u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, QJsonArray{QJsonArray{0.5, 0.5}}}}}});
+        // An area bitmap larger than the format allows, and a brush with too many points: kept, not rendered.
+        strokes.append(QJsonObject{{u"area"_s, QJsonObject{{u"width"_s, 1000}, {u"height"_s, 1000}, {u"runs"_s, QJsonArray{1000000}}}}});
+        QJsonArray points;
+        for (int i = 0; i <= RetouchStroke::maximumBrushPoints; ++i)
+            points.append(QJsonArray{0.1, 0.1});
+        QJsonArray few{QJsonObject{{u"area"_s, QJsonObject{{u"width"_s, 1000}, {u"height"_s, 1}, {u"runs"_s, QJsonArray{1000}}}}},
+                       QJsonObject{{u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, points}}}}};
+        const QJsonObject root{{u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"retouch"_s, QJsonObject{{u"strokes"_s, strokes}}}};
+        const auto many = EditRecipe::parse(root);
+        QVERIFY(many.recipe);
+        QCOMPARE(int(many.recipe->retouch.size()), EditRecipe::maximumStrokes);
+        // Nothing is lost when the recipe is written again.
+        QCOMPARE(many.recipe->toJsonObject().value(u"retouch"_s).toObject().value(u"strokes"_s).toArray().size(), strokes.size());
+
+        const QJsonObject other{{u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"retouch"_s, QJsonObject{{u"strokes"_s, few}}}};
+        const auto oversized = EditRecipe::parse(other);
+        QVERIFY(oversized.recipe);
+        QVERIFY(oversized.recipe->retouch.empty());
+        QCOMPARE(oversized.recipe->toJsonObject().value(u"retouch"_s).toObject().value(u"strokes"_s).toArray().size(), 2);
+
+        // Overlapping strokes are filled again together (grown together when they grow alike): the same result as
+        // one stroke covering them.
+        QImage input = solid(200, 150, QColor(90, 140, 200));
+        for (int y = 70; y < 80; ++y)
+            for (int x = 85; x < 115; ++x)
+                input.setPixelColor(x, y, Qt::black);
+        EditRecipe overlapping;
+        RetouchStroke dot;
+        dot.radius = 0.06;
+        for (const double x : {0.46, 0.5, 0.54}) {
+            dot.points = {{x, 0.5}};
+            overlapping.retouch.push_back(dot);
+        }
+        const QImage out = EditRenderer::render(input, overlapping);
+        for (const int x : {88, 100, 112}) {
+            QVERIFY(std::abs(at(out, x, 75).red() - 90) <= 3);
+            QVERIFY(std::abs(at(out, x, 75).blue() - 200) <= 3);
+        }
+    }
+
     void writesTheLowestVersionAndOnlyChanges()
     {
         EditRecipe r;

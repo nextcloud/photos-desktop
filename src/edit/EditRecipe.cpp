@@ -5,12 +5,15 @@
 
 #include <QCryptographicHash>
 #include <QJsonDocument>
+#include <QLoggingCategory>
 #include <QTimeZone>
 
 #include <algorithm>
 #include <cmath>
 
 using namespace Qt::StringLiterals;
+
+Q_LOGGING_CATEGORY(lcEditRecipe, "ncp.edit.recipe")
 
 namespace ncp::edit {
 
@@ -693,6 +696,8 @@ std::optional<RetouchStroke> RetouchStroke::fromJson(const QJsonValue &value)
         const auto radius = number(brush.value(u"radius"_s));
         RetouchStroke stroke;
         stroke.kind = Kind::Brush;
+        if (brush.value(u"points"_s).toArray().size() > maximumBrushPoints)
+            return std::nullopt;
         for (const auto &pair : brush.value(u"points"_s).toArray()) {
             const auto list = pair.toArray();
             if (list.size() != 2)
@@ -711,7 +716,9 @@ std::optional<RetouchStroke> RetouchStroke::fromJson(const QJsonValue &value)
         const auto area = object.value(u"area"_s).toObject();
         const auto w = integer(area.value(u"width"_s));
         const auto h = integer(area.value(u"height"_s));
-        if (!w || !h || !area.value(u"runs"_s).isArray())
+        // At most 192 cells on the long side (EDIT-FORMAT §4.9); a larger bitmap is not rendered, only kept.
+        if (!w || !h || *w <= 0 || *h <= 0 || std::max(*w, *h) > maxAreaSide || !area.value(u"runs"_s).isArray() ||
+            area.value(u"runs"_s).toArray().size() > 2 * qsizetype(*w) * *h + 2)
             return std::nullopt;
         RetouchStroke stroke;
         stroke.kind = Kind::Area;
@@ -1021,12 +1028,19 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
         recipe.live = live;
     }
     if (object.value(u"retouch"_s).isObject()) {
+        int skipped = 0;
         for (const auto &value : object.value(u"retouch"_s).toObject().value(u"strokes"_s).toArray()) {
-            if (const auto stroke = RetouchStroke::fromJson(value))
+            const auto stroke = int(recipe.retouch.size()) < maximumStrokes ? RetouchStroke::fromJson(value) : std::nullopt;
+            if (stroke) {
                 recipe.retouch.push_back(*stroke);
-            else if (value.isObject())
+            } else if (value.isObject()) {
                 recipe.m_unknownStrokes.append(value);
+                if (int(recipe.retouch.size()) >= maximumStrokes)
+                    ++skipped;
+            }
         }
+        if (skipped > 0)
+            qCWarning(lcEditRecipe) << "recipe has" << skipped << "removed objects beyond" << maximumStrokes << "- not rendered";
     }
     return {recipe, ParseError::None, version};
 }

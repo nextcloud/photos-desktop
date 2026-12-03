@@ -1299,9 +1299,10 @@ std::optional<PixelRect> pixelBounds(const RetouchStroke &stroke, int width, int
     return visible;
 }
 
-/// One stroke as a side × side mask of the window (`toSquare` maps picture pixels into it), cut at half and grown.
+/// One stroke as a side × side mask of the window (`toSquare` maps picture pixels into it), cut at half; `growth` is
+/// how far it is to be grown (in the window's pixels).
 std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int height, const QTransform &toSquare, int side,
-                                double scale)
+                                double scale, double *growth)
 {
     QImage canvas(side, side, QImage::Format_Grayscale8);
     canvas.fill(0);
@@ -1343,10 +1344,10 @@ std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int heig
             mask[size_t(y) * size_t(side) + size_t(x)] = line[x] >= 128 ? 255 : 0;
     }
     // Every stroke grows by 4 of the fill's pixels, an area at least by its `grow`.
-    double growth = 4;
+    *growth = 4;
     if (stroke.kind == RetouchStroke::Kind::Area)
-        growth = std::max(growth, stroke.grow * std::min(width, height) * scale);
-    return dilate(mask, side, side, growth);
+        *growth = std::max(*growth, stroke.grow * std::min(width, height) * scale);
+    return mask;
 }
 } // namespace
 
@@ -1356,15 +1357,20 @@ void EditRenderer::applyRetouch(FloatImage &image, const std::vector<RetouchStro
     const int width = image.width, height = image.height;
     if (strokes.empty() || width < 2 || height < 2)
         return;
-    for (size_t index = 0; index < strokes.size(); ++index) {
-        const auto own = pixelBounds(strokes[index], width, height);
+    // At most as many strokes as a recipe renders; each stroke's bounds once (an area's bounds decode its bitmap).
+    const size_t count = std::min(strokes.size(), size_t(EditRecipe::maximumStrokes));
+    std::vector<std::optional<PixelRect>> strokeBounds(count);
+    for (size_t index = 0; index < count; ++index)
+        strokeBounds[index] = pixelBounds(strokes[index], width, height);
+    for (size_t index = 0; index < count; ++index) {
+        const auto &own = strokeBounds[index];
         if (!own)
             continue;
         const PixelRect near{own->x - own->w / 4 - 2, own->y - own->h / 4 - 2, own->w * 1.5 + 4, own->h * 1.5 + 4};
         std::vector<const RetouchStroke *> together;
         PixelRect bounds = *own;
         for (size_t e = 0; e < index; ++e) {
-            if (const auto b = pixelBounds(strokes[e], width, height); b && b->intersects(near)) {
+            if (const auto &b = strokeBounds[e]; b && b->intersects(near)) {
                 together.push_back(&strokes[e]);
                 bounds = bounds.united(*b);
             }
@@ -1389,11 +1395,25 @@ void EditRenderer::applyRetouch(FloatImage &image, const std::vector<RetouchStro
             std::copy_n(image.pixel(wx, wy + y), size_t(winW) * 3, window.pixel(0, y));
         const FloatImage square = window.scaled(side, side);
 
-        std::vector<uint8_t> holes(size_t(side) * size_t(side), 0);
+        // Strokes that grow alike are grown together: growing the union is the union of the grown strokes (the
+        // same pixels), with one distance transform instead of one per stroke.
+        std::vector<std::pair<double, std::vector<uint8_t>>> byGrowth;
         for (const auto *stroke : together) {
-            const auto mask = strokeMask(*stroke, width, height, toSquare, side, (sx + sy) / 2);
+            double growth = 0;
+            const auto mask = strokeMask(*stroke, width, height, toSquare, side, (sx + sy) / 2, &growth);
+            auto group = std::find_if(byGrowth.begin(), byGrowth.end(), [&](const auto &g) { return g.first == growth; });
+            if (group == byGrowth.end()) {
+                byGrowth.emplace_back(growth, mask);
+                continue;
+            }
+            for (size_t i = 0; i < mask.size(); ++i)
+                group->second[i] = std::max(group->second[i], mask[i]);
+        }
+        std::vector<uint8_t> holes(size_t(side) * size_t(side), 0);
+        for (const auto &[growth, mask] : byGrowth) {
+            const auto grown = dilate(mask, side, side, growth);
             for (size_t i = 0; i < holes.size(); ++i)
-                holes[i] = std::max(holes[i], mask[i]);
+                holes[i] = std::max(holes[i], grown[i]);
         }
         if (std::none_of(holes.begin(), holes.end(), [](uint8_t v) { return v != 0; }))
             continue;

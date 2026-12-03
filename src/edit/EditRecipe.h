@@ -231,6 +231,8 @@ struct RetouchStroke
 
     static constexpr double defaultGrow = 0.015;
     static constexpr int maxAreaSide = 192;
+    /// More points in one brush stroke are not rendered (the stroke is kept as it is in the recipe).
+    static constexpr int maximumBrushPoints = 4096;
 
     bool operator==(const RetouchStroke &) const = default;
     /// The area's cells (0 or 255), row by row; empty when the runs do not fill the bitmap exactly.
@@ -322,6 +324,9 @@ class EditRecipe
 public:
     static constexpr int currentVersion = 2;
     static constexpr int maximumMasks = 8;
+    /// Removed objects beyond this are not rendered (each one fills again with the earlier ones it touches, so the
+    /// cost grows with the square of the count); they stay in the recipe as they are.
+    static constexpr int maximumStrokes = 64;
     static inline const QString format = QStringLiteral("nextcloud-photos-edit");
 
     struct Original

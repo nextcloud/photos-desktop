@@ -251,13 +251,6 @@ int GridLayout::sectionAt(double y) const
     return int(std::distance(m_blocks.begin(), it)) - 1;
 }
 
-double GridLayout::sectionTop(int section) const
-{
-    if (section < 0 || section >= int(m_blocks.size()))
-        return 0;
-    return m_blocks[size_t(section)].top;
-}
-
 int GridLayout::itemAt(double x, double y) const
 {
     const int section = sectionAt(y);

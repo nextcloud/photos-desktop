@@ -282,10 +282,12 @@ std::optional<Match> day(int d, int m, const Words &words, int yearAt, const Con
         y = *year(words[yearAt], context);
         ++length;
     } else {
-        // Without a year: the last time that day came.
+        // Without a year: the last time that day came (29 February: the last leap year).
         y = context.currentYear();
-        if (const auto candidate = date(y, m, d, context); candidate && *candidate > context.now)
-            --y;
+        for (int back = 0; back <= 8; ++back, --y) {
+            if (const auto candidate = date(y, m, d, context); candidate && *candidate <= context.now)
+                break;
+        }
     }
     const auto r = range(date(y, m, d, context), Unit::Day, 1);
     if (!r)

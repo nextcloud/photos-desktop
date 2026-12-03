@@ -207,6 +207,11 @@ private Q_SLOTS:
         // Autumn 2026 is not over yet: the last one that is.
         row("last autumn", day(2025, 9, 1), day(2025, 12, 1));
         row("this autumn", day(2026, 9, 1), day(2026, 12, 1));
+        // A day without a year: the last time it came; 29 February in the last leap year.
+        row("3 march", day(2026, 3, 3), day(2026, 3, 4));
+        row("december 3", day(2025, 12, 3), day(2025, 12, 4));
+        row("feb 29", day(2024, 2, 29), day(2024, 3, 1));
+        row("29 february", day(2024, 2, 29), day(2024, 3, 1));
         row("christmas 2022", day(2022, 12, 24), day(2022, 12, 27));
         row("christmas", day(2025, 12, 24), day(2025, 12, 27));
         row("new year's eve 2020", day(2020, 12, 31), day(2021, 1, 1));
@@ -251,6 +256,18 @@ private Q_SLOTS:
         QVERIFY(!date(u"2031"_s));
         QVERIFY(!date(u"2021-13-01"_s));
         QVERIFY(!date(u"31 february 2021"_s));
+    }
+
+    void leapDayBeforeItCameThisLeapYear()
+    {
+        // 10 February 2028: 29 February 2028 has not come yet, 2024's is the last one.
+        auto c = context();
+        c.now = QDateTime(QDate(2028, 2, 10), QTime(10, 0), berlin);
+        const auto found = date(u"29 february"_s, c);
+        QVERIFY(found);
+        QCOMPARE(found->start, day(2024, 2, 29));
+        c.now = QDateTime(QDate(2028, 3, 1), QTime(10, 0), berlin);
+        QCOMPARE(date(u"feb 29"_s, c)->start, day(2028, 2, 29));
     }
 
     void weeksAndWeekends()

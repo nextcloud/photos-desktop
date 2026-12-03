@@ -5,6 +5,7 @@
 #include "store/Outbox.h"
 #include "store/OutboxScheduler.h"
 
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -86,6 +87,11 @@ struct Fixture
     bool sent() { return first().state.isEmpty(); }
     bool failed() { return first().state == u"failed"; }
 };
+
+double now()
+{
+    return double(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
+}
 
 } // namespace
 
@@ -278,6 +284,59 @@ private Q_SLOTS:
         f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {}, {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"Other"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.failed());
+    }
+
+    void lockedFileIsTriedAgainLaterThenGivenUp()
+    {
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(423) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        const double started = now();
+        f.outbox->run();
+        QTRY_COMPARE(f.first().lockedAttempts, 1);
+        QCOMPARE(f.first().state, u"pending"_s);
+        QVERIFY(f.first().nextAttemptAt);
+        QVERIFY(*f.first().nextAttemptAt >= started + 29);
+        // Not due yet: another run does not send it (only this file waits).
+        f.outbox->run();
+        QTest::qWait(200);
+        QCOMPARE(f.server.count("PROPPATCH"), 1);
+        // The eighth 423 gives up and undoes the change.
+        f.store->db().run(u"UPDATE operation SET lockedAttempts = 7, nextAttemptAt = NULL"_s);
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QCOMPARE(f.server.count("PROPPATCH"), 2);
+        QCOMPARE(f.store->syncValue(u"reconcileOwed"_s), std::optional(u"1"_s));
+    }
+
+    void connectionTroubleBacksOffTheWholeQueue()
+    {
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(503) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.outbox->run();
+        QTRY_COMPARE(f.first().attempts, 1);
+        QCOMPARE(f.first().state, u"pending"_s); // kept
+        // Paused: neither this one nor another file's operation goes out before the back-off ends.
+        f.server.addFile(u"/Photos/b.jpg"_s, 8, 1000);
+        f.index(8, u"/Photos/b.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 8, u"/Photos/b.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.outbox->run();
+        QTest::qWait(300);
+        QCOMPARE(f.server.count("PROPPATCH"), 1);
+        // Back after the pause (2 s for the first step).
+        f.server.intercept = {};
+        QTRY_VERIFY_WITH_TIMEOUT(f.sent(), 6000);
+        QVERIFY(f.server.files.value(u"/Photos/a.jpg"_s).favorite);
+        QVERIFY(f.server.files.value(u"/Photos/b.jpg"_s).favorite);
     }
 };
 

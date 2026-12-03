@@ -2,14 +2,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The updater's logic (SPEC §8.10): SemVer comparison, package detection, the feed and GitHub release formats, the
-// daily schedule and the feed signature (RFC 8032 vectors and a feed signed with OpenSSL).
+// daily schedule and the feed signature (RFC 8032 vectors and a feed signed with OpenSSL); what is trusted (fails
+// closed without a key), where the feed comes from (policy over the test-only NCP_UPDATE_URL) and the installer's
+// check right before it starts.
 
 #include "core/Policy.h"
 #include "core/UpdateLogic.h"
 #include "core/UpdateSignature.h"
+#include "core/Updates.h"
 
+#include <QCryptographicHash>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QTemporaryFile>
 #include <QTest>
 
 using namespace ncp::core::updates;
@@ -168,6 +174,78 @@ private Q_SLOTS:
         QVERIFY(!parseGitHubRelease(draft, u"-x64.msi"_s));
         // GitHub's error answer ("Not Found") is no release.
         QVERIFY(!parseGitHubRelease(QJsonObject{{u"message"_s, u"Not Found"_s}}, u"-x64.msi"_s));
+    }
+
+    void githubManifest()
+    {
+        const QJsonObject release = QJsonDocument::fromJson(readFixture(u"update-github-release.json"_s)).object();
+        QCOMPARE(githubAssetUrl(release, QString::fromLatin1(manifestName)),
+                 u"https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/update.json"_s);
+        QCOMPARE(githubAssetUrl(release, QString::fromLatin1(manifestSignatureName)),
+                 u"https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/update.json.sig"_s);
+        // Exact names only; plain HTTP is never taken.
+        QVERIFY(githubAssetUrl(release, u"update"_s).isEmpty());
+        QVERIFY(githubAssetUrl(release, u"json"_s).isEmpty());
+        const QJsonObject http{{u"assets"_s, QJsonArray{QJsonObject{{u"name"_s, u"update.json"_s},
+                                                                    {u"browser_download_url"_s, u"http://example.com/update.json"_s}}}}};
+        QVERIFY(githubAssetUrl(http, u"update.json"_s).isEmpty());
+        // The unsigned answer's page must be on GitHub.
+        QJsonObject elsewhere = release;
+        elsewhere.insert(u"html_url"_s, u"https://evil.example.com/photos"_s);
+        QVERIFY(parseGitHubRelease(elsewhere, u"-x64.msi"_s)->page.isEmpty());
+    }
+
+    void trust()
+    {
+        // A key is built in: a valid signature or nothing, also for a test feed.
+        QCOMPARE(feedTrust(true, true, false), FeedTrust::Install);
+        QCOMPARE(feedTrust(true, false, false), FeedTrust::Reject);
+        QCOMPARE(feedTrust(true, false, true), FeedTrust::Reject);
+        // No key: announcements only, except a development or test build's local feed.
+        QCOMPARE(feedTrust(false, false, false), FeedTrust::NotifyOnly);
+        QCOMPARE(feedTrust(false, true, false), FeedTrust::NotifyOnly);
+        QCOMPARE(feedTrust(false, false, true), FeedTrust::Install);
+    }
+
+    void feedUrl()
+    {
+        const QString policy = u"https://updates.example.com/photos.json"_s;
+        const QString environment = u"http://127.0.0.1:8765/feed.json"_s;
+        const QString builtIn = u"https://updates.nextcloud.com/photos.json"_s;
+        bool fromEnvironment = true;
+        // The administrator's URL always wins.
+        QCOMPARE(chooseFeedUrl(policy, environment, builtIn, true, &fromEnvironment), policy);
+        QVERIFY(!fromEnvironment);
+        QCOMPARE(chooseFeedUrl(policy, environment, builtIn, false, &fromEnvironment), policy);
+        // NCP_UPDATE_URL only in development and test builds.
+        QCOMPARE(chooseFeedUrl({}, environment, builtIn, true, &fromEnvironment), environment);
+        QVERIFY(fromEnvironment);
+        QCOMPARE(chooseFeedUrl({}, environment, builtIn, false, &fromEnvironment), builtIn);
+        QVERIFY(!fromEnvironment);
+        QCOMPARE(chooseFeedUrl({}, environment, {}, false, &fromEnvironment), QString()); // GitHub
+        QCOMPARE(chooseFeedUrl({}, {}, builtIn, true, &fromEnvironment), builtIn);
+        QVERIFY(!fromEnvironment);
+    }
+
+    void installerRecheck()
+    {
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        const QByteArray content = QByteArray(100000, 'm') + "installer";
+        file.write(content);
+        file.flush();
+        const QString sha256 = QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex());
+        QVERIFY(ncp::core::Updates::contentMatches(file, sha256, content.size()));
+        QVERIFY(ncp::core::Updates::contentMatches(file, sha256.toUpper(), 0)); // size unknown
+        QVERIFY(!ncp::core::Updates::contentMatches(file, sha256, content.size() + 1));
+        QVERIFY(!ncp::core::Updates::contentMatches(file, QString(), content.size()));
+        // Changed after the download was checked: refused.
+        file.seek(10);
+        file.write("X");
+        file.flush();
+        QVERIFY(!ncp::core::Updates::contentMatches(file, sha256, content.size()));
+        QFile closed(file.fileName());
+        QVERIFY(!ncp::core::Updates::contentMatches(closed, sha256, content.size()));
     }
 
     void schedule()

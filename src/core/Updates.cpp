@@ -44,6 +44,13 @@ namespace {
 #define NCP_UPDATE_PUBLIC_KEY ""
 #endif
 
+#ifdef NCP_UPDATE_TESTING
+/// Development and test builds: `NCP_UPDATE_URL` and plain HTTP to this computer for a local test feed.
+constexpr bool testingBuild = true;
+#else
+constexpr bool testingBuild = false;
+#endif
+
 /// GitHub's latest release, until Nextcloud's update server has a feed (§17).
 constexpr auto githubLatest = "https://api.github.com/repos/nextcloud/photos-desktop/releases/latest";
 constexpr auto releasesPage = "https://github.com/nextcloud/photos-desktop/releases/latest";
@@ -59,11 +66,11 @@ Updates::Updates(QObject *parent)
     const Policy policy = Policy::load();
     m_disabledByPolicy = policy.disableUpdateCheck;
     m_supported = updates::updatesItself(m_kind) && !m_disabledByPolicy;
-    m_feedUrl = qEnvironmentVariable("NCP_UPDATE_URL");
-    if (m_feedUrl.isEmpty())
-        m_feedUrl = policy.updateUrl;
-    if (m_feedUrl.isEmpty())
-        m_feedUrl = QString::fromUtf8(NCP_UPDATE_FEED_URL);
+    // The administrator's URL wins; NCP_UPDATE_URL only counts in development and test builds.
+    m_feedUrl = updates::chooseFeedUrl(policy.updateUrl, qEnvironmentVariable("NCP_UPDATE_URL"),
+                                       QString::fromUtf8(NCP_UPDATE_FEED_URL), testingBuild, &m_testingOverride);
+    if (!haveSigningKey() && m_supported)
+        qCWarning(lcUpdates) << "no update signing key built in: newer versions are announced, never downloaded";
     m_lastCheck = QSettings().value(QLatin1StringView(lastCheckKey)).toDateTime();
     qCInfo(lcUpdates) << "package" << updates::packageKey(m_kind) << (m_supported ? "checks for updates" : "is updated elsewhere");
 
@@ -77,6 +84,23 @@ Updates::~Updates()
 {
     if (m_reply)
         m_reply->abort();
+    releaseInstallerLock();
+}
+
+bool Updates::haveSigningKey()
+{
+    // A key that is set but broken still counts: every signature then fails (CMake rejects malformed keys anyway).
+    return !QByteArrayLiteral(NCP_UPDATE_PUBLIC_KEY).trimmed().isEmpty();
+}
+
+bool Updates::contentMatches(QIODevice &file, const QString &sha256, qint64 size)
+{
+    if (!file.isOpen() || !file.isReadable() || !file.seek(0) || (size > 0 && file.size() != size))
+        return false;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&file))
+        return false;
+    return !sha256.isEmpty() && QString::fromLatin1(hash.result().toHex()) == sha256.toLower();
 }
 
 void Updates::start()
@@ -168,8 +192,14 @@ bool Updates::canInstall() const
 #else
     const bool windows = false;
 #endif
-    return windows && m_kind == updates::PackageKind::Msi && !m_offer.url.isEmpty() && !m_offer.sha256.isEmpty() &&
+    return windows && m_kind == updates::PackageKind::Msi && m_trusted && !m_offer.url.isEmpty() && !m_offer.sha256.isEmpty() &&
            (m_state == u"available" || m_state == u"failed");
+}
+
+bool Updates::manualDownload() const
+{
+    return !m_offer.version.isEmpty() && m_state == u"available" &&
+           (m_kind == updates::PackageKind::AppImage || !m_trusted || m_offer.url.isEmpty());
 }
 
 QString Updates::statusText() const
@@ -178,6 +208,8 @@ QString Updates::statusText() const
         return tr("Looking for updates…");
     if (m_state == u"current")
         return tr("Nextcloud Photos is up to date.");
+    if (m_state == u"available" && m_kind == updates::PackageKind::Msi && manualDownload())
+        return tr("Version %1 is available. Download it from the release page.").arg(m_offer.version);
     if (m_state == u"available")
         return tr("Version %1 is available.").arg(m_offer.version);
     if (m_state == u"downloading")
@@ -261,63 +293,97 @@ static QNetworkRequest request(const QUrl &url)
     return request;
 }
 
-void Updates::fetchFeed()
+void Updates::fetch(const QUrl &url, const std::function<void(const QByteArray &)> &done, bool github)
 {
     if (!m_network)
         m_network = new QNetworkAccessManager(this);
-    const bool github = m_feedUrl.isEmpty();
-    const QUrl url(github ? QString::fromLatin1(githubLatest) : m_feedUrl);
-    // HTTPS only; plain HTTP to this computer for testing the feed (NCP_UPDATE_URL).
-    const bool local = updates::isLocalHttp(url.toString());
-    if (url.scheme() != u"https" && !local) {
-        fail(tr("The update address must use HTTPS."));
-        return;
-    }
     QNetworkRequest feedRequest = request(url);
     if (github)
         feedRequest.setRawHeader("Accept", "application/vnd.github+json");
     QNetworkReply *reply = m_network->get(feedRequest);
     m_reply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, github, url] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done] {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
             fail(tr("Could not look for updates: %1").arg(reply->errorString()));
             return;
         }
-        const QByteArray body = reply->readAll();
-        if (github) {
-            handleFeed(body, {}, true);
-            return;
-        }
+        done(reply->readAll());
+    });
+}
+
+void Updates::fetchFeed()
+{
+    const bool github = m_feedUrl.isEmpty();
+    const QUrl url(github ? QString::fromLatin1(githubLatest) : m_feedUrl);
+    // HTTPS only; plain HTTP to this computer for a test feed (NCP_UPDATE_URL in development and test builds).
+    const bool local = m_testingOverride && updates::isLocalHttp(url.toString());
+    if (url.scheme() != u"https" && !local) {
+        fail(tr("The update address must use HTTPS."));
+        return;
+    }
+    if (!github) {
         // Nextcloud's feed: the detached signature next to it (`<feed>.sig`, base64).
         QUrl signatureUrl = url;
         signatureUrl.setPath(url.path() + u".sig"_s);
-        QNetworkReply *signatureReply = m_network->get(request(signatureUrl));
-        m_reply = signatureReply;
-        connect(signatureReply, &QNetworkReply::finished, this, [this, signatureReply, body] {
-            signatureReply->deleteLater();
-            const QByteArray signature = signatureReply->error() == QNetworkReply::NoError
-                                             ? QByteArray::fromBase64(signatureReply->readAll().trimmed())
-                                             : QByteArray();
-            handleFeed(body, signature, false);
+        fetchSigned(url, signatureUrl);
+        return;
+    }
+    fetch(url, [this](const QByteArray &body) {
+        const QJsonObject release = QJsonDocument::fromJson(body).object();
+        if (!haveSigningKey()) {
+            // Nothing to verify against: the version and the release page only, never a download.
+            handleOffer(updates::parseGitHubRelease(release, assetSuffix()), updates::FeedTrust::NotifyOnly);
+            return;
+        }
+        if (!updates::parseGitHubRelease(release, assetSuffix())) {
+            handleOffer(std::nullopt, updates::FeedTrust::Reject);
+            return;
+        }
+        // GitHub's answer is not signed; the release's manifest is.
+        const QString manifest = updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestName));
+        const QString signature = updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestSignatureName));
+        if (manifest.isEmpty() || signature.isEmpty()) {
+            fail(tr("The update information could not be verified."));
+            return;
+        }
+        fetchSigned(QUrl(manifest), QUrl(signature));
+    }, true);
+}
+
+void Updates::fetchSigned(const QUrl &url, const QUrl &signatureUrl)
+{
+    fetch(url, [this, signatureUrl](const QByteArray &body) {
+        if (!haveSigningKey()) {
+            // No key: a test build's local feed may install (NCP_UPDATE_URL), anything else is only announced.
+            handleFeed(body, updates::feedTrust(false, false, m_testingOverride));
+            return;
+        }
+        fetch(signatureUrl, [this, body](const QByteArray &signatureText) {
+            const QByteArray key = QByteArray::fromBase64(QByteArrayLiteral(NCP_UPDATE_PUBLIC_KEY).trimmed());
+            const QByteArray signature = QByteArray::fromBase64(signatureText.trimmed());
+            const bool valid = updates::verifyEd25519(body, signature, key);
+            handleFeed(body, updates::feedTrust(true, valid, m_testingOverride));
         });
     });
 }
 
-void Updates::handleFeed(const QByteArray &body, const QByteArray &signature, bool github)
+void Updates::handleFeed(const QByteArray &body, updates::FeedTrust trust)
 {
-    if (!github) {
-        const QByteArray key = QByteArray::fromBase64(QByteArrayLiteral(NCP_UPDATE_PUBLIC_KEY));
-        if (!key.isEmpty() && !updates::verifyEd25519(body, signature, key)) {
-            fail(tr("The update information could not be verified."));
-            return;
-        }
-        if (key.isEmpty())
-            qCWarning(lcUpdates) << "no update signing key built in; the feed is trusted for its HTTPS address only";
+    if (trust == updates::FeedTrust::Reject) {
+        handleOffer(std::nullopt, trust);
+        return;
     }
     const QJsonDocument document = QJsonDocument::fromJson(body);
-    const auto offer = github ? updates::parseGitHubRelease(document.object(), assetSuffix())
-                              : updates::parseFeed(document.object(), packageArch(), updates::isLocalHttp(m_feedUrl));
+    handleOffer(updates::parseFeed(document.object(), packageArch(), m_testingOverride && updates::isLocalHttp(m_feedUrl)), trust);
+}
+
+void Updates::handleOffer(std::optional<updates::UpdateOffer> offer, updates::FeedTrust trust)
+{
+    if (trust == updates::FeedTrust::Reject) {
+        fail(tr("The update information could not be verified."));
+        return;
+    }
     m_lastCheck = QDateTime::currentDateTimeUtc();
     QSettings().setValue(QLatin1StringView(lastCheckKey), m_lastCheck);
     if (!offer) {
@@ -326,11 +392,19 @@ void Updates::handleFeed(const QByteArray &body, const QByteArray &signature, bo
     }
     if (updates::compareVersions(offer->version, currentVersion()) <= 0) {
         m_offer = {};
+        m_trusted = false;
         setState(u"current"_s);
         return;
     }
     m_offer = *offer;
-    qCInfo(lcUpdates) << "update available:" << m_offer.version;
+    m_trusted = trust == updates::FeedTrust::Install;
+    if (!m_trusted) {
+        // Unverified: nothing from it is ever downloaded.
+        m_offer.url.clear();
+        m_offer.sha256.clear();
+        m_offer.size = 0;
+    }
+    qCInfo(lcUpdates) << "update available:" << m_offer.version << (m_trusted ? "(verified)" : "(announcement only)");
     setState(u"available"_s);
     if (m_notifiedVersion != m_offer.version) {
         m_notifiedVersion = m_offer.version;
@@ -407,6 +481,16 @@ void Updates::finishDownload()
     installWhenIdle();
 }
 
+void Updates::releaseInstallerLock()
+{
+#ifdef Q_OS_WIN
+    if (m_installerLock) {
+        CloseHandle(static_cast<HANDLE>(m_installerLock));
+        m_installerLock = nullptr;
+    }
+#endif
+}
+
 void Updates::installWhenIdle()
 {
     // Never while uploads, a backup or an import run (SPEC §8.10): wait and look again.
@@ -418,6 +502,33 @@ void Updates::installWhenIdle()
     }
     m_waitForTransfers.stop();
     setState(u"installing"_s);
+
+    // The installer may have waited in the cache for hours: check it again right before msiexec gets it, and (Windows)
+    // keep it open without write or delete sharing until the app quits, so it cannot be swapped in between.
+    releaseInstallerLock();
+#ifdef Q_OS_WIN
+    const std::wstring nativePath = QDir::toNativeSeparators(m_installerPath).toStdWString();
+    HANDLE lock = CreateFileW(nativePath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (lock == INVALID_HANDLE_VALUE) {
+        QFile::remove(m_installerPath);
+        fail(tr("The downloaded installer is damaged. Try again later."));
+        return;
+    }
+    m_installerLock = lock;
+    // While held, nobody can write, replace, rename or delete the file; readers (this check, msiexec) still can.
+#endif
+    QFile check(m_installerPath);
+    const bool opened = check.open(QIODevice::ReadOnly);
+    const bool intact = opened && contentMatches(check, m_offer.sha256, m_offer.size);
+    check.close();
+    if (!intact) {
+        releaseInstallerLock();
+        QFile::remove(m_installerPath);
+        fail(tr("The downloaded installer is damaged. Try again later."));
+        return;
+    }
+
     // win-verify: the user already chose to install: a progress bar, no questions (the MSI has no dialogs, and a full
     // UI would wait for clicks no one expects), no restart; the log next to the installer for support.
     QStringList arguments{u"/i"_s, QDir::toNativeSeparators(m_installerPath), u"/passive"_s, u"/norestart"_s,
@@ -428,12 +539,35 @@ void Updates::installWhenIdle()
     else
         arguments << u"ALLUSERS=2"_s << u"MSIINSTALLPERUSER=1"_s;
     qCInfo(lcUpdates) << "starting the installer for" << m_offer.version;
-    if (!QProcess::startDetached(u"msiexec"_s, arguments)) {
+    qint64 pid = 0;
+    if (!QProcess::startDetached(u"msiexec"_s, arguments, QString(), &pid) || pid <= 0) {
+        releaseInstallerLock();
         fail(tr("Could not start the installer."));
         return;
     }
+#ifdef Q_OS_WIN
+    // Quit only for an installer that is running: msiexec that ends at once (another installation in progress, a
+    // package it cannot open) leaves the app as it is, with the error.
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, DWORD(pid));
+    QTimer::singleShot(1000, this, [this, process] {
+        DWORD code = STILL_ACTIVE;
+        if (process) {
+            if (WaitForSingleObject(process, 0) == WAIT_OBJECT_0 && !GetExitCodeProcess(process, &code))
+                code = DWORD(-1);
+            CloseHandle(process);
+        }
+        if (code != STILL_ACTIVE && code != 0) {
+            releaseInstallerLock();
+            fail(tr("The installer did not start (error %1).").arg(code));
+            return;
+        }
+        // The installer replaces the running files; quit so it does not have to ask.
+        QCoreApplication::quit();
+    });
+#else
     // The installer replaces the running files; quit so it does not have to ask.
     QTimer::singleShot(500, qApp, &QCoreApplication::quit);
+#endif
 }
 
 void Updates::openReleasePage() const

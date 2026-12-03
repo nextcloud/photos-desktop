@@ -41,8 +41,10 @@ static QString comparable(const QUrl &url)
         path.chop(1);
     if (path.endsWith(u"/index.php"))
         path.chop(10);
-    return normalized.host().toLower() + u':' + QString::number(normalized.port(normalized.scheme() == u"http" ? 80 : 443)) +
-           path.toLower();
+    // The scheme counts: a policy for https://corp does not allow http://corp.
+    const QString scheme = normalized.scheme().toLower();
+    return scheme + u"://"_s + normalized.host().toLower() + u':' +
+           QString::number(normalized.port(scheme == u"http" ? 80 : 443)) + path.toLower();
 }
 
 bool Policy::allowsServer(const QUrl &server) const

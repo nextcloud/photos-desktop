@@ -33,6 +33,11 @@ namespace Login {
 std::optional<QUrl> normalizeServerAddress(const QString &input);
 /// http to a host that is not this machine.
 bool isUnencrypted(const QUrl &serverUrl);
+/// Whether the user must accept an unencrypted connection before it is used: every http server (in debug builds not
+/// one on this machine).
+bool needsInsecureConsent(const QUrl &serverUrl);
+/// A Login Flow URL from the server (login page, poll endpoint): https, or http when `serverUrl` is http.
+bool isAcceptableFlowUrl(const QUrl &url, const QUrl &serverUrl);
 /// `status.php`; throws for maintenance, not-a-Nextcloud and too-old servers.
 ServerStatus status(const QUrl &serverUrl, const CancelTokenPtr &cancel = {});
 

@@ -38,7 +38,7 @@ struct Policy
     bool disableUpdateCheck = false;
 
     bool isEmpty() const;
-    /// Whether a login to this server is allowed (same scheme-less host, port and path as `serverUrl`).
+    /// Whether a login to this server is allowed (same scheme, host, port and path as `serverUrl`).
     bool allowsServer(const QUrl &server) const;
     QVariantMap toMap() const;
 

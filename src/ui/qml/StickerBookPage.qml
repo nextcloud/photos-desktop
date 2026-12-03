@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Stickers (SPEC §15.8.2, Apple §15.8.2): the sticker book of the account on this computer, and "Make Sticker" — the
+/// Stickers (Apple §15.8.2, Apple §15.8.2): the sticker book of the account on this computer, and "Make Sticker" — the
 /// system's subject cut-out where the platform has one (Windows AI), otherwise drawing around the subject with the
 /// lasso and touching up with the brush. Stickers made on a Mac, iPhone or iPad come in with "Import…".
 /// create-finish: a person's sticker pack ("Make Sticker Pack…" on a person's page): the pack's photos one after the
@@ -187,6 +187,7 @@ Page {
         spacing: 10
         BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
         Label {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             color: Theme.secondaryText
             text: qsTr("Choosing photos of %1…").arg(book.packPerson)
@@ -227,6 +228,7 @@ Page {
                     mipmap: true
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: tile.modelData.pack.length > 0
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -469,6 +471,7 @@ Page {
                 onClicked: book.autoCut(page.stickerStyle)
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: !book.segmentationAvailable && !page.packing
                 wrapMode: Text.Wrap
@@ -478,6 +481,7 @@ Page {
             }
             // create-finish: the stickers of the pack made so far.
             Label {
+                textFormat: Text.PlainText
                 visible: page.packing && book.packMade.length > 0
                 Layout.topMargin: 8
                 text: qsTr("%n sticker(s) of %1 so far", "", book.packMade.length).arg(book.packPerson)

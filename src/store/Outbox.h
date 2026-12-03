@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The outbox (SPEC §4.3.4, §5.4.5): every user write is applied to the store at once and queued in `operation`; this
+// The outbox (SPEC §5.4, §5.4.4): every user write is applied to the store at once and queued in `operation`; this
 // worker sends them with retries and back-off, in order per file, and undoes the optimistic change when the server
 // refuses for good. Lives on its own thread. Ported from photos-apple: PhotosStore/Sync/Outbox.swift.
 
@@ -37,7 +37,10 @@ struct PendingOperation
         AlbumCollaborators,
         // core-finish: capture time and place (payload capturedAt | resetDate, latitude + longitude | removeLocation)
         Metadata,
-        Last_ = Metadata
+        // The Photos user config on the server (SPEC §4.7, Apple §7.25): payload `key`, `value` (the raw string the
+        // config API takes). The session changes its copy of the config at once.
+        UserConfig,
+        Last_ = UserConfig
     };
     Kind kind = Kind::Favorite;
     FileId fileId = 0;
@@ -82,6 +85,8 @@ Q_SIGNALS:
     void albumsChanged();
     /// Files changed on the server (sync soon).
     void filesChanged();
+    /// The server refused a change of the Photos user config: read the config again.
+    void userConfigRefused();
 
 private:
     struct Row
@@ -107,7 +112,7 @@ private:
     std::unique_ptr<AccountStore> m_store;
     net::CancelTokenPtr m_cancel;
     QTimer *m_timer = nullptr;
-    /// Up to 5 operations at the same time (SPEC §5.4.5), each on a thread of its own.
+    /// Up to 5 operations at the same time (SPEC §5.4.4), each on a thread of its own.
     QThreadPool m_pool;
     QSet<qint64> m_inFlight;
     double m_backoffUntil = 0;

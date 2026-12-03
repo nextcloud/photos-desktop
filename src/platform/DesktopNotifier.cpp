@@ -63,7 +63,11 @@ bool DesktopNotifier::showOnBus(const QString &title, const QString &body, const
     }
     auto message = QDBusMessage::createMethodCall(service, path, service, u"Notify"_s);
     const QVariantMap hints{{u"desktop-entry"_s, u"com.nextcloud.photos"_s}};
-    message << QGuiApplication::applicationDisplayName() << uint(0) << u"com.nextcloud.photos"_s << title << body
+    // The body may carry markup (freedesktop notification spec): the server's text is plain, so escape what is markup
+    // (only &, <, >: the entities every notification server knows).
+    QString plainBody = body;
+    plainBody.replace(u'&', u"&amp;"_s).replace(u'<', u"&lt;"_s).replace(u'>', u"&gt;"_s);
+    message << QGuiApplication::applicationDisplayName() << uint(0) << u"com.nextcloud.photos"_s << title << plainBody
             << QStringList{u"default"_s, tr("Open")} << hints << int(-1);
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, title, body, key] {

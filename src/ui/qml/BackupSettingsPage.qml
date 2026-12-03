@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Backup (SPEC §8.1.1–§8.1.2, §8.3; Apple §7.18.1 Mac setup): turn backup on, the account, the destination
+/// Settings › Backup (SPEC §7.17.1–§7.17.2, §4.4; Apple §7.18.1 Mac setup): turn backup on, the account, the destination
 /// in the timeline folders with its subfolders and names, the watched folders (the platform's folder dialog), what to
 /// back up, when to pause, and running in the background.
 ColumnLayout {
@@ -51,6 +51,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: Backup.enabled && Backup.phase === "confirm"
         wrapMode: Text.Wrap
@@ -65,6 +66,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Label {
+                textFormat: Text.PlainText
                 text: Backup.accountName.length > 0 ? Backup.accountName : (App.session ? App.session.displayName : "")
                 Layout.fillWidth: true
                 elide: Text.ElideRight
@@ -87,12 +89,13 @@ ColumnLayout {
             Layout.fillWidth: true
 
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
-            // capture: the server folder browser instead of a typed path (SPEC §8.1.1, §8.4).
+            // capture: the server folder browser instead of a typed path (SPEC §7.17.1, SPEC-2026-11-27 §8.4).
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Backup.folder
                     elide: Text.ElideMiddle
@@ -112,6 +115,7 @@ ColumnLayout {
                 visible: !Backup.folderInTimeline
                 Layout.fillWidth: true
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
@@ -162,6 +166,7 @@ ColumnLayout {
 
             Label { text: qsTr("Example"); color: Theme.secondaryText }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: Backup.examplePath
                 elide: Text.ElideMiddle
@@ -186,8 +191,9 @@ ColumnLayout {
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label {
+                        textFormat: Text.PlainText
                         text: modelData.exists ? modelData.path : qsTr("%1 (not found)").arg(modelData.path)
                         color: modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
                         font: Theme.smallFont
@@ -200,7 +206,7 @@ ColumnLayout {
                         font: Theme.smallFont
                         onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
                     }
-                    // capture: free up space (SPEC §8.1.6)
+                    // capture: free up space (SPEC-2026-11-27 §8.1.6)
                     CheckBox {
                         text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
                         checked: modelData.mayCleanUp
@@ -258,7 +264,7 @@ ColumnLayout {
             checked: Backup.uploadSidecars
             onToggled: Backup.setOption("uploadSidecars", checked)
         }
-        // capture: backup you can see (SPEC §8.1.5)
+        // capture: backup you can see (SPEC §7.17.5)
         CheckBox {
             text: qsTr("Show photos that are not backed up yet in the Library")
             checked: Backup.showInLibrary
@@ -326,6 +332,7 @@ ColumnLayout {
         enabled: Backup.enabled || title === qsTr("Account")
         opacity: enabled ? 1 : 0.55
         Label {
+            textFormat: Text.PlainText
             text: parent.title
             font: Theme.sectionFont
             Layout.topMargin: 6

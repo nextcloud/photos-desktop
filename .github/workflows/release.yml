@@ -1,9 +1,25 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Release packages (SPEC §14): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
+# Release packages (SPEC §13.7): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
 # (linuxdeploy) and Flatpak bundle. Every package is started once before it is uploaded. All are workflow artifacts;
 # publishing a GitHub release from them is a separate, manual step.
+#
+# Signed updates (SPEC §2). The MSI and AppImage builds update from a signed manifest and fail closed:
+#   - Key pair, made once, offline, by the release managers:
+#       openssl genpkey -algorithm ed25519 -out update-key.pem
+#       openssl pkey -in update-key.pem -pubout -outform DER | tail -c 32 | base64
+#     The PEM text goes into the repository secret NCP_UPDATE_SIGNING_KEY, the base64 public key (44 characters) into
+#     the repository variable NCP_UPDATE_PUBLIC_KEY (it is built into the apps as -DNCP_UPDATE_PUBLIC_KEY).
+#   - The `update-manifest` job writes update.json (version, release page, URL/SHA-256/size of the MSI and AppImage)
+#     and signs it with the secret (`openssl pkeyutl -sign -rawin`, base64 in update.json.sig), then checks the
+#     signature against the variable. Attach both files, with exactly these names, to the GitHub release; for a
+#     Nextcloud-hosted feed (NCP_UPDATE_FEED_URL) serve update.json there and the signature as <feed URL>.sig.
+#   - Without the variable the apps carry no key and never download updates themselves: they only announce a newer
+#     version and open the release page. A key without the secret fails the release.
+#
+# Supply chain: actions are pinned to commit SHAs (the tag in the comment); downloaded tools and sources are pinned
+# to a version and their SHA-256 is checked before use.
 
 name: Release packages
 
@@ -28,6 +44,15 @@ env:
   QT_VERSION: "6.10.1"
   QT_MODULES: "qtmultimedia qtpositioning qtlocation qtimageformats qtshadertools qtquick3d qtwebsockets"
   QTKEYCHAIN_VERSION: "0.15.0"
+  # GitHub's source archive of the tag (checked 2026-12-03).
+  QTKEYCHAIN_SHA256: "f4254dc8f0933b06d90672d683eab08ef770acd8336e44dfa030ce041dc2ca22"
+  # linuxdeploy's tagged release (GitHub's asset digest). The Qt plugin's last tagged release (1-alpha-20250213-1)
+  # predates its Wayland shell-integration and Qt 6 AppRun fixes, so its rolling `continuous` build is used, pinned
+  # by hash: when upstream replaces it the check fails; review the new build and update the hash.
+  LINUXDEPLOY_URL: "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
+  LINUXDEPLOY_SHA256: "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"
+  LINUXDEPLOY_QT_URL: "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+  LINUXDEPLOY_QT_SHA256: "cfc1055b2b9dbc08412b579f20990b7b41a17b61beaa5847dc9477c96c9e9617"
 
 jobs:
   version:
@@ -60,9 +85,9 @@ jobs:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
       VCPKG_PACKAGES: "sqlite3[fts5] libheif libraw exiv2 pkgconf"
     steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-      - uses: jurplel/install-qt-action@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4 (v4.5.0)
         with:
           version: ${{ env.QT_VERSION }}
           arch: win64_msvc2022_64
@@ -79,7 +104,7 @@ jobs:
           "key=vcpkg-x64-windows-$commit-$($env:VCPKG_PACKAGES -replace '[^A-Za-z0-9]', '_')" >> $env:GITHUB_OUTPUT
       - name: vcpkg cache
         id: vcpkg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.vcpkg-key.outputs.key }}
@@ -92,14 +117,14 @@ jobs:
           Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/lib/pkgconfig" | Select-Object -ExpandProperty Name
       # Saved right away (not at the end of the job), so a later failing step does not cost the next run the build.
       - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.vcpkg-key.outputs.key }}
 
       - name: QtKeychain cache
         id: keychain-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ github.workspace }}\deps
           key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-msvc2022
@@ -108,23 +133,30 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$env:QTKEYCHAIN_VERSION.tar.gz" -OutFile qtkeychain.tar.gz
+          $hash = (Get-FileHash qtkeychain.tar.gz -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:QTKEYCHAIN_SHA256) { Write-Host "::error::qtkeychain.tar.gz has SHA-256 $hash, expected $env:QTKEYCHAIN_SHA256"; exit 1 }
           tar xzf qtkeychain.tar.gz
           cmake -S "qtkeychain-$env:QTKEYCHAIN_VERSION" -B qtkeychain-build -G Ninja -DCMAKE_BUILD_TYPE=Release `
             -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF -DCMAKE_INSTALL_PREFIX="$env:GITHUB_WORKSPACE/deps"
           cmake --build qtkeychain-build
           cmake --install qtkeychain-build
       - if: steps.keychain-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ github.workspace }}\deps
           key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-msvc2022
 
       - name: Configure
         shell: pwsh
+        env:
+          # The update signing key's public half (see the top of this file); empty: updates are only announced.
+          NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
         run: |
           $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
           $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF `
+          if (-not $env:NCP_UPDATE_PUBLIC_KEY) { Write-Host "::warning::no NCP_UPDATE_PUBLIC_KEY: this MSI announces updates but never installs them itself" }
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF `
+            -DNCP_UPDATE_PUBLIC_KEY="$env:NCP_UPDATE_PUBLIC_KEY" `
             -DNCP_VERSION_STRING="$env:VERSION" `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE/deps" `
@@ -140,7 +172,7 @@ jobs:
           # Qt puts executables into the build folder's root on Windows; look them up wherever they are.
           $exe = Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1
           Copy-Item $exe.FullName $deploy/
-          # win-verify: the screen saver ships next to the app (SPEC §8.8); it needs nothing the app does not.
+          # win-verify: the screen saver ships next to the app (SPEC-2026-11-27 §8.8); it needs nothing the app does not.
           Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotos.scr | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
           # win-shell: the Explorer command handler (IExplorerCommand) the MSIX's context menu loads.
@@ -154,7 +186,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The C++ runtime next to the app (app-local deployment), so no VC++ redistributable is needed.
           Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" $deploy/
-          # What must be there for the app to work (SPEC §14): fail early when windeployqt missed something.
+          # What must be there for the app to work (SPEC §13.7): fail early when windeployqt missed something.
           $required = @(
             "Qt6Core.dll", "Qt6Quick.dll", "Qt6Multimedia.dll", "Qt6Location.dll", "sqlite3.dll", "msvcp140.dll", "NextcloudPhotos.scr",
             "platforms/qwindows.dll", "multimedia/ffmpegmediaplugin.dll", "imageformats/qwebp.dll", "imageformats/qjpeg.dll",
@@ -244,7 +276,7 @@ jobs:
             & $render resources/icons/app-icon.svg "$root/Assets/$($logo[0]).png" $logo[1]
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          # The publisher must match the signing certificate; the Store reservation sets the real one (SPEC §17).
+          # The publisher must match the signing certificate; the Store reservation sets the real one (SPEC §15).
           (Get-Content packaging/windows/AppxManifest.xml.in -Raw) `
             -replace '@MSIX_PUBLISHER@', 'CN=Nextcloud GmbH, O=Nextcloud GmbH, L=Stuttgart, C=DE' `
             -replace '@MSIX_VERSION@', "$env:NUMERIC.0" `
@@ -272,17 +304,17 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem build/*.msi, build/*.msix | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) } | Write-Host
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ env.MSI_NAME }}
           path: build/${{ env.MSI_NAME }}
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ env.MSIX_NAME }}
           path: build/${{ env.MSIX_NAME }}
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: NextcloudPhotos-${{ env.VERSION }}-windows-x64-portable
           path: build/deploy
@@ -295,7 +327,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build dependencies
         run: |
           sudo apt-get update
@@ -303,22 +335,29 @@ jobs:
           sudo apt-get install -y ninja-build g++-12 libsqlite3-dev libheif-dev libraw-dev libexiv2-dev libsecret-1-dev \
             libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libxcb-shape0 libxcb-render-util0 libxcb-image0 libegl1 libfontconfig1 libwayland-dev desktop-file-utils
-      - uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4 (v4.5.0)
         with:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
       - name: QtKeychain
         run: |
-          curl -fsSL "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$QTKEYCHAIN_VERSION.tar.gz" | tar xz
+          curl -fsSLo qtkeychain.tar.gz "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$QTKEYCHAIN_VERSION.tar.gz"
+          echo "$QTKEYCHAIN_SHA256  qtkeychain.tar.gz" | sha256sum -c -
+          tar xzf qtkeychain.tar.gz
           cmake -S "qtkeychain-$QTKEYCHAIN_VERSION" -B qtkeychain-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_COMPILER=g++-12 -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF \
             -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/deps"
           cmake --build qtkeychain-build
           cmake --install qtkeychain-build
       - name: Configure
+        env:
+          # The update signing key's public half (see the top of this file); empty: updates are only announced.
+          NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER=g++-12 \
+          [ -n "$NCP_UPDATE_PUBLIC_KEY" ] || echo "::warning::no NCP_UPDATE_PUBLIC_KEY: this AppImage only announces updates"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF \
+            -DNCP_UPDATE_PUBLIC_KEY="$NCP_UPDATE_PUBLIC_KEY" -DCMAKE_CXX_COMPILER=g++-12 \
             -DNCP_VERSION_STRING="$VERSION" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
       - name: Build
         run: cmake --build build
@@ -331,12 +370,12 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           QML_SOURCES_PATHS: ${{ github.workspace }}/src/ui/qml
-          # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §8.10).
+          # AppImageUpdate finds new versions through the .zsync next to each release's AppImage (SPEC §2).
           LDAI_UPDATE_INFORMATION: "gh-releases-zsync|nextcloud|photos-desktop|latest|Nextcloud_Photos-*-x86_64.AppImage.zsync"
         run: |
-          base=https://github.com/linuxdeploy
-          curl -fsSLo linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
-          curl -fsSLo linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          curl -fsSLo linuxdeploy "$LINUXDEPLOY_URL"
+          curl -fsSLo linuxdeploy-plugin-qt "$LINUXDEPLOY_QT_URL"
+          printf '%s  linuxdeploy\n%s  linuxdeploy-plugin-qt\n' "$LINUXDEPLOY_SHA256" "$LINUXDEPLOY_QT_SHA256" | sha256sum -c -
           chmod +x linuxdeploy linuxdeploy-plugin-qt
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/deps/lib:$QT_ROOT_DIR/lib"
@@ -368,7 +407,7 @@ jobs:
           timeout 90 ./"$APPIMAGE_NAME" --self-test
       - name: Sizes
         run: ls -l --block-size=K *.AppImage *.zsync
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ env.APPIMAGE_NAME }}
           path: |
@@ -386,15 +425,15 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Validate the AppStream metadata
         run: |
           command -v appstreamcli || dnf install -y appstream
           appstreamcli validate --no-net --explain packaging/linux/com.nextcloud.photos.metainfo.xml
           desktop-file-validate shell/linux/com.nextcloud.photos.desktop || true
       - name: Version in the manifest
-        run: sed -i "s/-DNCP_BUILD_TESTS=OFF]/-DNCP_BUILD_TESTS=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        run: sed -i "s/-DNCP_DEV_OVERRIDES=OFF]/-DNCP_DEV_OVERRIDES=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6 (v6.8)
         with:
           bundle: NextcloudPhotos-${{ env.VERSION }}.flatpak
           manifest-path: packaging/linux/com.nextcloud.photos.yml
@@ -411,3 +450,68 @@ jobs:
           flatpak run --env=QT_QPA_PLATFORM=offscreen com.nextcloud.photos --version | tee version.txt
           grep -F "$VERSION" version.txt
           timeout 90 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=NCP_PROFILE=smoke com.nextcloud.photos --self-test
+
+  # Signed update manifest (see the top of this file): update.json and update.json.sig for the GitHub release.
+  update-manifest:
+    name: Update manifest (signed)
+    needs: [version, windows, appimage]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: NextcloudPhotos-${{ needs.version.outputs.version }}-x64.msi
+          path: packages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Nextcloud_Photos-${{ needs.version.outputs.version }}-x86_64.AppImage
+          path: packages
+      - name: update.json
+        run: |
+          msi="NextcloudPhotos-$VERSION-x64.msi"
+          appimage="Nextcloud_Photos-$VERSION-x86_64.AppImage"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          entry() {
+            jq -n --arg url "$base/$1" --arg sha256 "$(sha256sum "packages/$1" | cut -d' ' -f1)" \
+              --argjson size "$(stat -c %s "packages/$1")" '{url: $url, sha256: $sha256, size: $size}'
+          }
+          jq -n --arg version "$VERSION" --arg page "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" \
+            --argjson msi "$(entry "$msi")" --argjson appimage "$(entry "$appimage")" \
+            '{version: $version, page: $page, packages: {"msi-x64": $msi, "appimage-x86_64": $appimage}}' > update.json
+          cat update.json
+      - name: Sign update.json
+        env:
+          NCP_UPDATE_SIGNING_KEY: ${{ secrets.NCP_UPDATE_SIGNING_KEY }}
+          NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
+        run: |
+          if [ -z "$NCP_UPDATE_SIGNING_KEY" ]; then
+            if [ -n "$NCP_UPDATE_PUBLIC_KEY" ]; then
+              echo "::error::the apps carry NCP_UPDATE_PUBLIC_KEY but the NCP_UPDATE_SIGNING_KEY secret is not set: they would reject this release"
+              exit 1
+            fi
+            echo "::warning::no NCP_UPDATE_SIGNING_KEY: update.json stays unsigned; apps without a key only announce the release"
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/update-key.pem"
+          printf '%s\n' "$NCP_UPDATE_SIGNING_KEY" > "$key"
+          trap 'rm -f "$key"' EXIT
+          # The key must be the one whose public half the apps were built with.
+          public="$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | base64 -w0)"
+          if [ "$public" != "$NCP_UPDATE_PUBLIC_KEY" ]; then
+            echo "::error::NCP_UPDATE_SIGNING_KEY does not belong to NCP_UPDATE_PUBLIC_KEY"
+            exit 1
+          fi
+          openssl pkeyutl -sign -rawin -inkey "$key" -in update.json -out update.json.raw
+          openssl pkey -in "$key" -pubout -out "$RUNNER_TEMP/update-public.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/update-public.pem" -in update.json -sigfile update.json.raw
+          base64 -w0 update.json.raw > update.json.sig
+          rm update.json.raw
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: update-manifest-${{ env.VERSION }}
+          path: |
+            update.json
+            update.json.sig
+          if-no-files-found: warn

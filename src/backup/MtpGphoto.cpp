@@ -238,7 +238,8 @@ std::vector<MtpFile> MtpGphoto::list(const MtpDevice &device, const std::atomic<
     return files;
 }
 
-bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QString &localPath)
+bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                         const std::atomic<bool> *cancel)
 {
     QMutexLocker lock(&m_mutex);
     Camera *camera = open(device);
@@ -256,9 +257,21 @@ bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QSt
         return false;
     }
     std::unique_ptr<CameraFile, FileDeleter> target(raw); // closes the descriptor
+    // libgphoto2 asks the context between the pieces of a transfer whether to go on.
+    if (cancel) {
+        gp_context_set_cancel_func(
+            m_context,
+            [](GPContext *, void *data) {
+                return static_cast<const std::atomic<bool> *>(data)->load() ? GP_CONTEXT_FEEDBACK_CANCEL
+                                                                            : GP_CONTEXT_FEEDBACK_OK;
+            },
+            const_cast<std::atomic<bool> *>(cancel));
+    }
     const bool ok = gp_camera_file_get(camera, folder.constData(), name.constData(), GP_FILE_TYPE_NORMAL, target.get(), m_context) >= GP_OK;
+    if (cancel)
+        gp_context_set_cancel_func(m_context, nullptr, nullptr);
     target.reset();
-    if (!ok || (file.size > 0 && QFileInfo(partial).size() != file.size)) {
+    if (!ok || (cancel && cancel->load()) || (file.size > 0 && QFileInfo(partial).size() != file.size)) {
         QFile::remove(partial);
         return false;
     }

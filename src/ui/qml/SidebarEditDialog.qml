@@ -33,7 +33,7 @@ Dialog {
         const add = (group, ids) => ids.forEach(id => { if (dialog.availableRow(id)) result.push({ id: id, group: group }) })
         add(qsTr("Sidebar"), layout.allPinned)
         add(qsTr("Albums"), layout.albumGroupRows)
-        add(qsTr("Utilities"), layout.allUtilities)
+        add(qsTr("More"), layout.allUtilities)
         return result
     }
 
@@ -44,7 +44,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Theme.secondaryText
-            text: qsTr("Choose the rows the sidebar shows and their order. Rows in Utilities are shown when Utilities is open.")
+            text: qsTr("Choose the rows the sidebar shows and their order. Rows in More are shown when More is open.")
         }
         ListView {
             id: list
@@ -59,6 +59,7 @@ Dialog {
             section.property: "group"
             section.criteria: ViewSection.FullString
             section.delegate: Label {
+                textFormat: Text.PlainText
                 required property string section
                 text: section
                 font: Theme.captionFont
@@ -106,6 +107,7 @@ Dialog {
                         size: 16
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: rowDelegate.text
                         elide: Text.ElideRight
@@ -140,7 +142,7 @@ Dialog {
                         enabled: dialog.layout.isPinned(rowDelegate.rowId) ? dialog.layout.canUnpin(rowDelegate.rowId) : true
                         focusPolicy: Qt.NoFocus
                         text: dialog.layout.revision >= 0 && dialog.layout.isPinned(rowDelegate.rowId) ? qsTr("Unpin") : qsTr("Pin")
-                        Accessible.name: (dialog.layout.isPinned(rowDelegate.rowId) ? qsTr("Move %1 to Utilities") : qsTr("Pin %1 to the sidebar")).arg(rowDelegate.text)
+                        Accessible.name: (dialog.layout.isPinned(rowDelegate.rowId) ? qsTr("Move %1 to More") : qsTr("Pin %1 to the sidebar")).arg(rowDelegate.text)
                         onClicked: dialog.layout.isPinned(rowDelegate.rowId) ? dialog.layout.unpin(rowDelegate.rowId) : dialog.layout.pin(rowDelegate.rowId)
                     }
                 }

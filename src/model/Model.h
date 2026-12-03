@@ -184,7 +184,7 @@ struct ServerVersion
     auto operator<=>(const ServerVersion &) const = default;
 };
 
-/// Optional server features the app adapts to (SPEC §5.3). A missing feature hides its UI.
+/// Optional server features the app adapts to (SPEC §5.4). A missing feature hides its UI.
 enum class ServerFeature {
     // Core Photos / Nextcloud
     PhotosDAV,
@@ -232,7 +232,7 @@ QString featureName(ServerFeature feature);
 std::optional<ServerFeature> featureFromName(const QString &name);
 FeatureOrigin featureOrigin(ServerFeature feature);
 
-/// The user's Photos settings that the server keeps (`photos` user config, SPEC §7.25).
+/// The user's Photos settings that the server keeps (`photos` user config, SPEC §7.22).
 struct PhotosUserConfig
 {
     bool croppedLayout = false;

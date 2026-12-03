@@ -42,7 +42,7 @@ Page {
         title: page.info.name || qsTr("Smart Album")
         subtitle: [page.info.summary || "", media.loaded ? qsTr("%n item(s)", "", media.count) : ""]
                   .filter(s => s.length > 0).join(" · ")
-        // organize: the rule builder (SPEC §16.4.1)
+        // organize: the rule builder (Apple §16.4.1)
         HeaderButton {
             text: qsTr("Edit Rules…")
             iconId: "smart-album"
@@ -68,11 +68,13 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
     }

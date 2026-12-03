@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Set Location from Photo… (SPEC §7.1 row §16.4.2, Apple §16.4.2 "Place"): pick a photo that has a location (the
+/// Set Location from Photo… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2 "Place"): pick a photo that has a location (the
 /// selection's first, then the library's latest) and give its position to the selected photos, by default only to
 /// those without one. Written with core-finish's metadata editor (outbox), with Undo.
 Dialog {
@@ -93,6 +93,7 @@ Dialog {
                     Rectangle { anchors.fill: parent; z: -1; color: Theme.placeholder }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     anchors.top: thumb.bottom
                     anchors.topMargin: 2
                     width: parent.width - 8
@@ -116,6 +117,7 @@ Dialog {
             text: qsTr("No photo with a location yet.")
         }
         Label {
+            textFormat: Text.PlainText
             visible: !!dialog.pickedPhoto
             color: Theme.secondaryText
             text: dialog.pickedPhoto ? qsTr("%1 · %2, %3").arg(dialog.pickedPhoto.name)

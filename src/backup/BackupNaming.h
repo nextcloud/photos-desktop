@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// File and folder names of backed-up files (SPEC §8.1.1 destination, Apple §7.18.2; the Files app's scheme in
-// docs/reference/nextcloud-ios-and-nextcloudkit.md §4.2). Ported from photos-apple: PhotosBackup/BackupNaming.swift.
+// File and folder names of backed-up files (SPEC §7.17.1 destination, Apple §7.18.2; the Files app's scheme in
+// docs/reference/apple-app/nextcloud-ios-and-nextcloudkit.md §4.2). Ported from photos-apple:
+// PhotosBackup/BackupNaming.swift.
 
 #pragma once
 

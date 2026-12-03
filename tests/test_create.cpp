@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // create-finish: person sticker packs, collage print pages and PDFs, the then-and-now time-lapse frames, and smart
-// albums shared through the user's files (SPEC §15.8.2, §15.8.3, §15.6, §16.4).
+// albums shared through the user's files (Apple §15.8.2, §15.8.3, §15.6, §16.4).
 
 #include "domain/CollagePrint.h"
 #include "domain/SmartAlbumList.h"

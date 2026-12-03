@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Geo helpers, "Then and now", the time-lapse plan and the travel history (SPEC §15.6). Cases ported from photos-apple:
-// PhotosDomainTests/PlacesDelightTests.swift.
+// Geo helpers, "Then and now", the time-lapse plan and the travel history (Apple §15.6). Cases ported from
+// photos-apple: PhotosDomainTests/PlacesDelightTests.swift.
 
 #include "domain/GlobeTravel.h"
 #include "domain/ThenNow.h"

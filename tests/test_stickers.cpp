@@ -1,17 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The sticker book and the manual cut-out (SPEC §15.8.2): the Apple app's book format, imports, masks and styles.
+// The sticker book and the manual cut-out (Apple §15.8.2): the Apple app's book format, imports, masks and styles.
 
 #include "core/StickerBook.h"
 
 #include <QDir>
 #include <QFile>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 using namespace ncp::core;
 using namespace Qt::StringLiterals;
@@ -139,6 +142,31 @@ private Q_SLOTS:
         const auto anna = std::find_if(stickers.begin(), stickers.end(), [&](const Sticker &s) { return s.pack == u"Anna"; });
         QCOMPARE(anna->id, QUuid::fromString(idA));
         QCOMPARE(anna->createdAt.toSecsSinceEpoch(), qint64(785'000'000 + 978'307'200));
+    }
+
+    void importStoresEveryStickerAsARealPng()
+    {
+        QTemporaryDir dir;
+        // A JPEG, and a JPEG that only carries a .png name: both are re-encoded, a real PNG is copied as is.
+        const QString jpeg = dir.filePath(u"photo.jpg"_s);
+        const QString disguised = dir.filePath(u"disguised.png"_s);
+        const QString png = dir.filePath(u"real.png"_s);
+        QVERIFY(photo().save(jpeg, "JPEG"));
+        QVERIFY(photo().save(disguised, "JPEG"));
+        QVERIFY(photo().save(png, "PNG"));
+        StickerBook book(dir.filePath(u"book"_s));
+        QCOMPARE(book.importPaths({jpeg, disguised, png}), 3);
+        for (const auto &sticker : book.load()) {
+            QCOMPARE(QImageReader::imageFormat(book.path(sticker)), QByteArray("png"));
+        }
+        QFile original(png);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        const QByteArray pngBytes = original.readAll();
+        const auto stickers = book.load();
+        QVERIFY(std::any_of(stickers.begin(), stickers.end(), [&](const Sticker &s) {
+            QFile f(book.path(s));
+            return f.open(QIODevice::ReadOnly) && f.readAll() == pngBytes;
+        }));
     }
 
     void segmentationIsNotAvailableWithoutWindowsAi()

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Send as postcard…" (SPEC §16.7.1, Apple §16.7.1): a photo, a style, a message, a recipient's name, the lettering
+// "Send as postcard…" (Apple §16.7.1, Apple §16.7.1): a photo, a style, a message, a recipient's name, the lettering
 // and the stamp's design, drawn as the two sides of a card. Sending uploads `1 Front.jpg` and `2 Back.jpg` into
 // `/Postcards/<yyyy-MM-dd> <place>` (with `.nomedia` in `/Postcards`, so cards stay out of the timeline) and makes a
 // read-only public link labelled "Postcard to <name>" whose note is the message. Then the card can go out by e-mail

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# The app's launcher entry (SPEC §8.4, §8.5): "Open with Nextcloud Photos" for photos and videos in every file manager,
+# The app's launcher entry (SPEC-2026-11-27 §8.4, §8.5): "Open with Nextcloud Photos" for photos and videos in every file manager,
 # the default-viewer association, and an "Upload to Nextcloud Photos" action.
 [Desktop Entry]
 Type=Application

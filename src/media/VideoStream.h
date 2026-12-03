@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Video streaming (SPEC §4.6, Apple §5.5.3): a random-access QIODevice over the byte ranges of a remote original,
+// Video streaming (SPEC §5.5, Apple §5.5.3): a random-access QIODevice over the byte ranges of a remote original,
 // fetched with the app's own HttpClient (so certificates the user trusted and client certificates apply), in blocks
 // of 1 MiB, with a small read-ahead cache. `QMediaPlayer::setSourceDevice` reads it from the media backend's own
 // thread (FFmpeg's demuxer, AVFoundation's resource loader queue); reads block there until their block has arrived.

@@ -171,6 +171,7 @@ Item {
             width: 380
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: switchDialog.choices.length === 1

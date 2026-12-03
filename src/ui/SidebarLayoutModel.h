@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The editable sidebar for QML (SPEC §6.3, Apple §19.1): the rows of the first group and of Utilities in their order,
+// The editable sidebar for QML (SPEC §6.2, Apple §19.1): the rows of the first group and of Utilities in their order,
 // hidden rows, pinned albums; Pin/Unpin, Hide, Move Up/Down, Restore Default Sidebar. Persisted per account in the
 // settings (`sidebar/<account>`); the default layout stores nothing.
 

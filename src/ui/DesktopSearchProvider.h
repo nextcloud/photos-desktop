@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the desktop's search finds of the app (SPEC §8.6, Apple §7.23 indexing rules): albums, places, smart albums and
-// "Search photos for “…”" for KRunner and GNOME Shell on Linux; nothing while the app is locked, nothing archived.
-// A no-op on the other platforms.
+// What the desktop's search finds of the app (SPEC-2026-11-27 §8.6, Apple §7.23 indexing rules): albums, places, smart
+// albums and "Search photos for “…”" for KRunner and GNOME Shell on Linux; nothing while the app is locked, nothing
+// archived. A no-op on the other platforms.
 
 #pragma once
 

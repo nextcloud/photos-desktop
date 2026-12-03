@@ -46,6 +46,7 @@ Popup {
                     font: Theme.sectionFont
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: Uploads.summary
@@ -143,6 +144,7 @@ Popup {
                         Layout.fillWidth: true
                         spacing: 3
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: row.name
                             elide: Text.ElideMiddle
@@ -153,6 +155,7 @@ Popup {
                             value: row.progress
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             visible: row.status !== Uploads.Uploading || row.size > 0
                             elide: Text.ElideRight
@@ -209,6 +212,7 @@ Popup {
         }
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.margins: 16
             visible: Uploads.count === 0

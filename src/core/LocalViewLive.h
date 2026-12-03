@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: Live Photo pairs among local files (the local viewer, SPEC §8.5). An iPhone's Live Photo is a still
+// win-shell: Live Photo pairs among local files (the local viewer, SPEC-2026-11-27 §8.5). An iPhone's Live Photo is a
+// still
 // (`IMG_0101.HEIC` or `.JPG`) and a short QuickTime movie of the same name next to it (`IMG_0101.MOV`). Both carry the
 // same content identifier: the still in Apple's maker note (tag 0x0011), the movie as the QuickTime metadata item
 // `com.apple.quicktime.content.identifier`. A pair is a still and a movie of the same base name in the same folder

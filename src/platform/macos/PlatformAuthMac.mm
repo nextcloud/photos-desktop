@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// LocalAuthentication for the app lock on the development Mac (SPEC §3.3, §10): Touch ID or the login password
+// LocalAuthentication for the app lock on the development Mac (SPEC §3.2, §8): Touch ID or the login password
 // (`deviceOwnerAuthentication`, so the password always works as the fallback), and the screen-lock notification.
 
 #include "../PlatformAuth.h"

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// create-finish: the smart albums of the `smartAlbum` table as the shared list sees them (SPEC §16.4): the rows with
+// create-finish: the smart albums of the `smartAlbum` table as the shared list sees them (Apple §16.4): the rows with
 // their rule (a saved search's chips as their rule), and the changes a merge with the server brings. Also migration
 // 10: the camera's make and model in Insights' EXIF facts, which smart album rules match as the Apple app does.
 

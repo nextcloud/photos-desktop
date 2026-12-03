@@ -14,10 +14,20 @@ Item {
 
     /// Off: no strip, no memory computation.
     property bool active: true
+    /// Folded away for now (the grid is zoomed out or scrolled): the memories stay computed.
+    property bool collapsed: false
     readonly property bool hasMemories: active && memories.count > 0
-    height: hasMemories ? column.implicitHeight + 8 : 0
-    visible: hasMemories
+    height: hasMemories && !collapsed ? column.implicitHeight + 8 : 0
+    Behavior on height { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
+    visible: height > 0
     clip: true
+
+    function scrollPage(direction) {
+        const first = list.originX - list.leftMargin
+        const last = list.originX + list.contentWidth + list.rightMargin - list.width
+        pageScroll.to = Math.max(first, Math.min(last, list.contentX + direction * list.width * 0.8))
+        pageScroll.restart()
+    }
 
     MemoryModel {
         id: memories
@@ -49,37 +59,93 @@ Item {
             }
         }
 
-        ListView {
-            id: list
+        Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 150
-            orientation: ListView.Horizontal
-            spacing: 10
-            leftMargin: Theme.margin
-            rightMargin: Theme.margin
-            clip: true
-            model: memories
-            boundsBehavior: Flickable.StopAtBounds
-            keyNavigationEnabled: true
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
-            delegate: MemoryCard {
-                required property string memoryId
-                required property string title
-                required property string subtitle
-                required property var cover
-                required property string coverEtag
-                required property string fileIds
-                width: 230
-                height: list.height - 10
-                cardTitle: title
-                cardSubtitle: subtitle
-                coverFileId: cover
-                coverEtagValue: coverEtag
-                required property string kind
-                onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
-                                                      albumName: memories.albumName(memoryId), kind: kind })
-                onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
+
+            ListView {
+                id: list
+                anchors.fill: parent
+                orientation: ListView.Horizontal
+                spacing: 10
+                leftMargin: Theme.margin
+                rightMargin: Theme.margin
+                clip: true
+                model: memories
+                boundsBehavior: Flickable.StopAtBounds
+                keyNavigationEnabled: true
+                ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+                delegate: MemoryCard {
+                    required property string memoryId
+                    required property string title
+                    required property string subtitle
+                    required property var cover
+                    required property string coverEtag
+                    required property string fileIds
+                    width: 230
+                    height: list.height - 10
+                    cardTitle: title
+                    cardSubtitle: subtitle
+                    coverFileId: cover
+                    coverEtagValue: coverEtag
+                    required property string kind
+                    onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
+                                                          albumName: memories.albumName(memoryId), kind: kind })
+                    onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
+                }
             }
+
+            // More memories to the side: the cut edge fades, and a button scrolls a page (mouse users have no
+            // horizontal wheel; the thin scroll bar only shows on hover).
+            NumberAnimation { id: pageScroll; target: list; property: "contentX"; duration: Motion.normal; easing.type: Motion.enterEasing }
+            EdgeFade { anchors.left: parent.left; shown: !list.atXBeginning; mirrored: true }
+            EdgeFade { anchors.right: parent.right; shown: !list.atXEnd }
+            StripArrow { anchors.left: parent.left; anchors.leftMargin: 6; shown: !list.atXBeginning; iconId: "back"; direction: -1; text: qsTr("Earlier Memories") }
+            StripArrow { anchors.right: parent.right; anchors.rightMargin: 6; shown: !list.atXEnd; iconId: "forward"; direction: 1; text: qsTr("More Memories") }
+        }
+    }
+
+    component EdgeFade: Rectangle {
+        property bool shown
+        property bool mirrored: false
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10
+        width: 56
+        visible: shown
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 1 : 0) }
+            GradientStop { position: 1; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 0 : 1) }
+        }
+    }
+
+    component StripArrow: AbstractButton {
+        id: arrow
+        property bool shown
+        property string iconId
+        property int direction: 1
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: -5
+        width: 32
+        height: 32
+        visible: shown
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus // the list itself takes the arrow keys
+        Accessible.name: text
+        ToolTip.visible: hovered
+        ToolTip.text: text
+        ToolTip.delay: 600
+        onClicked: strip.scrollPage(direction)
+        background: Rectangle {
+            radius: width / 2
+            color: Theme.contentBackground
+            border.width: 1
+            border.color: Theme.separator
+            opacity: arrow.hovered ? 1 : 0.92
+        }
+        contentItem: Item {
+            Icon { anchors.centerIn: parent; iconId: arrow.iconId; size: 16; color: Theme.text }
         }
     }
 }

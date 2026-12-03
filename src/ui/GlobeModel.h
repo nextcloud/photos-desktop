@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The travel globe and countries (SPEC §15.6, Apple TG-1…TG-3) for QML: the travel history of the library
+// The travel globe and countries (Apple §15.6, Apple TG-1…TG-3) for QML: the travel history of the library
 // (`domain::GlobeTravel`), a year filter, the stats line ("37 countries · 412,000 km"), trips newest first, places,
 // legs and the countries visited, per continent.
 //
 // The globe's picture is an equirectangular texture made on the device: the configured map tiles (OpenStreetMap by
-// default, zoom 3, cached on disk) reprojected from Web Mercator, with the trips' legs drawn as great circles (wider the
-// more trips used them, brighter the more recent), the places as dots and home as a ring. Qt Quick 3D wraps it around a
-// sphere; without Qt Quick 3D the page shows the flat map with the same legs.
+// default, zoom 3, cached on disk) reprojected from Web Mercator, with the trips' legs drawn as great circles (wider
+// the more trips used them, brighter the more recent), the places as dots and home as a ring. Qt Quick 3D wraps it
+// around a sphere; without Qt Quick 3D the page shows the flat map with the same legs.
 //
 // Countries come from the server's place data; for places without one, "Look Up Countries" asks OpenStreetMap's
 // Nominatim (only after the user asked, since it sends the places' approximate location; at most 40 places per run,
@@ -115,6 +115,10 @@ private:
 
     QPointer<core::Session> m_session;
     bool m_loading = false;
+    /// A reload asked for while one runs: runs again once it is done (its data may be stale).
+    bool m_loadAgain = false;
+    /// Counts loads; a finished load for an earlier account (or replaced load) is dropped.
+    quint64 m_loadGeneration = 0;
     int m_year = 0;
     std::shared_ptr<domain::GlobeTravel> m_history;
     QVariantList m_trips, m_places, m_legs, m_continents;

@@ -3,6 +3,8 @@
 
 #include "Timeline.h"
 
+#include "DateText.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QLocale>
@@ -141,7 +143,7 @@ QString day(const QDate &date, const QDate &today)
     if (ago > 1 && ago < 7)
         return locale.dayName(date.dayOfWeek(), QLocale::LongFormat);
     if (date.year() == today.year())
-        return locale.toString(date, QStringLiteral("dddd, d MMMM"));
+        return locale.toString(date, DateText::weekdayDateFormat(locale));
     return locale.toString(date, QLocale::LongFormat);
 }
 
@@ -247,13 +249,6 @@ int GridLayout::sectionAt(double y) const
     if (it == m_blocks.begin())
         return 0;
     return int(std::distance(m_blocks.begin(), it)) - 1;
-}
-
-double GridLayout::sectionTop(int section) const
-{
-    if (section < 0 || section >= int(m_blocks.size()))
-        return 0;
-    return m_blocks[size_t(section)].top;
 }
 
 int GridLayout::itemAt(double x, double y) const

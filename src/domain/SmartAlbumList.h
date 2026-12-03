@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// create-finish: smart albums shared by all the user's devices and apps (SPEC §16.4, Apple §16.4.1): one JSON file in
+// create-finish: smart albums shared by all the user's devices and apps (Apple §16.4, Apple §16.4.1): one JSON file in
 // the user's files, `/.nextcloud-photos/smart-albums.json`, the Apple app's `SyncedList<SmartAlbumDefinition>`:
 //
 //     {"version": 1, "items": [{"id": "…", "name": "Lisbon", "rule": {"all": […]}, "sort": "newestFirst",

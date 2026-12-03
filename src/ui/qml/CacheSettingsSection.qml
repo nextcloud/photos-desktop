@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// d8-quality: Settings › Storage › Previews (SPEC §4.6, Apple §18.2.3): what the previews take, the limit, and that the
+/// d8-quality: Settings › Storage › Previews (SPEC §5.5, Apple §18.2.3): what the previews take, the limit, and that the
 /// photos that matter (recently viewed, favourites, covers, memories) are kept longest.
 ColumnLayout {
     id: section
@@ -44,6 +44,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.secondaryText

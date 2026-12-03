@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-<!-- MSIX for the Microsoft Store (SPEC §14). Identity values come from the Store reservation (SPEC §17). -->
+<!-- MSIX for the Microsoft Store (SPEC §13.7). Identity values come from the Store reservation (SPEC §15). -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
@@ -33,7 +33,7 @@
       <uap:VisualElements DisplayName="Nextcloud Photos" Description="Your photos and videos, from your own Nextcloud"
                           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
-        <!-- Start at login while backup is on (SPEC §8.3). -->
+        <!-- Start at login while backup is on (SPEC §4.4). -->
         <desktop:Extension Category="windows.startupTask">
           <desktop:StartupTask TaskId="NextcloudPhotosBackground" Enabled="false" DisplayName="Nextcloud Photos" />
         </desktop:Extension>
@@ -49,7 +49,7 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
-        <!-- Share target (SPEC §8.4). win-shell: photos and videos; the app reads the shared files at start
+        <!-- Share target (SPEC-2026-11-27 §8.4). win-shell: photos and videos; the app reads the shared files at start
              (ShellShareTarget) and uploads them through the Upload dialog, as the upload option does. -->
         <uap:Extension Category="windows.shareTarget">
           <uap:ShareTarget Description="Upload to Nextcloud Photos">

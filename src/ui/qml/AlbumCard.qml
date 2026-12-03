@@ -50,7 +50,7 @@ ItemDelegate {
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1
             }
-            // delight-a: a living cover (SPEC §16.8) that cross-fades between a few key photos of the album.
+            // delight-a: a living cover (Apple §16.8) that cross-fades between a few key photos of the album.
             AmbientCover {
                 anchors.fill: parent
                 coverFileId: card.coverFileId
@@ -106,12 +106,14 @@ ItemDelegate {
             layer.enabled: true
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: card.cardTitle
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: card.cardSubtitle
             color: Theme.secondaryText

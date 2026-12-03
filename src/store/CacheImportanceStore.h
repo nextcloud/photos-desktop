@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the importance-aware cache knows per account (SPEC §4.6, Apple §18.2.1–18.2.2): photos looked at in the viewer
-// (`recentlyViewed`, with a count since migration 10), albums opened (`cacheAlbumOpened`) and the places a photo is shown
-// apart from the grids (`cacheRole`: memory covers, key photos). Album, place and tag covers and people's faces come
-// from their own tables. `tiers()` turns all of it into one eviction tier per photo, from a handful of queries.
+// What the importance-aware cache knows per account (SPEC §5.5, Apple §18.2.1–18.2.2): photos looked at in the viewer
+// (`recentlyViewed`, with a count since migration 10), albums opened (`cacheAlbumOpened`) and the places a photo is
+// shown apart from the grids (`cacheRole`: memory covers, key photos). Album, place and tag covers and people's faces
+// come from their own tables. `tiers()` turns all of it into one eviction tier per photo, from a handful of queries.
 // Ported from photos-apple: PhotosStore/Queries/CacheImportanceStore.swift.
 
 #pragma once

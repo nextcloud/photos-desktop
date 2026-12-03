@@ -222,6 +222,13 @@ void GlobeModel::setSession(core::Session *session)
     if (m_session == session)
         return;
     m_session = session;
+    // Another account: nothing of the previous one stays, also not a load still running for it.
+    ++m_loadGeneration;
+    m_loading = false;
+    m_loadAgain = false;
+    m_history.reset();
+    m_lookups.clear();
+    rebuild();
     Q_EMIT sessionChanged();
     reload();
 }
@@ -236,9 +243,14 @@ void GlobeModel::setYear(int year)
 
 void GlobeModel::reload()
 {
-    if (!m_session || m_loading)
+    if (!m_session)
         return;
+    if (m_loading) {
+        m_loadAgain = true;
+        return;
+    }
     m_loading = true;
+    const quint64 generation = ++m_loadGeneration;
     Q_EMIT changed();
     const QString path = m_session->databasePath();
     QtConcurrent::run([path] {
@@ -249,11 +261,17 @@ void GlobeModel::reload()
             qCWarning(lcGlobe) << error.message();
             return std::make_shared<domain::GlobeTravel>();
         }
-    }).then(this, [this](const std::shared_ptr<domain::GlobeTravel> &history) {
+    }).then(this, [this, generation](const std::shared_ptr<domain::GlobeTravel> &history) {
+        if (generation != m_loadGeneration)
+            return; // read for the account before
         m_loading = false;
         m_history = std::make_shared<domain::GlobeTravel>(history->assigningCountries(cachedCountries(*history)));
         rebuild();
         loadBaseMap();
+        if (m_loadAgain) {
+            m_loadAgain = false;
+            reload();
+        }
     });
 }
 

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Then and now" for QML (SPEC §15.6, Apple TN-1…TN-4): the spots of the library (photos within 100 m taken in at least
-// two years), the open spot's years, the "same view" alignment, and the time-lapse plan the player follows.
+// "Then and now" for QML (Apple §15.6, Apple TN-1…TN-4): the spots of the library (photos within 100 m taken in at
+// least two years), the open spot's years, the "same view" alignment, and the time-lapse plan the player follows.
 //
 // Same view (TN-2) on the desktop: the Apple app compares Vision feature prints; here each compared photo's 256 px
 // preview becomes a small normalised greyscale thumbnail (16 × 16) and photos are compared by the distance of these,

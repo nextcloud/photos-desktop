@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Colour from the photo (SPEC §7.1 row §16.8; Apple §16.8.1): the dominant colour of a handful of a photo's pixels (a
-// decoded BlurHash or a tiny preview), and toned versions of it for the viewer's backdrop and header washes that keep
-// text on them readable (≥ 7:1, WCAG AAA).
-// Ported from photos-apple: PhotosDomain/PhotoPalette.swift.
+// Colour from the photo (SPEC-2026-11-27 §7.1 row §16.8; Apple §16.8.1): the dominant colour of a handful of a photo's
+// pixels (a decoded BlurHash or a tiny preview), and toned versions of it for the viewer's backdrop and header washes
+// that keep text on them readable (≥ 7:1, WCAG AAA). Ported from photos-apple: PhotosDomain/PhotoPalette.swift.
 
 #pragma once
 

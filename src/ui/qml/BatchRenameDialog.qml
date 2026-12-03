@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Rename… (SPEC §7.1 row §16.4.2, Apple §16.4.2): a pattern with token buttons and a start number, the new names
+/// Rename… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2): a pattern with token buttons and a start number, the new names
 /// previewed before anything changes.
 Dialog {
     id: dialog
@@ -105,9 +105,10 @@ Dialog {
                 required property var modelData
                 width: list.width - 12
                 spacing: 8
-                Label { Layout.preferredWidth: (list.width - 40) / 2; elide: Text.ElideMiddle; color: Theme.secondaryText; text: modelData.oldName }
+                Label { textFormat: Text.PlainText; Layout.preferredWidth: (list.width - 40) / 2; elide: Text.ElideMiddle; color: Theme.secondaryText; text: modelData.oldName }
                 Label { text: "→"; color: Theme.tertiaryText }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
                     text: modelData.newName
@@ -116,6 +117,7 @@ Dialog {
             }
         }
         Label {
+            textFormat: Text.PlainText
             color: Theme.secondaryText
             text: dialog.preview.length < dialog.fileIds.length
                   ? qsTr("%1 of %2 can be renamed (only your own files).").arg(dialog.preview.length).arg(dialog.fileIds.length)

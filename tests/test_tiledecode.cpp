@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// memory-perf: previews decoded to the size a tile shows them at (SPEC §12).
+// memory-perf: previews decoded to the size a tile shows them at (SPEC §10).
 
 #include "domain/TileDecode.h"
 #include "media/Decoders.h"

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// create-finish: a collage or card as a one-page PDF at print size (SPEC §15.8.3, Apple §15.8.3), written with
+// create-finish: a collage or card as a one-page PDF at print size (Apple §15.8.3, Apple §15.8.3), written with
 // QPdfWriter: the page is exactly the print size (no margins), the drawing is vector (text stays text) with the
 // pictures at the resolution they come in. Thread-safe (no GUI objects); for a worker thread.
 

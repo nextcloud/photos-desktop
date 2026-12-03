@@ -47,6 +47,22 @@ private Q_SLOTS:
 
     // testdata: the sample times are spread over the motion; frames between them do not count, a frame reached by
     // several (a short clip) counts for each.
+    void closingDuringTheCalculationIsSafe()
+    {
+        // The editor closes while the frames are still being added up (on the Mac on a worker thread): nothing may
+        // touch the closed calculation afterwards.
+        const QString clip = QFINDTESTDATA("fixtures/edit-live-motion.mp4");
+        QVERIFY(!clip.isEmpty());
+        for (int i = 0; i < 5; ++i) {
+            auto *frames = new EditLiveFrames(clip, 160);
+            frames->start();
+            QTest::qWait(i * 20);
+            delete frames;
+        }
+        QTest::qWait(1500);
+        QVERIFY(true);
+    }
+
     void sampleWeights()
     {
         // 90 frames at 30 fps over 3 s, 48 sample times every 62.5 ms.

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Insights (SPEC §7.1 row §16.5; Apple §16.5.1): what the library's EXIF says about how its photos were taken —
-// cameras, lenses, focal lengths, apertures, ISO, shutter speeds, time of day, keeper rate by lens. Parsing the
+// Insights (SPEC-2026-11-27 §7.1 row §16.5; Apple §16.5.1): what the library's EXIF says about how its photos were
+// taken — cameras, lenses, focal lengths, apertures, ISO, shutter speeds, time of day, keeper rate by lens. Parsing the
 // server's EXIF tags, the photographer's scales, the filters behind the bars, and the summary. Pure.
 // Ported from photos-apple: PhotosDomain/PhotoInsights.swift.
 

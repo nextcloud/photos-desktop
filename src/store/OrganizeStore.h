@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The queries of the organising tools (SPEC §7.1 rows §15.7 and §16.4): smart album rules evaluated over the local
-// index (one SQL condition per rule, so the builder counts while the user edits), folder rules with what they handled
-// and their log, and the journal that makes a library import resumable. Migration 7 adds their tables.
+// The queries of the organising tools (SPEC-2026-11-27 §7.1 rows §15.7 and §16.4): smart album rules evaluated over the
+// local index (one SQL condition per rule, so the builder counts while the user edits), folder rules with what they
+// handled and their log, and the journal that makes a library import resumable. Migration 7 adds their tables.
 // Behaviour as photos-apple: PhotosStore/Queries/OrganizeStore.swift (rule context), PhotosBackup/Import (journal).
 
 #pragma once

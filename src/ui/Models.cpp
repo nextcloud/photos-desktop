@@ -65,7 +65,7 @@ MediaModel::MediaModel(QObject *parent)
                 if (tables.intersects(store::AccountStore::tablesFor(filter())))
                     schedule(m_items->empty() ? 50 : 300);
             });
-    // capture: photos not backed up yet join the Library's timeline (SPEC §8.1.5).
+    // capture: photos not backed up yet join the Library's timeline (SPEC §7.17.5).
     if (auto *layer = core::CaptureLocalLayer::instance()) {
         connect(layer, &core::CaptureLocalLayer::changed, this, [this] {
             if (core::CaptureLocalLayer::appliesTo(filter()))
@@ -142,13 +142,20 @@ store::MediaFilter MediaModel::filter() const
 {
     using S = store::MediaFilter::Source;
     store::MediaFilter filter;
-    static const QHash<QString, S> sources{{u"timeline"_s, S::Timeline}, {u"album"_s, S::Album},
-                                           {u"place"_s, S::Place},       {u"person"_s, S::Person},
-                                           {u"tag"_s, S::Tag},           {u"folder"_s, S::Folder},
-                                           {u"archive"_s, S::Archive},   {u"search"_s, S::Search},
-                                           // Map (discover); search chips (JSON) and memories (comma-separated file ids)
-                                           {u"region"_s, S::Region},     {u"query"_s, S::Query},
-                                           {u"ids"_s, S::Ids}};
+    static const QHash<QString, S> sources{
+        {u"timeline"_s, S::Timeline},
+        {u"album"_s, S::Album},
+        {u"place"_s, S::Place},
+        {u"person"_s, S::Person},
+        {u"tag"_s, S::Tag},
+        {u"folder"_s, S::Folder},
+        {u"archive"_s, S::Archive},
+        {u"search"_s, S::Search},
+        // Map (discover); search chips (JSON) and memories (comma-separated file ids)
+        {u"region"_s, S::Region},
+        {u"query"_s, S::Query},
+        {u"ids"_s, S::Ids},
+        {u"recent"_s, S::Recent}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
     filter.cull = m_cullFilter; // photographer
@@ -211,7 +218,7 @@ void MediaModel::reload()
                     return position.value(a.fileId) < position.value(b.fileId);
                 });
             }
-            // capture: merged in one pass by time (SPEC §8.1.5).
+            // capture: merged in one pass by time (SPEC §7.17.5).
             if (const auto local = core::CaptureLocalLayer::snapshot(path); local && core::CaptureLocalLayer::appliesTo(filter))
                 return std::make_shared<const Items>(core::CaptureLocalLayer::merge(items, *local, filter));
             return std::make_shared<const Items>(std::move(items));

@@ -67,7 +67,6 @@ public:
     }
 
     void cancel() { m_cancel->cancel(); }
-    void setConnection(const net::ServerConnection &connection) { m_connection = connection; }
 
 public Q_SLOTS:
     void runPass(bool full, bool keepOriginals)
@@ -143,10 +142,26 @@ public Q_SLOTS:
         Q_EMIT passFinished(downloaded, failed, lastError);
     }
 
+    /// Removes every pin and kept file. Queued behind a running pass (cancelled first), so the pass cannot write a
+    /// file or a row after the removal.
+    void removeAll()
+    {
+        QString error;
+        try {
+            Offline::removeAll(store());
+            QDir(m_directory).removeRecursively();
+        } catch (const store::SqlError &sqlError) {
+            error = sqlError.message();
+        }
+        Q_EMIT removedAll(error);
+    }
+
 Q_SIGNALS:
     void progress(int done, int total, const QString &error);
     void passFinished(int downloaded, int failed, const QString &error);
     void unauthorized();
+    /// `error` is empty on success.
+    void removedAll(const QString &error);
 
 private:
     store::AccountStore &store()
@@ -275,6 +290,10 @@ void OfflineFiles::start()
     connect(m_worker, &OfflineWorker::progress, this, &OfflineFiles::onProgress);
     connect(m_worker, &OfflineWorker::passFinished, this, &OfflineFiles::onPassFinished);
     connect(m_worker, &OfflineWorker::unauthorized, this, &OfflineFiles::unauthorized);
+    connect(m_worker, &OfflineWorker::removedAll, this, [this](const QString &error) {
+        Q_EMIT message(error.isEmpty() ? tr("Offline files were removed.") : error);
+        reloadState();
+    });
     m_thread.setObjectName(u"Offline"_s);
     m_thread.start(QThread::LowPriority);
     // Keep pinned albums in sync: shortly after start, then every 30 minutes.
@@ -309,13 +328,6 @@ void OfflineFiles::shutdown()
         m_thread.wait(10'000);
     }
     m_worker = nullptr;
-}
-
-void OfflineFiles::setConnection(const net::ServerConnection &connection)
-{
-    m_connection = connection;
-    if (m_worker)
-        QMetaObject::invokeMethod(m_worker, [worker = m_worker, connection] { worker->setConnection(connection); });
 }
 
 void OfflineFiles::setKeepOriginals(bool value)
@@ -437,22 +449,26 @@ QString OfflineFiles::displayFile(qint64 fileId)
 
 void OfflineFiles::removeAll()
 {
-    if (m_worker)
+    if (m_worker) {
+        // On the worker's thread, after the pass that runs now (cancelled here): a pass running alongside would put
+        // back a file it was downloading, or its row.
         m_worker->cancel();
-    try {
-        Offline::removeAll(m_store);
-    } catch (const store::SqlError &error) {
-        Q_EMIT message(error.message());
-        return;
+        QMetaObject::invokeMethod(m_worker, &OfflineWorker::removeAll, Qt::QueuedConnection);
+    } else {
+        try {
+            Offline::removeAll(m_store);
+        } catch (const store::SqlError &error) {
+            Q_EMIT message(error.message());
+            return;
+        }
+        const QString directory = m_directory;
+        (void)QtConcurrent::run([directory] { QDir(directory).removeRecursively(); });
+        Q_EMIT message(tr("Offline files were removed."));
     }
-    const QString directory = m_directory;
-    // Files go off the GUI thread; a pass still running finds no pins and stops.
-    (void)QtConcurrent::run([directory] { QDir(directory).removeRecursively(); });
     m_pinned.clear();
     m_files.clear();
     Q_EMIT pinsChanged();
     Q_EMIT filesChanged();
-    Q_EMIT message(tr("Offline files were removed."));
 }
 
 void OfflineFiles::refresh()

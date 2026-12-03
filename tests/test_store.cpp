@@ -4,6 +4,9 @@
 #include "store/AccountStore.h"
 #include "store/Outbox.h"
 
+#include "ThreadCpuTimer.h"
+
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -95,6 +98,34 @@ private Q_SLOTS:
         QCOMPARE(results[0].fileId, 2);
     }
 
+    void recentlyAdded()
+    {
+        // Recently Added: by upload time, newest first, only the last 30 days; the modification time stands in for
+        // files the server has no upload time for. No Live Photo motion, no archive.
+        const double now = double(QDateTime::currentSecsSinceEpoch());
+        auto oldPhotoNewUpload = item(1, now - 400 * 86400, u"/Photos/scan-1975.jpg"_s);
+        oldPhotoNewUpload.uploadedAt = now - 3600;
+        auto newPhotoOldUpload = item(2, now - 40 * 86400, u"/Photos/a.jpg"_s);
+        newPhotoOldUpload.uploadedAt = now - 40 * 86400;
+        auto noUploadTime = item(3, now - 2 * 86400, u"/Photos/b.jpg"_s); // modifiedAt: two days ago
+        auto archived = item(4, now - 100, u"/.archive/Photos/c.jpg"_s);
+        archived.isArchived = true;
+        archived.uploadedAt = now - 100;
+        auto motion = item(5, now - 3600, u"/Photos/scan-1975.MOV"_s, MediaKind::Video);
+        motion.isLivePhotoVideo = true;
+        motion.uploadedAt = now - 3600;
+        m_store->upsert({oldPhotoNewUpload, newPhotoOldUpload, noUploadTime, archived, motion});
+
+        MediaFilter recent;
+        recent.source = MediaFilter::Source::Recent;
+        const auto rows = m_store->gridItems(recent);
+        QCOMPARE(rows.size(), size_t(2));
+        QCOMPARE(rows[0].fileId, 1); // uploaded an hour ago, although taken long ago
+        QCOMPARE(rows[1].fileId, 3);
+        recent.key = u"60"_s; // more days
+        QCOMPARE(m_store->gridItems(recent).size(), size_t(3));
+    }
+
     void albumsAndCollectionMedia()
     {
         m_store->upsert({item(1, 10, u"/Photos/a.jpg"_s)});
@@ -155,13 +186,13 @@ private Q_SLOTS:
 
     void largeLibraryQuery()
     {
-        // SPEC §12: the timeline query over 100 000 items.
+        // SPEC §10: the timeline query over 100 000 items.
         std::vector<MediaItem> items;
         items.reserve(100'000);
         for (int i = 0; i < 100'000; ++i)
             items.push_back(item(i + 1, 1e9 - i * 60, u"/Photos/%1.jpg"_s.arg(i)));
         m_store->upsert(items);
-        QElapsedTimer timer;
+        ThreadCpuTimer timer;
         timer.start();
         const auto rows = m_store->gridItems({});
         const auto elapsed = timer.elapsed();

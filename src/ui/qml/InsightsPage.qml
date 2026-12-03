@@ -183,13 +183,14 @@ Page {
             anchors.fill: parent
             anchors.margins: 14
             spacing: 10
-            Label { Layout.fillWidth: true; text: card.title; font: Theme.sectionFont }
+            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: card.title; font: Theme.sectionFont }
             ColumnLayout {
                 id: body
                 Layout.fillWidth: true
                 spacing: 8
             }
             Label {
+                textFormat: Text.PlainText
                 visible: card.footnote.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

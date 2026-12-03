@@ -6,6 +6,7 @@
 
 #include "BackupEngine.h"
 #include "BackupRemote.h"
+#include "CaptureFreeUp.h"
 
 #include "net/PhotosApi.h"
 #include "net/Uploader.h"
@@ -17,6 +18,7 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMutexLocker>
+#include <QScopeGuard>
 
 #include <algorithm>
 #include <cmath>
@@ -80,7 +82,7 @@ void BackupEngine::open()
 {
     if (m_store)
         return;
-    // This thread's own connection to the account database (SPEC §4.3: readers and the writer have their own).
+    // This thread's own connection to the account database (SPEC §4.2: readers and the writer have their own).
     m_store = std::make_unique<store::AccountStore>(m_databasePath);
     m_ledger = std::make_unique<BackupLedger>(m_store->db());
     m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
@@ -166,8 +168,17 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
         // An online-only file that may now be read: looked at again below.
     }
     if (checkStable && !LocalFiles::isStable(file.mtime, now())) {
-        *unstable = true;
-        return std::nullopt;
+        // A modification time in the future (a camera's or another computer's wrong clock) never gets 10 seconds old:
+        // such a file is taken once the previous pass saw it with the same size and time.
+        const QString key = file.sourceId + u'\n' + file.relativePath;
+        const auto seen = m_unstableBefore.constFind(key);
+        const bool settled = file.mtime > now() && seen != m_unstableBefore.constEnd() && seen->first == file.size &&
+                             seen->second == file.mtime;
+        if (!settled) {
+            m_unstableNow.insert(key, {file.size, file.mtime});
+            *unstable = true;
+            return std::nullopt;
+        }
     }
     LedgerEntry entry;
     entry.sourceId = file.sourceId;
@@ -211,10 +222,12 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
         m_ledger->upsert(entry);
         return std::nullopt;
     }
-    // Layer 1: the same content was uploaded or matched before (renamed or moved within the sources).
+    // Layer 1: the same content was uploaded or matched before (renamed or moved within the sources). Only a row whose
+    // server copy is known by content makes this one `ownUpload`; a row matched by name, size or time passes its
+    // reason on (no upload, but never a reason to delete the local file).
     if (const auto done = m_ledger->doneBySha(entry.sha256)) {
         entry.state = LedgerState::Matched;
-        entry.matchedBy = MatchReason::OwnUpload;
+        entry.matchedBy = CaptureFreeUp::isVerifiable(*done) ? MatchReason::OwnUpload : done->matchedBy;
         entry.serverPath = done->serverPath;
         entry.serverFileId = done->serverFileId;
         entry.serverEtag = done->serverEtag;
@@ -277,7 +290,8 @@ void BackupEngine::reconcile(std::vector<Work *> &batch, bool force)
         locals.push_back(r);
     }
     const auto candidates = m_remote->candidates(start - 2, end + 2);
-    BackupMatcher::Index index(candidates, locals);
+    // One server file is the copy of one local file (or of several with the same content) in the whole pass.
+    BackupMatcher::Index index(candidates, locals, &m_claimed);
     for (Work *w : toCheck) {
         if (const auto match = index.match(w->entry.resource())) {
             w->entry.state = LedgerState::Matched;
@@ -352,6 +366,7 @@ void BackupEngine::runPassNow(bool force)
     m_status.done = m_status.total = 0;
     m_status.currentName.clear();
     publish(true);
+    m_unstableBefore = std::exchange(m_unstableNow, {});
 
     const QStringList syncFolders = DesktopClient::syncFolders();
     std::vector<Work> work;
@@ -407,6 +422,7 @@ void BackupEngine::runPassNow(bool force)
         m_status.total = int(work.size());
         m_status.done = 0;
         m_reservedNames.clear();
+        m_claimed.clear();
         for (size_t from = 0; from < work.size(); from += batchSize) {
             std::vector<Work *> batch;
             for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)
@@ -462,10 +478,12 @@ void BackupEngine::runPassNow(bool force)
         return;
     }
     finishPass();
+    m_unstablePasses = unstable ? m_unstablePasses + 1 : 0;
     if (unstable) {
-        // Files still being written: the model starts another pass after the stability time.
+        // Files still being written: the model starts another pass after the stability time — a limited number of
+        // times in a row; after that the folder watcher and the periodic pass look again.
         m_status.message = tr("Waiting for files that are still being copied.");
-        m_status.retryIn = int(LocalFiles::stableSeconds) + 2;
+        m_status.retryIn = m_unstablePasses <= maxUnstableRetries ? int(LocalFiles::stableSeconds) + 2 : 0;
         publish(true);
     }
 }
@@ -487,7 +505,8 @@ void BackupEngine::finishPass()
 
 BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase)
 {
-    if (m_paused.load()) {
+    // An import the user started goes on through their pause; the pause itself stays as `setPaused` left it.
+    if (m_paused.load() && !m_userImport) {
         QMutexLocker lock(&m_mutex);
         m_status.phase = BackupStatus::Phase::Paused;
         m_status.message = m_pauseReason;
@@ -522,7 +541,10 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
                                            publish();
                                        });
         entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
-        entry.matchedBy = result.alreadyThere ? std::optional(MatchReason::ServerDestination) : std::nullopt;
+        // Found at the destination: by content when the server lists this file's checksum, else by name and size only.
+        entry.matchedBy = !result.alreadyThere             ? std::nullopt
+                          : result.hasSha256(entry.sha256) ? std::optional(MatchReason::ServerHash)
+                                                           : std::optional(MatchReason::ServerDestination);
         entry.serverPath = result.path;
         entry.serverFileId = result.fileId > 0 ? std::optional(result.fileId) : std::nullopt;
         entry.serverEtag = result.etag;
@@ -538,7 +560,7 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
                 Q_EMIT uploaded(result.fileId, result.path);
             }
         }
-        // Sidecars next to the photo, named like it (SPEC §8.1.1, "Upload sidecar files").
+        // Sidecars next to the photo, named like it (SPEC §7.17.1, "Upload sidecar files").
         if (m_settings.uploadSidecars) {
             const QString uploadedBase = BackupMatcher::baseName(result.path.section(u'/', -1));
             for (const auto &sidecar : work.sidecars) {
@@ -575,9 +597,10 @@ net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, con
                                               const QString &sha256, QSet<QString> &reserved,
                                               const net::Uploader::Progress &progress)
 {
-    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already; different → the next
-    // free "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a
-    // name that was taken since (412), and the next pass looks again.
+    // Layer 5 (SPEC §7.17.4): the destination's name. Same size → this file is there already (not uploaded again; the
+    // caller tells a content match — the server's checksum — from a name and size match); different → the next free
+    // "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a name
+    // that was taken since (412), and the next pass looks again.
     QString name = fileName;
     for (int n = 2;; ++n) {
         if (!reserved.contains(name)) {
@@ -688,27 +711,50 @@ void BackupEngine::importNow(const ImportRequest &request)
     if (request.mtpFiles.empty()) {
         importBatch(request, result);
     } else {
-        // capture: a camera or phone over MTP/PTP (SPEC §8.2): files are copied to the staging folder a batch at a
+        // capture: a camera or phone over MTP/PTP (SPEC §7.18): files are copied to the staging folder a batch at a
         // time, uploaded from there and removed again, so the cache never holds more than one batch.
         auto *mtp = MtpBackend::instance();
         constexpr size_t batch = 25;
+        // The names come from the device: each one is made safe, and the result must lie below the staging folder
+        // before anything is created, written or removed (no `..`, separators or links out of it).
+        QDir().mkpath(request.root);
         for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
             ImportRequest part = request;
             part.relativePaths.clear();
             part.mtpFiles.clear();
+            part.localPaths.clear();
             part.deleteAfterUpload = false; // deleting on the device is not offered for MTP/PTP
             QStringList staged;
-            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch); ++i) {
+            QSet<QString> used;
+            for (size_t i = from; i < std::min(request.mtpFiles.size(), from + batch) && !cancelled(); ++i) {
                 const auto &file = request.mtpFiles[i];
                 Q_EMIT importProgress(request.deviceId, int(i), int(request.mtpFiles.size()), file.path.section(u'/', -1));
-                const QString local = QDir(request.root).filePath(file.path);
-                QDir().mkpath(QFileInfo(local).absolutePath());
-                if (!mtp || !mtp->download(request.mtpDevice, file, local)) {
+                const QString relative = MtpBackend::safeRelativePath(file.path);
+                QString local = relative.isEmpty() ? QString() : QDir(request.root).filePath(relative);
+                // Two device paths that come out as one local name ("a:b" and "a_b", or names that differ in case only
+                // on a case-insensitive disk) get their own files.
+                for (int n = 2; !local.isEmpty() && used.contains(local.toLower()); ++n) {
+                    const qsizetype slash = relative.lastIndexOf(u'/');
+                    local = QDir(request.root)
+                                .filePath(relative.left(slash + 1) +
+                                          net::Uploader::numberedName(relative.mid(slash + 1), n));
+                }
+                if (local.isEmpty() || part.localPaths.contains(file.path) ||
+                    !MtpBackend::isInside(request.root, local)) {
+                    qCWarning(lcBackup) << "unsafe device path skipped:" << file.path;
                     ++result.failed;
                     continue;
                 }
+                const QString folder = QFileInfo(local).absolutePath();
+                if (!QDir().mkpath(folder) || !MtpBackend::isInside(request.root, local) || !mtp ||
+                    !mtp->download(request.mtpDevice, file, local, &m_cancelled)) {
+                    ++result.failed;
+                    continue;
+                }
+                used.insert(local.toLower());
                 staged.append(local);
                 part.relativePaths.append(file.path);
+                part.localPaths.insert(file.path, local);
             }
             const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
             for (const auto &local : staged)
@@ -736,7 +782,7 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     for (const auto &relative : request.relativePaths) {
         if (cancelled())
             return false;
-        const QString absolute = QDir(request.root).filePath(relative);
+        const QString absolute = request.localPaths.value(relative, QDir(request.root).filePath(relative));
         const QFileInfo info(absolute);
         const auto kind = LocalFiles::kindOf(info.fileName());
         if (!info.isFile() || !kind)
@@ -764,6 +810,7 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     }
     try {
         hashLayer(work);
+        m_claimed.clear();
         for (size_t from = 0; from < work.size(); from += batchSize) {
             std::vector<Work *> batch;
             for (size_t i = from; i < std::min(work.size(), from + batchSize); ++i)
@@ -798,13 +845,14 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     const QString folder = request.folder.isEmpty() ? m_settings.folder : request.folder;
     m_reservedNames.clear();
     m_createdFolders.clear();
+    // The user started this import: it is not held by the backup's pause (which `setPaused` alone changes).
+    m_userImport = true;
+    const auto endImport = qScopeGuard([this] { m_userImport = false; });
     int done = 0;
     for (auto &w : work) {
         Q_EMIT importProgress(request.deviceId, done++, int(work.size()), w.entry.name());
         if (!w.entry.isDone()) {
-            const bool wasPaused = m_paused.exchange(false); // The user started this import.
             const auto outcome = upload(w, folder);
-            m_paused.store(wasPaused);
             if (outcome == Outcome::Stop) {
                 result.error = m_status.message;
                 return false;
@@ -822,21 +870,27 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
             } catch (const NetworkError &) {
             }
         }
-        // Delete from the device only after a verified upload: the server lists the file with exactly this size (and
-        // file id when known); name-only and converted matches never qualify (SPEC §8.1.6, Apple §7.18.8).
-        const bool verifiable = w.entry.state == LedgerState::Uploaded ||
-                                (w.entry.state == LedgerState::Matched &&
-                                 (w.entry.matchedBy == MatchReason::OwnUpload || w.entry.matchedBy == MatchReason::ServerHash ||
-                                  w.entry.matchedBy == MatchReason::ServerDestination));
-        if (request.deleteAfterUpload && verifiable && !w.entry.serverPath.isEmpty()) {
-            try {
-                const auto server = m_uploader->existingFile(w.entry.serverPath, w.entry.size);
-                if (server && (!w.entry.serverFileId || server->fileId == *w.entry.serverFileId)) {
-                    if (QFile::moveToTrash(w.absolutePath) || QFile::remove(w.absolutePath))
-                        ++result.deleted;
+        // Delete from the device only when the server copy is verified by content: our own upload or a content
+        // match, the card's file read again (still the hashed one), and the server listing this file with the same
+        // size, file id and content (checksum, or still our upload's version). Matches by name, size, time or
+        // destination and converted copies never qualify (SPEC-2026-11-27 §8.1.6, Apple §7.18.8). The file goes to the
+        // trash; when that is not possible (no trash on the card) it stays and the summary says so — never deleted
+        // outright.
+        if (request.deleteAfterUpload && w.entry.isDone()) {
+            bool verified = false;
+            if (CaptureFreeUp::isVerifiable(w.entry)) {
+                try {
+                    verified = CaptureFreeUp::localUnchanged(w.entry, w.absolutePath, m_cancel) &&
+                               CaptureFreeUp::verifyOnServer(w.entry, *m_uploader, m_remote.get());
+                } catch (const NetworkError &) {
                 }
-            } catch (const NetworkError &) {
             }
+            if (!verified)
+                ++result.keptUnverified;
+            else if (m_moveToTrash ? m_moveToTrash(w.absolutePath) : QFile::moveToTrash(w.absolutePath))
+                ++result.deleted;
+            else
+                ++result.trashFailed;
         }
     }
     return true;

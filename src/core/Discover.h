@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Discover services of one account (SPEC §7.1 rows §7.9–§7.11): label sync (tags and people), the Recognize key,
-// tag and person content, renaming people, assigning tags through the outbox. One per session, created on first use
-// as the session's child; work runs on pool threads with the blocking clients.
-// Ported in spirit from photos-apple: PhotosCore (people/tags models), PhotosStore/Sync/LabelSync.swift.
+// The Discover services of one account (SPEC-2026-11-27 §7.1 rows §7.9–§7.11): label sync (tags and people), the
+// Recognize key, tag and person content, renaming people, assigning tags through the outbox. One per session, created
+// on first use as the session's child; work runs on pool threads with the blocking clients. Ported in spirit from
+// photos-apple: PhotosCore (people/tags models), PhotosStore/Sync/LabelSync.swift.
 
 #pragma once
 

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Then and now (SPEC §15.6, Apple TN-1…TN-4): places photographed in several years. A spot shows its years side by
+/// Then and now (Apple §15.6, Apple TN-1…TN-4): places photographed in several years. A spot shows its years side by
 /// side, the same view first; "Compare" lays two years over each other with a slider; "Play Time-lapse" cross-fades
 /// through the years with a slow zoom, the year large in the lower left (Space pauses, Escape closes).
 /// create-finish: "Export Video…" writes the time-lapse as an MP4 through the film export (Apple TN-4).
@@ -164,6 +164,7 @@ Page {
                 value: videoExporter.progress
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
@@ -274,6 +275,7 @@ Page {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 8
@@ -288,6 +290,7 @@ Page {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: spotCard.modelData.title
                     elide: Text.ElideRight
@@ -363,6 +366,7 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: 12
                 Label {
+                    textFormat: Text.PlainText
                     text: yearCard.modelData.year
                     color: "white"
                     font.pixelSize: 34
@@ -503,6 +507,7 @@ Page {
             scale: player.moment.toScale
         }
         Label {
+            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: 32
@@ -530,6 +535,7 @@ Page {
     }
 
     component YearBadge: Label {
+        textFormat: Text.PlainText
         anchors.margins: 12
         color: "white"
         font.pixelSize: 30

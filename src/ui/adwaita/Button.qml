@@ -26,7 +26,7 @@ T.Button {
 
     icon.width: 16
     icon.height: 16
-    icon.color: highlighted ? "white" : control.palette.buttonText
+    icon.color: highlighted && enabled ? "white" : control.palette.buttonText
 
     contentItem: IconLabel {
         spacing: control.spacing
@@ -35,8 +35,9 @@ T.Button {
         icon: control.icon
         text: control.text
         font: control.font
-        color: control.highlighted ? "white" : control.palette.buttonText
-        opacity: control.enabled ? 1 : 0.5
+        // Disabled: the plain button's colours (a dim white label on a dimmed accent was hard to read).
+        color: control.highlighted && control.enabled ? "white" : control.palette.buttonText
+        opacity: control.enabled ? 1 : 0.55
     }
 
     background: Rectangle {
@@ -44,8 +45,9 @@ T.Button {
         implicitHeight: AdwTokens.controlHeight
         radius: control.highlighted ? height / 2 : AdwTokens.radius
         visible: !control.flat || control.down || control.checked || control.hovered || control.highlighted
-        opacity: control.enabled ? 1 : 0.5
-        color: control.highlighted
+        color: !control.enabled
+               ? AdwTokens.fg(control.flat && !control.highlighted ? 0 : 0.1)
+               : control.highlighted
                ? (control.down ? AdwTokens.accentPressed : control.hovered ? Qt.lighter(AdwTokens.accent, 1.08) : AdwTokens.accent)
                : control.flat
                  ? AdwTokens.fg(control.down ? 0.16 : control.checked ? 0.1 : control.hovered ? 0.07 : 0)

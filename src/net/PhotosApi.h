@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Photos server API for one account (docs/reference/photos-server-api.md) and the parser from DAV responses to
-// model values. Blocking; for worker threads. Ported from photos-apple: Photos/PhotosAPI.swift, Photos/MediaParser.swift.
+// The Photos server API for one account (docs/reference/server/photos-server-api.md) and the parser from DAV responses
+// to model values. Blocking; for worker threads. Ported from photos-apple: Photos/PhotosAPI.swift,
+// Photos/MediaParser.swift.
 
 #pragma once
 
@@ -93,7 +94,6 @@ public:
     static QList<int> previewBuckets() { return {64, 256, 1024, 4096}; }
     QUrl previewUrl(FileId fileId, int size, const QString &etag = {}) const;
     QUrl publicPreviewUrl(FileId fileId, int size, const QString &token) const;
-    QUrl directDownloadUrl(FileId fileId) const;
 
     static dav::Condition mimeCondition(const QStringList &mimeTypes);
 
@@ -102,7 +102,7 @@ private:
     OcsClient m_ocs;
 };
 
-/// Reads the Photos web app's initial state (SPEC §5.3 step 2.2): `key → decoded JSON`.
+/// Reads the Photos web app's initial state (SPEC §5.4 step 2.2): `key → decoded JSON`.
 namespace InitialStateScraper {
 QHash<QString, QJsonValue> parse(const QString &html);
 QHash<QString, QJsonValue> fetch(const ServerConnection &connection, const CancelTokenPtr &cancel = {});

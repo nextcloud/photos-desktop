@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The grid with its scrolling, sticky month, year scrubber, empty state and context menu (SPEC §6.5).
+/// The grid with its scrolling, sticky month, year scrubber, empty state and context menu (SPEC §6.4).
 Item {
     id: view
 
@@ -21,8 +21,10 @@ Item {
     property list<QtObject> extraMenuItems
 
     readonly property bool loading: !grid.model || !grid.model.loaded
+    /// How far the grid is scrolled (the Library folds its memories strip away once the timeline scrolls).
+    readonly property alias contentY: flick.contentY
 
-    /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §8.1.5, §8.5).
+    /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §7.17.5, SPEC-2026-11-27 §8.5).
     function activate(index) {
         const fileId = grid.model ? grid.model.fileIdAt(index) : 0
         if (fileId < 0) {
@@ -87,7 +89,7 @@ Item {
             onActivated: index => view.activate(index)
             onQuickLookRequested: index => window.openViewer(grid.model, index)
             onDeleteRequested: window.commands.remove.trigger()
-            // Drag the selection out as files (SPEC §8.7; feat/qt-upload).
+            // Drag the selection out as files (SPEC §6.4; feat/qt-upload).
             onDragRequested: if (App.session) PhotoDrag.start(grid, App.session, grid.selectedFileIds())
             onContextMenuRequested: (index, x, y) => {
                 contextMenu.index = index
@@ -109,19 +111,21 @@ Item {
         }
     }
 
-    // The month of the photos at the top, while scrolled (the header that scrolled away).
+    // The month of the photos at the top, while scrolled (the header that scrolled away). Opaque: a see-through bar
+    // over the first row looked like dimmed photos rather than a heading.
     Rectangle {
-        visible: grid.sectionHeaders && grid.stickyTitle.length > 0 && flick.contentY > 40
+        visible: grid.sectionHeaders && grid.stickyTitle.length > 0 && flick.contentY > Theme.gridHeaderHeight
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.rightMargin: scrollBar.visible ? scrollBar.width : 0
         height: 36
-        color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, 0.92)
+        color: Theme.contentBackground
         Label {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 6
+            anchors.leftMargin: 4 // where the grid draws its headers
             text: grid.stickyTitle
             font: Theme.sectionFont
         }
@@ -163,6 +167,7 @@ Item {
         Repeater {
             model: scrubber.visible ? scrubber.placed() : []
             delegate: Label {
+                textFormat: Text.PlainText
                 required property var modelData
                 y: modelData.y
                 anchors.right: parent.right
@@ -180,7 +185,7 @@ Item {
         }
     }
 
-    // Empty and loading states (SPEC §6.7).
+    // Empty and loading states (SPEC §6.6).
     ColumnLayout {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
@@ -193,6 +198,7 @@ Item {
             color: Theme.tertiaryText
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: App.session && App.session.syncState === 1 ? qsTr("Loading your library…") : view.emptyTitle
@@ -200,6 +206,7 @@ Item {
             wrapMode: Text.Wrap
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             visible: text.length > 0
@@ -214,7 +221,7 @@ Item {
         visible: running
     }
 
-    // Files and folders from a file manager: upload, and add to the album shown (SPEC §8.7; feat/qt-upload).
+    // Files and folders from a file manager: upload, and add to the album shown (SPEC §6.4; feat/qt-upload).
     UploadDropArea {
         anchors.fill: parent
         albumId: view.albumId
@@ -231,6 +238,7 @@ Item {
         color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
         Label {
             id: prepareLabel
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             color: "white"
             text: qsTr("Downloading %1 of %2 for the drop…").arg(Math.min(PhotoDrag.prepared + 1, PhotoDrag.total)).arg(PhotoDrag.total)
@@ -245,7 +253,7 @@ Item {
         id: contextMenu
         property int index: -1
         readonly property int selected: grid.selectionCount
-        // capture: local photos that are not backed up yet among the selection (SPEC §8.1.5).
+        // capture: local photos that are not backed up yet among the selection (SPEC §7.17.5).
         property int localSelected: 0
         onAboutToShow: localSelected = Backup.library.localCount(grid.selectedFileIds())
         MenuItem {
@@ -349,7 +357,7 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.adjustLocation(grid.selectedFileIds())
         }
-        // organize: batch fixes, GPX geotagging (SPEC §16.4.2, §16.4.3)
+        // organize: batch fixes, GPX geotagging (Apple §16.4.2, §16.4.3)
         MenuItem {
             text: qsTr("Set Location from Photo…")
             enabled: contextMenu.selected > 0
@@ -365,7 +373,7 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: window.organize.rename(grid.selectedFileIds())
         }
-        // delight-b: collage, postcard, sticker (SPEC §15.8.3, §16.7.1, §15.8.2)
+        // delight-b: collage, postcard, sticker (Apple §15.8.3, §16.7.1, §15.8.2)
         MenuSeparator {}
         MenuItem { action: window.commands.createCollage }
         MenuItem { action: window.commands.sendPostcard; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }

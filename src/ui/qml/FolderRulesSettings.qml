@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Organize (SPEC §7.1 row §16.4, Apple §16.4.4): folder rules that move newly uploaded photos into date
+/// Settings › Organize (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.4): folder rules that move newly uploaded photos into date
 /// folders or add them to an album, after each sync, one device at a time; with "Run Rules Now" and the log.
 ColumnLayout {
     id: page
@@ -44,8 +44,9 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Theme.secondaryText
@@ -77,13 +78,14 @@ ColumnLayout {
             onClicked: rules.runNow()
         }
         BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: rules.running; visible: running }
-        Label { id: status; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
+        Label { id: status; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
     }
 
     Label { Layout.topMargin: 8; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
     Repeater {
         model: rules.log
         delegate: Label {
+            textFormat: Text.PlainText
             required property var modelData
             Layout.fillWidth: true
             wrapMode: Text.Wrap

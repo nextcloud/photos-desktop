@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The importance-aware cache (SPEC §4.6, Apple §18.2): how much a photo matters for what this computer keeps of it,
+// The importance-aware cache (SPEC §5.5, Apple §18.2): how much a photo matters for what this computer keeps of it,
 // how the preview cache's limit is shared between sizes, which files go when it is over its limit, and what the
 // decoded previews in memory give back under memory pressure. Pure and deterministic, so all of it is unit-tested.
 // Ported from photos-apple: PhotosDomain/CacheImportance.swift, PhotosDomain/CacheEviction.swift.
@@ -162,7 +162,7 @@ std::vector<bool> survivors(const std::vector<Entry> &entries, Level level, qint
 
 } // namespace MemoryPressurePolicy
 
-/// The default preview-cache limit (Apple §18.2.3 for a desktop, SPEC §4.6): a twentieth of the free space, at least
+/// The default preview-cache limit (Apple §18.2.3 for a desktop, SPEC §5.5): a twentieth of the free space, at least
 /// 512 MB, at most 4 GB; 2 GB when the free space is unknown (negative). The setting ranges 500 MB – 100 GB.
 qint64 defaultPreviewCacheLimit(qint64 freeBytes);
 inline constexpr qint64 previewCacheLimitMin = qint64(500) * 1024 * 1024;

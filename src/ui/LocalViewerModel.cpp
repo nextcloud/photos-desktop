@@ -225,7 +225,7 @@ QUrl LocalViewerModel::fileUrl() const
     return QUrl::fromLocalFile(m_path);
 }
 
-// MARK: win-shell — Live Photo pairs, rotate, "Show in Library" (SPEC §8.5)
+// MARK: win-shell — Live Photo pairs, rotate, "Show in Library" (SPEC-2026-11-27 §8.5)
 
 void LocalViewerModel::findLive()
 {

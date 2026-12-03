@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The window buttons of a GNOME header bar (SPEC §6.2, client-side decorations): which of close, minimise and maximise
+// The window buttons of a GNOME header bar (SPEC §6.3, client-side decorations): which of close, minimise and maximise
 // the desktop wants, and on which side, from GNOME's `org.gnome.desktop.wm.preferences button-layout` setting
 // ("appmenu:minimize,maximize,close"). No I/O, no GUI.
 

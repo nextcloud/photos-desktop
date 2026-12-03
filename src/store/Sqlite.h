@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A thin C++ wrapper around SQLite (SPEC §3.2, §4.3): connections, prepared statements, transactions, and change
+// A thin C++ wrapper around SQLite (SPEC §3.2, §4.2): connections, prepared statements, transactions, and change
 // notifications per table (the role GRDB's ValueObservation plays in the Apple app). One connection per thread;
 // WAL mode lets readers and one writer work at the same time.
 

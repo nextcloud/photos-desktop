@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Add from Phone" on the wire (SPEC §8.9): a temporary upload-only public link ("file drop") on a folder with the stock
-// sharing API (`files_sharing` OCS, `shareType=3`, `permissions=4`, an expiry date, download hidden), the folder's
-// arrivals, and deleting the share again. Blocking; for worker threads.
+// "Add from Phone" on the wire (SPEC-2026-11-27 §8.9): a temporary upload-only public link ("file drop") on a folder
+// with the stock sharing API (`files_sharing` OCS, `shareType=3`, `permissions=4`, an expiry date, download hidden),
+// the folder's arrivals, and deleting the share again. Blocking; for worker threads.
 
 #pragma once
 

@@ -9,7 +9,7 @@ import QtMultimedia
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The local viewer (SPEC §8.5): a file opened from a file manager or the command line, its neighbours in the folder
+/// The local viewer (SPEC-2026-11-27 §8.5): a file opened from a file manager or the command line, its neighbours in the folder
 /// (arrow keys), zoom, info from the file, Delete to the trash, and the photo-specific extras: "On your Nextcloud ✓",
 /// or Upload / Add to Album…. Works without an account. The first picture is decoded at screen size; the full
 /// resolution follows when zoomed in.
@@ -23,13 +23,13 @@ FocusScope {
     readonly property var info: localModel.info
     readonly property string trashWord: Theme.isWindows ? qsTr("Recycle Bin") : qsTr("Trash")
     readonly property int screenPixels: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
-    // win-shell: Live Photo motion, the view turned before a rotated copy is saved, "Show in Library" (SPEC §8.5).
+    // win-shell: Live Photo motion, the view turned before a rotated copy is saved, "Show in Library" (SPEC-2026-11-27 §8.5).
     // The buttons over the photo take no Tab focus (as in the Library's viewer); their keys:
     property string a11yKeyboardAlternative: qsTr("Arrow keys, Home, End, Space, Escape, I, L, R, Shift+R, Delete")
     property bool playingLive: false
     property int viewTurns: 0
     property bool findingInLibrary: false
-    // When the first picture was on screen (ms since the process started) and whether a sync ran then (SPEC §8.5).
+    // When the first picture was on screen (ms since the process started) and whether a sync ran then (SPEC-2026-11-27 §8.5).
     property real firstPictureMs: -1
     property bool syncingAtFirstPicture: false
     readonly property string imageQuery: "&rev=" + localModel.revision
@@ -313,7 +313,7 @@ FocusScope {
                             text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
                             onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
                         }
-                        Label { color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
                         Slider {
                             Layout.fillWidth: true
                             from: 0
@@ -321,7 +321,7 @@ FocusScope {
                             value: player.position
                             onMoved: player.position = value
                         }
-                        Label { color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
                     }
                 }
             }
@@ -357,7 +357,7 @@ FocusScope {
             HoverHandler {
                 onPointChanged: viewer.showChrome()
             }
-            // win-shell: drag the file out (into a file manager, a mail, another app) when not zoomed in (SPEC §8.7).
+            // win-shell: drag the file out (into a file manager, a mail, another app) when not zoomed in (SPEC §6.4).
             DragHandler {
                 target: null
                 enabled: viewer.zoom <= 1 && localModel.path.length > 0
@@ -420,6 +420,7 @@ FocusScope {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: viewer.info.name || ""
                             color: "white"
@@ -427,6 +428,7 @@ FocusScope {
                             elide: Text.ElideMiddle
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: [viewer.info.date ? App.formatDate(viewer.info.date, true) : "",
                                    localModel.count > 1 ? qsTr("%1 of %2").arg(localModel.index + 1).arg(localModel.count) : ""]
@@ -505,7 +507,7 @@ FocusScope {
                         }
                     }
 
-                    // win-shell: Live Photo, rotate, "Show in Library" (SPEC §8.5).
+                    // win-shell: Live Photo, rotate, "Show in Library" (SPEC-2026-11-27 §8.5).
                     ViewerButton {
                         visible: localModel.livePath.length > 0 && !localModel.isVideo
                         iconId: "live"
@@ -639,8 +641,9 @@ FocusScope {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Label { Layout.fillWidth: true; text: line.title; wrapMode: Text.Wrap }
+            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: line.title; wrapMode: Text.Wrap }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: line.subtitle
@@ -659,6 +662,7 @@ FocusScope {
         title: qsTr("Move “%1” to the %2?").arg(viewer.info.name || "").arg(viewer.trashWord)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 360
             wrapMode: Text.Wrap
             text: localModel.presence === LocalViewerModel.OnServer
@@ -720,7 +724,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Save Rotated Copy…")
-                highlighted: true
+                highlighted: enabled
                 enabled: !localModel.rotating
                 onClicked: viewer.saveRotatedCopy()
             }

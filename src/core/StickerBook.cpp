@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
@@ -226,8 +227,8 @@ namespace StickerSegmenter {
 bool isAvailable()
 {
 #ifdef Q_OS_WIN
-    // Windows AI (SPEC §9): the Windows App SDK's ImageObjectExtractor (Microsoft.Windows.AI.Imaging) on Copilot+ PCs.
-    // The SDK is not part of this build; a build with it defines NCP_HAVE_WINDOWS_APP_SDK and asks
+    // Windows AI (SPEC-2026-11-27 §9): the Windows App SDK's ImageObjectExtractor (Microsoft.Windows.AI.Imaging) on
+    // Copilot+ PCs. The SDK is not part of this build; a build with it defines NCP_HAVE_WINDOWS_APP_SDK and asks
     // ImageObjectExtractor::GetReadyState() here.
 #ifdef NCP_HAVE_WINDOWS_APP_SDK
 #error "Windows AI segmentation is not implemented yet"
@@ -355,7 +356,9 @@ int StickerBook::importPaths(const QStringList &paths)
         sticker.width = image.width();
         sticker.height = image.height();
         const QString target = path(sticker);
-        if (!(QFile::copy(file, target) || (QFileInfo(file).suffix().compare(u"png"_s, Qt::CaseInsensitive) != 0 && image.save(target, "PNG"))))
+        // A real PNG is kept byte for byte; anything else (a JPEG, or a JPEG named .png) is stored as a PNG.
+        const bool png = QImageReader::imageFormat(file) == "png";
+        if (!(png ? QFile::copy(file, target) : image.save(target, "PNG")))
             return;
         known.insert(sticker.id);
         added.append(sticker);

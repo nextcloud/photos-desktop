@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The Backup page (SPEC §8.1.5, Apple §7.18.7): state, progress and the current file, the first-run summary, what is
+/// The Backup page (SPEC §7.17.5, Apple §7.18.7): state, progress and the current file, the first-run summary, what is
 /// not backed up yet (local thumbnails), and the lists of failed, online-only and desktop-client files; connected
 /// devices to import from.
 Page {
@@ -15,25 +15,27 @@ Page {
 
     property var grid: null
     property bool showDetails: false
+    // Before the first run the card's Start Backup is the one button that starts it; pausing means nothing yet.
+    readonly property bool settled: Backup.enabled && !Backup.awaitingConfirmation && Backup.phase !== "otherAccount"
 
     background: Rectangle { color: Theme.contentBackground }
 
     header: PageHeader {
         title: qsTr("Backup")
-        subtitle: Backup.enabled ? Backup.stateText : ""
+        // The state is the first line of the card below; the header does not say it again.
 
         HeaderButton {
             text: qsTr("Back Up Now")
             iconId: "upload"
             primary: true
-            visible: Backup.enabled
+            visible: page.settled
             enabled: Backup.enabled && Backup.accountShown && !Backup.running
             onClicked: Backup.backUpNow()
         }
         HeaderButton {
             text: Backup.userPaused ? qsTr("Resume") : qsTr("Pause")
             iconId: Backup.userPaused ? "play" : "pause"
-            visible: Backup.enabled
+            visible: page.settled || Backup.userPaused
             onClicked: Backup.userPaused ? Backup.resume() : pauseMenu.popup(this, 0, height)
             Menu {
                 id: pauseMenu
@@ -41,7 +43,7 @@ Page {
                 MenuItem { text: qsTr("Pause Until Tomorrow"); onTriggered: Backup.pauseUntilTomorrow() }
             }
         }
-        // capture: free up space (SPEC §8.1.6)
+        // capture: free up space (SPEC-2026-11-27 §8.1.6)
         HeaderButton {
             text: qsTr("Free Up Space…")
             iconId: "free-up"
@@ -77,7 +79,9 @@ Page {
             // Off: what backup does, and the way to set it up.
             ColumnLayout {
                 visible: !Backup.enabled
-                Layout.fillWidth: true
+                // Centred as a block: filling the width, its centred items sat left of the page's middle.
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: 560
                 Layout.topMargin: 48
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
@@ -130,12 +134,14 @@ Page {
                             spacing: 2
                             Layout.fillWidth: true
                             Label {
+                                textFormat: Text.PlainText
                                 text: Backup.stateText
                                 font: Theme.sectionFont
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 text: qsTr("To %1 on %2").arg(Backup.folder).arg(Backup.accountName)
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
@@ -162,20 +168,24 @@ Page {
                             source: Backup.currentPath.length > 0 ? "image://local/" + encodeURIComponent(Backup.currentPath) + "?max=128" : ""
                         }
                         Label {
+                            textFormat: Text.PlainText
                             text: Backup.currentName
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        visible: text.length > 0
+                        // Before the first run the summary card says what is already on the server.
+                        visible: text.length > 0 && !Backup.awaitingConfirmation
                         text: Backup.detailText
                         color: Theme.secondaryText
                         font: Theme.smallFont
                         wrapMode: Text.Wrap
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: Backup.paused && Backup.pauseReason.length > 0 && Backup.phase !== "paused"
                         text: Backup.pauseReason
@@ -194,6 +204,7 @@ Page {
                     anchors.margins: 16
                     spacing: 10
                     Label {
+                        textFormat: Text.PlainText
                         text: qsTr("Already on your server: %1 · Will upload: %2")
                               .arg(Backup.alreadyOnServer.toLocaleString(Qt.locale(), "f", 0))
                               .arg(Backup.willUpload.toLocaleString(Qt.locale(), "f", 0))
@@ -330,8 +341,8 @@ Page {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Label { text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                            Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { textFormat: Text.PlainText; text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
                         }
                         Button {
                             text: qsTr("Import…")
@@ -379,10 +390,12 @@ Page {
             Layout.fillWidth: true
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: section.title
                 font: Theme.sectionFont
             }
             Label {
+                textFormat: Text.PlainText
                 visible: section.count >= 0
                 text: section.count.toLocaleString(Qt.locale(), "f", 0)
                 color: Theme.secondaryText
@@ -399,6 +412,7 @@ Page {
             }
         }
         Label {
+            textFormat: Text.PlainText
             visible: section.note.length > 0 && !section.collapsed
             Layout.fillWidth: true
             text: section.note
@@ -431,8 +445,9 @@ Page {
         ColumnLayout {
             spacing: 0
             Layout.fillWidth: true
-            Label { text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
             Label {
+                textFormat: Text.PlainText
                 text: detail
                 visible: detail.length > 0
                 color: warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText

@@ -22,6 +22,7 @@ Rectangle {
     Behavior on opacity { NumberAnimation { duration: 180 } }
     Label {
         id: label
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         color: "white"
         font.pixelSize: 22

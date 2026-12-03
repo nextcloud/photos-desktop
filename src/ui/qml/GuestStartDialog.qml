@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Guest Mode…" (SPEC §16.8 adapted from Apple §16.8.3): which albums a guest may see, what a guest can and cannot
+/// "Guest Mode…" (Apple §16.8 adapted from Apple §16.8.3): which albums a guest may see, what a guest can and cannot
 /// do, and a warning when nothing (system authentication or an app PIN) can protect the end of the mode.
 Dialog {
     id: dialog
@@ -70,6 +70,7 @@ Dialog {
             text: qsTr("A guest sees only the albums you choose, full screen: photos, videos and a slideshow. No sharing, deleting, editing, favourites, info, other albums, search or settings.")
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Theme.smallFont

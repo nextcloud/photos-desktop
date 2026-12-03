@@ -159,7 +159,11 @@ struct Resource
 
     bool isCollection() const;
     const XmlNode *node(const QName &name) const;
+    /// The property's text, as the XML carried it (entities decoded once, by the parser).
     std::optional<QString> string(const QName &name) const;
+    /// A property holding JSON (`nc:date-range`, `nc:filters`, …): its text, entity-decoded once more only when that
+    /// is what makes it valid JSON.
+    std::optional<QString> jsonText(const QName &name) const;
     std::optional<int> toInt(const QName &name) const;
     std::optional<qint64> toInt64(const QName &name) const;
     std::optional<double> toDouble(const QName &name) const;

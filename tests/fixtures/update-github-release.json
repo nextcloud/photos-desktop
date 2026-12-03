@@ -23,6 +23,16 @@
       "size": 71234567,
       "digest": "sha256:CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
       "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/NextcloudPhotos-0.3.1-x64.msi"
+    },
+    {
+      "name": "update.json",
+      "size": 812,
+      "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/update.json"
+    },
+    {
+      "name": "update.json.sig",
+      "size": 89,
+      "browser_download_url": "https://github.com/nextcloud/photos-desktop/releases/download/v0.3.1/update.json.sig"
     }
   ]
 }

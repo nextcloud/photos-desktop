@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // create-finish: smart album rules with camera and lens conditions over Insights' EXIF facts (migration 9), and the
-// smart album rows the shared list syncs (SPEC §16.4).
+// smart album rows the shared list syncs (Apple §16.4).
 
 #include "store/AccountStore.h"
 #include "store/CullStore.h"

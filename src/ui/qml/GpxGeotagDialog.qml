@@ -10,7 +10,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Geotag from GPS Track… (SPEC §7.1 row §16.4, Apple §16.4.3): load GPX or KML files, adjust the camera clock offset
+/// Geotag from GPS Track… (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.3): load GPX or KML files, adjust the camera clock offset
 /// (or let it be suggested), the tolerance and the longest gap to interpolate over, and see the track with each matched
 /// photo on the map before anything changes.
 Dialog {
@@ -94,6 +94,7 @@ Dialog {
                 BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: gpx.loading; visible: running }
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: gpx.pointCount > 0
@@ -102,6 +103,7 @@ Dialog {
                       + " – " + new Date(gpx.trackEnd * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat)
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: gpx.error.length > 0
@@ -116,7 +118,7 @@ Dialog {
                 text: qsTr("This server cannot change locations (Nextcloud 35 or later is needed).")
             }
 
-            Label { text: qsTr("Camera clock: %1").arg(dialog.offsetText(gpx.offsetMinutes)); font: Theme.sectionFont }
+            Label { textFormat: Text.PlainText; text: qsTr("Camera clock: %1").arg(dialog.offsetText(gpx.offsetMinutes)); font: Theme.sectionFont }
             RowLayout {
                 Layout.fillWidth: true
                 Slider {
@@ -160,6 +162,7 @@ Dialog {
                 onToggled: gpx.onlyWithoutLocation = checked
             }
             Label {
+                textFormat: Text.PlainText
                 font: Theme.sectionFont
                 text: qsTr("%1 of %2 on the track").arg(gpx.matches.length).arg(gpx.candidateCount)
             }
@@ -185,8 +188,9 @@ Dialog {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Label { Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData.name }
+                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData.name }
                         Label {
+                            textFormat: Text.PlainText
                             font: Theme.smallFont
                             color: Theme.secondaryText
                             text: Qt.formatTime(new Date(modelData.time * 1000), "HH:mm") + " · "

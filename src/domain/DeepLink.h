@@ -108,4 +108,8 @@ std::optional<std::pair<QUrl, QString>> parse(const QString &text);
 QString url(const QString &serverUrl, const QString &token);
 } // namespace PublicLink
 
+/// Whether a link the server handed out (a share link, …) may be opened in the browser: http(s) and the host of the
+/// account's server, nothing else (no `file:`, no app schemes, no other site).
+bool isServerWebLink(const QUrl &link, const QString &serverUrl);
+
 } // namespace ncp::domain

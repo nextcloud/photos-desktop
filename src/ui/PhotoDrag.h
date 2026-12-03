@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Dragging photos out of the grid or the viewer into a file manager or another app, as files (SPEC §8.7). Photos
+// Dragging photos out of the grid or the viewer into a file manager or another app, as files (SPEC §6.4). Photos
 // already on this computer — the desktop client's copy, an offline file, a cached original — are offered directly, a
 // copy whose name differs as a hard link under the photo's name; the others (at most 50) are downloaded:
 //   - Windows (win-shell): as virtual files. When a photo is not here yet, the drag carries a `FileGroupDescriptorW`

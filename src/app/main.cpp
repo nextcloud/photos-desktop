@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Entry point: single instance, native style per platform (SPEC §6.2), QML engine, image providers.
+// Entry point: single instance, native style per platform (SPEC §6.3), QML engine, image providers.
 
 #include "core/AppModel.h"
 #include "core/ShellIntegration.h"
@@ -20,8 +20,9 @@
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"
-// delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC §8.8, §16.8)
+// delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC-2026-11-27 §8.8, Apple §16.8)
 #include "ui/AmbientWallpaper.h"
+#include "ui/AppLockController.h"
 #include "ui/GuestModeController.h"
 #include "ui/TransferLimits.h" // media-finish
 
@@ -147,7 +148,7 @@ int main(int argc, char *argv[])
     // Automation for screenshots and UI smoke tests (debug builds, or NCP_AUTOMATION=1): sent to the running instance.
     QCommandLineOption automation(u"automation"_s, u"Send an automation command to the running app."_s, u"command"_s);
     parser.addOption(automation);
-    // Manual upload from the command line and file-manager hooks (SPEC §4.8, §8.4; feat/qt-upload).
+    // Manual upload from the command line and file-manager hooks (SPEC §4.8, SPEC-2026-11-27 §8.4; feat/qt-upload).
     QCommandLineOption upload(u"upload"_s, QApplication::translate("main", "Upload the files and folders to Nextcloud Photos."));
     parser.addOption(upload);
     QCommandLineOption album(u"album"_s, QApplication::translate("main", "Add the uploaded files to this album (created when missing)."),
@@ -156,7 +157,7 @@ int main(int argc, char *argv[])
     QCommandLineOption folder(u"folder"_s, QApplication::translate("main", "Upload into this folder of your Nextcloud instead of the Photos upload folder."),
                               QApplication::translate("main", "path"));
     parser.addOption(folder);
-    // packaging: smoke test of a deployed build (release workflow): start, load the window, quit (SPEC §14).
+    // packaging: smoke test of a deployed build (release workflow): start, load the window, quit (SPEC §13.7).
     QCommandLineOption selfTest(u"self-test"_s, u"Start, load the main window and Settings, then quit."_s);
     selfTest.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(selfTest);
@@ -168,34 +169,43 @@ int main(int argc, char *argv[])
         const QFileInfo info(argument);
         arguments.append(!argument.contains(u"://"_s) && info.exists() ? info.absoluteFilePath() : argument);
     }
-    // win-shell: files from the Windows share sheet (MSIX share target) are uploaded like `--upload FILES…` (SPEC §8.4).
+    // win-shell: files from the Windows share sheet (MSIX share target) are uploaded like `--upload FILES…`
+    // (SPEC-2026-11-27 §8.4).
     const QStringList shared = ncp::platform::ShellShareTarget::takeSharedFiles(
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/shared"_s);
     arguments += shared;
     const bool uploading = parser.isSet(upload) || parser.isSet(album) || !shared.isEmpty();
 
     // Single instance (SPEC §4.4): a second launch hands its arguments over and exits. win-shell: launches that come
-    // at once (Explorer's verb starts the app once per selected file) wait for the one that starts.
-    const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME")) +
-                               (profile.isEmpty() ? QString() : u'-' + profile);
+    // at once (Explorer's verb starts the app once per selected file) wait for the one that starts. The server is the
+    // user's own (a private socket folder on Unix, the user's SID and an owner check on Windows), and the hand-over is
+    // one JSON line, so file names with newlines stay file names.
+    using HandOver = ncp::core::ShellInstance::HandOver;
+    const QString serverName = ncp::core::ShellInstance::serverName(profile);
     auto instance = ncp::core::ShellInstance::connectOrLock(serverName, parser.isSet(automation) ? 0 : 15000);
     if (!instance.isInstance()) {
         QLocalSocket &socket = *instance.socket;
         if (parser.isSet(automation)) {
-            socket.write("automation\t" + parser.value(automation).toUtf8() + "\n");
+            HandOver command;
+            command.kind = HandOver::Kind::Automation;
+            command.command = parser.value(automation);
+            socket.write(ncp::core::ShellInstance::encode(command));
             socket.waitForBytesWritten(1000);
             socket.waitForReadyRead(15000);
             const auto answer = socket.readAll();
             fputs(answer.constData(), stdout);
             return answer.startsWith("ok") ? 0 : 1;
         }
-        QByteArray message; // win-shell: one write (the instance waits for the closing "show" line anyway)
+        // win-shell: one write. `--upload FILES… [--album NAME] [--folder PATH]` (feat/qt-upload), else files and
+        // links.
+        HandOver message;
+        message.kind = uploading ? HandOver::Kind::Upload : HandOver::Kind::Show;
+        message.items = arguments;
         if (uploading) {
-            // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
-            message += "upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n';
+            message.album = parser.value(album);
+            message.folder = parser.value(folder);
         }
-        message += arguments.join(u'\n').toUtf8() + "\nshow\n";
-        socket.write(message);
+        socket.write(ncp::core::ShellInstance::encode(message));
         socket.waitForBytesWritten(1000);
         // win-shell: wait for the instance to confirm (it reads once its window has loaded); a launch that quits right
         // after writing could leave its hand-over unread on Windows.
@@ -207,9 +217,10 @@ int main(int argc, char *argv[])
         fputs("error: the app is not running\n", stdout);
         return 2;
     }
-    QLocalServer::removeServer(serverName);
+    // Without a server (it could not listen) this instance runs on and later launches open their own window; the name
+    // is never left to someone else silently.
     QLocalServer instanceServer;
-    instanceServer.listen(serverName);
+    ncp::core::ShellInstance::listen(instanceServer, serverName);
 
     // English plural forms first, then the user's language on top (untranslated strings stay English).
     QTranslator english;
@@ -224,9 +235,12 @@ int main(int argc, char *argv[])
     QThreadPool::globalInstance()->setMaxThreadCount(std::max(2, QThread::idealThreadCount() - 1));
 
     ncp::core::AppModel model;
+    // Login links are refused while the app lock is locked.
+    model.setLockCheck([] { return ncp::ui::AppLockController::instance()->locked(); });
     // Manual uploads (feat/qt-upload); destroyed before the model.
     ncp::core::Uploads uploads(&model);
-    // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC §8.4).
+    // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC-2026-11-27
+    // §8.4).
     ncp::core::CaptureUploadRouter uploadRouter(&model, &uploads);
     // win-shell: uploads handed over in quick succession (one launch per file from Explorer) make one Upload dialog.
     ncp::core::ShellUploadBatcher uploadBatcher([&uploadRouter](const QStringList &paths, const QString &albumName, const QString &folder) {
@@ -234,7 +248,7 @@ int main(int argc, char *argv[])
     }, 1000, 6000); // launches that waited for this one connect one at a time (one named-pipe instance on Windows)
     ncp::core::ShellIntegration shellIntegration;
 
-    // Native look per platform (SPEC §6.2).
+    // Native look per platform (SPEC §6.3).
     const QString desktop = model.desktop();
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         if (desktop == u"windows")
@@ -267,11 +281,11 @@ int main(int argc, char *argv[])
                          [](Qt::ColorScheme scheme) { QApplication::setPalette(adwaitaPalette(scheme == Qt::ColorScheme::Dark)); });
     }
 
-    // Backup, device import, tray and start at login (D3, SPEC §8.1–§8.3). Closing the window keeps the app running
-    // while backup is on and "Keep running in the background" is set.
+    // Backup, device import, tray and start at login (D3, SPEC-2026-11-27 §8.1–§8.3). Closing the window keeps the app
+    // running while backup is on and "Keep running in the background" is set.
     ncp::core::BackupModel backup(&model);
     ncp::platform::Tray *tray = nullptr;
-    // delight-a: the wallpaper shuffle keeps the app running in the background too (SPEC §8.8).
+    // delight-a: the wallpaper shuffle keeps the app running in the background too (SPEC-2026-11-27 §8.8).
     auto *wallpaper = ncp::ui::AmbientWallpaper::instance();
     const auto applyBackground = [&app, &backup, wallpaper] {
         app.setQuitOnLastWindowClosed(!backup.keepRunningInBackground() && !wallpaper->enabled());
@@ -287,7 +301,7 @@ int main(int argc, char *argv[])
     // media-finish: bandwidth limits apply from the start, not only once the settings were opened.
     ncp::ui::TransferLimits::instance();
 
-    // packaging: updates for MSI and AppImage builds (SPEC §8.10), never installed while transfers run.
+    // packaging: updates for MSI and AppImage builds (SPEC §2), never installed while transfers run.
     ncp::core::Updates updates;
     updates.setTransfersRunning([&uploads, &backup] { return uploads.running() || backup.running() || backup.importRunning(); });
     if (!parser.isSet(selfTest))
@@ -299,7 +313,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
-    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §8.2)
+    engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §7.18)
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
     qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
     qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
@@ -313,30 +327,38 @@ int main(int argc, char *argv[])
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
             const auto handle = [&engine, &uploadBatcher, &tray, socket] {
-                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its last line
-                // ("show" after files and uploads, the line of an automation command).
+                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line
+                // end.
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
-                if (data.startsWith("automation\t") ? !data.endsWith('\n') : !data.endsWith("show\n")) {
-                    socket->setProperty("ncpPending", data);
+                const auto message = ncp::core::ShellInstance::decode(data);
+                if (!message) {
+                    if (data.size() > ncp::core::ShellInstance::maximumHandOver)
+                        socket->abort();
+                    else
+                        socket->setProperty("ncpPending", data);
                     return;
                 }
                 socket->setProperty("ncpPending", QByteArray());
-                auto lines = QString::fromUtf8(data).split(u'\n', Qt::SkipEmptyParts);
-                // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
-                if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
-                    const QStringList header = lines.takeFirst().split(u'\t');
-                    lines.removeAll(u"show"_s);
-                    uploadBatcher.add(lines, header.value(1), header.value(2)); // capture: the Upload dialog (win-shell: batched)
-                    lines = QStringList{u"show"_s};
+                if (message->kind == HandOver::Kind::Invalid) {
+                    socket->write("error: unknown hand-over\n");
+                    socket->flush();
+                    return;
                 }
-                if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
+                QStringList files = message->items;
+                // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
+                if (message->kind == HandOver::Kind::Upload) {
+                    uploadBatcher.add(files, message->album,
+                                      message->folder); // capture: the Upload dialog (win-shell: batched)
+                    files.clear();
+                }
+                if (message->kind == HandOver::Kind::Automation) {
 #ifdef NDEBUG
                     if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
                         socket->write("error: automation is off\n");
                         return;
                     }
 #endif
-                    const QString command = lines.first().mid(11);
+                    const QString command = message->command;
                     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
                     if (!window) {
                         socket->write("error: no window\n");
@@ -399,8 +421,6 @@ int main(int argc, char *argv[])
                         window->show();
                         window->raise();
                         window->requestActivate();
-                        QStringList files = lines;
-                        files.removeAll(u"show"_s);
                         if (!files.isEmpty())
                             QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
                     }
@@ -432,7 +452,7 @@ int main(int argc, char *argv[])
         });
     }
 
-    // win-shell: a photo opened at start shows before the account's first sync begins (SPEC §8.5).
+    // win-shell: a photo opened at start shows before the account's first sync begins (SPEC-2026-11-27 §8.5).
     bool openingLocal = false;
     for (const auto &argument : uploading ? QStringList() : arguments)
         openingLocal = openingLocal || (!argument.contains(u"://"_s) && QFileInfo(argument).isFile());
@@ -489,7 +509,8 @@ int main(int argc, char *argv[])
         QMetaObject::invokeMethod(window, "openArguments", Qt::QueuedConnection, Q_ARG(QVariant, items));
         return true;
     };
-    // Local files given at start go to the local viewer with absolute paths (SPEC §8.5); links stay as they are.
+    // Local files given at start go to the local viewer with absolute paths (SPEC-2026-11-27 §8.5); links stay as they
+    // are.
     QStringList startItems;
     for (const auto &argument : uploading ? QStringList() : parser.positionalArguments())
         startItems.append(QFileInfo::exists(argument) ? QFileInfo(argument).absoluteFilePath() : argument);

@@ -16,6 +16,7 @@ Page {
     property bool favoritesOnly: false
     property bool sectionHeaders: true
     property string emptyText: ""
+    property string note: "" // a fixed part of the subtitle (Recently Added: "Last 30 days")
     property string albumId: ""
     property string placeName: ""
     property bool isSearch: false
@@ -59,7 +60,7 @@ Page {
     }
 
     header: PageHeader {
-        // delight-a: the album's cover colour as a wash (SPEC §16.8).
+        // delight-a: the album's cover colour as a wash (Apple §16.8).
         wash: page.albumId.length > 0 && page.album.cover ? AmbientLook.headerWash(AmbientLook.blurhash(page.album.cover), Theme.dark)
                                                             : "transparent"
         title: page.album.title || page.title
@@ -67,6 +68,8 @@ Page {
         onBackClicked: StackView.view.pop()
         subtitle: {
             const parts = []
+            if (page.note.length > 0)
+                parts.push(page.note)
             if (page.album.isShared && page.album.ownerDisplayName)
                 parts.push(qsTr("Shared by %1").arg(page.album.ownerDisplayName))
             if (page.album.location)
@@ -88,7 +91,7 @@ Page {
             visible: page.albumId.length > 0 && !page.album.isShared
             onClicked: window.uploadController.chooseFiles(page.albumId)
         }
-        // delight-a: Add from Phone (SPEC §8.9)
+        // delight-a: Add from Phone (SPEC-2026-11-27 §8.9)
         HeaderButton {
             text: qsTr("Add from Phone…")
             iconId: "phone"
@@ -139,11 +142,13 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
     }

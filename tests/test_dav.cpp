@@ -87,6 +87,31 @@ private Q_SLOTS:
         QVERIFY(!parseMultiStatus("<html>nope</html>"));
         QVERIFY(!parseMultiStatus("<<<"));
     }
+
+    void textDecodedOnce()
+    {
+        // The XML parser decodes entities; a name that holds "&amp;" literally keeps it.
+        // (No raw string literal: moc does not read past one here.)
+        const QByteArray xml = "<?xml version=\"1.0\"?>"
+                               "<d:multistatus xmlns:d=\"DAV:\" xmlns:nc=\"http://nextcloud.org/ns\">"
+                               "<d:response><d:href>/remote.php/dav/photos/alice/albums/x/</d:href>"
+                               "<d:propstat><d:prop>"
+                               "<nc:file-name>Tom &amp;amp; Jerry &amp;lt;3 &amp;quot;.jpg</nc:file-name>"
+                               "<nc:location>Rock &amp; Roll &lt;Hall&gt;</nc:location>"
+                               "<nc:dateRange>{&quot;start&quot;:1,&quot;end&quot;:2}</nc:dateRange>"
+                               "<nc:filters>{&amp;quot;a&amp;quot;:1}</nc:filters>"
+                               "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+                               "</d:response></d:multistatus>";
+        const auto resources = parseMultiStatus(xml);
+        QVERIFY(resources && resources->size() == 1);
+        const auto &resource = resources->front();
+        QCOMPARE(resource.string(prop::fileName).value_or(QString()), u"Tom &amp; Jerry &lt;3 &quot;.jpg"_s);
+        QCOMPARE(resource.string(prop::location).value_or(QString()), u"Rock & Roll <Hall>"_s);
+        QCOMPARE(resource.jsonText(prop::dateRange).value_or(QString()), u"{\"start\":1,\"end\":2}"_s);
+        // JSON escaped once more by a server: decoded once more, because only that makes it JSON.
+        QCOMPARE(resource.jsonText(prop::filters).value_or(QString()), u"{\"a\":1}"_s);
+        QCOMPARE(resource.string(prop::filters).value_or(QString()), u"{&quot;a&quot;:1}"_s);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestDav)

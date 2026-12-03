@@ -6,13 +6,14 @@
 
 #include "SmartAlbumSync.h" // create-finish
 
+#include "domain/LocalFileName.h"
 #include "edit/EditLibrary.h"
 #include "net/Login.h"
 #include "net/PhotosApi.h"
+#include "store/CacheImportanceStore.h" // d8-quality
 #include "store/OfflineStore.h"
 #include "store/Outbox.h"
 #include "store/Sqlite.h"
-#include "store/CacheImportanceStore.h" // d8-quality
 #include <QTimer>
 
 #include <QDateTime>
@@ -20,12 +21,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QSaveFile>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QThreadStorage>
 
 Q_LOGGING_CATEGORY(lcSession, "ncp.session")
 
@@ -148,6 +150,7 @@ void Session::start()
     connect(m_outbox, &store::Outbox::unauthorized, this, &Session::unauthorized);
     connect(m_outbox, &store::Outbox::albumChanged, this, [this](const QString &id) { refreshAlbum(id, true); });
     connect(m_outbox, &store::Outbox::albumsChanged, this, [this] { refreshAlbums(true); });
+    connect(m_outbox, &store::Outbox::userConfigRefused, this, &Session::detectFeatures);
     connect(m_outbox, &store::Outbox::filesChanged, this, [this] {
         // Give the server a moment, then pick up what changed.
         QTimer::singleShot(1500, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
@@ -155,7 +158,7 @@ void Session::start()
     m_outboxThread.setObjectName(u"Outbox"_s);
     m_outboxThread.start();
 
-    // Every 5 minutes while running (SPEC §5.3).
+    // Every 5 minutes while running (SPEC §5.4).
     m_periodicSync.setInterval(5 * 60 * 1000);
     connect(&m_periodicSync, &QTimer::timeout, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });
     m_periodicSync.start();
@@ -175,7 +178,7 @@ void Session::start()
             Q_EMIT desktopClientChanged();
         });
     m_edits->start(); // Editing (D5)
-    // create-finish: smart albums shared with the user's other devices (SPEC §16.4).
+    // create-finish: smart albums shared with the user's other devices (Apple §16.4).
     SmartAlbumSync::of(this);
     // memory-perf: smart offline (SPEC §7.19, Apple §15.8.1): passes after syncs, kept previews for the pipeline.
     SmartOfflineManager::of(this);
@@ -301,6 +304,80 @@ void Session::saveFeatures()
     }
 }
 
+QString Session::userConfigValue(const QString &key, const QStringList &folders)
+{
+    // As the server validates (photos-server-api.md §2.2): absolute, no "..".
+    QJsonArray clean;
+    for (QString folder : folders) {
+        folder = folder.trimmed();
+        while (folder.size() > 1 && folder.endsWith(u'/'))
+            folder.chop(1);
+        if (!folder.startsWith(u'/') || folder.split(u'/').contains(u".."_s))
+            return {};
+        if (!clean.contains(folder))
+            clean.append(folder);
+    }
+    if (clean.isEmpty())
+        return {};
+    if (key == u"photosLocation")
+        return clean.size() == 1 ? clean.first().toString() : QString();
+    return QString::fromUtf8(QJsonDocument(clean).toJson(QJsonDocument::Compact));
+}
+
+bool Session::setTimelineFolders(const QStringList &folders)
+{
+    const QString value = userConfigValue(u"photosSourceFolders"_s, folders);
+    if (value.isEmpty())
+        return false;
+    writeUserConfig(u"photosSourceFolders"_s, value);
+    // The sync engine sees other folders and builds the index again.
+    Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue));
+    return true;
+}
+
+bool Session::setUploadFolder(const QString &folder)
+{
+    const QString value = userConfigValue(u"photosLocation"_s, {folder});
+    if (value.isEmpty())
+        return false;
+    writeUserConfig(u"photosLocation"_s, value);
+    return true;
+}
+
+void Session::writeUserConfig(const QString &key, const QString &value)
+{
+    if (m_features.userConfig.rawValue(key) == value)
+        return;
+    PendingOperation op;
+    op.kind = PendingOperation::Kind::UserConfig;
+    op.payload[u"key"_s] = key;
+    op.payload[u"value"_s] = value;
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
+        return;
+    }
+    m_features.userConfig.apply(key, value);
+    saveFeatures();
+    Q_EMIT featuresUpdated(m_features);
+    Q_EMIT featuresChanged();
+    Q_EMIT outboxRunRequested();
+}
+
+void Session::applyPendingUserConfig(PhotosUserConfig &config)
+{
+    try {
+        auto statement =
+            m_store->db().prepare(u"SELECT json_extract(payload, '$.key'), json_extract(payload, '$.value') "
+                                  u"FROM operation WHERE kind = 'userConfig' AND state = 'pending' ORDER BY id"_s);
+        while (statement.step())
+            config.apply(statement.text(0), statement.text(1));
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "pending config:" << error.message();
+    }
+}
+
 void Session::detectFeatures()
 {
     if (m_detecting)
@@ -329,9 +406,12 @@ void Session::detectFeatures()
         }
         if (!result.first)
             return;
-        const bool foldersChanged = result.first->userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
+        ServerFeatures detected = *result.first;
+        applyPendingUserConfig(detected.userConfig);
+        const bool foldersChanged =
+            detected.userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
         const bool first = m_features.detectedAt <= 0;
-        m_features = *result.first;
+        m_features = detected;
         saveFeatures();
         Q_EMIT featuresUpdated(m_features);
         Q_EMIT featuresChanged();
@@ -414,6 +494,8 @@ static QVariantMap itemMap(const MediaItem &item)
         map.insert(u"duration"_s, *item.duration);
     if (item.capturedAt)
         map.insert(u"capturedAt"_s, *item.capturedAt);
+    if (item.captureOffset) // viewer: the info panel names the capture's zone when it is not the computer's
+        map.insert(u"captureOffset"_s, *item.captureOffset);
     return map;
 }
 
@@ -562,10 +644,11 @@ void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUr
         } catch (const store::SqlError &) {
         }
         for (const auto &item : items) {
-            QString target = QDir(folder).filePath(item.name);
-            const QFileInfo info(target);
-            for (int n = 2; QFileInfo::exists(target); ++n)
-                target = QDir(folder).filePath(info.completeBaseName() + u" (%1)."_s.arg(n) + info.suffix());
+            // The name comes from the server: one plain file name inside the chosen folder, never a path out of it.
+            const QString target =
+                domain::LocalFileName::uniquePath(folder, domain::LocalFileName::sanitized(item.name, item.fileId));
+            if (!domain::LocalFileName::isInside(folder, target))
+                continue;
             QString cached = reader ? OfflineFiles::localFile(*reader, offlineDirectory, item.fileId, item.etag, true)
                                     : QString();
             if (cached.isEmpty())
@@ -810,14 +893,6 @@ void Session::setAlbumCollaborators(const QString &albumId, const QVariantList &
 void Session::markSignedOut()
 {
     m_account.signedOut = true;
-    Q_EMIT accountChanged();
-}
-
-void Session::updateCredentials(const QString &appPassword)
-{
-    m_connection.appPassword = appPassword;
-    m_offline->setConnection(m_connection);
-    m_account.signedOut = false;
     Q_EMIT accountChanged();
 }
 

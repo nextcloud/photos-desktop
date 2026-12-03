@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The local viewer's model (SPEC §8.5): a local file and its neighbours in the folder, what the file says about itself,
-// moving it to the trash, and whether it is on the user's Nextcloud already ("On your Nextcloud ✓" or Upload / Add to
-// album). Folder listing, EXIF and the server check run off the GUI thread; the first picture never waits for them.
+// The local viewer's model (SPEC-2026-11-27 §8.5): a local file and its neighbours in the folder, what the file says
+// about itself, moving it to the trash, and whether it is on the user's Nextcloud already ("On your Nextcloud ✓" or
+// Upload / Add to album). Folder listing, EXIF and the server check run off the GUI thread; the first picture never
+// waits for them.
 
 #pragma once
 
@@ -32,7 +33,7 @@ class LocalViewerModel : public QObject
     Q_PROPERTY(ncp::core::Session *session READ session WRITE setSession NOTIFY sessionChanged)
     /// The `Uploads` singleton: a finished upload of this file turns the badge into "On your Nextcloud".
     Q_PROPERTY(QObject *uploads READ uploads WRITE setUploads NOTIFY sessionChanged)
-    // win-shell: Live Photo pairs, rotate, "Show in Library" (SPEC §8.5).
+    // win-shell: Live Photo pairs, rotate, "Show in Library" (SPEC-2026-11-27 §8.5).
     /// The motion half of a Live Photo next to the still (empty: not a Live Photo).
     Q_PROPERTY(QString livePath READ livePath NOTIFY liveChanged)
     /// The photo in the account's library (0: not found there).

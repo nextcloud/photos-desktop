@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// QML side of the photographer features (SPEC §7.1 rows §15.2, §15.5, §16.5): culling actions and marks, "Show
-// Similar", Clean up's similar shots, Insights, and "Edit in…". Thin wrappers over the session's services
+// QML side of the photographer features (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5): culling actions and marks,
+// "Show Similar", Clean up's similar shots, Insights, and "Edit in…". Thin wrappers over the session's services
 // (`core::CullService`, `SimilarService`, `InsightsService`, `CullEditors`).
 
 #pragma once
@@ -60,7 +60,7 @@ public:
     /// Rejected photos of the library (for "Delete Rejected…").
     Q_INVOKABLE QVariantList rejectedFiles();
 
-    // The import window (SPEC §8.2).
+    // The import window (SPEC §7.18).
     Q_INVOKABLE QString importKey(const QString &deviceId, const QString &relativePath, const QString &text);
     Q_INVOKABLE QString importMarkText(const QString &deviceId, const QString &relativePath) const;
     Q_INVOKABLE void applyPendingMarks();

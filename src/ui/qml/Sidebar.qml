@@ -7,8 +7,9 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The slim sidebar of the Apple Mac app (SPEC §6.3, Apple §19.1): Library, Favorites, People, Places; Albums (top
-/// albums, All Albums, Shared); Utilities; the account at the bottom.
+/// The slim sidebar of the Apple Mac app (SPEC §6.2, Apple §19.1): Library, Recently Added, Favorites, Memories, People,
+/// Places; Albums (top albums, All Albums, Shared); More (collapsed: the other pages and the utilities); the account at
+/// the bottom.
 Rectangle {
     id: sidebar
 
@@ -27,6 +28,9 @@ Rectangle {
 
     // Discover: sets the field without starting another search.
     property bool settingText: false
+    // What the Search page searches for once the words became chips ("2025 · Lisbon"): shown in the empty field, so the
+    // field and the page never seem to disagree.
+    property string searchSummary: ""
     function setSearchText(text) {
         settingText = true
         searchField.text = text
@@ -56,6 +60,7 @@ Rectangle {
     function editSidebar() { editDialog.open() }
     readonly property var rowSpecs: ({
         library: { text: qsTr("Library"), icon: "library" },
+        recent: { text: qsTr("Recently Added"), icon: "recent" },
         favorites: { text: qsTr("Favorites"), icon: "favorite" },
         memories: { text: qsTr("Memories"), icon: "memories" },
         people: { text: qsTr("People"), icon: "people" },
@@ -148,7 +153,9 @@ Rectangle {
             Layout.margins: Theme.isWindows ? 12 : 10
             Layout.topMargin: Theme.isGnome ? 0 : (Theme.isWindows ? 12 : 10) // linux-polish: below the GNOME header bar
             Layout.bottomMargin: 6
-            placeholderText: qsTr("Search")
+            readonly property bool showsSummary: sidebar.searchSummary.length > 0 && sidebar.highlight === "search"
+            placeholderText: showsSummary ? sidebar.searchSummary : qsTr("Search")
+            placeholderTextColor: showsSummary ? Theme.text : palette.placeholderText
             selectByMouse: true
             leftPadding: 30
             Icon {
@@ -236,7 +243,7 @@ Rectangle {
                 LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
 
                 SectionCaption {
-                    text: qsTr("Utilities")
+                    text: qsTr("More")
                     collapsible: true
                     open: sidebar.utilitiesOpen
                     visible: sidebarLayout.utilityRows.length > 0
@@ -247,7 +254,7 @@ Rectangle {
                     delegate: LayoutRow {
                         required property string modelData
                         rowId: modelData
-                        // Backup shows while it is on, also with Utilities collapsed.
+                        // Backup shows while it is on, also with More collapsed.
                         visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
                     }
                 }
@@ -263,8 +270,25 @@ Rectangle {
             }
         }
 
+        // The list ends at a line, so a row cut off by a short window never runs into the status lines below.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.separator
+            visible: footerStatus.visibleChildren.length > 0
+        }
+
+        ColumnLayout {
+        id: footerStatus
+        Layout.fillWidth: true
+        Layout.fillHeight: false // a nested layout fills by default: the list above takes the room
+        Layout.topMargin: visibleChildren.length > 0 ? 6 : 0
+        Layout.bottomMargin: visibleChildren.length > 0 ? 2 : 0
+        spacing: 0
+
         // Backup summary (D3, Apple §21.1.2): only while backup is on.
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 12
@@ -281,7 +305,7 @@ Rectangle {
             }
         }
 
-        // Uploads while they run or when some failed (SPEC §7.17; feat/qt-upload).
+        // Uploads while they run or when some failed (SPEC §7.16; feat/qt-upload).
         AbstractButton {
             id: uploadSummary
             Layout.fillWidth: true
@@ -309,6 +333,7 @@ Rectangle {
                         color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.accent
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: Uploads.summary
                         font: Theme.smallFont
@@ -329,6 +354,7 @@ Rectangle {
 
         // Sync status, quiet unless something is happening.
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 12
@@ -360,6 +386,7 @@ Rectangle {
                 MenuItem { text: qsTr("Discard Changes"); onTriggered: App.session.discardFailedOperations() }
             }
         }
+        } // footerStatus
 
         Rectangle {
             Layout.fillWidth: true
@@ -399,7 +426,7 @@ Rectangle {
         selected: sidebar.highlight === albumId || albumDrop.active
         onClicked: sidebar.go("album", { albumId: albumId, title: title })
         onContextMenuRequested: albumMenu.openFor(albumId, this)
-        // Files dropped on an album row: upload and add (SPEC §8.7; feat/qt-upload).
+        // Files dropped on an album row: upload and add (SPEC §6.4; feat/qt-upload).
         UploadDropArea {
             id: albumDrop
             anchors.fill: parent
@@ -509,6 +536,7 @@ Rectangle {
         }
         Label {
             id: label
+            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.leftMargin: Theme.isWindows ? 16 : 18
             anchors.bottom: parent.bottom

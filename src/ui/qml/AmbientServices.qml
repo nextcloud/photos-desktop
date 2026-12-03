@@ -6,7 +6,7 @@ import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The window-wide parts of delight-a (SPEC §8.8, §8.9, §16.8): the wallpaper shuffle and the photo colours follow the
+/// The window-wide parts of delight-a (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8): the wallpaper shuffle and the photo colours follow the
 /// account shown; the photo frame and Guest Mode windows; the "Add from Phone" dialog. One instance in the main window.
 Item {
     id: services
@@ -64,7 +64,7 @@ Item {
         }
     }
 
-    // Add from Phone (SPEC §8.9).
+    // Add from Phone (SPEC-2026-11-27 §8.9).
     function openPhoneUpload(albumId, title) {
         phoneDialog.albumId = albumId || ""
         phoneDialog.albumTitle = title || ""
@@ -74,7 +74,7 @@ Item {
         id: phoneDialog
     }
 
-    // Guest Mode (SPEC §16.8 adapted): a full-screen window of its own; the main window and the others are hidden.
+    // Guest Mode (Apple §16.8 adapted): a full-screen window of its own; the main window and the others are hidden.
     function startGuestFor(page) {
         guestStart.prepare(page)
         guestStart.open()

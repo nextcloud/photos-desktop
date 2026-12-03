@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A memory film's timeline (SPEC §7.1 → Apple §15.1 MF-1): which picture is on screen when, cut to the music's beat or
-// a steady rhythm, with a title first and, for trips, map flights between the stops. Pure timing: the player and the
-// video export both render it with `layers(at)`, so they show the same film.
-// Ported from photos-apple: PhotosDomain/MemoryFilm.swift.
+// A memory film's timeline (SPEC-2026-11-27 §7.1 → Apple §15.1 MF-1): which picture is on screen when, cut to the
+// music's beat or a steady rhythm, with a title first and, for trips, map flights between the stops. Pure timing: the
+// player and the video export both render it with `layers(at)`, so they show the same film. Ported from photos-apple:
+// PhotosDomain/MemoryFilm.swift.
 
 #pragma once
 

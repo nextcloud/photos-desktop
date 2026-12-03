@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Design tokens per platform (SPEC §6.2): metrics, colours and icons follow Windows 11, KDE Plasma, GNOME or macOS.
+// Design tokens per platform (SPEC §6.3): metrics, colours and icons follow Windows 11, KDE Plasma, GNOME or macOS.
 
 pragma Singleton
 
@@ -92,8 +92,10 @@ QtObject {
     // Icons: Segoe Fluent Icons on Windows, the icon theme (Breeze, Adwaita) on Linux, the bundled set elsewhere.
     readonly property var icons: ({
         "library": { win: 0xE91B, gnome: "image-x-generic-symbolic", kde: "view-preview" },
-        "favorite": { win: 0xEB51, gnome: "non-starred-symbolic", kde: "emblem-favorite" },
-        "favorite-filled": { win: 0xEB52, gnome: "starred-symbolic", kde: "emblem-favorite" },
+        // A heart everywhere, like the badge on the tiles (PhotoGrid draws a heart); Adwaita and Breeze only have stars.
+        "favorite": { win: 0xEB51, gnome: "", kde: "" },
+        "favorite-filled": { win: 0xEB52, gnome: "", kde: "" },
+        "recent": { win: 0xE8B5, gnome: "", kde: "" }, // Recently Added: a tray with an arrow into it
         "album": { win: 0xE7AA, gnome: "folder-pictures-symbolic", kde: "folder-pictures" },
         "shared": { win: 0xE716, gnome: "system-users-symbolic", kde: "system-users" },
         "place": { win: 0xE707, gnome: "mark-location-symbolic", kde: "mark-location" },
@@ -121,8 +123,9 @@ QtObject {
         "menu": { win: 0xE700, gnome: "open-menu-symbolic", kde: "application-menu" },
         "edit": { win: 0xE70F, gnome: "document-edit-symbolic", kde: "document-edit" },
         "refresh": { win: 0xE72C, gnome: "view-refresh-symbolic", kde: "view-refresh" },
-        "zoom-in": { win: 0xE8A3, gnome: "zoom-in-symbolic", kde: "zoom-in" },
-        "zoom-out": { win: 0xE71F, gnome: "zoom-out-symbolic", kde: "zoom-out" },
+        // The bundled magnifiers on GNOME: Adwaita 50's zoom icons are a filled −/+ square that reads as collapse/expand.
+        "zoom-in": { win: 0xE8A3, gnome: "", kde: "zoom-in" },
+        "zoom-out": { win: 0xE71F, gnome: "", kde: "zoom-out" },
         "check": { win: 0xE73E, gnome: "object-select-symbolic", kde: "dialog-ok" },
         "select": { win: 0xE762, gnome: "selection-mode-symbolic", kde: "edit-select-all" },
         "video": { win: 0xE714, gnome: "video-x-generic-symbolic", kde: "video-symbolic" }, // linux-pass: Breeze mimetype icons are coloured
@@ -170,7 +173,7 @@ QtObject {
         "restore": { win: 0xE777, gnome: "edit-undo-symbolic", kde: "edit-undo" },
         "cleanup": { win: 0xEA99, gnome: "edit-clear-all-symbolic", kde: "edit-clear-all" },
         "calendar": { win: 0xE787, gnome: "x-office-calendar-symbolic", kde: "view-calendar" },
-        // Discover: app lock and the Archive (SPEC §10).
+        // Discover: app lock and the Archive (SPEC §8).
         "lock": { win: 0xE72E, gnome: "system-lock-screen-symbolic", kde: "object-locked" },
         // photographer: culling, similar photos, Insights (Apple §15.2, §15.5, §16.5)
         "star": { win: 0xE734, gnome: "starred-symbolic", kde: "rating" },
@@ -184,10 +187,10 @@ QtObject {
         "window-minimize": { win: 0xE921, gnome: "window-minimize-symbolic", kde: "window-minimize-symbolic" },
         "window-maximize": { win: 0xE922, gnome: "window-maximize-symbolic", kde: "window-maximize-symbolic" },
         "window-restore": { win: 0xE923, gnome: "window-restore-symbolic", kde: "window-restore-symbolic" },
-        // delight-a: Add from Phone, Guest Mode (SPEC §8.9, §16.8).
+        // delight-a: Add from Phone, Guest Mode (SPEC-2026-11-27 §8.9, Apple §16.8).
         "phone": { win: 0xE8EA, gnome: "phone-symbolic", kde: "smartphone" },
         "guest": { win: 0xE77B, gnome: "avatar-default-symbolic", kde: "user-identity" },
-        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (SPEC §15.7, §16.4).
+        // organize: Import Library…, GPX geotagging, Rename…, smart album builder (Apple §15.7, §16.4).
         "import-library": { win: 0xE896, gnome: "document-import-symbolic", kde: "document-import" },
         "route": { win: 0xE816, gnome: "mark-location-symbolic", kde: "routeplanning" },
         "rename": { win: 0xE8AC, gnome: "document-edit-symbolic", kde: "edit-rename" },

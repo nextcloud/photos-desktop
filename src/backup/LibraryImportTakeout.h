@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Google Takeout (SPEC §7.1 row §15.7, Apple §7.18.10 and §15.7): year folders (`Photos from 2019`), album folders with
-// a `metadata.json` (its name translated), JSON sidecars next to the media, the trash folder. Sidecars are matched with
-// the server's rules (`TakeoutSidecarService`): truncated names, `(1)` copy suffixes after the extension,
+// Google Takeout (SPEC-2026-11-27 §7.1 row §15.7, Apple §7.18.10 and §15.7): year folders (`Photos from 2019`), album
+// folders with a `metadata.json` (its name translated), JSON sidecars next to the media, the trash folder. Sidecars are
+// matched with the server's rules (`TakeoutSidecarService`): truncated names, `(1)` copy suffixes after the extension,
 // `.supplemental-metadata` (also cut short), edited copies and Live Photo videos sharing the picture's sidecar.
 // `favorited` → favourite, `archived` → archive, `trashed` → left out.
 // Ported from photos-apple: PhotosBackup/Import/Sources/GoogleTakeoutSidecars.swift, GoogleTakeoutExport.swift.

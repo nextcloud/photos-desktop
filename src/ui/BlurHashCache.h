@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// BlurHash placeholders for the grid (SPEC §4.6, Apple §5.5.1 "show nc:metadata-blurhash while loading"): the strings
+// BlurHash placeholders for the grid (SPEC §5.5, Apple §5.5.1 "show nc:metadata-blurhash while loading"): the strings
 // are read from the index only for tiles on screen whose preview is not there yet (a batch query off the GUI
 // thread), decoded to a tiny image there, and kept in a bounded cache.
 

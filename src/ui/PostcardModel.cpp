@@ -60,7 +60,7 @@ SendResult sendCard(const net::ServerConnection &connection, const QStringList &
         auto nomedia = request("PUT", root + u"/.nomedia"_s);
         nomedia.header("If-None-Match", "*");
         const auto nomediaResponse = dav.send(nomedia);
-        if (nomediaResponse.status >= 400 && nomediaResponse.status != 412)
+        if ((nomediaResponse.status < 200 || nomediaResponse.status >= 300) && nomediaResponse.status != 412)
             net::HttpClient::throwIfError(nomediaResponse);
         for (int attempt = 1; attempt <= 50 && result.folder.isEmpty(); ++attempt) {
             const QString folder = root + u'/' + domain::PostcardFiles::folderName(date, place, attempt);

@@ -74,7 +74,7 @@ std::optional<PersonInfo> person(const dav::Resource &resource)
     if (person.name.isEmpty())
         return std::nullopt;
     person.itemCount = resource.toInt(p::nbItems).value_or(0);
-    if (const auto json = resource.string(facePreviewImageProp())) {
+    if (const auto json = resource.jsonText(facePreviewImageProp())) {
         const auto object = QJsonDocument::fromJson(json->toUtf8()).object();
         if (const qint64 id = jsonId(object[u"fileid"]); id > 0)
             person.coverFileId = id;
@@ -110,7 +110,8 @@ std::optional<PersonPhoto> personPhoto(const dav::Resource &resource, const Serv
         return std::nullopt;
     photo.item = std::move(*item);
     // testdata: every detection on the file is listed; this child is the one with its id.
-    const auto detections = QJsonDocument::fromJson(resource.string(p::faceDetections).value_or(QString()).toUtf8()).array();
+    const auto detections =
+        QJsonDocument::fromJson(resource.jsonText(p::faceDetections).value_or(QString()).toUtf8()).array();
     for (const auto &detection : detections) {
         const auto object = detection.toObject();
         if (jsonId(object[u"id"]) == photo.detectionId) {

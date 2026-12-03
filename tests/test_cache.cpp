@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// d8-quality: the importance-aware cache (SPEC §4.6, Apple §18.2). Ported from photos-apple:
+// d8-quality: the importance-aware cache (SPEC §5.5, Apple §18.2). Ported from photos-apple:
 // Tests/PhotosDomainTests/CacheImportanceTests.swift (same inputs and expected outputs).
 
 #include "domain/CacheImportance.h"
+
+#include "ThreadCpuTimer.h"
 
 #include <QElapsedTimer>
 #include <QTest>
@@ -216,7 +218,7 @@ private Q_SLOTS:
             files.push_back(file(20'000 + index % 7 * 1000, double(qint64(index) * 37 % 100'000), pool, quint8(index % 5)));
             total += files.back().size;
         }
-        QElapsedTimer timer;
+        ThreadCpuTimer timer;
         timer.start();
         const auto plan = CacheEviction::plan(files, CachePoolBudgets(total / 2));
         const qint64 elapsed = timer.elapsed();

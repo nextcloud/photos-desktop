@@ -12,6 +12,8 @@
 #include <QLoggingCategory>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <utility>
+
 Q_LOGGING_CATEGORY(lcCull, "ncp.cull")
 
 using namespace Qt::StringLiterals;
@@ -146,11 +148,19 @@ void CullService::apply(const QList<FileId> &fileIds, const domain::CullCommand 
 
 void CullService::setMarks(const QHash<FileId, CullMark> &marks, bool undoable)
 {
+    queueMarks(marks, undoable, {});
+}
+
+bool CullService::queueMarks(const QHash<FileId, CullMark> &marks, bool undoable, const PendingKeys &pending)
+{
     if (!m_session || marks.isEmpty())
-        return;
+        return false;
     if (!m_session->features().has(ServerFeature::Systemtags)) {
-        Q_EMIT m_session->message(tr("Ratings and flags are kept as collaborative tags, which this server does not offer."));
-        return;
+        // Import-window marks wait quietly (the server's features may not be known yet).
+        if (pending.isEmpty())
+            Q_EMIT m_session->message(
+                tr("Ratings and flags are kept as collaborative tags, which this server does not offer."));
+        return false;
     }
     if (undoable) {
         UndoStep step;
@@ -168,8 +178,26 @@ void CullService::setMarks(const QHash<FileId, CullMark> &marks, bool undoable)
         m_overlay.insert(it.key(), it.value());
     ++m_revision;
     Q_EMIT marksChanged();
-    m_queue.push_back(marks);
+    for (const auto &key : pending)
+        m_pendingQueued.insert(key);
+    m_queue.push_back({marks, pending});
     processQueue();
+    return true;
+}
+
+void CullService::requestDone(const PendingKeys &pending, bool queued)
+{
+    for (const auto &key : pending)
+        m_pendingQueued.remove(key);
+    if (!queued || pending.isEmpty() || !m_session)
+        return;
+    try {
+        store::CullStore cull(m_session->store());
+        for (const auto &[sourceId, relativePath] : pending)
+            cull.removePendingMark(sourceId, relativePath);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcCull) << error.message();
+    }
 }
 
 QString CullService::undoText() const
@@ -193,7 +221,7 @@ void CullService::undo()
 void CullService::processQueue()
 {
     while (m_session && !m_queue.empty() && !m_creatingTags) {
-        const auto &marks = m_queue.front();
+        const auto &marks = m_queue.front().marks;
         QStringList missing;
         try {
             store::CullStore cull(m_session->store());
@@ -211,13 +239,15 @@ void CullService::processQueue()
             }
         } catch (const store::SqlError &error) {
             Q_EMIT m_session->message(error.message());
+            const auto failed = m_queue.front();
             m_queue.pop_front();
+            requestDone(failed.pending, false);
             continue;
         }
         if (missing.isEmpty()) {
             const auto request = m_queue.front();
             m_queue.pop_front();
-            enqueue(request);
+            requestDone(request.pending, enqueue(request.marks));
             continue;
         }
         // Created on first use through the stock tags API (an existing tag of that name in another case is reused).
@@ -245,15 +275,21 @@ void CullService::processQueue()
         }).then(this, [this](const QString &error) {
             m_creatingTags = false;
             if (!error.isEmpty()) {
-                // Nothing of this request reaches the server: the marks go back to what the index has.
+                // Nothing of this request reaches the server: the marks go back to what the index has. Marks of the
+                // import window stay pending for another try (and say so only once).
+                bool fromImport = false;
                 if (!m_queue.empty()) {
-                    for (const auto id : m_queue.front().keys())
+                    const auto failed = m_queue.front();
+                    for (const auto id : failed.marks.keys())
                         m_overlay.remove(id);
                     m_queue.pop_front();
+                    requestDone(failed.pending, false);
+                    fromImport = !failed.pending.isEmpty();
                 }
                 ++m_revision;
                 Q_EMIT marksChanged();
-                if (m_session) {
+                const bool quiet = fromImport && std::exchange(m_pendingFailureShown, true);
+                if (m_session && !quiet) {
                     if (error == u"forbidden")
                         Q_EMIT m_session->message(tr("Only administrators can create tags on this server. Ask an "
                                                      "administrator to create the tags %1; ratings and flags work then.")
@@ -268,7 +304,7 @@ void CullService::processQueue()
     }
 }
 
-void CullService::enqueue(const QHash<FileId, CullMark> &marks)
+bool CullService::enqueue(const QHash<FileId, CullMark> &marks)
 {
     try {
         auto &db = m_session->store();
@@ -312,8 +348,10 @@ void CullService::enqueue(const QHash<FileId, CullMark> &marks)
         }
     } catch (const store::SqlError &error) {
         Q_EMIT m_session->message(error.message());
+        return false;
     }
     Q_EMIT m_session->outboxRunRequested();
+    return true;
 }
 
 QList<FileId> CullService::rejectedFiles()
@@ -373,16 +411,21 @@ void CullService::applyPendingMarks()
             return;
         }
         QHash<FileId, CullMark> targets;
+        PendingKeys keys;
         for (const auto &p : pending) {
+            const std::pair key{p.sourceId, p.relativePath};
+            if (m_pendingQueued.contains(key))
+                continue;
             const auto fileId = cull.uploadedFile(p.sourceId, p.relativePath);
             if (!fileId || !m_session->store().item(*fileId))
                 continue;
             targets.insert(*fileId, p.mark);
-            cull.removePendingMark(p.sourceId, p.relativePath);
+            keys.append(key);
         }
+        // Removed from the store only once their tag operations are queued (requestDone).
         if (!targets.isEmpty()) {
             qCInfo(lcCull) << "applying" << targets.size() << "marks from the import window";
-            setMarks(targets, false);
+            queueMarks(targets, false, keys);
         }
     } catch (const store::SqlError &error) {
         qCWarning(lcCull) << error.message();

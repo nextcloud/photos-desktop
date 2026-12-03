@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Collage and card editor (SPEC §15.8.3, Apple §15.8.3): the preview on the left, the options on the right as the
+/// Collage and card editor (Apple §15.8.3, Apple §15.8.3): the preview on the left, the options on the right as the
 /// photo editor has them. Click a photo, then another, to swap them. Export as JPEG or PNG to a folder, or save the
 /// JPEG to Nextcloud (the upload folder).
 /// create-finish: also a one-page PDF at print size (8 × 8 in, 8 × 10 in, 9 × 6 in, 4.5 × 8 in) and Print…; memories
@@ -372,6 +372,7 @@ Page {
     }
 
     component Caption: Label {
+        textFormat: Text.PlainText
         Layout.leftMargin: 16
         Layout.topMargin: 6
         font: Theme.captionFont

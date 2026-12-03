@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Server reconciliation by time (SPEC §8.1.4 layer 4 = Apple §7.18.4 layer 4, unchanged). Pure, so the rules are
+// Server reconciliation by time (SPEC §7.17.4 layer 4 = Apple §7.18.4 layer 4, unchanged). Pure, so the rules are
 // unit-tested. Ported from photos-apple: PhotosBackup/BackupMatcher.swift.
 
 #pragma once
@@ -35,6 +35,8 @@ struct LocalResource
     std::optional<int> pixelWidth;
     std::optional<int> pixelHeight;
     Rendition rendition = Rendition::Original;
+    /// SHA-256 of the content when known: two local files with the same hash are one photo, not two.
+    QString contentHash;
 };
 
 /// A media file on the server found by the reconciliation SEARCH.
@@ -52,9 +54,20 @@ struct RemoteCandidate
     QString name() const { return path.section(u'/', -1); }
 };
 
-/// Why a file was considered already on the server (`matchedBy`, SPEC §8.1.3; Apple's `filesLedger` is
-/// `desktopClient` here).
-enum class MatchReason { OwnUpload, DesktopClient, ServerHash, ServerTimeSize, ServerTimeName, ServerDestination, User };
+/// Why a file was considered already on the server (`matchedBy`, SPEC §7.17.3; Apple's `filesLedger` is
+/// `desktopClient` here). Only `ownUpload` and `serverHash` say the content is the same (SPEC-2026-11-27 §8.1.6): the
+/// others keep a file from being uploaded again, but never make it removable locally. `serverConverted` is rule 3 (a
+/// converted copy: other bytes).
+enum class MatchReason {
+    OwnUpload,
+    DesktopClient,
+    ServerHash,
+    ServerTimeSize,
+    ServerTimeName,
+    ServerDestination,
+    User,
+    ServerConverted
+};
 QString toString(MatchReason reason);
 std::optional<MatchReason> matchReasonFromString(const QString &text);
 
@@ -76,14 +89,18 @@ inline constexpr double tolerance = 1.5;
 ///
 /// Rules, in order:
 /// 1. same kind, capture second equal (capture time or mtime), same byte size → exact copy (whatever the name says,
-///    except across RAW / non-RAW).
+///    except across RAW / non-RAW). Not when another local file of that second has the same size (and other content):
+///    the size cannot tell those apart.
 /// 2. same kind, capture second equal, and the names agree (`namesAgree`): the same name, or every number of the
 ///    original's name (`IMG_1234` → `1234`) appears in the server name → Files-app naming. Not when another local file
 ///    of that second has the same numbers (`isAmbiguousName`): the name cannot tell those apart.
 /// 3. same kind, capture second equal, same pixel size, and it is the only candidate on both sides → converted copy
-///    (not bursts).
+///    (`serverConverted`; not bursts).
 /// 4. capture times differ by whole hours (≤ 14 h), minutes and seconds equal, and the names agree → EXIF read
 ///    without offset.
+///
+/// One server file is the copy of one local file (or of several with the same content): a candidate one lookup
+/// returned is not returned for another file of the same `Index`.
 std::optional<Match> match(const LocalResource &resource, const std::vector<RemoteCandidate> &candidates,
                            const std::vector<LocalResource> &localSiblings);
 
@@ -92,7 +109,12 @@ std::optional<Match> match(const LocalResource &resource, const std::vector<Remo
 class Index
 {
 public:
-    Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals);
+    /// The server files matched so far (file id → the local content they stand for). `claimed` shares them between
+    /// the indexes of one pass; without it they are this index's own.
+    using Claims = QHash<FileId, QString>;
+
+    Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals,
+          Claims *claimed = nullptr);
     std::optional<Match> match(const LocalResource &resource);
     /// How many candidates and local files the lookups looked at (tests: the work grows with the batch).
     qsizetype examined() const { return m_examined; }
@@ -118,12 +140,17 @@ private:
     bool namesAgree(const QString &localStem, const QStringList &localNumbers, const Candidate &candidate) const;
     bool isAmbiguousName(const LocalResource &resource, const QString &stem, const QStringList &numbers, bool raw,
                          const std::vector<const Local *> &siblings) const;
+    static QString claimKey(const LocalResource &resource);
+    bool isAvailable(const Candidate &candidate, const QString &key) const;
+    std::optional<Match> claim(const Candidate &candidate, MatchReason reason, const QString &key);
 
     std::vector<Candidate> m_candidates;
     QHash<qint64, QList<int>> m_candidatesBySecond;
     QHash<qint64, QList<int>> m_candidatesByCaptureSecond;
     std::vector<Local> m_locals;
     QHash<qint64, QList<int>> m_localsBySecond;
+    Claims m_ownClaims;
+    Claims *m_claimed = nullptr;
     qsizetype m_examined = 0;
 };
 

@@ -83,7 +83,7 @@ MenuBar {
         MenuSeparator {}
         MenuItem { action: bar.commands.toggleSidebar }
         MenuItem { action: bar.commands.fullScreen }
-        // delight-a: photo frame and Guest Mode (SPEC §8.8, §16.8)
+        // delight-a: photo frame and Guest Mode (SPEC-2026-11-27 §8.8, Apple §16.8)
         MenuItem { action: bar.commands.photoFrame }
         MenuItem { action: bar.commands.guestMode }
         MenuSeparator {}
@@ -94,6 +94,7 @@ MenuBar {
         MenuItem { action: bar.commands.goLibrary }
         MenuItem { action: bar.commands.goPhotos }
         MenuItem { action: bar.commands.goVideos }
+        MenuItem { action: bar.commands.goRecent }
         MenuItem { action: bar.commands.goFavorites }
         MenuItem { action: bar.commands.goPlaces }
         MenuItem { action: bar.commands.goAlbums }

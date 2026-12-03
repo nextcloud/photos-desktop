@@ -53,7 +53,8 @@ QString iconFor(const SearchFilter &filter)
     case K::Videos: return u"video"_s;
     case K::Photos:
     case K::FileType: return u"photo"_s;
-    case K::Rating: return u"favorite-filled"_s;
+    case K::Rating:
+        return u"star"_s; // stars, as in the culling view (favourites are hearts)
     case K::Text:
     case K::Label: return u"search"_s;
     }
@@ -103,7 +104,7 @@ QString joinedIds(const QList<qint64> &ids)
     return parts.join(u',');
 }
 
-/// Ratings need the culling tags (SPEC §15.2), which the index does not hold yet: such chips are left out.
+/// Ratings need the culling tags (Apple §15.2), which the index does not hold yet: such chips are left out.
 QList<SearchFilter> usable(const QList<SearchFilter> &filters)
 {
     QList<SearchFilter> result;

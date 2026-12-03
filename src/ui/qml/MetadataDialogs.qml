@@ -7,8 +7,9 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Adjust Date & Time… and Adjust Location… (SPEC §7.1 row §16.4.2, Apple §7.16.3, §16.4.2) for one or many photos:
-/// shift by days, hours and minutes or set the first photo's time (the others follow), one place for all or none.
+/// Adjust Date & Time… and Adjust Location… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §7.16.3, §16.4.2) for one or many photos:
+/// shift by days, hours and minutes or set the first photo's time (the others follow), one place for all or none — typed
+/// as coordinates or picked on a map (viewer; tiles only, no place search).
 /// Every change can be undone from the message that confirms it.
 Item {
     id: root
@@ -73,6 +74,7 @@ Item {
             width: 420
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
@@ -115,6 +117,7 @@ Item {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: (dateDialog.info.editable || 0) > 0
@@ -144,6 +147,8 @@ Item {
             onlyMissing.checked = false
             positionField.text = info.latitude !== undefined ? info.latitude.toFixed(6) + ", " + info.longitude.toFixed(6) : ""
             positionField.forceActiveFocus()
+            if (pickerLoader.item)
+                pickerLoader.centerOnPosition()
         }
         onAccepted: {
             if (removePlace.checked)
@@ -154,9 +159,10 @@ Item {
         Component.onCompleted: { const ok = standardButton(Dialog.Ok); if (ok) ok.text = qsTr("Adjust") }
 
         ColumnLayout {
-            width: 420
+            width: 480
             spacing: 10
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
@@ -171,8 +177,59 @@ Item {
                 enabled: setPlace.checked
                 placeholderText: qsTr("Latitude, longitude – for example 48.8584, 2.2945")
                 onAccepted: if (locationDialog.position) locationDialog.accept()
+                // A typed or pasted position moves the map there.
+                onTextEdited: if (locationDialog.position) pickerLoader.centerOnPosition()
+            }
+            // viewer: or click the place on the map (drag to move it, wheel to zoom); it writes the field above.
+            Loader {
+                id: pickerLoader
+                Layout.fillWidth: true
+                Layout.leftMargin: 28
+                Layout.preferredHeight: 260
+                active: locationDialog.visible
+                enabled: setPlace.checked
+                opacity: enabled ? 1 : 0.5
+                function centerOnPosition() {
+                    if (!item)
+                        return
+                    if (locationDialog.position)
+                        item.picker.centerOnPin(Math.max(item.picker.map.zoomLevel, 13))
+                    else
+                        item.picker.map.zoomLevel = 2
+                }
+                onLoaded: centerOnPosition()
+                sourceComponent: Rectangle {
+                    readonly property alias picker: picker
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.color: Theme.separator
+                    clip: true
+                    PlaceMap {
+                        id: picker
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        interactive: true
+                        zoomLevel: 2
+                        latitude: locationDialog.position ? locationDialog.position[0] : NaN
+                        longitude: locationDialog.position ? locationDialog.position[1] : NaN
+                        onPicked: (latitude, longitude) => {
+                            setPlace.checked = true
+                            positionField.text = latitude.toFixed(6) + ", " + longitude.toFixed(6)
+                        }
+                    }
+                }
             }
             Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: 28
+                visible: setPlace.checked
+                wrapMode: Text.Wrap
+                text: qsTr("Click the map to place the photos there, or drag the pin.")
+                color: Theme.tertiaryText
+                font: Theme.smallFont
+            }
+            Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 visible: setPlace.checked && positionField.text.length > 0
                 text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toFixed(5))

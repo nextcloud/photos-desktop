@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The smart album builder (SPEC §7.1 row §16.4, Apple §16.4.1): a name, All / Any / None of the conditions (each one
+/// The smart album builder (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.1): a name, All / Any / None of the conditions (each one
 /// "is" or "is not"), order and limit, with the live count and the first photos.
 Dialog {
     id: dialog
@@ -93,6 +93,7 @@ Dialog {
                 spacing: 6
 
                 Label {
+                    textFormat: Text.PlainText
                     Layout.preferredWidth: 130
                     Layout.maximumWidth: 130
                     elide: Text.ElideRight
@@ -183,6 +184,7 @@ Dialog {
                     text: qsTr("days")
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: !row.modelData.editable
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -253,6 +255,7 @@ Dialog {
             }
             // create-finish: camera conditions count what has been read so far.
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: builder.cameraNote.length > 0
                 elide: Text.ElideRight

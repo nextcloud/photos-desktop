@@ -396,4 +396,12 @@ QString url(const QString &serverUrl, const QString &token)
 
 } // namespace PublicLink
 
+bool isServerWebLink(const QUrl &link, const QString &serverUrl)
+{
+    const QUrl server(serverUrl);
+    const QString scheme = link.scheme().toLower();
+    return link.isValid() && (scheme == u"https" || scheme == u"http") && !link.host().isEmpty() &&
+           link.host().compare(server.host(), Qt::CaseInsensitive) == 0;
+}
+
 } // namespace ncp::domain

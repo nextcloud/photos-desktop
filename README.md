@@ -289,10 +289,10 @@ text is ready for translation.
 
 ## For developers
 
-The specification (the target) is [docs/SPEC.md](docs/SPEC.md), what is built and how it was verified is
-[docs/STATUS.md](docs/STATUS.md); measurements are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md), the accessibility
-audit in [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md). The Apple app's specification and the server's wire formats are
-in [docs/reference](docs/reference).
+The specification is [docs/SPEC.md](docs/SPEC.md) (since 2026-12-03 it follows the code), what is built and how it was
+verified is [docs/STATUS.md](docs/STATUS.md); measurements are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md), the
+accessibility audit in [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md). The Apple app's specification and the server's
+wire formats are in [docs/reference](docs/reference).
 
 ### Building
 
@@ -314,10 +314,15 @@ Optional; each switches on a part of the app when CMake finds it:
 | Qt GUI private headers | The test that compares the GPU editor with the CPU renderer (`test_editgpu`) |
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNCP_WARNINGS_AS_ERRORS=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake --preset dev-debug            # or: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/dev-debug
+ctest --test-dir build/dev-debug --output-on-failure
 ```
+
+Warnings are errors by default (`NCP_WARNINGS_AS_ERRORS`). The `release-all-deps` preset fails when QtKeychain, libheif,
+LibRaw or Exiv2 is missing (`NCP_REQUIRE_ALL_DEPS`). `scripts/check.sh` (macOS, Linux) and `scripts/check.ps1` (Windows)
+run everything CI runs, plus clang-format on the changed lines and clang-tidy on changed files: the build, the unit
+tests and REUSE.
 
 - **Linux (Ubuntu 26.04):**
   ```sh
@@ -352,9 +357,9 @@ NCP_PROFILE=test PHOTOS_DEBUG_LOGIN='nc://login/server:http://localhost:8080&use
 ```
 
 A running debug build also takes automation commands from a second launch, e.g.
-`nextcloud-photos --automation "navigate albums"` or `--automation "screenshot /tmp/shot.png"` (see `automation()` in
-`src/ui/qml/Main.qml`). `NCP_LOOK=windows|kde|gnome` forces a look and `NCP_COLOR_SCHEME=dark` dark mode. The
-screenshots above were taken this way under Xvfb.
+`nextcloud-photos --automation "navigate albums"` or `--automation "screenshot /tmp/shot.png"` (the commands are in
+`src/ui/qml/Automation.qml`; release builds answer only when started with `NCP_AUTOMATION=1`).
+`NCP_LOOK=windows|kde|gnome` forces a look and `NCP_COLOR_SCHEME=dark` dark mode. The screenshots above were taken this way under Xvfb.
 
 ## Contributing
 

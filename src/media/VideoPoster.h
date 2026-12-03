@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Poster frames made on this computer (SPEC §4.6, Apple §20.1) for videos the server has no preview of: a server
+// Poster frames made on this computer (SPEC §5.5, Apple §20.1) for videos the server has no preview of: a server
 // without the Movie preview provider (the default configuration) has none, and the grid and the viewer would show
 // empty tiles. One frame is read — a second in, or a third of a short clip, past a fade from black — and the
 // pipeline keeps it in the preview cache like a server preview (WebP, every bucket up to its size).

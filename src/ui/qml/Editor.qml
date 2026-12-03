@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The photo editor (SPEC §7.3, Apple §7.16): the photo on a dark stage, a side panel with Adjust, Crop, Filters,
+/// The photo editor (SPEC §7.15, Apple §7.16): the photo on a dark stage, a side panel with Adjust, Crop, Filters,
 /// Curves and Color, undo and redo with a history, before/after (hold \ or the button), Copy/Paste Edits, Revert to
 /// Original, Save as Copy and Apply Edits to the File. Done saves the edit recipe; the original is never changed.
 FocusScope {
@@ -138,7 +139,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Done")
-                highlighted: true
+                highlighted: enabled
                 enabled: editorModel.ready
                 onClicked: editor.done()
             }
@@ -261,6 +262,7 @@ FocusScope {
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: Theme.margin
                         Layout.topMargin: 2
                         Layout.bottomMargin: 4
@@ -273,6 +275,8 @@ FocusScope {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         Layout.preferredHeight: 0
+                        // A panel taller than the room left (short windows) ends at the History, never under it.
+                        clip: true
                         currentIndex: editor.allTools.indexOf(editor.tool)
 
                         // Adjust: the Apple editor's sliders, in its order.
@@ -307,6 +311,7 @@ FocusScope {
                                 EditorSlider { model: editorModel; name: "noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1 }
                                 EditorSlider { model: editorModel; name: "colorNoiseReduction"; label: qsTr("Color Noise"); from: 0; to: 1 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     visible: editorModel.maskNote.length > 0
                                     text: editorModel.maskNote
@@ -455,6 +460,7 @@ FocusScope {
                                     }
                                 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     anchors.top: thumbFrame.bottom
                                     anchors.topMargin: 2
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -542,6 +548,7 @@ FocusScope {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
                                 text: colorPanel.names[colorPanel.band]
                                 font: Theme.sectionFont
@@ -581,20 +588,58 @@ FocusScope {
                         EditLivePanel { model: editorModel }
                     }
 
-                    // History: every step, the current one marked; click to go back to it.
+                    // History: every step, the current one marked; click to go back to it. Folded by default, so the
+                    // tool above keeps the room; it remembers being opened.
                     Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separator }
-                    Label {
-                        Layout.leftMargin: Theme.margin
-                        Layout.topMargin: 8
+                    Settings {
+                        id: editorSettings
+                        category: "editor"
+                        property bool historyOpen: false
+                    }
+                    AbstractButton {
+                        id: historyToggle
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        hoverEnabled: true
                         text: qsTr("History")
-                        font: Theme.captionFont
-                        color: Theme.secondaryText
+                        Accessible.role: Accessible.Button
+                        // The open state as screen readers know it (expanded/collapsed), not as a description.
+                        Accessible.expandable: true
+                        Accessible.expanded: editorSettings.historyOpen
+                        onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
+                        background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Label {
+                                textFormat: Text.PlainText
+                                Layout.leftMargin: Theme.margin
+                                text: historyToggle.text
+                                font: Theme.captionFont
+                                color: Theme.secondaryText
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: editorModel.history.length > 0 ? qsTr("%n step(s)", "", editorModel.history.length) : ""
+                                font: Theme.smallFont
+                                color: Theme.tertiaryText
+                            }
+                            Icon {
+                                Layout.rightMargin: Theme.margin
+                                iconId: "back"
+                                mirrorInRtl: false
+                                rotation: editorSettings.historyOpen ? 90 : -90
+                                size: 12
+                                color: Theme.secondaryText
+                            }
+                        }
                     }
                     ListView {
                         id: historyList
                         Layout.fillWidth: true
                         Layout.preferredHeight: 116
                         Layout.minimumHeight: 116
+                        Layout.bottomMargin: 4
+                        visible: editorSettings.historyOpen
                         clip: true
                         model: editorModel.history
                         currentIndex: editorModel.historyIndex

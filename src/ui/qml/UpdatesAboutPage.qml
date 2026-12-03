@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › About (SPEC §8.10): the version, how this copy is updated and, for MSI and AppImage builds, the update
+/// Settings › About (SPEC §2): the version, how this copy is updated and, for MSI and AppImage builds, the update
 /// check: "Check for Updates", "Download and Install" (MSI; waits for uploads and the backup), the release page.
 ColumnLayout {
     id: page
@@ -37,6 +37,7 @@ ColumnLayout {
                 font: Theme.sectionFont
             }
             Label {
+                textFormat: Text.PlainText
                 text: qsTr("Version %1").arg(Updates.currentVersion)
                 color: Theme.secondaryText
             }
@@ -44,6 +45,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.secondaryText
@@ -58,6 +60,7 @@ ColumnLayout {
         font: Theme.sectionFont
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: Updates.supported && text.length > 0
         wrapMode: Text.Wrap
@@ -78,6 +81,7 @@ ColumnLayout {
         text: qsTr("Uploads or the backup are running. The installer starts when they have finished.")
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: text.length > 0
         wrapMode: Text.Wrap
@@ -93,7 +97,8 @@ ColumnLayout {
             onClicked: Updates.downloadAndInstall()
         }
         Button {
-            text: Updates.packageKind === "appimage" ? qsTr("Open Download Page") : qsTr("Release Notes")
+            // Without a verified download (AppImage, or a build without the signing key) the page is where to get it.
+            text: Updates.manualDownload ? qsTr("Open Download Page") : qsTr("Release Notes")
             visible: Updates.availableVersion.length > 0
             onClicked: Updates.openReleasePage()
         }
@@ -104,6 +109,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         visible: Updates.supported && text.length > 0
         text: Updates.lastCheckText
         color: Theme.tertiaryText
@@ -123,7 +129,9 @@ ColumnLayout {
         text: qsTr("Your photos and videos, from your own Nextcloud. Free software under the GNU General Public License, version 2 or later.")
     }
     Label {
-        text: "<a href=\"https://github.com/nextcloud/photos-desktop\">" + qsTr("Source code") + "</a> · <a href=\"https://nextcloud.com/privacy\">" + qsTr("Privacy") + "</a>"
+        textFormat: Text.RichText // fixed links
+        text: qsTr("<a href=\"%1\">Source code</a> · <a href=\"%2\">Privacy</a>")
+              .arg("https://github.com/nextcloud/photos-desktop").arg("https://nextcloud.com/privacy")
         onLinkActivated: link => Qt.openUrlExternally(link)
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }

@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# winget default locale manifest.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Nextcloud.Photos
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Nextcloud GmbH
+PublisherUrl: https://nextcloud.com
+PrivacyUrl: https://nextcloud.com/privacy/
+PackageName: Nextcloud Photos
+PackageUrl: https://github.com/nextcloud/photos-desktop
+License: GPL-2.0-or-later
+LicenseUrl: https://github.com/nextcloud/photos-desktop/blob/main/LICENSE
+ShortDescription: Your photos and videos, from your own Nextcloud
+Description: |-
+  Nextcloud Photos for Windows: browse, share, edit and back up the photos and videos in your Nextcloud, with backup of
+  the PC's photo folders and import from cameras, memory cards and phones.
+Moniker: nextcloud-photos
+Tags:
+  - nextcloud
+  - photos
+  - backup
+  - gallery
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

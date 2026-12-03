@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The family library (SPEC §16.7.2, Apple §16.7.2): the user picks a folder shared with or by them that they can add
+// The family library (Apple §16.7.2, Apple §16.7.2): the user picks a folder shared with or by them that they can add
 // to (found with a PROPFIND of the top level — `oc:permissions` with C/K, `nc:mount-type` shared/group,
 // `oc:share-types` — and the OCS shares lists), the family members (named people of Recognize) and move or copy.
 // Suggestions are computed on the device (`domain::FamilySuggestions`): the user's own photos taken on a day and at a

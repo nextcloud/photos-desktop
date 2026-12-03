@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Remove Backed-Up Photos from This Computer" (SPEC §8.1.6): how many photos and how much space, from which folders
+/// "Remove Backed-Up Photos from This Computer" (SPEC-2026-11-27 §8.1.6): how many photos and how much space, from which folders
 /// and devices; photos of the last 30 days only when chosen. Each file is checked on the server right before it goes
 /// to the trash.
 Dialog {
@@ -49,6 +49,7 @@ Dialog {
                 Layout.fillWidth: true
                 spacing: 2
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     font: Theme.sectionFont
                     wrapMode: Text.Wrap
@@ -57,6 +58,7 @@ Dialog {
                                                               : qsTr("%n photo(s) · %1", "", dialog.count).arg(App.formatBytes(dialog.bytes))
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.secondaryText
@@ -69,6 +71,7 @@ Dialog {
         }
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: qsTr("These photos and videos are on your Nextcloud. They are moved to the %1, so you can still get them back there. Each one is checked on your server first; anything that is not there exactly as on this computer stays.").arg(dialog.trashName)

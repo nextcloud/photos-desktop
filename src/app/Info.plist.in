@@ -4,7 +4,7 @@
   SPDX-License-Identifier: GPL-2.0-or-later
 
   Info.plist of the Mac development bundle: the keys of Qt's default template plus the nextcloudphotos:// URL scheme
-  (SPEC §4.2, §4.8).
+  (SPEC §2, §4.8).
 -->
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

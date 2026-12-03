@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// "Send as postcard…" (SPEC §16.7.1, Apple §16.7.1): the card on the left (click turns it over), what it says on the
+/// "Send as postcard…" (Apple §16.7.1, Apple §16.7.1): the card on the left (click turns it over), what it says on the
 /// right. Send uploads both sides into /Postcards and makes a public link whose note is the message; then the card can
 /// be e-mailed, its link copied, or the pictures saved.
 Page {
@@ -224,6 +224,7 @@ Page {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
@@ -263,6 +264,7 @@ Page {
 
                 Caption { text: qsTr("Sharing"); visible: postcard.sent }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
@@ -283,7 +285,10 @@ Page {
                     }
                     Button {
                         text: qsTr("Open Link")
-                        onClicked: Qt.openUrlExternally(postcard.link)
+                        // Only a web link of the account's server (the link comes from the server).
+                        enabled: !!App.session
+                        onClicked: if (!Links.openServerLink(postcard.link, App.session.serverUrl))
+                                       window.showMessage(qsTr("The link can't be opened."))
                     }
                 }
                 Label {
@@ -320,6 +325,7 @@ Page {
     }
 
     component Caption: Label {
+        textFormat: Text.PlainText
         Layout.leftMargin: 16
         Layout.topMargin: 6
         font: Theme.captionFont

@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Uploads local files into the user's files (SPEC §7.17 via Apple §7.17): one WebDAV PUT for files up to 10 MB,
+// Uploads local files into the user's files (SPEC §7.16 via Apple §7.17): one WebDAV PUT for files up to 10 MB,
 // Nextcloud chunking v2 above (MKCOL `uploads/<uid>/<id>`, numbered chunk PUTs with `Destination` and
 // `OC-Total-Length`, the final MOVE of `.file`). `X-OC-MTime`/`X-OC-CTime` from the file, `OC-Checksum: SHA256:<hex>`,
 // a taken name gets " (2)", " (3)"… and nothing is ever overwritten (`If-None-Match: *`, `Overwrite: F`).
 // Blocking; for worker threads. Cancellable through the CancelToken.
 // The one uploader of the app: manual uploads use `upload()` (a taken name gets the next free one), the backup
-// (SPEC §8.1.4 layer 5) decides the name itself and uses `uploadTo()` (exactly this path, never overwritten).
+// (SPEC §7.17.4 layer 5) decides the name itself and uses `uploadTo()` (exactly this path, never overwritten).
 // Ported from photos-apple: PhotosNetworking/Upload/Uploader.swift (manual-upload path, `ConflictPolicy.rename`).
 
 #pragma once
@@ -33,6 +33,12 @@ struct UploadedFile
     qint64 size = -1;
     /// The file was found there already (same name and size); nothing was sent.
     bool alreadyThere = false;
+    /// The server's checksums of the file (`oc:checksums`), lower-case `type:hex` (`sha256:…`); empty when it has none.
+    QStringList checksums;
+
+    /// Whether the server lists this SHA-256 (lower- or upper-case hex) among the file's checksums: the content is the
+    /// same, whatever the name or size say.
+    bool hasSha256(const QString &sha256) const;
 };
 
 class Uploader
@@ -66,17 +72,18 @@ public:
 
     /// Uploads `localFile` to exactly `path` (its folder must exist, see `ensureFolder`). Never overwrites: a file
     /// that is there already makes it throw `PreconditionFailed` (412) — unless it is this upload whose answer got
-    /// lost (same size). Plain PUT up to `chunkThreshold`, chunked v2 with resume above.
+    /// lost: the server lists the checksum this upload sent (a file of the same size alone is not enough).
+    /// Plain PUT up to `chunkThreshold`, chunked v2 with resume above.
     UploadedFile uploadTo(const QString &localFile, const QString &path, const Options &options,
                           const Progress &progress = {}) const;
 
     /// Creates the folder (and its parents) when it is missing.
     void ensureFolder(const QString &folder) const;
-    /// A file's id, size and ETag; nothing when there is no file at `path`. Throws other errors.
+    /// A file's id, size, ETag and checksums; nothing when there is no file at `path`. Throws other errors.
     std::optional<UploadedFile> stat(const QString &path) const;
-    /// The file at `path` when the server lists it with exactly this size and a file id; nothing otherwise (also on
-    /// errors). Used to settle lost answers and to verify uploads before local copies are removed (SPEC §8.1.6).
-    std::optional<UploadedFile> existingFile(const QString &path, qint64 size) const;
+    /// The file at `path` when the server lists it with exactly this size and a file id — and, when `sha256` is given,
+    /// with that SHA-256 among its checksums; nothing otherwise (also on errors). Used to settle lost answers.
+    std::optional<UploadedFile> existingFile(const QString &path, qint64 size, const QString &sha256 = {}) const;
 
     /// Removes the upload folders this uploader left on the server for `localFile` → any destination. Best effort.
     void abandonChunks(const QString &uploadFolderName) const;
@@ -95,6 +102,9 @@ public:
     /// The same file going to the same place always uses the same upload folder, so an interrupted upload continues.
     static QString uploadFolderName(const QString &path, qint64 size, qint64 chunkSize, const QString &fingerprint);
     static QString joinPath(const QString &folder, const QString &name);
+    /// `oc:checksums` (`<oc:checksum>SHA1:… MD5:… SHA256:…</oc:checksum>`, one or more elements) → lower-case
+    /// `type:hex` entries.
+    static QStringList parseChecksums(const dav::XmlNode *checksums);
     /// How often an upload looks for a free name again after the server said the name was taken meanwhile.
     static constexpr int maxNameAttempts = 3;
 

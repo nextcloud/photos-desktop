@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// How a memory film is told (SPEC §7.1 → Apple §16.6 FS-2): the pacing, the transitions, the camera, the picture's
-// look and the mood of its music. Chosen in the film's player, remembered per memory, applied to the video export too.
-// Ported from photos-apple: PhotosDomain/FilmStyle.swift.
+// How a memory film is told (SPEC-2026-11-27 §7.1 → Apple §16.6 FS-2): the pacing, the transitions, the camera, the
+// picture's look and the mood of its music. Chosen in the film's player, remembered per memory, applied to the video
+// export too. Ported from photos-apple: PhotosDomain/FilmStyle.swift.
 
 #pragma once
 

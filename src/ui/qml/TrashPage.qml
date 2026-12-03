@@ -8,7 +8,8 @@ import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
 /// Utilities › Recently deleted (SPEC §7.14, Apple §7.14): the photos and videos in the trash bin of the account,
-/// newest deletion first; restore them, delete them for good, or empty the trash bin.
+/// newest deletion first; restore them, delete them for good, or empty the trash bin. Behind the same authentication as
+/// the Archive: nothing is loaded or shown before it.
 Page {
     id: page
     readonly property var grid: null
@@ -20,7 +21,7 @@ Page {
 
     TrashModel {
         id: trash
-        session: App.session
+        session: AppLock.archiveUnlocked ? App.session : null
         onCountChanged: page.selection = ({})
         onFinished: message => window.showMessage(message)
     }
@@ -44,11 +45,12 @@ Page {
 
     header: PageHeader {
         title: qsTr("Recently Deleted")
-        subtitle: trash.loading ? qsTr("Loading…")
+        subtitle: !AppLock.archiveUnlocked ? "" : trash.loading ? qsTr("Loading…")
                                 : trash.count > 0 ? qsTr("%n item(s)", "", trash.count) + " · " + App.formatBytes(trash.totalSize) : ""
         HeaderButton {
             text: page.selectedRows.length > 1 ? qsTr("Restore %n Items", "", page.selectedRows.length) : qsTr("Restore")
             iconId: "restore"
+            visible: AppLock.archiveUnlocked
             primary: true
             enabled: page.selectedRows.length > 0
             onClicked: trash.restore(page.selectedRows)
@@ -57,12 +59,14 @@ Page {
             text: qsTr("Delete Permanently…")
             iconId: "trash"
             enabled: page.selectedRows.length > 0
+            visible: AppLock.archiveUnlocked
             onClicked: deleteDialog.open()
         }
         HeaderButton {
             id: moreButton
             text: qsTr("More")
             iconId: "more"
+            visible: AppLock.archiveUnlocked
             onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
             Menu {
                 id: moreMenu
@@ -76,6 +80,8 @@ Page {
 
     /// Automation (screenshots, smoke tests): "list", "select <row> [row…]", "restore", "delete".
     function automation(command) {
+        if (!AppLock.archiveUnlocked)
+            return "locked"
         const parts = command.split(" ")
         switch (parts[0]) {
         case "list": {
@@ -103,87 +109,105 @@ Page {
         selection = next
     }
 
-    GridView {
-        id: gridView
+    Item {
         anchors.fill: parent
-        anchors.margins: Theme.margin
-        anchors.rightMargin: Theme.margin - 12
-        clip: true
-        model: trash
-        readonly property int columns: Math.max(2, Math.floor(width / 180))
-        cellWidth: Math.floor(width / columns)
-        cellHeight: cellWidth + 44
-        focus: true
-        ScrollBar.vertical: ScrollBar {}
-        delegate: SelectableTile {
-            required property int index
-            required property string name
-            required property string location
-            required property real deletedAt
-            required property bool isVideo
-            required property string preview
-            width: gridView.cellWidth - 12
-            height: gridView.cellHeight - 12
-            source: preview
-            title: name
-            subtitle: qsTr("Deleted %1").arg(App.formatDate(deletedAt)) + (location.length > 0 ? " · " + location : "")
-            isVideo: isVideo
-            selected: !!page.selection[index]
-            onClicked: modifiers => page.select(index, modifiers)
-            onDoubleClicked: { page.select(index, 0); trash.restore([index]) }
-        }
-        Keys.onPressed: event => {
-            if ((event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) && page.selectedRows.length > 0) {
-                deleteDialog.open()
-                event.accepted = true
-            } else if (event.matches(StandardKey.SelectAll)) {
-                page.selectAll()
-                event.accepted = true
+        visible: AppLock.archiveUnlocked
+
+        GridView {
+            id: gridView
+            anchors.fill: parent
+            anchors.margins: Theme.margin
+            anchors.rightMargin: Theme.margin - 12
+            clip: true
+            model: trash
+            readonly property int columns: Math.max(2, Math.floor(width / 180))
+            cellWidth: Math.floor(width / columns)
+            cellHeight: cellWidth + 44
+            focus: true
+            ScrollBar.vertical: ScrollBar {}
+            delegate: SelectableTile {
+                required property int index
+                required property string name
+                required property string location
+                required property real deletedAt
+                required property bool isVideo
+                required property string preview
+                width: gridView.cellWidth - 12
+                height: gridView.cellHeight - 12
+                source: preview
+                title: name
+                subtitle: qsTr("Deleted %1").arg(App.formatDate(deletedAt)) + (location.length > 0 ? " · " + location : "")
+                showsVideo: isVideo
+                selected: !!page.selection[index]
+                onClicked: modifiers => page.select(index, modifiers)
+                onDoubleClicked: { page.select(index, 0); trash.restore([index]) }
+            }
+            Keys.onPressed: event => {
+                if ((event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) && page.selectedRows.length > 0) {
+                    deleteDialog.open()
+                    event.accepted = true
+                } else if (event.matches(StandardKey.SelectAll)) {
+                    page.selectAll()
+                    event.accepted = true
+                }
             }
         }
+
+        Label {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: 10
+            visible: trash.count > 0
+            text: qsTr("Items in the trash bin are deleted for good after a while, as your server is set up.")
+            color: Theme.tertiaryText
+            font: Theme.smallFont
+        }
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            visible: !trash.loading && trash.count === 0
+            width: Math.min(parent.width - 48, 420)
+            spacing: 10
+            Icon { Layout.alignment: Qt.AlignHCenter; iconId: "trash"; size: 56; color: Theme.tertiaryText }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: trash.error.length > 0 ? qsTr("Couldn't load the trash bin") : qsTr("No recently deleted items")
+                font: Theme.titleFont
+                wrapMode: Text.Wrap
+            }
+            Label {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                color: Theme.secondaryText
+                text: trash.error.length > 0 ? trash.error : qsTr("Photos and videos you delete stay in your Nextcloud's trash bin for a while; you can restore them here.")
+            }
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                visible: trash.error.length > 0
+                text: qsTr("Try Again")
+                onClicked: trash.reload()
+            }
+        }
+        BusyIndicator {
+            anchors.centerIn: parent
+            running: trash.loading && trash.count === 0
+            visible: running
+        }
     }
 
-    Label {
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 10
-        visible: trash.count > 0
-        text: qsTr("Items in the trash bin are deleted for good after a while, as your server is set up.")
-        color: Theme.tertiaryText
-        font: Theme.smallFont
-    }
-
-    ColumnLayout {
+    ProtectedGate {
         anchors.centerIn: parent
-        visible: !trash.loading && trash.count === 0
         width: Math.min(parent.width - 48, 420)
-        spacing: 10
-        Icon { Layout.alignment: Qt.AlignHCenter; iconId: "trash"; size: 56; color: Theme.tertiaryText }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: trash.error.length > 0 ? qsTr("Couldn't load the trash bin") : qsTr("No recently deleted items")
-            font: Theme.titleFont
-            wrapMode: Text.Wrap
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            color: Theme.secondaryText
-            text: trash.error.length > 0 ? trash.error : qsTr("Photos and videos you delete stay in your Nextcloud's trash bin for a while; you can restore them here.")
-        }
-        Button {
-            Layout.alignment: Qt.AlignHCenter
-            visible: trash.error.length > 0
-            text: qsTr("Try Again")
-            onClicked: trash.reload()
-        }
-    }
-    BusyIndicator {
-        anchors.centerIn: parent
-        running: trash.loading && trash.count === 0
-        visible: running
+        heading: qsTr("Recently Deleted is locked")
+        systemText: qsTr("Unlock it with %1 to see your recently deleted photos.")
+        pinText: qsTr("Enter your app PIN to see your recently deleted photos.")
+        setupText: qsTr("Set an app PIN to protect your recently deleted photos on this computer.")
+        reason: qsTr("open Recently Deleted")
+        pinTitle: qsTr("Open Recently Deleted")
+        pinTextInDialog: qsTr("Enter your app PIN to show Recently Deleted.")
     }
 
     Dialog {
@@ -194,6 +218,7 @@ Page {
         title: qsTr("Delete %n item(s) permanently?", "", page.selectedRows.length)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.Wrap
             text: qsTr("%1 will be removed from your Nextcloud. This can't be undone.").arg(App.formatBytes(trash.sizeOf(page.selectedRows)))

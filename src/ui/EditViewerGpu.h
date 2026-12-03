@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // media-finish: edited photos in the viewer drawn by the GPU renderer of the editor (EditGpuNode, the same shader and
-// tables as the CPU path, SPEC §7.3) instead of waiting for the CPU rendition: the unedited preview of the size the
+// tables as the CPU path, SPEC §7.15) instead of waiting for the CPU rendition: the unedited preview of the size the
 // viewer needs is loaded through the pipeline, the recipe's spatial steps run once on a worker thread
 // (EditGpuPlan::sourceStage: removed objects, noise, sharpness), and the colour steps run in the fragment shader
 // every frame. Zoom and pan only move the quad. Same availability check as the editor (RHI with GL 3.3 / ES 3, Metal,

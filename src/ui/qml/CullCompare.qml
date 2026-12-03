@@ -85,7 +85,7 @@ FocusScope {
                 Button {
                     text: qsTr("Keep This One…")
                     // linux-pass: the suggested action; a plain button is dark on dark in the light looks.
-                    highlighted: true
+                    highlighted: enabled
                     enabled: media.count > 1
                     onClicked: keepDialog.open()
                 }
@@ -128,6 +128,7 @@ FocusScope {
                         size: 14
                     }
                     Label {
+                        textFormat: Text.PlainText
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.margins: 10
@@ -149,6 +150,7 @@ FocusScope {
         standardButtons: Dialog.Cancel | Dialog.Ok
         contentWidth: 360 // linux-pass: a wrapped label of fixed width made a binding loop on implicitWidth
         Label {
+            textFormat: Text.PlainText
             width: keepDialog.availableWidth
             wrapMode: Text.Wrap
             text: qsTr("The photo with the focus is picked and the other %n photo(s) are rejected.", "", Math.max(0, media.count - 1))

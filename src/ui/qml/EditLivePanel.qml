@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 
-/// The Live tool (SPEC §7.3, EDIT-FORMAT §3.2 `live`): the Live Photo as it is, its motion looping or bouncing, or a
+/// The Live tool (SPEC §7.15, EDIT-FORMAT §3.2 `live`): the Live Photo as it is, its motion looping or bouncing, or a
 /// long exposure made from the motion (its frames averaged, as a camera with a long shutter would see it).
 ColumnLayout {
     id: panel
@@ -35,6 +35,7 @@ ColumnLayout {
                 onClicked: panel.model.liveEffect = modelData.effect
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 Layout.fillWidth: true
                 text: modelData.detail

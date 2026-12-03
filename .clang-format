@@ -5,7 +5,7 @@ IndentWidth: 4
 ColumnLimit: 120
 AccessModifierOffset: -4
 AllowShortFunctionsOnASingleLine: Inline
-AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortIfStatementsOnASingleLine: Never
 AllowShortLambdasOnASingleLine: All
 BreakBeforeBraces: Custom
 BraceWrapping:

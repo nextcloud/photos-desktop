@@ -42,7 +42,9 @@ void setPixel(QImage &image, int x, int y, float r, float g = 0, float b = 0, fl
 void writeTone(QImage &atlas, int row, const float *tables, int count, double first, double amount)
 {
     constexpr int n = fitted::toneSize;
-    const double position = std::clamp((amount - first) / 0.125, 0.0, double(count - 1));
+    // Not std::clamp: a NaN amount must not become a table index.
+    const double raw = (amount - first) / 0.125;
+    const double position = raw > 0 ? std::min(raw, double(count - 1)) : 0.0;
     const int index = std::min(count - 2, int(position));
     const float f = float(position - index);
     const float *a = tables + size_t(index) * n * n;

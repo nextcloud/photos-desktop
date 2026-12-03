@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Show Similar" and Clean up's "Similar shots" for one account (SPEC §7.1 row §15.5, §9; Apple §15.5, §19.3): the
-// fingerprints (`domain::Similarity`) are made in the background from the 256 px previews already in the disk cache, a
-// few at a time with pauses, and kept per photo version (`similarPrint`). While a screen that needs them is open
+// "Show Similar" and Clean up's "Similar shots" for one account (SPEC-2026-11-27 §7.1 row §15.5, §9; Apple §15.5,
+// §19.3): the fingerprints (`domain::Similarity`) are made in the background from the 256 px previews already in the
+// disk cache, a few at a time with pauses, and kept per photo version (`similarPrint`). While a screen that needs them
+// is open
 // ("fill"), missing previews are asked for at the lowest priority so the index completes. Never uploaded. One per
 // session, created on first use as its child.
 // Ported in spirit from photos-apple: PhotosCore/SimilarIndexing.swift, SimilarityIndex.swift (classic fingerprints
-// instead of Vision feature prints, SPEC §9).
+// instead of Vision feature prints, SPEC-2026-11-27 §9).
 
 #pragma once
 
@@ -22,6 +23,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <optional>
 
 namespace ncp::core {
 
@@ -79,7 +81,12 @@ private:
     int m_idleTicks = 0;
     /// The prints of the library (shared with workers; replaced when the index changed).
     std::shared_ptr<const std::vector<store::CullStore::PrintRow>> m_prints;
-    bool m_printsDirty = true;
+    /// Counts changes of the index; `m_prints` is current while it was read at the same count (a change that arrives
+    /// while a search reads the prints leaves the cache stale).
+    quint64 m_printsGeneration = 0;
+    std::optional<quint64> m_printsReadAt;
+    /// `similarPrint` rows of photos no longer in the index are removed at the next tick.
+    bool m_pruneDue = true;
     /// Previews asked for by the indexer (a failure marks the photo as not analysable).
     QSet<QString> m_requested;
 };

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Collages and cards (SPEC §15.8.3, Apple §15.8.3): the four arrangements as pure geometry (grid, mosaic, prints,
+// Collages and cards (Apple §15.8.3, Apple §15.8.3): the four arrangements as pure geometry (grid, mosaic, prints,
 // magazine), the crop that keeps a photo's focus in view, and the choice of photos from a memory or an album.
 // Ported from photos-apple: PhotosDomain/CollageLayout.swift.
 

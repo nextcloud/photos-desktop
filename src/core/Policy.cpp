@@ -41,8 +41,10 @@ static QString comparable(const QUrl &url)
         path.chop(1);
     if (path.endsWith(u"/index.php"))
         path.chop(10);
-    return normalized.host().toLower() + u':' + QString::number(normalized.port(normalized.scheme() == u"http" ? 80 : 443)) +
-           path.toLower();
+    // The scheme counts: a policy for https://corp does not allow http://corp.
+    const QString scheme = normalized.scheme().toLower();
+    return scheme + u"://"_s + normalized.host().toLower() + u':' +
+           QString::number(normalized.port(scheme == u"http" ? 80 : 443)) + path.toLower();
 }
 
 bool Policy::allowsServer(const QUrl &server) const
@@ -77,13 +79,13 @@ Policy Policy::fromMap(const QVariantMap &values)
     policy.disableLog = flag(values.value(u"disable_log"_s));
     policy.disableBackup = flag(values.value(u"disable_backup"_s));
     policy.mapTileUrl = values.value(u"map_tile_url"_s).toString().trimmed();
-    // packaging: updates (SPEC §8.10)
+    // packaging: updates (SPEC §2)
     policy.updateUrl = values.value(u"update_url"_s).toString().trimmed();
     policy.disableUpdateCheck = flag(values.value(u"disable_update_check"_s));
     return policy;
 }
 
-static std::optional<Policy> fromFile(const QString &path)
+[[maybe_unused]] static std::optional<Policy> fromFile(const QString &path)
 {
     QFile file(path);
     if (!file.exists() || !file.open(QIODevice::ReadOnly))
@@ -99,9 +101,13 @@ static std::optional<Policy> fromFile(const QString &path)
 
 Policy Policy::load()
 {
+#ifdef NCP_DEV_OVERRIDES
+    // Debug and test builds only: in a release build an environment variable must not replace the organisation's
+    // policy.
     const QString overridePath = qEnvironmentVariable("NCP_POLICY_FILE");
     if (!overridePath.isEmpty())
         return fromFile(overridePath).value_or(Policy());
+#endif
 #ifdef Q_OS_WIN
     // Machine policy first (GPO/Intune), then the user's (HKCU) for values the machine does not set.
     // win-verify: registry value names are case-insensitive (an administrator may write "ServerUrl" or

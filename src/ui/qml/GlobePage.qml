@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Travel (SPEC §15.6, Apple TG-1…TG-3): the globe with the places and the trips' legs (Qt Quick 3D; the flat map
+/// Travel (Apple §15.6, Apple TG-1…TG-3): the globe with the places and the trips' legs (Qt Quick 3D; the flat map
 /// without it), the year or all years, the stats line and the trips newest first; "Countries" lists the countries per
 /// continent with the share of the world's 195.
 Page {
@@ -148,10 +148,12 @@ Page {
                 Layout.margins: 16
                 spacing: 4
                 Label {
+                    textFormat: Text.PlainText
                     text: travel.year > 0 ? String(travel.year) : qsTr("All Years")
                     font: Theme.headingFont
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.secondaryText
@@ -222,9 +224,10 @@ Page {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
-                            Label { Layout.fillWidth: true; text: tripRow.modelData.title; elide: Text.ElideRight; font.weight: Font.DemiBold }
-                            Label { Layout.fillWidth: true; text: tripRow.modelData.dates; elide: Text.ElideRight; color: Theme.secondaryText; font: Theme.smallFont }
+                            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: tripRow.modelData.title; elide: Text.ElideRight; font.weight: Font.DemiBold }
+                            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: tripRow.modelData.dates; elide: Text.ElideRight; color: Theme.secondaryText; font: Theme.smallFont }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: qsTr("%n photo(s)", "", tripRow.modelData.count) + " · " + tripRow.modelData.distance
                                 color: Theme.secondaryText
@@ -270,6 +273,7 @@ Page {
                     font: Theme.headingFont
                 }
                 Label {
+                    textFormat: Text.PlainText
                     text: qsTr("%1 of the world's 195 countries").arg(Math.round(travel.worldShare * 100) + " %")
                     color: Theme.secondaryText
                 }
@@ -295,6 +299,7 @@ Page {
                     Layout.rightMargin: Theme.margin
                     spacing: 6
                     Label {
+                        textFormat: Text.PlainText
                         text: continentBlock.modelData.continent + " · " + continentBlock.modelData.countries.length
                         font: Theme.sectionFont
                     }
@@ -315,12 +320,13 @@ Page {
                                 }
                                 contentItem: RowLayout {
                                     spacing: 10
-                                    Label { text: countryCard.modelData.flag; font.pixelSize: 30 }
+                                    Label { textFormat: Text.PlainText; text: countryCard.modelData.flag; font.pixelSize: 30 }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 0
-                                        Label { Layout.fillWidth: true; text: countryCard.modelData.name; elide: Text.ElideRight; font.weight: Font.DemiBold }
+                                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: countryCard.modelData.name; elide: Text.ElideRight; font.weight: Font.DemiBold }
                                         Label {
+                                            textFormat: Text.PlainText
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                             color: Theme.secondaryText

@@ -269,6 +269,15 @@ private Q_SLOTS:
         VideoPoster::RangeReader reader(requestFor(server.url()), -1);
         QCOMPARE(reader.size(), qint64(data.size()));
         QCOMPARE(reader.read(4, 6), QByteArray("456789"));
+
+        // A large one is not kept in memory beyond the limit: given up (and not asked again).
+        RangeServer large(QByteArray(4 << 20, 'x'));
+        large.ignoreRanges = true;
+        VideoPoster::RangeReader limited(requestFor(large.url()), -1, 256 << 10);
+        QCOMPARE(limited.size(), qint64(-1));
+        QCOMPARE(limited.failure(), VideoPoster::Failure::Unreadable);
+        QVERIFY(limited.limitReached());
+        QVERIFY(limited.read(0, 10).isEmpty());
     }
 
     void rangeReaderNetworkFailure()

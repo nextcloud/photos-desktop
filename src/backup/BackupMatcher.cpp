@@ -19,11 +19,14 @@ namespace ncp::backup {
 namespace {
 const QList<std::pair<MatchReason, QString>> &reasonNames()
 {
-    static const QList<std::pair<MatchReason, QString>> names{
-        {MatchReason::OwnUpload, u"ownUpload"_s},           {MatchReason::DesktopClient, u"desktopClient"_s},
-        {MatchReason::ServerHash, u"serverHash"_s},         {MatchReason::ServerTimeSize, u"serverTimeSize"_s},
-        {MatchReason::ServerTimeName, u"serverTimeName"_s}, {MatchReason::ServerDestination, u"serverDestination"_s},
-        {MatchReason::User, u"user"_s}};
+    static const QList<std::pair<MatchReason, QString>> names{{MatchReason::OwnUpload, u"ownUpload"_s},
+                                                              {MatchReason::DesktopClient, u"desktopClient"_s},
+                                                              {MatchReason::ServerHash, u"serverHash"_s},
+                                                              {MatchReason::ServerTimeSize, u"serverTimeSize"_s},
+                                                              {MatchReason::ServerTimeName, u"serverTimeName"_s},
+                                                              {MatchReason::ServerDestination, u"serverDestination"_s},
+                                                              {MatchReason::User, u"user"_s},
+                                                              {MatchReason::ServerConverted, u"serverConverted"_s}};
     return names;
 }
 } // namespace
@@ -166,7 +169,8 @@ std::optional<Match> match(const LocalResource &resource, const std::vector<Remo
 
 // MARK: - Index
 
-Index::Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals)
+Index::Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals, Claims *claimed)
+    : m_claimed(claimed ? claimed : &m_ownClaims)
 {
     m_candidates.reserve(candidates.size());
     for (int position = 0; position < int(candidates.size()); ++position) {
@@ -239,6 +243,24 @@ bool Index::isAmbiguousName(const LocalResource &resource, const QString &stem, 
     });
 }
 
+QString Index::claimKey(const LocalResource &resource)
+{
+    return resource.contentHash.isEmpty() ? u"id:"_s + resource.localIdentifier
+                                          : u"sha256:"_s + resource.contentHash.toLower();
+}
+
+bool Index::isAvailable(const Candidate &candidate, const QString &key) const
+{
+    const auto it = m_claimed->constFind(candidate.value.fileId);
+    return it == m_claimed->constEnd() || *it == key;
+}
+
+std::optional<Match> Index::claim(const Candidate &candidate, MatchReason reason, const QString &key)
+{
+    m_claimed->insert(candidate.value.fileId, key);
+    return Match{candidate.value, reason};
+}
+
 std::optional<Match> Index::match(const LocalResource &resource)
 {
     const auto sec = second(resource.createdAt);
@@ -248,14 +270,16 @@ std::optional<Match> Index::match(const LocalResource &resource)
     const QString localStem = stem(resource.originalName);
     const QStringList localNumbers = numbers(resource.originalName);
     const bool isEdit = resource.rendition == LocalResource::Rendition::Edited;
+    const QString key = claimKey(resource);
 
-    // Everything that can share the file's second, in the order the server listed it.
+    // Everything that can share the file's second, in the order the server listed it; not what another local file
+    // took already.
     const QList<int> near = positions({*sec}, m_candidatesBySecond);
     m_examined += near.size();
     std::vector<const Candidate *> sameKind;
     for (const int position : near) {
         const Candidate &candidate = m_candidates[position];
-        if (candidate.value.kind == resource.kind && candidate.isRaw == localIsRaw)
+        if (candidate.value.kind == resource.kind && candidate.isRaw == localIsRaw && isAvailable(candidate, key))
             sameKind.push_back(&candidate);
     }
     // Names only say something when no other local file of that second would fit the same server file.
@@ -265,11 +289,21 @@ std::optional<Match> Index::match(const LocalResource &resource)
     m_examined += qsizetype(siblings.size());
     const bool byName = !isAmbiguousName(resource, localStem, localNumbers, localIsRaw, siblings);
 
-    // Rule 1: exact copy.
-    if (resource.byteSize && *resource.byteSize > 0) {
+    // Rule 1: exact copy — unless another local file of that second has the same size (a burst of equal sizes, two
+    // edits): the size cannot tell which one the server has.
+    const bool sizeIsAmbiguous =
+        resource.byteSize && std::any_of(siblings.begin(), siblings.end(), [&](const Local *other) {
+            return other->value.localIdentifier != resource.localIdentifier && other->value.kind == resource.kind &&
+                   other->value.rendition == resource.rendition && other->isRaw == localIsRaw &&
+                   other->value.byteSize == resource.byteSize &&
+                   std::abs(other->value.createdAt - resource.createdAt) < tolerance &&
+                   (resource.contentHash.isEmpty() ||
+                    other->value.contentHash.compare(resource.contentHash, Qt::CaseInsensitive) != 0);
+        });
+    if (resource.byteSize && *resource.byteSize > 0 && !sizeIsAmbiguous) {
         for (const Candidate *candidate : sameKind) {
             if (candidate->value.size == *resource.byteSize && sameSecond(candidate->value, resource.createdAt))
-                return Match{candidate->value, MatchReason::ServerTimeSize};
+                return claim(*candidate, MatchReason::ServerTimeSize, key);
         }
     }
     std::vector<const Candidate *> atSameSecond;
@@ -281,7 +315,7 @@ std::optional<Match> Index::match(const LocalResource &resource)
     if (byName) {
         for (const Candidate *candidate : atSameSecond) {
             if (namesAgree(localStem, localNumbers, *candidate))
-                return Match{candidate->value, MatchReason::ServerTimeName};
+                return claim(*candidate, MatchReason::ServerTimeName, key);
         }
     }
     // Rule 3: converted copy, only when it is the only one on both sides.
@@ -301,7 +335,7 @@ std::optional<Match> Index::match(const LocalResource &resource)
                    other->isRaw == localIsRaw && std::abs(other->value.createdAt - resource.createdAt) < tolerance;
         });
         if (sameSize.size() == 1 && atSameSecond.size() == 1 && localAtSameSecond <= 1)
-            return Match{sameSize.front()->value, MatchReason::ServerTimeSize};
+            return claim(*sameSize.front(), MatchReason::ServerConverted, key);
     }
     // Rule 4: captured whole hours before or after (EXIF time read without its offset), looked up at each of those
     // seconds.
@@ -313,13 +347,14 @@ std::optional<Match> Index::match(const LocalResource &resource)
         m_examined += shifted.size();
         for (const int position : shifted) {
             const Candidate &candidate = m_candidates[position];
-            if (candidate.value.kind != resource.kind || candidate.isRaw != localIsRaw || candidate.isEdited != isEdit ||
-                !candidate.value.capturedAt || !namesAgree(localStem, localNumbers, candidate))
+            if (candidate.value.kind != resource.kind || candidate.isRaw != localIsRaw ||
+                candidate.isEdited != isEdit || !candidate.value.capturedAt || !isAvailable(candidate, key) ||
+                !namesAgree(localStem, localNumbers, candidate))
                 continue;
             const double difference = *candidate.value.capturedAt - resource.createdAt;
             const double hours = std::round(difference / 3600);
             if (hours != 0 && std::abs(hours) <= 14 && std::abs(difference - hours * 3600) < tolerance)
-                return Match{candidate.value, MatchReason::ServerTimeName};
+                return claim(candidate, MatchReason::ServerTimeName, key);
         }
     }
     return std::nullopt;

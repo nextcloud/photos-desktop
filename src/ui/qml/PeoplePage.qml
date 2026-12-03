@@ -181,6 +181,7 @@ Page {
                 hovered: tile.hovered
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.isNamed ? tile.name : qsTr("Add name")

@@ -86,9 +86,9 @@ private:
         QString error;
     };
     void reloadIndex();
-    static Outcome runPass(const QString &databasePath, const QString &directory, const net::ServerConnection &connection,
-                           domain::SmartOffline::Budget budget, domain::SmartOffline::Quality quality,
-                           const std::shared_ptr<std::atomic<bool>> &cancel);
+    static Outcome runPass(const QString &databasePath, const QString &directory,
+                           const net::ServerConnection &connection, domain::SmartOffline::Budget budget,
+                           domain::SmartOffline::Quality quality, const net::CancelTokenPtr &cancel);
 
     Session *m_session;
     QString m_directory;
@@ -99,7 +99,8 @@ private:
     qint64 m_lastPass = 0;
     QVariantMap m_last;
     QVariantMap m_summary;
-    std::shared_ptr<std::atomic<bool>> m_cancel;
+    /// Stops a running pass, also in the middle of a download (shutdown does not wait for a request's timeout).
+    net::CancelTokenPtr m_cancel;
 };
 
 } // namespace ncp::core

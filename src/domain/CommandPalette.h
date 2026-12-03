@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The command palette (Ctrl+K / ⌘K, SPEC §6.3, §16.2, Apple §16.2): one field that goes anywhere and does anything —
-// destinations, albums, places, smart albums, years, commands, and searches typed in words ("Lisbon 2019").
+// The command palette (Ctrl+K / ⌘K, SPEC §6.2, Apple §16.2, Apple §16.2): one field that goes anywhere and does
+// anything — destinations, albums, places, smart albums, years, commands, and searches typed in words ("Lisbon 2019").
 // This is the part without UI: what an entry is, what typed words ask for, and the order of the entries.
 // Ported from photos-apple: PhotosDomain/CommandPalette.swift.
 

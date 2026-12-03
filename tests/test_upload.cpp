@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "backup/LocalFiles.h"
 #include "core/LocalFiles.h"
 #include "core/ShellIntegration.h"
+#include "core/Uploads.h"
 #include "net/Uploader.h"
 
 #include <QDir>
@@ -72,6 +74,24 @@ private Q_SLOTS:
         QCOMPARE(Uploader::joinPath(u""_s, u"a.jpg"_s), u"/a.jpg"_s);
     }
 
+    void pendingUploadsGoOnlyToTheirAccount()
+    {
+        using core::Uploads;
+        using R = Uploads::Route;
+        const QStringList accounts{u"alice@a"_s, u"bob@b"_s};
+        // Asked for while alice was open but signed out: never into bob's account.
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"bob@b"_s, true, accounts), R::Keep);
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"alice@a"_s, false, accounts), R::Keep); // still signed out
+        QCOMPARE(Uploads::route(u"alice@a"_s, u"alice@a"_s, true, accounts), R::Send);
+        QCOMPARE(Uploads::route(u"alice@a"_s, {}, false, accounts), R::Keep); // no account open
+        // Asked for before any account was open: the first one signed in.
+        QCOMPARE(Uploads::route({}, u"bob@b"_s, true, accounts), R::Send);
+        QCOMPARE(Uploads::route({}, u"bob@b"_s, false, accounts), R::Keep);
+        // Its account was removed: dropped.
+        QCOMPARE(Uploads::route(u"carol@c"_s, u"bob@b"_s, true, accounts), R::Drop);
+        QCOMPARE(Uploads::route(u"carol@c"_s, {}, false, accounts), R::Drop);
+    }
+
     void checksum()
     {
         QTemporaryDir dir;
@@ -97,6 +117,17 @@ private Q_SLOTS:
         QVERIFY(!isMedia(u"Makefile"_s));
         QVERIFY(core::LocalFiles::isVideo(u"clip.MOV"_s));
         QVERIFY(!core::LocalFiles::isVideo(u"IMG_1.jpg"_s));
+        // Manual uploads take exactly what the backup takes (one classifier), with paths too.
+        for (const auto &ext :
+             {u"jpg"_s, u"heic"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"mp4"_s, u"mov"_s, u"m4v"_s, u"3gp"_s,
+              u"webp"_s, u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"xmp"_s, u"aae"_s, u"bmp"_s, u"svg"_s}) {
+            const QString name = u"/a.b/IMG_1."_s + ext;
+            const auto kind = backup::LocalFiles::kindOf(u"IMG_1."_s + ext);
+            QCOMPARE(isMedia(name), kind.has_value());
+            QCOMPARE(core::LocalFiles::isVideo(name), kind == MediaKind::Video);
+        }
+        QVERIFY(!isMedia(u"IMG_1.xmp"_s));
+        QVERIFY(!isMedia(u"IMG_1.aae"_s));
     }
 
     void expandForUpload()
@@ -191,6 +222,19 @@ private Q_SLOTS:
         menu.close();
         QVERIFY(shell.removeNautilusScript());
         QVERIFY(!shell.nautilusInstalled());
+
+        // Inside Flatpak the files would land in the sandbox: nothing to offer, installing fails.
+        qputenv("FLATPAK_ID", "com.nextcloud.photos");
+        QVERIFY(core::ShellIntegration::sandboxed());
+        QVERIFY(!shell.available());
+        QVERIFY(!shell.installNautilusScript());
+        QVERIFY(!shell.nautilusInstalled());
+        QCOMPARE(core::ShellIntegration::launcherCommand(), u"flatpak run com.nextcloud.photos"_s);
+        qunsetenv("FLATPAK_ID");
+        QVERIFY(!core::ShellIntegration::sandboxed());
+#ifdef Q_OS_LINUX
+        QVERIFY(shell.available());
+#endif
     }
 };
 

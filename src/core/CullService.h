@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Culling of one account (SPEC §7.1 row §15.2; Apple §15.2): the ratings and flags of the library (read from the
-// culling tags of the index and kept in memory for the grid's badges), rating and flagging through the outbox's tag
+// Culling of one account (SPEC-2026-11-27 §7.1 row §15.2; Apple §15.2): the ratings and flags of the library (read from
+// the culling tags of the index and kept in memory for the grid's badges), rating and flagging through the outbox's tag
 // operations (the tags `★` … `★★★★★`, `Pick`, `Rejected` are created on the server on first use), undo, "Delete
 // Rejected…", and the marks given in the import window that wait for their files to reach the server. One per
 // session, created on first use as its child.
@@ -16,9 +16,11 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 
 #include <deque>
+#include <utility>
 
 namespace ncp::core {
 
@@ -46,7 +48,7 @@ public:
     /// Rejected photos of the library the user may delete (Pick wins over Rejected).
     QList<FileId> rejectedFiles();
 
-    // The import window (SPEC §8.2): marks of device files, applied once their files are on the server.
+    // The import window (SPEC §7.18): marks of device files, applied once their files are on the server.
     void setImportMark(const QString &deviceId, const QString &relativePath, const domain::CullMark &mark);
     domain::CullMark importMark(const QString &deviceId, const QString &relativePath) const;
     void applyPendingMarks();
@@ -64,8 +66,13 @@ private:
     explicit CullService(Session *session);
     void reload();
     void processQueue();
-    /// Enqueues the tag operations of one request (all tags it needs are known).
-    void enqueue(const QHash<FileId, domain::CullMark> &marks);
+    /// Import-window marks a request carries (source id, relative path): removed from the store once its tag
+    /// operations are in the outbox, kept for another try when they could not be queued.
+    using PendingKeys = QList<std::pair<QString, QString>>;
+    bool queueMarks(const QHash<FileId, domain::CullMark> &marks, bool undoable, const PendingKeys &pending);
+    /// Enqueues the tag operations of one request (all tags it needs are known); false when the store failed.
+    bool enqueue(const QHash<FileId, domain::CullMark> &marks);
+    void requestDone(const PendingKeys &pending, bool queued);
     static QString importSource(const QString &deviceId);
 
     QPointer<Session> m_session;
@@ -78,7 +85,15 @@ private:
     bool m_loading = false;
     bool m_loadAgain = false;
     /// Requests in order; the first may wait for tags being created on the server.
-    std::deque<QHash<FileId, domain::CullMark>> m_queue;
+    struct Request
+    {
+        QHash<FileId, domain::CullMark> marks;
+        PendingKeys pending;
+    };
+    std::deque<Request> m_queue;
+    /// Import-window marks in `m_queue`, so the timer does not queue them twice.
+    QSet<std::pair<QString, QString>> m_pendingQueued;
+    bool m_pendingFailureShown = false;
     bool m_creatingTags = false;
     struct UndoStep
     {

@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Geotag from GPS Track… (SPEC §7.1 row §16.4, Apple §16.4.3): one or more GPX/KML files make a track; the selection's
-// photos (or, without a selection, the library's photos taken within 14 hours of the track) get the position at their
-// capture time, with the camera clock offset (±14 h; the best one suggested), the tolerance and the longest gap to
-// interpolate over. The preview shows the track and each match before anything changes; by default only photos
-// without a location are tagged. Positions are written through the outbox's metadata operation (core-finish), with Undo.
+// Geotag from GPS Track… (SPEC-2026-11-27 §7.1 row §16.4, Apple §16.4.3): one or more GPX/KML files make a track; the
+// selection's photos (or, without a selection, the library's photos taken within 14 hours of the track) get the
+// position at their capture time, with the camera clock offset (±14 h; the best one suggested), the tolerance and the
+// longest gap to interpolate over. The preview shows the track and each match before anything changes; by default only
+// photos without a location are tagged. Positions are written through the outbox's metadata operation (core-finish),
+// with Undo.
 
 #pragma once
 

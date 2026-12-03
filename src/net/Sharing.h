@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Album sharing on the wire (SPEC §7.6, docs/reference/photos-server-api.md §7): the sharee search for users and
+// Album sharing on the wire (SPEC §7.6, docs/reference/server/photos-server-api.md §7): the sharee search for users and
 // groups, and public albums read anonymously (`/remote.php/dav/photospublic/<token>`). Blocking; for worker threads.
 // Ported from photos-apple: PhotosNetworking/OCS/FilesSharingAPI.swift (sharees, parseRecipients),
 // PhotosNetworking/Photos/SharingAPI.swift (PublicAlbumAPI).

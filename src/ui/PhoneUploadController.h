@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Add from Phone…" (SPEC §8.9, the desktop counterpart of Continuity Camera): creates `<upload folder>/From
+// "Add from Phone…" (SPEC-2026-11-27 §8.9, the desktop counterpart of Continuity Camera): creates `<upload folder>/From
 // phone/<date>`, an upload-only public link to it (expires in an hour, download hidden), shows the link as a QR code,
 // looks for arrivals every 5 seconds while the dialog is open, puts them into the index and the album, and deletes the
 // share when the dialog closes (or the app quits).

@@ -3,6 +3,8 @@
 
 #include "PublicAlbum.h"
 
+#include "GuardedImageResponse.h"
+
 #include "core/AppModel.h"
 #include "domain/DeepLink.h"
 
@@ -30,31 +32,6 @@ QHash<QString, QPointer<media::ImagePipeline>> &registry()
     return map;
 }
 
-class PublicImageResponse : public QQuickImageResponse
-{
-public:
-    void finish(const QImage &image, const QString &error = {})
-    {
-        if (m_done)
-            return;
-        m_done = true;
-        m_image = image;
-        m_error = error;
-        Q_EMIT finished();
-    }
-    QQuickTextureFactory *textureFactory() const override { return QQuickTextureFactory::textureFactoryForImage(m_image); }
-    QString errorString() const override { return m_error; }
-    void cancel() override
-    {
-        m_done = true;
-        Q_EMIT finished();
-    }
-
-private:
-    QImage m_image;
-    QString m_error;
-    bool m_done = false;
-};
 
 } // namespace
 
@@ -308,7 +285,7 @@ media::ImagePipeline *PublicAlbumModel::pipeline(const QString &key)
 
 QQuickImageResponse *PublicPreviewProvider::requestImageResponse(const QString &id, const QSize &)
 {
-    auto *response = new PublicImageResponse;
+    auto *response = new GuardedImageResponse;
     const QString path = id.section(u'?', 0, 0);
     const QUrlQuery query(id.section(u'?', 1));
     const QString pipelineKey = path.section(u'/', 0, 0);
@@ -322,28 +299,35 @@ QQuickImageResponse *PublicPreviewProvider::requestImageResponse(const QString &
     // The provider runs on a loader thread; the pipelines live on the GUI thread.
     QMetaObject::invokeMethod(
         QCoreApplication::instance(),
-        [response, key, pipelineKey]() mutable {
+        // The view may cancel and delete the response before this runs: only its handle is used here.
+        [handle = response->handle(), key, pipelineKey]() mutable {
             auto *pipeline = PublicAlbumModel::pipeline(pipelineKey);
             if (!pipeline) {
-                response->finish({}, u"No public album"_s);
+                GuardedImageResponse::deliver(handle, {}, u"No public album"_s);
                 return;
             }
             key.publicToken = pipeline->property("publicToken").toString();
             const QImage cached = pipeline->cached(key);
             if (!cached.isNull()) {
-                response->finish(cached);
+                GuardedImageResponse::deliver(handle, cached);
                 return;
             }
             const QString cacheKey = key.cacheKey();
-            QObject::connect(pipeline, &media::ImagePipeline::loaded, response,
-                             [response, pipeline, key, cacheKey](const QString &loaded) {
-                                 if (loaded == cacheKey)
-                                     response->finish(pipeline->cached(key));
+            // Both connections end with the first answer (or with the pipeline): a context object owned by them.
+            auto *context = new QObject(pipeline);
+            QObject::connect(pipeline, &media::ImagePipeline::loaded, context,
+                             [handle, pipeline, key, cacheKey, context](const QString &loaded) {
+                                 if (loaded != cacheKey)
+                                     return;
+                                 GuardedImageResponse::deliver(handle, pipeline->cached(key));
+                                 context->deleteLater();
                              });
-            QObject::connect(pipeline, &media::ImagePipeline::failed, response,
-                             [response, cacheKey](const QString &failed, ncp::FileId, const QString &message) {
-                                 if (failed == cacheKey)
-                                     response->finish({}, message);
+            QObject::connect(pipeline, &media::ImagePipeline::failed, context,
+                             [handle, cacheKey, context](const QString &failed, ncp::FileId, const QString &message) {
+                                 if (failed != cacheKey)
+                                     return;
+                                 GuardedImageResponse::deliver(handle, {}, message);
+                                 context->deleteLater();
                              });
             pipeline->request(key, 2);
         },

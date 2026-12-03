@@ -7,10 +7,10 @@ add_library(ncp_media STATIC
     # core-finish: video streaming, WebP preview storage
     VideoStream.h VideoStream.cpp
     PreviewStorage.h PreviewStorage.cpp
-    # Films: the score synthesiser and the frame renderer of the video export (SPEC §7.1)
+    # Films: the score synthesiser and the frame renderer of the video export (SPEC-2026-11-27 §7.1)
     FilmScoreSynth.h FilmScoreSynth.cpp
     FilmFrameRenderer.h FilmFrameRenderer.cpp
-    # create-finish: collages as print-size PDFs, the then-and-now time-lapse as video frames (SPEC §15.8.3, §15.6)
+    # create-finish: collages as print-size PDFs, the then-and-now time-lapse as video frames (Apple §15.8.3, §15.6)
     CollagePdf.h CollagePdf.cpp
     ThenNowVideo.h ThenNowVideo.cpp
     # d8-quality: decoded previews in memory and memory pressure (Apple §18.2.4)

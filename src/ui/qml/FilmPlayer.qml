@@ -219,6 +219,7 @@ FocusScope {
                     shadowHorizontalOffset: 0
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -233,6 +234,7 @@ FocusScope {
                     font.weight: Font.Bold
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     visible: text.length > 0
                     horizontalAlignment: Text.AlignHCenter
@@ -244,6 +246,7 @@ FocusScope {
                     font.letterSpacing: titleCard.h * 0.004
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     visible: text.length > 0 && text !== film.title
                     horizontalAlignment: Text.AlignHCenter
@@ -260,6 +263,7 @@ FocusScope {
         Repeater {
             model: film.layers
             delegate: Text {
+                textFormat: Text.PlainText
                 required property var modelData
                 readonly property var info: film.segment(modelData.segment)
                 readonly property var face: info.kind === "face" && modelData.segment > 0 ? film.face(modelData.segment) : null
@@ -351,6 +355,7 @@ FocusScope {
         visible: running
     }
     Label {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 460)
         visible: film.problem.length > 0
@@ -421,6 +426,7 @@ FocusScope {
                 onClicked: player.close()
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: film.title
                 color: "white"
@@ -574,6 +580,7 @@ FocusScope {
                 Layout.fillWidth: true
                 spacing: 10
                 Label {
+                    textFormat: Text.PlainText
                     text: film.timeText(scrubber.pressed ? scrubber.value : film.time)
                     color: "white"
                     font: Theme.smallFont
@@ -589,6 +596,7 @@ FocusScope {
                     onMoved: film.seek(value)
                 }
                 Label {
+                    textFormat: Text.PlainText
                     text: film.timeText(film.duration)
                     color: "white"
                     font: Theme.smallFont
@@ -614,6 +622,7 @@ FocusScope {
                 font: Theme.headingFont
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
@@ -644,6 +653,7 @@ FocusScope {
                 value: exporter.progress
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
@@ -712,6 +722,7 @@ FocusScope {
     // VoiceOver/Narrator: the segment on screen is described.
     Text {
         id: liveRegion
+        textFormat: Text.PlainText
         visible: false
         Accessible.role: Accessible.StaticText
         Accessible.name: text

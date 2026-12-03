@@ -22,6 +22,7 @@ ColumnLayout {
         font: Theme.sectionFont
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: section.offline && section.offline.fileCount > 0
@@ -29,6 +30,7 @@ ColumnLayout {
               : qsTr("Make albums, places or selected photos available offline from their menu to keep them on this computer.")
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: text.length > 0
         wrapMode: Text.Wrap
@@ -63,8 +65,9 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Label { Layout.fillWidth: true; text: modelData.title; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData.title; elide: Text.ElideRight }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: Theme.secondaryText
                     font: Theme.smallFont
@@ -109,6 +112,7 @@ ColumnLayout {
     Repeater {
         model: App.session ? App.session.desktopClientFolders : []
         delegate: Label {
+            textFormat: Text.PlainText
             required property string modelData
             Layout.fillWidth: true
             Layout.leftMargin: 12

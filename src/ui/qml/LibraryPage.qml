@@ -103,15 +103,21 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
+        // The library syncs by itself: the button only shows while a sync runs (spinning) or when it could not reach the
+        // server (offline, failed: try again). Sync Now stays in the menus (Ctrl+Shift+R).
         HeaderButton {
-            text: qsTr("Sync Now")
+            readonly property bool trouble: !!App.session && (App.session.syncState === 4 || App.session.syncState === 5)
+            visible: !!App.session && (App.session.syncing || trouble)
+            text: trouble ? qsTr("Try to Sync Again") : qsTr("Syncing…")
             iconId: App.session && App.session.syncState === 4 ? "offline" : "sync"
             enabled: !!App.session && !App.session.syncing
             onClicked: App.session.syncNow()
@@ -142,6 +148,19 @@ Page {
         anchors.right: parent.right
         anchors.top: parent.top
         active: page.kind === "all" && discoverSettings.showMemories
+        // Only over the photos of days: zoomed out to months or years (or scrolled into the timeline) the grid gets the
+        // room. Back at the top it opens again (hysteresis, so the strip does not flicker while the grid moves).
+        collapsed: gridView.grid.zoomLevel > 5 || page.scrolledIn
+    }
+    property bool scrolledIn: false
+    Connections {
+        target: gridView
+        function onContentYChanged() {
+            if (gridView.contentY > 80)
+                page.scrolledIn = true
+            else if (gridView.contentY <= 0)
+                page.scrolledIn = false
+        }
     }
 
     PhotoGridView {

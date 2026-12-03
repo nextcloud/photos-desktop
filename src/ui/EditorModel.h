@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The photo editor's state (SPEC §7.3, D5): the recipe being edited with its undo history, the live preview rendered on
-// the CPU from the server's 4096 preview at screen resolution (smaller while a slider moves, full when it rests), the
-// crop tool's frame, filter thumbnails, Copy/Paste Edits and Done/Cancel. `EditorCanvas` shows its pictures.
-// Ported in spirit from photos-apple: PhotosAppUI/Advanced/EditorView.swift (EditorState), EditorPanels.swift.
+// The photo editor's state (SPEC §7.15, D5): the recipe being edited with its undo history, the live preview rendered
+// on the CPU from the server's 4096 preview at screen resolution (smaller while a slider moves, full when it rests),
+// the crop tool's frame, filter thumbnails, Copy/Paste Edits and Done/Cancel. `EditorCanvas` shows its pictures. Ported
+// in spirit from photos-apple: PhotosAppUI/Advanced/EditorView.swift (EditorState), EditorPanels.swift.
 
 #pragma once
 
@@ -59,7 +59,7 @@ class EditorModel : public QObject
     Q_PROPERTY(QStringList filters READ filters CONSTANT)
     /// edit2: the live preview is drawn by the GPU renderer.
     Q_PROPERTY(bool gpuShowing READ gpuShowing NOTIFY gpuChanged)
-    // edit2: masks, removed objects, RAW, Live Photo effects, presets (SPEC §7.3).
+    // edit2: masks, removed objects, RAW, Live Photo effects, presets (SPEC §7.15).
     /// The recipe's masks: {target, inverted, status} (status: "found", "none", "unavailable", "finding").
     Q_PROPERTY(QVariantList masks READ masks NOTIFY masksChanged)
     Q_PROPERTY(int removalCount READ removalCount NOTIFY recipeChanged)
@@ -115,7 +115,7 @@ public:
         return filter.startsWith(u"preset:") ? m_presetThumbnails.value(filter.mid(7)) : m_thumbnails.value(filter);
     }
 
-    // edit2: the GPU preview (SPEC §7.3). The canvas turns it on when its window can draw it; the model then renders
+    // edit2: the GPU preview (SPEC §7.15). The canvas turns it on when its window can draw it; the model then renders
     // only the source stage on the CPU and gives the canvas a plan per change.
     bool gpuActive() const { return m_gpuActive; }
     void setGpuActive(bool active);

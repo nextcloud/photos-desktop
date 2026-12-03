@@ -3,6 +3,7 @@
 
 #include "CullEditors.h"
 
+#include "LocalFiles.h"
 #include "net/Client.h"
 #include "store/Sqlite.h"
 
@@ -18,6 +19,13 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
+
+#ifdef Q_OS_UNIX
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 Q_LOGGING_CATEGORY(lcCullEditors, "ncp.cull.editors")
 
@@ -132,6 +140,63 @@ QString copyName(const QString &name, const QString &extension, int attempt)
     const QString suffix = attempt <= 1 ? QCoreApplication::translate("CullEditors", " (edited)")
                                         : QCoreApplication::translate("CullEditors", " (edited %1)").arg(attempt);
     return name + suffix + (extension.isEmpty() ? QString() : u'.' + extension);
+}
+
+bool makePrivateFolder(const QString &path)
+{
+#ifdef Q_OS_UNIX
+    const QByteArray native = QFile::encodeName(path);
+    // Opened without following a link, so what is checked is what is used.
+    int fd = ::open(native.constData(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0 && errno == ENOENT) {
+        if (::mkdir(native.constData(), 0700) != 0 && errno != EEXIST)
+            return false;
+        fd = ::open(native.constData(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    }
+    if (fd < 0) {
+        qCWarning(lcCullEditors) << "not a folder of its own:" << path;
+        return false;
+    }
+    struct stat st{};
+    bool ok = ::fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == ::geteuid() &&
+              (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
+    // Ours and nobody else could write to it: readable for others only by an older version's umask, closed now.
+    if (ok && (st.st_mode & 077) != 0)
+        ok = ::fchmod(fd, 0700) == 0;
+    ::close(fd);
+    if (!ok)
+        qCWarning(lcCullEditors) << "refusing a folder of someone else or one others can write to:" << path;
+    return ok;
+#else
+    QFileInfo info(path);
+    if (!info.exists() && !QDir().mkdir(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner))
+        return false;
+    info.refresh();
+    return info.isDir() && !info.isSymbolicLink() && !info.isJunction();
+#endif
+}
+
+QString privateRoot()
+{
+    // Per user: $XDG_RUNTIME_DIR on Linux (Qt makes sure it is the user's own), the user's temporary folder on macOS
+    // and Windows; never the shared /tmp.
+#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+    QString base = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (base.isEmpty())
+        base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+#else
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+#endif
+    if (base.isEmpty() || !QDir().mkpath(base))
+        return {};
+    const QString root = base + u"/nextcloud-photos-edit"_s;
+    return makePrivateFolder(root) ? root : QString();
+}
+
+bool isExport(const QString &fileName)
+{
+    // Photos only: sidecars (darktable's .xmp, RawTherapee's .pp3), project files and videos stay local.
+    return !fileName.startsWith(u'.') && LocalFiles::isMedia(fileName) && !LocalFiles::isVideo(fileName);
 }
 
 std::vector<ExternalEditor> installed()
@@ -301,10 +366,14 @@ CullEditors::CullEditors(Session *session)
     , m_session(session)
     , m_editors(CullEditorDiscovery::installed())
 {
-    m_root = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + u"/nextcloud-photos-edit/"_s
-             + session->account().folderName();
-    // Leftover copies of an earlier run are removed (Apple §15.2).
-    QDir(m_root).removeRecursively();
+    if (const QString root = CullEditorDiscovery::privateRoot(); !root.isEmpty()) {
+        const QString accountRoot = root + u'/' + session->account().folderName();
+        // Leftover copies of an earlier run are removed (Apple §15.2); the folder is checked first, so neither it nor
+        // a link inside it leads elsewhere.
+        if (CullEditorDiscovery::makePrivateFolder(accountRoot) && QDir(accountRoot).removeRecursively() &&
+            CullEditorDiscovery::makePrivateFolder(accountRoot))
+            m_root = accountRoot;
+    }
     m_timer.setInterval(1000);
     connect(&m_timer, &QTimer::timeout, this, &CullEditors::watch);
 }
@@ -375,6 +444,10 @@ void CullEditors::edit(FileId fileId, const QString &editorId)
         Q_EMIT message(tr("Only photos of your library can be edited in another app."));
         return;
     }
+    if (m_root.isEmpty()) {
+        Q_EMIT message(tr("Couldn't make a private folder for the copy to edit."));
+        return;
+    }
     EditSession session;
     session.fileId = fileId;
     session.name = item->name;
@@ -396,7 +469,8 @@ void CullEditors::edit(FileId fileId, const QString &editorId)
     const QString local = session.localPath;
     const QString remote = item->path;
     QtConcurrent::run([connection, folder, local, remote]() -> std::pair<QString, QString> {
-        QDir().mkpath(folder);
+        if (!CullEditorDiscovery::makePrivateFolder(folder))
+            return {{}, QCoreApplication::translate("CullEditors", "no private folder for the copy")};
         try {
             const auto response = net::DavClient(connection).download(connection.filesUrl(remote), local);
             net::HttpClient::throwIfError(response);
@@ -464,14 +538,18 @@ void CullEditors::watch()
                 continue;
             }
         }
-        // Saved in another format beside it ("Export As…" into the same folder).
+        // Saved in another format beside it ("Export As…" into the same folder): photos only, each new or changed
+        // version once (a later export under the same name updates its copy).
         const QFileInfo original(s.localPath);
         for (const auto &other : QDir(original.absolutePath()).entryInfoList(QDir::Files)) {
-            if (other.fileName() == original.fileName() || other.fileName().startsWith(u'.') || s.uploadedOthers.contains(other.fileName()))
+            const QString name = other.fileName();
+            if (name == original.fileName() || !CullEditorDiscovery::isExport(name))
                 continue;
             if (other.lastModified() < s.started || nowMs - other.lastModified().toMSecsSinceEpoch() < 1500)
                 continue;
-            s.uploadedOthers.insert(other.fileName());
+            const auto known = s.exports.constFind(name);
+            if (known != s.exports.cend() && known->size == other.size() && known->time == other.lastModified())
+                continue;
             upload(s, other.absoluteFilePath(), true);
             break;
         }
@@ -491,9 +569,10 @@ void CullEditors::upload(EditSession &s, const QString &file, bool otherFormat)
     const auto connection = m_session->connection();
     const QString serverPath = s.serverPath;
     const QString etag = s.etag;
-    const QString copyPath = otherFormat ? QString() : s.copyPath;
-    const QString copyEtag = s.copyEtag;
     const QFileInfo info(file);
+    const QString exportName = info.fileName();
+    const QString copyPath = otherFormat ? s.exports.value(exportName).path : s.copyPath;
+    const QString copyEtag = otherFormat ? s.exports.value(exportName).etag : s.copyEtag;
     const qint64 size = info.size();
     const QDateTime time = info.lastModified();
     const FileId fileId = s.fileId;
@@ -543,11 +622,21 @@ void CullEditors::upload(EditSession &s, const QString &file, bool otherFormat)
             result.error = error.description();
         }
         return result;
-    }).then(this, [this, fileId, size, time, otherFormat](const Upload &result) {
+    }).then(this, [this, fileId, size, time, otherFormat, exportName](const Upload &result) {
         auto *s = find(fileId);
         if (!s)
             return;
         s->uploading = false;
+        if (otherFormat) {
+            // Tried for this version (again at its next save after a failure).
+            auto &exported = s->exports[exportName];
+            exported.size = size;
+            exported.time = time;
+            if (result.error.isEmpty()) {
+                exported.path = result.path;
+                exported.etag = result.etag;
+            }
+        }
         if (!result.error.isEmpty()) {
             s->state = tr("Not saved: %1").arg(result.error);
             Q_EMIT message(tr("Couldn't save “%1” to your Nextcloud: %2").arg(s->name, result.error));

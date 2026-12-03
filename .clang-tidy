@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Conservative on purpose (SPEC §12): checks that find bugs and needless copies, a few modernisations, no style churn.
+# scripts/check.sh runs it on changed files when clang-tidy is installed; findings are warnings, not errors.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-branch-clone,
+  -bugprone-exception-escape,
+  -bugprone-unchecked-optional-access,
+  performance-*,
+  -performance-enum-size,
+  -performance-avoid-endl,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-use-emplace,
+  modernize-make-unique,
+  modernize-make-shared,
+  modernize-redundant-void-arg,
+  modernize-use-bool-literals
+WarningsAsErrors: ''
+# The app's own headers only; Qt, moc output and third-party headers are not ours to fix.
+HeaderFilterRegex: '.*/src/.*\.h$'
+FormatStyle: none
+CheckOptions:
+  - key: performance-unnecessary-value-param.AllowedTypes
+    value: 'QString;QByteArray;QStringList;QVariant;QVariantMap;QVariantList;QJsonObject;QJsonArray;QUrl;QImage;QList;QHash;QMap;QSet'
+  - key: performance-unnecessary-copy-initialization.AllowedTypes
+    value: 'QString;QByteArray;QStringList;QVariant;QVariantMap;QVariantList;QJsonObject;QJsonArray;QUrl;QImage;QList;QHash;QMap;QSet'
+  - key: bugprone-assert-side-effect.AssertMacros
+    value: 'assert,Q_ASSERT,Q_ASSERT_X'

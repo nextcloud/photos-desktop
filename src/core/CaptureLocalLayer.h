@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Backup you can see (SPEC §8.1.5, Apple §21.1.1): the photos of the backup's sources that are not on the server yet,
+// Backup you can see (SPEC §7.17.5, Apple §21.1.1): the photos of the backup's sources that are not on the server yet,
 // as grid items of their own that the Library merges into the server's timeline at their capture time, with a "Not
 // backed up" badge. Read from the backup ledger off the GUI thread (one query, at most one rebuild per 0.8 s); the
 // merge runs in the grid model's worker in one pass, so the grid stays as fast as without them.

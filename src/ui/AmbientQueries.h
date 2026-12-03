@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The index queries of the ambient features (SPEC §8.8, §16.8): the still photos of a source (album, person, memory,
-// favourites, library), the candidates of the photo of the day, and its choice with a 60-day history. For worker threads
-// (each has its own read-only connection).
+// The index queries of the ambient features (SPEC-2026-11-27 §8.8, Apple §16.8): the still photos of a source (album,
+// person, memory, favourites, library), the candidates of the photo of the day, and its choice with a 60-day history.
+// For worker threads (each has its own read-only connection).
 
 #pragma once
 

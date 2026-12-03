@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Photo of the day (SPEC §7.1 row §15.8.4, §8.8; Apple §15.8.4): a good photo taken on this calendar day in an earlier
-// year, else within ±3 days, else a favourite not shown in the last 60 days. Deterministic for a day.
-// Ported from photos-apple: PhotosDomain/PhotoOfTheDay.swift.
+// Photo of the day (SPEC-2026-11-27 §7.1 row §15.8.4, §8.8; Apple §15.8.4): a good photo taken on this calendar day in
+// an earlier year, else within ±3 days, else a favourite not shown in the last 60 days. Deterministic for a day. Ported
+// from photos-apple: PhotosDomain/PhotoOfTheDay.swift.
 
 #pragma once
 

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Privacy (SPEC §10, Apple §7.25, §8): app lock, lock after, on screen lock, the app PIN, notifications.
+/// Settings › Privacy (SPEC §8, Apple §7.25, §8): app lock, lock after, on screen lock, the app PIN, notifications.
 ColumnLayout {
     id: privacy
     spacing: 10
@@ -31,6 +31,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.leftMargin: 28
         wrapMode: Text.Wrap

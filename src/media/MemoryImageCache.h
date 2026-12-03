@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The decoded previews in memory (SPEC §4.6, Apple §18.2.4): an LRU with a byte budget that can be told what to keep
+// The decoded previews in memory (SPEC §5.5, Apple §18.2.4): an LRU with a byte budget that can be told what to keep
 // under memory pressure (MemoryPressurePolicy) instead of emptying itself. Not thread-safe; ImagePipeline guards it.
 // Ported from photos-apple: PhotosMedia/MemoryImageCache.swift.
 

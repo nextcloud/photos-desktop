@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Apply a preset's look to the selected photos (SPEC §7.3, EDIT-FORMAT §5): each keeps its crop, turns and removed
+/// Apply a preset's look to the selected photos (SPEC §7.15, EDIT-FORMAT §5): each keeps its crop, turns and removed
 /// objects; RAW settings go only to photos developed from RAW. Shows its progress and can be stopped.
 Dialog {
     id: dialog
@@ -52,6 +52,7 @@ Dialog {
             value: dialog.presets ? dialog.presets.batchDone : 0
         }
         Label {
+            textFormat: Text.PlainText
             visible: dialog.running
             text: dialog.presets ? qsTr("%1 of %2").arg(dialog.presets.batchDone).arg(dialog.presets.batchTotal) : ""
             color: Theme.secondaryText
@@ -75,7 +76,7 @@ Dialog {
             Button {
                 text: qsTr("Apply")
                 enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
-                highlighted: true
+                highlighted: enabled
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             onAccepted: dialog.presets.applyToPhotos(presetBox.currentValue, dialog.fileIds)

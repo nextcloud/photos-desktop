@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Recursive folder watching with ReadDirectoryChangesW (Windows, SPEC §8.1.1): one handle per watched tree
+// Recursive folder watching with ReadDirectoryChangesW (Windows, SPEC §7.17.1): one handle per watched tree
 // (`bWatchSubtree`), read on a thread of its own with overlapped I/O; a buffer overflow (the system dropped events)
 // → `overflowed` (a full pass). win-verify: run on GitHub's Windows runners by tests/test_win_watch.cpp.
 

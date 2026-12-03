@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Client-side decorations for the GNOME look (SPEC §6.2): GNOME and other GTK desktops draw the window's title bar in
+// Client-side decorations for the GNOME look (SPEC §6.3): GNOME and other GTK desktops draw the window's title bar in
 // the app (a header bar). The windows are frameless there; their headers move, maximise and resize the window, and show
 // the window buttons GNOME asks for in `org.gnome.desktop.wm.preferences button-layout` — read through the Settings
 // portal (Flatpak and GNOME 42+), else with `gsettings`, else GNOME's default (close only). Follows changes of the

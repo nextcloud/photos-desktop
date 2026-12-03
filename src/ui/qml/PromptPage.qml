@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Weekly photo prompts (SPEC §16.7.3, Apple §16.7.3): this week's theme for everyone, the photos taken this week to add
+/// Weekly photo prompts (Apple §16.7.3, Apple §16.7.3): this week's theme for everyone, the photos taken this week to add
 /// to the album "Prompt: <theme>" (shared with the Apple app), the past prompts, and the weekly reminder. Off by default.
 Page {
     id: page
@@ -103,6 +103,7 @@ Page {
             text: qsTr("A Photo Idea Every Week")
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -144,9 +145,10 @@ Page {
                     anchors.margins: 20
                     spacing: 4
                     Label { text: qsTr("This week"); color: "#ddffffff"; font: Theme.captionFont }
-                    Label { text: prompts.current.title || ""; color: "white"; font.pixelSize: 34; font.weight: Font.Bold }
-                    Label { Layout.fillWidth: true; text: prompts.current.hint || ""; color: "white"; wrapMode: Text.Wrap; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: "white"; font.pixelSize: 34; font.weight: Font.Bold }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: "white"; wrapMode: Text.Wrap; font: Theme.sectionFont }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.topMargin: 6
                         color: "#eeffffff"
                         text: (prompts.current.dates || "") + " · " + (prompts.current.added > 0
@@ -254,8 +256,8 @@ Page {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Label { text: pastRow.modelData.title; font.weight: Font.DemiBold }
-                            Label { text: pastRow.modelData.dates; color: Theme.secondaryText; font: Theme.smallFont }
+                            Label { textFormat: Text.PlainText; text: pastRow.modelData.title; font.weight: Font.DemiBold }
+                            Label { textFormat: Text.PlainText; text: pastRow.modelData.dates; color: Theme.secondaryText; font: Theme.smallFont }
                         }
                         Label {
                             text: pastRow.modelData.added > 0 ? qsTr("%n photo(s)", "", pastRow.modelData.added) : qsTr("Skipped")

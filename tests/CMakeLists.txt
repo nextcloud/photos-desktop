@@ -25,10 +25,16 @@ ncp_add_test(test_deeplink ncp_domain)
 ncp_add_test(test_offline ncp_store)
 # Editing (D5)
 ncp_add_test(test_edit ncp_edit)
-ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple app (SPEC §7.3)
+ncp_add_test(test_editgolden ncp_edit) # edit2: golden renders from the Apple app (SPEC §7.15)
 ncp_add_test(test_editpresets ncp_edit) # edit2: presets file, merge, built-ins
 ncp_add_test(test_media ncp_media) # core-finish
+if(LIBHEIF_FOUND)
+    target_compile_definitions(test_media PRIVATE NCP_HAVE_LIBHEIF) # the HEIF decoder's tests
+endif()
 ncp_add_test(test_outbox ncp_store) # core-finish
+ncp_add_test(test_offline_files ncp_core) # offline files against the in-process server
+ncp_add_test(test_label_sync ncp_store) # tag memberships vs. the outbox
+ncp_add_test(test_user_config ncp_core) # the Photos user config written back
 ncp_add_test(test_diagnostics ncp_core) # core-finish
 ncp_add_test(test_trashbin ncp_net) # core-finish
 ncp_add_test(test_metadata ncp_domain) # core-finish
@@ -54,13 +60,13 @@ ncp_add_test(test_capture_mtp ncp_backup) # capture: MTP/PTP through gphoto2's D
 ncp_add_test(test_headerbar ncp_domain)
 # delight-a: photo of the day, colour from the photo, rotation, key photos, QR codes, the phone upload share.
 ncp_add_test(test_ambient ncp_net ncp_domain)
-# organize: GPX, rename patterns, smart album rules, folder rules (SPEC §16.4).
+# organize: GPX, rename patterns, smart album rules, folder rules (Apple §16.4).
 ncp_add_test(test_organize ncp_domain)
 ncp_add_test(test_organize_store ncp_store) # organize
 ncp_add_test(test_library_import ncp_backup) # organize: Import Library…
 # packaging: updater (version comparison, package detection, feed parsing, Ed25519)
 ncp_add_test(test_updates ncp_core)
-# Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC §7.1).
+# Films: memory films, styles, scores, beat detection, year in review, through the years (SPEC-2026-11-27 §7.1).
 ncp_add_test(test_films ncp_domain)
 ncp_add_test(test_film_media ncp_media)
 # delight-b: then and now, travel, collages, stickers, postcards, prompts, family library.
@@ -100,15 +106,20 @@ endif()
 # media-finish: poster frames of videos, upload/download throttling.
 ncp_add_test(test_poster ncp_media)
 ncp_add_test(test_bandwidth ncp_net)
+# Login and connection security: http consent, Login Flow URLs, policy schemes, redirects, 3xx, cookies, export names.
+ncp_add_test(test_security ncp_core)
 ncp_add_test(test_film_audio ncp_media ncp_domain) # media-finish
 # memory-perf: previews decoded at the tile size.
 ncp_add_test(test_tiledecode ncp_media ncp_domain)
 ncp_add_test(test_sync_targeted ncp_store) # memory-perf: the targeted sync walk
+ncp_add_test(test_sync_engine ncp_store) # the sync engine against the in-process server
 ncp_add_test(test_smart_offline ncp_store ncp_domain) # memory-perf: smart offline
 # win-shell: Explorer command lines, batched launches, single-instance start, drag out, the local viewer's Live pairs,
-# rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
+# rotation and "Show in Library" (SPEC-2026-11-27 §8.4, §8.5, SPEC §6.4).
 ncp_add_test(test_winshell ncp_core)
 target_include_directories(test_winshell PRIVATE ${PROJECT_SOURCE_DIR}/shell/windows)
+# Start at login: AppImage and Flatpak entries (SPEC §4.4).
+ncp_add_test(test_autostart ncp_platform)
 # win-verify: Windows-only tests (skipped elsewhere): folder and device watching, registry policies, the platform layer
 # (screen reader, memory, tray, Hello, wallpaper, lock screen), the screen saver; the video exports on every platform.
 ncp_add_test(test_win_watch ncp_backup)

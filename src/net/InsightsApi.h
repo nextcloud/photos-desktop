@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The EXIF the server extracted (`nc:metadata-photos-exif` and `nc:metadata-photos-ifd0`, stock Nextcloud 28+; JPEG,
-// TIFF and WebP only, docs/reference/photos-server-api.md §3) for Insights and the loupe's exposure line (SPEC §7.1
-// row §16.5). Large properties, so they are asked for by file id in small batches. Blocking; for worker threads.
-// Ported in spirit from photos-apple: PhotosNetworking/Photos/ExifAPI.swift (InsightsStore's reader).
+// TIFF and WebP only, docs/reference/server/photos-server-api.md §3) for Insights and the loupe's exposure line
+// (SPEC-2026-11-27 §7.1 row §16.5). Large properties, so they are asked for by file id in small batches. Blocking; for
+// worker threads. Ported in spirit from photos-apple: PhotosNetworking/Photos/ExifAPI.swift (InsightsStore's reader).
 
 #pragma once
 

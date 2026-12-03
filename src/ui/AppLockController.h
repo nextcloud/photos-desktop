@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app lock and the Archive's authentication for QML (SPEC §10, §7.13; Apple §8, §7.13): one state for the whole
+// The app lock and the Archive's authentication for QML (SPEC §8, §7.13; Apple §8, §7.13): one state for the whole
 // process, so every window follows it. Unlocks with the system (Windows Hello, Touch ID / password on the Mac) or the
 // app PIN (Linux, and where the system has nothing set up), with lock-out delays after wrong PINs.
 // Settings: app lock on/off, "lock after" (immediately, 1, 5, 15 minutes), on screen lock, hide photo content in
-// notifications. Per device, in QSettings (`appLock/…`); the PIN's hash is in the keychain.
+// notifications. Per device, in QSettings (`appLock/…`); the PIN's hash and the count of wrong tries are in the
+// keychain.
 
 #pragma once
 
@@ -37,7 +38,7 @@ class AppLockController : public QObject
     Q_PROPERTY(int lockoutRemaining READ lockoutRemaining NOTIFY lockoutChanged)
     Q_PROPERTY(bool archiveUnlocked READ archiveUnlocked NOTIFY archiveChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
-    /// server-verify: the policy `enforce_passcode_lock` (SPEC §5.1.8): the lock is on and can't be turned off.
+    /// server-verify: the policy `enforce_passcode_lock` (SPEC §5.1.9): the lock is on and can't be turned off.
     Q_PROPERTY(bool enforced READ enforced CONSTANT)
 
 public:
@@ -75,8 +76,9 @@ public:
     Q_INVOKABLE bool isAcceptablePin(const QString &pin) const;
     Q_INVOKABLE void lockNow();
     /// The Archive asks every time it is opened: the system's prompt, else the PIN (`archivePinRequired`), else setting
-    /// up a PIN first (`archivePinSetupRequired`).
-    Q_INVOKABLE void authenticateArchive();
+    /// up a PIN first (`archivePinSetupRequired`). Recently Deleted shares it; `reason` is shown in the system's prompt
+    /// (default: "open the Archive").
+    Q_INVOKABLE void authenticateArchive(const QString &reason = {});
     Q_INVOKABLE void unlockArchiveWithPin(const QString &pin);
     Q_INVOKABLE void relockArchive();
     // Guest mode (delight-a): the owner's confirmation with the same means and lock-out as the app lock.
@@ -104,6 +106,8 @@ private:
     void setMessage(const QString &message);
     void setLocked(bool before);
     void verifyPin(const QString &pin, std::function<void(bool)> done);
+    /// Stores the wrong tries and the lock-out next to the PIN's hash (keychain).
+    void saveAttempts();
     void saveSettings();
     bool systemUsable() const;
 
@@ -117,6 +121,7 @@ private:
     bool m_screenLockDetectable = false;
     QString m_pinHash;
     int m_failures = 0;
+    bool m_pinCheckRunning = false;
     double m_lockedUntil = 0;
     bool m_archiveUnlocked = false;
     bool m_away = false;

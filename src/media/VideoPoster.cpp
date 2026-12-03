@@ -211,10 +211,13 @@ bool RangeReader::fetch(qint64 firstChunk, int count)
     net::Request request = m_request;
     request.header("Range", RangePlan::rangeHeader(offset, length));
     request.timeoutMs = 30'000;
+    // A server that ignores the range sends the whole file: never more than the limit is kept.
+    request.maxBytes = m_limit;
     QString error;
     Failure failure = Failure::None;
     QByteArray body;
     qint64 total = -1;
+    bool tooLarge = false;
     m_mutex.unlock();
     try {
         const auto response = send(request);
@@ -222,6 +225,11 @@ bool RangeReader::fetch(qint64 firstChunk, int count)
             body = response.data.left(length);
             if (const auto known = RangePlan::totalLength(response.header("Content-Range")))
                 total = *known;
+        } else if (response.status == 200 && response.truncated) {
+            // The server ignored the range, and the whole file is more than the limit: stopped there, given up.
+            failure = Failure::Unreadable;
+            tooLarge = true;
+            error = u"the server ignored the byte range of a file larger than %1 MiB"_s.arg(m_limit >> 20);
         } else if (response.status == 200) {
             // The server ignored the range and sent the whole file: fine for a small one, given up for a large one.
             total = response.data.size();
@@ -241,6 +249,7 @@ bool RangeReader::fetch(qint64 firstChunk, int count)
     if (failure != Failure::None) {
         m_failure = failure;
         m_error = error;
+        m_limitReached = m_limitReached || tooLarge;
         return false;
     }
     if (m_size < 0)

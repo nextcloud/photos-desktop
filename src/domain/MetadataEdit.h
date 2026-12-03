@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Batch fixes of capture time and place (SPEC §7.1 row §16.4.2, Apple §7.16.3 and §16.4.2): shift by days, hours and
-// minutes, or set the first photo to a time (the others follow, intervals stay); one place for all, or none. Pure.
-// Behaviour as photos-apple (BatchFixSheet); written anew.
+// Batch fixes of capture time and place (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §7.16.3 and §16.4.2): shift by days,
+// hours and minutes, or set the first photo to a time (the others follow, intervals stay); one place for all, or none.
+// Pure. Behaviour as photos-apple (BatchFixSheet); written anew.
 
 #pragma once
 

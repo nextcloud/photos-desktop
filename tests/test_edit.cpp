@@ -8,13 +8,16 @@
 #include "store/AccountStore.h"
 
 #include <QBuffer>
+#include <QColorSpace>
 #include <QTemporaryDir>
 
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QTest>
 
 #include <cmath>
+#include <limits>
 
 using namespace ncp::edit;
 using namespace Qt::StringLiterals;
@@ -190,6 +193,163 @@ private Q_SLOTS:
         QVERIFY(r.live && r.live->isIdentity());
         // Fractions of a second are read.
         QCOMPARE(r.updatedAt.toMSecsSinceEpoch() % 1000, 250);
+    }
+
+    void hostileNumbersAreClampedAndRenderSafely()
+    {
+        // A recipe from a shared album: every number far out of range. 2^200 is infinity as a float; before the
+        // clamps the renderer turned it into NaN and NaN into a negative table index.
+        const auto parsed = EditRecipe::parse(QByteArray(R"({"format":"nextcloud-photos-edit","version":2,
+            "original":{"name":"a.jpg","width":-5,"height":0},
+            "adjustments":{"exposure":200,"highlights":-1e300,"shadows":1e300,"vibrance":1e308,"tint":-1e308},
+            "masks":[{"target":"sky","adjustments":{"exposure":1e300,"shadows":-1e300}}],
+            "colorMixer":{"red":{"hue":1e300,"saturation":-1e300,"luminance":1e300}},
+            "curves":{"rgb":[[-1e300,1e300],[1e300,-1e300]]},
+            "raw":{"exposure":200,"temperature":1e300,"tint":-1e300,"shadowBoost":1e300,"noiseReduction":-3,
+                   "colorNoiseReduction":7,"detail":-7},
+            "live":{"keyFrameTime":1e300}})"));
+        QVERIFY(parsed.recipe);
+        const EditRecipe &r = *parsed.recipe;
+        QCOMPARE(r.edits.adjustments.exposure, 2.0);
+        QCOMPARE(r.edits.adjustments.highlights, 0.0);
+        QCOMPARE(r.edits.adjustments.shadows, 1.0);
+        QCOMPARE(r.edits.adjustments.vibrance, 1.0);
+        QCOMPARE(r.edits.adjustments.tint, -1.0);
+        QCOMPARE(r.edits.masks.size(), size_t(1));
+        QCOMPARE(r.edits.masks[0].adjustments.exposure, 2.0);
+        QCOMPARE(r.edits.masks[0].adjustments.shadows, -1.0);
+        QCOMPARE(r.edits.colorMixer[ColorMixer::Red].hue, 1.0);
+        QCOMPARE(r.edits.colorMixer[ColorMixer::Red].saturation, -1.0);
+        QVERIFY(r.raw);
+        QCOMPARE(r.raw->exposure, RawAdjustments::maximumExposure);
+        QCOMPARE(r.raw->temperature.value_or(0), RawAdjustments::maximumTemperature);
+        QCOMPARE(r.raw->tint.value_or(0), -150.0);
+        QCOMPARE(r.raw->shadowBoost, 1.0);
+        QCOMPARE(r.raw->noiseReduction.value_or(-1), 0.0);
+        QCOMPARE(r.raw->colorNoiseReduction.value_or(-1), 1.0);
+        QCOMPARE(r.raw->detail.value_or(-1), 0.0);
+        QVERIFY(r.live);
+        QCOMPARE(r.live->keyFrameTime.value_or(0), LiveEffect::maximumKeyFrameTime);
+        QVERIFY(r.original);
+        QVERIFY(!r.original->width && !r.original->height);
+
+        // Renders (the RAW approximation included) without crashing, every pixel a real colour.
+        QImage input = solid(48, 40, QColor(120, 160, 210));
+        for (int x = 0; x < 48; ++x)
+            input.setPixelColor(x, 30, QColor(255, 255, 255));
+        const QImage out = EditRenderer::render(input, r);
+        QCOMPARE(out.size(), input.size());
+
+        // The renderer on its own takes values a recipe never holds (an editor bug, a new caller) without reading
+        // outside its tables.
+        EditRecipe direct;
+        direct.edits.adjustments.exposure = 200;
+        direct.edits.adjustments.shadows = 0.5;
+        direct.edits.adjustments.highlights = 0.5;
+        direct.edits.adjustments.vibrance = 0.5;
+        direct.edits.filter = Filter::Noir;
+        direct.edits.colorMixer[ColorMixer::Blue].saturation = 0.5;
+        direct.edits.curves[ToneCurves::Rgb] = ToneCurve({{0, 0.1}, {1, 0.9}});
+        const QImage hot = EditRenderer::render(input, direct);
+        QCOMPARE(hot.size(), input.size());
+        FloatImage nan(4, 4);
+        std::fill(nan.rgb.begin(), nan.rgb.end(), std::numeric_limits<float>::quiet_NaN());
+        EditRenderer::applyAdjustments(nan, direct.edits.adjustments, true);
+        EditRenderer::applyCurves(nan, direct.edits.curves);
+        EditRenderer::applyColorMixer(nan, direct.edits.colorMixer);
+        EditRenderer::applyFilter(nan, Filter::Noir);
+        QCOMPARE(at(nan.toImage(), 1, 1).alpha(), 255);
+        QCOMPARE(EditRenderer::filter({std::nanf(""), 0.5f, 0.5f}, Filter::Mono).r,
+                 EditRenderer::filter({0, 0.5f, 0.5f}, Filter::Mono).r);
+    }
+
+    void tooManyStrokesAreKeptButNotRendered()
+    {
+        // Built by append: some compilers read `QJsonArray{QJsonArray{...}}` as a copy, not a nested array.
+        QJsonArray onePoint;
+        onePoint.append(QJsonArray{0.5, 0.5});
+        QJsonArray strokes;
+        for (int i = 0; i < EditRecipe::maximumStrokes + 5; ++i)
+            strokes.append(QJsonObject{{u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, onePoint}}}});
+        // An area bitmap larger than the format allows, and a brush with too many points: kept, not rendered.
+        strokes.append(QJsonObject{
+            {u"area"_s, QJsonObject{{u"width"_s, 1000}, {u"height"_s, 1000}, {u"runs"_s, QJsonArray{1000000}}}}});
+        QJsonArray points;
+        for (int i = 0; i <= RetouchStroke::maximumBrushPoints; ++i)
+            points.append(QJsonArray{0.1, 0.1});
+        QJsonArray few{
+            QJsonObject{{u"area"_s, QJsonObject{{u"width"_s, 1000}, {u"height"_s, 1}, {u"runs"_s, QJsonArray{1000}}}}},
+            QJsonObject{{u"brush"_s, QJsonObject{{u"radius"_s, 0.01}, {u"points"_s, points}}}}};
+        const QJsonObject root{
+            {u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"retouch"_s, QJsonObject{{u"strokes"_s, strokes}}}};
+        const auto many = EditRecipe::parse(root);
+        QVERIFY(many.recipe);
+        QCOMPARE(int(many.recipe->retouch.size()), EditRecipe::maximumStrokes);
+        // Nothing is lost when the recipe is written again.
+        QCOMPARE(many.recipe->toJsonObject().value(u"retouch"_s).toObject().value(u"strokes"_s).toArray().size(),
+                 strokes.size());
+
+        const QJsonObject other{
+            {u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"retouch"_s, QJsonObject{{u"strokes"_s, few}}}};
+        const auto oversized = EditRecipe::parse(other);
+        QVERIFY(oversized.recipe);
+        QVERIFY(oversized.recipe->retouch.empty());
+        QCOMPARE(oversized.recipe->toJsonObject().value(u"retouch"_s).toObject().value(u"strokes"_s).toArray().size(),
+                 2);
+
+        // Overlapping strokes are filled again together (grown together when they grow alike): the same result as
+        // one stroke covering them.
+        QImage input = solid(200, 150, QColor(90, 140, 200));
+        for (int y = 70; y < 80; ++y)
+            for (int x = 85; x < 115; ++x)
+                input.setPixelColor(x, y, Qt::black);
+        EditRecipe overlapping;
+        RetouchStroke dot;
+        dot.radius = 0.06;
+        for (const double x : {0.46, 0.5, 0.54}) {
+            dot.points = {{x, 0.5}};
+            overlapping.retouch.push_back(dot);
+        }
+        const QImage out = EditRenderer::render(input, overlapping);
+        for (const int x : {88, 100, 112}) {
+            QVERIFY(std::abs(at(out, x, 75).red() - 90) <= 3);
+            QVERIFY(std::abs(at(out, x, 75).blue() - 200) <= 3);
+        }
+    }
+
+    void masksKeepWhatThisVersionDoesNotKnow()
+    {
+        QJsonArray masks;
+        masks.append(QJsonObject{{u"target"_s, u"sky"_s},
+                                 {u"feather"_s, 0.3},
+                                 {u"adjustments"_s, QJsonObject{{u"exposure"_s, -0.4}, {u"clarity"_s, 0.5}}}});
+        // No adjustment this version knows: renders nothing here, kept for the app that knows `clarity`.
+        masks.append(QJsonObject{{u"target"_s, u"people"_s}, {u"adjustments"_s, QJsonObject{{u"clarity"_s, 0.2}}}});
+        for (int i = 0; i < EditRecipe::maximumMasks; ++i)
+            masks.append(QJsonObject{{u"target"_s, u"subject"_s},
+                                     {u"adjustments"_s, QJsonObject{{u"exposure"_s, 0.01 * (i + 1)}}}});
+        const QJsonObject root{{u"format"_s, EditRecipe::format}, {u"version"_s, 2}, {u"masks"_s, masks}};
+        auto parsed = EditRecipe::parse(root);
+        QVERIFY(parsed.recipe);
+        EditRecipe &r = *parsed.recipe;
+        QCOMPARE(int(r.edits.masks.size()), EditRecipe::maximumMasks);
+        // The user changes the first mask: its unknown keys stay, inside and outside its adjustments.
+        r.edits.masks[0].adjustments.exposure = -0.8;
+        r.edits.masks[0].inverted = true;
+        const auto written = r.toJsonObject().value(u"masks"_s).toArray();
+        QCOMPARE(written.size(), masks.size());
+        const QJsonObject first = written[0].toObject();
+        QCOMPARE(first.value(u"feather"_s).toDouble(), 0.3);
+        QCOMPARE(first.value(u"inverted"_s).toBool(), true);
+        QCOMPARE(first.value(u"adjustments"_s).toObject().value(u"clarity"_s).toDouble(), 0.5);
+        QCOMPARE(first.value(u"adjustments"_s).toObject().value(u"exposure"_s).toDouble(), -0.8);
+        // The mask this version cannot render and the one beyond the limit are written back unchanged.
+        QVERIFY(written.contains(masks[1]));
+        QVERIFY(written.contains(masks[masks.size() - 1]));
+        // A look copied into a preset or another photo carries the unknown keys too.
+        EditRecipe target;
+        target.applyLook(r.look(), false);
+        QCOMPARE(target.toJsonObject().value(u"masks"_s).toArray()[0].toObject().value(u"feather"_s).toDouble(), 0.3);
     }
 
     void writesTheLowestVersionAndOnlyChanges()
@@ -654,15 +814,17 @@ private Q_SLOTS:
         QVERIFY(!EditRenderer::skyMask(FloatImage::fromImage(solid(100, 100, QColor(40, 120, 30)))));
 
         EditRecipe recipe;
-        MaskAdjustment sky{MaskTarget::Sky, false, {}};
+        MaskAdjustment sky;
+        sky.target = MaskTarget::Sky;
         sky.adjustments.exposure = -1;
         recipe.edits.masks.push_back(sky);
-        MaskAdjustment people{MaskTarget::People, false, {}};
+        MaskAdjustment people;
+        people.target = MaskTarget::People;
         people.adjustments.exposure = 2;
         recipe.edits.masks.push_back(people);
         const QImage out = EditRenderer::render(photo, recipe);
         QVERIFY(at(out, 50, 10).blue() < 200);
-        // People cannot be found here: that mask changes nothing (SPEC §7.3).
+        // People cannot be found here: that mask changes nothing (SPEC §7.15).
         QCOMPARE(at(out, 50, 110), at(photo, 50, 110));
         QVERIFY(!DefaultMaskProvider().canFind(MaskTarget::People));
     }
@@ -738,6 +900,42 @@ private Q_SLOTS:
         QVERIFY(!QImage::fromData(written).isNull());
         QVERIFY(files::canRewrite(u"a.JPG"_s));
         QVERIFY(!files::canRewrite(u"a.heic"_s));
+    }
+
+    void colourProfileSurvivesApplyingTheEdit()
+    {
+        // A Display P3 photo (as phones take them): the rendered file must say P3 again, or every colour shifts.
+        QImage photo = solid(32, 24, QColor(200, 60, 40));
+        photo.setColorSpace(QColorSpace(QColorSpace::DisplayP3));
+        QByteArray original;
+        {
+            QBuffer buffer(&original);
+            buffer.open(QIODevice::WriteOnly);
+            QVERIFY(photo.save(&buffer, "JPEG"));
+        }
+        const QImage decoded = QImage::fromData(original);
+        QCOMPARE(decoded.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+        EditRecipe recipe;
+        recipe.edits.adjustments.exposure = 0.3;
+        recipe.edits.rotation = 1;
+        const QImage rendered = EditRenderer::render(decoded, recipe);
+        QCOMPARE(rendered.size(), QSize(24, 32));
+        QCOMPARE(rendered.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+        for (const auto *format : {u"jpg", u"png"}) {
+            const QByteArray written = files::encode(rendered, QString::fromUtf16(format), original);
+            const QImage again = QImage::fromData(written);
+            QVERIFY(!again.isNull());
+            QVERIFY2(again.colorSpace().isValid(), "no colour profile in the written file");
+            QCOMPARE(again.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+            QVERIFY(again.colorSpace() != QColorSpace(QColorSpace::SRgb));
+        }
+        // A picture without a profile stays without one (taken as sRGB everywhere).
+        QVERIFY(!EditRenderer::render(solid(4, 4, Qt::red), recipe).colorSpace().isValid());
+        // A profile the reader did not take: the original's profile segments are copied.
+        QImage unprofiled = rendered;
+        unprofiled.setColorSpace(QColorSpace());
+        const QImage copied = QImage::fromData(files::encode(unprofiled, u"jpg"_s, original));
+        QCOMPARE(copied.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
     }
 
     void renderKeepsIdentityPictures()

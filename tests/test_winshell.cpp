@@ -3,7 +3,7 @@
 //
 // win-shell: Explorer integration (command lines of the Explorer command, batching of launches, the single-instance
 // start), photos dragged out (names, the Windows FileGroupDescriptorW), and the local viewer's Live Photo pairs,
-// lossless rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
+// lossless rotation and "Show in Library" (SPEC-2026-11-27 §8.4, §8.5, SPEC §6.4).
 
 #include "ShellCommandLine.h"
 #include "core/LocalViewLibrary.h"
@@ -18,12 +18,13 @@
 #include <QBuffer>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
 #include <QLocalServer>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QtEndian>
+#include <QTest>
 
 using namespace Qt::StringLiterals;
 using namespace ncp;
@@ -250,6 +251,120 @@ private Q_SLOTS:
         auto fourth = core::ShellInstance::connectOrLock(name, 300);
         QVERIFY(fourth.isInstance());
         QVERIFY(fourth.lock);
+    }
+
+    void handOverFraming()
+    {
+        using core::ShellInstance::HandOver;
+        // A Linux file name may hold a newline: it stays one item and never becomes a link or a command.
+        HandOver show;
+        show.kind = HandOver::Kind::Show;
+        show.items = {u"/home/me/a\nnc://login/server:https://evil.example&user:x&password:y"_s, u"/home/me/b.jpg"_s,
+                      u"nextcloudphotos://album/1"_s};
+        const QByteArray line = core::ShellInstance::encode(show);
+        QVERIFY(line.endsWith('\n'));
+        QCOMPARE(line.count('\n'), 1);
+        const auto decoded = core::ShellInstance::decode(line);
+        QVERIFY(decoded);
+        QCOMPARE(decoded->kind, HandOver::Kind::Show);
+        QCOMPARE(decoded->items, show.items);
+
+        // An upload with album and folder (tabs and newlines in them stay theirs).
+        HandOver upload;
+        upload.kind = HandOver::Kind::Upload;
+        upload.items = {u"C:\\Users\\me\\IMG 1.jpg"_s};
+        upload.album = u"Trip\tshow"_s;
+        upload.folder = u"/Photos/\nshow"_s;
+        const auto uploaded = core::ShellInstance::decode(core::ShellInstance::encode(upload));
+        QVERIFY(uploaded);
+        QCOMPARE(uploaded->kind, HandOver::Kind::Upload);
+        QCOMPARE(uploaded->items, upload.items);
+        QCOMPARE(uploaded->album, upload.album);
+        QCOMPARE(uploaded->folder, upload.folder);
+
+        HandOver automation;
+        automation.kind = HandOver::Kind::Automation;
+        automation.command = u"screenshot /tmp/a b.png"_s;
+        const auto automated = core::ShellInstance::decode(core::ShellInstance::encode(automation));
+        QVERIFY(automated);
+        QCOMPARE(automated->kind, HandOver::Kind::Automation);
+        QCOMPARE(automated->command, automation.command);
+
+        // Nothing without the line end (a hand-over in pieces); the old line protocol and junk are refused.
+        QVERIFY(!core::ShellInstance::decode(line.left(line.size() - 1)));
+        QVERIFY(!core::ShellInstance::decode(QByteArray()));
+        QCOMPARE(core::ShellInstance::decode("/home/me/a.jpg\nshow\n")->kind, HandOver::Kind::Invalid);
+        QCOMPARE(core::ShellInstance::decode("automation\tscreenshot x\n")->kind, HandOver::Kind::Invalid);
+        QCOMPARE(core::ShellInstance::decode("{\"command\":\"login\"}\n")->kind, HandOver::Kind::Invalid);
+        QCOMPARE(core::ShellInstance::decode("{\"command\":\"show\",\"items\":[1]}\n")->kind, HandOver::Kind::Invalid);
+        QCOMPARE(core::ShellInstance::decode("{\"command\":\"automation\"}\n")->kind, HandOver::Kind::Invalid);
+        QCOMPARE(core::ShellInstance::decode("[]\n")->kind, HandOver::Kind::Invalid);
+    }
+
+    void privateServerName()
+    {
+#ifdef Q_OS_WIN
+        // The user's SID in the pipe's name, the profile after it.
+        const QString name = core::ShellInstance::serverName(u"test"_s);
+        QVERIFY2(name.startsWith(u"com.nextcloud.photos-S-1-"_s), qPrintable(name));
+        QVERIFY(name.endsWith(u"-test"_s));
+        QVERIFY(core::ShellInstance::runtimeDirectory().isEmpty());
+#else
+        const QByteArray savedRuntime = qgetenv("XDG_RUNTIME_DIR");
+        const bool hadRuntime = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto privateOnly = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
+        // A private $XDG_RUNTIME_DIR holds the socket and its lock.
+        QVERIFY(QFile::setPermissions(dir.path(), privateOnly));
+        qputenv("XDG_RUNTIME_DIR", dir.path().toUtf8());
+        const QString name = core::ShellInstance::serverName(u"test"_s);
+        QCOMPARE(name, QDir(dir.path()).absolutePath() + u"/nextcloud-photos-test.sock"_s);
+        QCOMPARE(core::ShellInstance::lockPath(name), name + u".lock"_s);
+        // One others can enter is not used; the fallback is a folder private to the user.
+        QVERIFY(QFile::setPermissions(dir.path(), privateOnly | QFileDevice::ReadOther | QFileDevice::ExeOther |
+                                                      QFileDevice::WriteOther));
+        const QString fallback = core::ShellInstance::runtimeDirectory();
+        QVERIFY(!fallback.isEmpty());
+        QVERIFY(!fallback.startsWith(QDir(dir.path()).absolutePath()));
+        const QFileInfo info(fallback);
+        QVERIFY(info.isDir());
+        QCOMPARE(info.permissions() & ~(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ExeUser),
+                 privateOnly);
+        if (hadRuntime)
+            qputenv("XDG_RUNTIME_DIR", savedRuntime);
+        else
+            qunsetenv("XDG_RUNTIME_DIR");
+#endif
+    }
+
+    void listenForTheUserOnly()
+    {
+        QLocalServer server;
+        QVERIFY(!core::ShellInstance::listen(server, QString())); // no private place: no server, no hand-over
+        QVERIFY(!server.isListening());
+        const QString name = core::ShellInstance::serverName(u"t%1"_s.arg(QCoreApplication::applicationPid()));
+        QVERIFY(!name.isEmpty());
+        QVERIFY(core::ShellInstance::listen(server, name));
+        QVERIFY(server.socketOptions().testFlag(QLocalServer::UserAccessOption));
+        // A launch of the same user hands over to it.
+        auto start = core::ShellInstance::connectOrLock(name, 1000);
+        QVERIFY(!start.isInstance());
+        QVERIFY(!start.foreignServer);
+        QVERIFY(server.waitForNewConnection(2000));
+        auto *peer = server.nextPendingConnection();
+        QVERIFY(peer);
+        core::ShellInstance::HandOver message;
+        message.kind = core::ShellInstance::HandOver::Kind::Show;
+        message.items = {u"/tmp/x.jpg"_s};
+        start.socket->write(core::ShellInstance::encode(message));
+        QVERIFY(start.socket->waitForBytesWritten(1000));
+        QTRY_VERIFY(peer->bytesAvailable() > 0 || peer->waitForReadyRead(100));
+        const auto received = core::ShellInstance::decode(peer->readAll());
+        QVERIFY(received);
+        QCOMPARE(received->items, message.items);
+        server.close();
+        QFile::remove(core::ShellInstance::lockPath(name));
     }
 
     // MARK: Drag out

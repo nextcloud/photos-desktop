@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// QML models of the Discover features (SPEC §6.6, §7.1 rows §7.8–§7.11): map clusters, tags, people, folders, the
-// actions on them, and the map's settings. Queries run off the GUI thread and follow the account database.
+// QML models of the Discover features (SPEC §7.8, SPEC-2026-11-27 §7.1 rows §7.8–§7.11): map clusters, tags, people,
+// folders, the actions on them, and the map's settings. Queries run off the GUI thread and follow the account database.
 
 #pragma once
 
@@ -21,7 +21,7 @@
 
 namespace ncp::ui {
 
-/// Clusters of the geotagged photos of the index for the visible part of the map (SPEC §6.6).
+/// Clusters of the geotagged photos of the index for the visible part of the map (SPEC §7.8).
 class MapClusterModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -33,7 +33,7 @@ class MapClusterModel : public QAbstractListModel
     Q_PROPERTY(bool loaded READ loaded NOTIFY pointsChanged)
     /// The rectangle around all geotagged photos: [minLat, minLon, maxLat, maxLon] (empty when there are none).
     Q_PROPERTY(QVariantList bounds READ bounds NOTIFY pointsChanged)
-    /// Milliseconds the last clustering took (diagnostics, SPEC §12).
+    /// Milliseconds the last clustering took (diagnostics, SPEC §10).
     Q_PROPERTY(double lastClusterMs READ lastClusterMs NOTIFY countChanged)
 
 public:
@@ -270,7 +270,7 @@ private:
     QPointer<core::Discover> m_discover;
 };
 
-/// The map's settings (Settings › Map) and what the Qt Location OSM plugin needs from them (SPEC §6.6): the tile URL
+/// The map's settings (Settings › Map) and what the Qt Location OSM plugin needs from them (SPEC §7.8): the tile URL
 /// template, the app's User-Agent, the tile cache (pruned after 30 days), the Places mode (Map | Grid, Apple §19.1).
 class MapSettings : public QObject
 {
@@ -290,7 +290,7 @@ class MapSettings : public QObject
     Q_PROPERTY(QString placesMode READ placesMode WRITE setPlacesMode NOTIFY placesModeChanged)
     /// Why the tile server refused the last check (empty when it answered).
     Q_PROPERTY(QString tileError READ tileError NOTIFY tileErrorChanged)
-    /// server-verify: the tile URL comes from the policy `map_tile_url` (SPEC §5.1.8) and can't be changed.
+    /// server-verify: the tile URL comes from the policy `map_tile_url` (SPEC §5.1.9) and can't be changed.
     Q_PROPERTY(bool tileUrlManaged READ tileUrlManaged CONSTANT)
 
 public:

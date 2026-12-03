@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// media-finish: Settings › Backup / Uploads › Bandwidth (SPEC §8.1.2). The user's choice per direction — no limit,
+// media-finish: Settings › Backup / Uploads › Bandwidth (SPEC §7.17.2). The user's choice per direction — no limit,
 // automatic (limited only on a metered connection), or a limit in KB/s — kept in QSettings and applied to the app-wide
 // limiters of `net::Bandwidth` (uploads through `net::Uploader`, manual and backup; file downloads). Created at start
 // (main.cpp) so the limits apply before the settings are ever opened.

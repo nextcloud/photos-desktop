@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The backup engine (SPEC §8.1): one pass walks the sources, brings the ledger up to date (SHA-256, capture time),
+// The backup engine (SPEC §7.17): one pass walks the sources, brings the ledger up to date (SHA-256, capture time),
 // runs the duplicate protection (layers 1–5, §8.1.4) and uploads what the server does not have. Lives on its own
 // thread (the "hashing/backup thread" of §4.4); every call blocks that thread only. Device imports (§8.2) go through
 // the same ledger, matcher and uploader. Ported in spirit from photos-apple: PhotosBackup/BackupEngine*.swift.
@@ -34,7 +34,7 @@ namespace ncp::backup {
 
 class BackupRemote;
 
-/// Progress for the UI (SPEC §8.1.5, Apple §7.18.7).
+/// Progress for the UI (SPEC §7.17.5, Apple §7.18.7).
 struct BackupStatus
 {
     enum class Phase {
@@ -76,7 +76,7 @@ struct BackupStatus
     bool isRunning() const { return phase == Phase::Scanning || phase == Phase::Reconciling || phase == Phase::Uploading; }
 };
 
-/// A device import (SPEC §8.2): the chosen files of a card or camera.
+/// A device import (SPEC §7.18): the chosen files of a card or camera.
 struct ImportRequest
 {
     QString deviceId;
@@ -90,6 +90,9 @@ struct ImportRequest
     /// capture: a camera or phone over MTP/PTP: its files, copied to `root` (a staging folder) before their upload.
     MtpDevice mtpDevice;
     std::vector<MtpFile> mtpFiles;
+    /// Relative path (the ledger's, as the device names it) → the file to upload, when it is not `root/relativePath`
+    /// (staged MTP files, whose local names are made safe).
+    QHash<QString, QString> localPaths;
 };
 
 struct ImportResult
@@ -98,7 +101,12 @@ struct ImportResult
     int uploaded = 0;
     int alreadyThere = 0;
     int failed = 0;
+    /// "Delete from the device after import": moved to the trash.
     int deleted = 0;
+    /// Kept on the device: the server copy could not be verified by content (SPEC-2026-11-27 §8.1.6).
+    int keptUnverified = 0;
+    /// Kept on the device: it could not be moved to the trash (never deleted outright instead).
+    int trashFailed = 0;
     QString error;
 };
 
@@ -127,8 +135,12 @@ public:
     static net::UploadedFile uploadChecked(const net::Uploader &uploader, const QString &localPath, const QString &folder,
                                            const QString &fileName, qint64 size, double captureTime, const QString &sha256,
                                            QSet<QString> &reserved, const net::Uploader::Progress &progress = {});
+    /// How files leave a card after a verified import; `QFile::moveToTrash` unless a test sets another.
+    void setMoveToTrash(std::function<bool(const QString &)> moveToTrash) { m_moveToTrash = std::move(moveToTrash); }
     /// Back-off after a failure: 2^attempts minutes, at most 6 h.
     static double retryDelay(int attempts);
+    /// Passes in a row that ask for another one soon because files are still being written.
+    static constexpr int maxUnstableRetries = 30;
 
 public Q_SLOTS:
     void updateSettings(const ncp::backup::BackupSettings &settings);
@@ -201,12 +213,22 @@ private:
     QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;
     std::atomic<bool> m_cancelled{false};
+    std::function<bool(const QString &)> m_moveToTrash;
+    /// Owned by `setPaused` (any thread); an import does not change it.
     std::atomic<bool> m_paused{false};
+    /// An import the user started is uploading (engine thread only): it goes on while the backup is paused.
+    bool m_userImport = false;
     mutable QMutex m_mutex;
     QString m_pauseReason;
     BackupStatus m_status;
     qint64 m_lastPublish = 0;
     QHash<QString, QSet<QString>> m_reservedNames;
+    /// Files not yet stable (`sourceId\nrelativePath` → size, mtime) in this pass and the previous one.
+    QHash<QString, std::pair<qint64, double>> m_unstableNow;
+    QHash<QString, std::pair<qint64, double>> m_unstableBefore;
+    int m_unstablePasses = 0;
+    /// Server files the reconciliation matched in this pass (layer 4): one is not the copy of two different files.
+    BackupMatcher::Index::Claims m_claimed;
 };
 
 } // namespace ncp::backup

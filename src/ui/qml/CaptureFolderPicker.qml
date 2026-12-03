@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Choose a folder on your Nextcloud (SPEC §8.4, §8.1.1): a breadcrumb, the subfolders of the folder shown, "New
+/// Choose a folder on your Nextcloud (SPEC-2026-11-27 §8.4, SPEC §7.17.1): a breadcrumb, the subfolders of the folder shown, "New
 /// Folder". Used by the Upload dialog and for the backup's destination. `chosen(path)` when the user picks one.
 Dialog {
     id: picker
@@ -172,6 +172,7 @@ Dialog {
                     spacing: 10
                     Icon { iconId: "folder"; size: 20; color: Theme.accent }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: row.modelData.name
                         elide: Text.ElideMiddle
@@ -191,6 +192,7 @@ Dialog {
                 visible: running
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 48
                 horizontalAlignment: Text.AlignHCenter
@@ -208,6 +210,7 @@ Dialog {
             Layout.margins: 12
             spacing: 8
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 color: Theme.secondaryText
@@ -224,7 +227,7 @@ Dialog {
             Button {
                 id: chooseButton
                 text: picker.acceptText
-                highlighted: true
+                highlighted: enabled
                 enabled: !folders.loading && !!App.session
                 onClicked: {
                     const target = list.currentIndex >= 0 && list.currentIndex < folders.folders.length

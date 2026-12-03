@@ -89,6 +89,7 @@ ItemDelegate {
                 anchors.margins: 12
                 spacing: 2
                 Label {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: card.cardTitle
                     color: "white"
@@ -97,6 +98,7 @@ ItemDelegate {
                     elide: Text.ElideRight
                 }
                 Label {
+                    textFormat: Text.PlainText
                     width: parent.width
                     visible: text.length > 0
                     text: card.cardSubtitle

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Image decoding (SPEC §4.6): Qt's image readers (JPEG, PNG, WebP, GIF, TIFF), libheif (HEIC/HEIF/AVIF) and LibRaw
+// Image decoding (SPEC §5.5): Qt's image readers (JPEG, PNG, WebP, GIF, TIFF), libheif (HEIC/HEIF/AVIF) and LibRaw
 // (RAW/DNG), with EXIF orientation applied, scaled while decoding where the format allows. BlurHash decoding.
 
 #pragma once
@@ -37,6 +37,9 @@ QImage decodeData(const QByteArray &data, int maxPixels = 0, const QString &mime
 QSize imageSize(const QString &path);
 
 bool isHeif(const QString &mimeType, const QString &name = {});
+/// Whether a decoded picture of `size` stays within Qt's image allocation limit (`QImageReader::allocationLimit`,
+/// 256 MB by default); decoders that bypass QImageReader (libheif) check it before they allocate.
+bool fitsAllocationLimit(QSize size, int bytesPerPixel = 4);
 
 /// Decodes a BlurHash (https://blurha.sh) into a small image.
 QImage decodeBlurHash(const QString &hash, int width = 32, int height = 32, double punch = 1.0);

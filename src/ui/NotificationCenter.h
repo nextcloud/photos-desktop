@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notifications of the account shown (SPEC §5.5, §8.6, Apple §7.21): with the server's notify_push app one WebSocket
-// (file changes → sync, new notifications → fetch), otherwise the notifications list polled every 5 minutes with an
-// ETag. New `photos` notifications become native notifications; a click opens On this day or the album. Photo content
-// is hidden while the app is locked or when the setting says so.
+// Notifications of the account shown (SPEC-2026-11-27 §5.5, §8.6, Apple §7.21): with the server's notify_push app one
+// WebSocket (file changes → sync, new notifications → fetch), otherwise the notifications list polled every 5 minutes
+// with an ETag. New `photos` notifications become native notifications; a click opens On this day or the album. Photo
+// content is hidden while the app is locked or when the setting says so.
 
 #pragma once
 

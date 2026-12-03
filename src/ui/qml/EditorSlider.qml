@@ -31,6 +31,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: row.label
             elide: Text.ElideRight
@@ -42,6 +43,7 @@ ColumnLayout {
         }
         Label {
             id: valueText
+            textFormat: Text.PlainText
             text: {
                 if (!row.isSet && row.unsetText.length > 0)
                     return row.unsetText
@@ -82,6 +84,22 @@ ColumnLayout {
         Binding on value {
             value: row.current
             when: !slider.pressed
+        }
+        // Where "unchanged" is on an adjustment that goes both ways (Exposure, Warmth): a small mark on the track, as
+        // the fill of every platform's slider starts at the left end whatever the value.
+        Rectangle {
+            readonly property real fraction: (row.neutral - slider.from) / (slider.to - slider.from)
+            visible: fraction > 0.001 && fraction < 0.999
+            // The track's own coordinates (the handle's travel differs by at most half a handle at the ends; neutral
+            // is the middle on every two-way adjustment).
+            x: Math.round(slider.width / 2 + (fraction - 0.5) * (slider.width - slider.leftPadding - slider.rightPadding) - width / 2)
+            y: Math.round(slider.height / 2 + 5)
+            z: -1
+            width: 2
+            height: 5
+            radius: 1
+            color: Theme.secondaryText
+            opacity: 0.6
         }
     }
 }

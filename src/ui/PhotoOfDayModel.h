@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The photo of the day for QML (SPEC §7.1 row §15.8.4; Apple §15.8.4): chosen once a day off the GUI thread from the
-// index, remembered for 60 days so it does not repeat, shown on a card in Memories and usable as the wallpaper (§8.8).
+// The photo of the day for QML (SPEC-2026-11-27 §7.1 row §15.8.4; Apple §15.8.4): chosen once a day off the GUI thread
+// from the index, remembered for 60 days so it does not repeat, shown on a card in Memories and usable as the wallpaper
+// (§8.8).
 
 #pragma once
 

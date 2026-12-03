@@ -20,6 +20,7 @@ set(NCP_QML_FILES
     qml/AlbumCard.qml
     qml/PlacesPage.qml
     qml/LoginPage.qml
+    qml/LoginLinkDialog.qml
     qml/Viewer.qml
     qml/ViewerButton.qml
     qml/InfoPanel.qml
@@ -47,6 +48,7 @@ set(NCP_QML_FILES
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
     qml/ImportWindow.qml)
+list(APPEND NCP_QML_FILES qml/Automation.qml) # the automation commands of Main.qml (screenshots, UI smoke tests)
 # share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
 list(APPEND NCP_QML_FILES
     qml/AlbumShareDialog.qml
@@ -65,7 +67,7 @@ list(APPEND NCP_QML_FILES
     qml/TrashPage.qml
     qml/MetadataDialogs.qml
     qml/CleanupPage.qml
-    # Discover (memories, search, smart albums, command palette, app lock; SPEC §7.7, §7.12, §10, §16.2).
+    # Discover (memories, search, smart albums, command palette, app lock; SPEC §7.7, §7.12, §8, Apple §16.2).
     qml/MemoriesPage.qml
     qml/MemoryCard.qml
     qml/MemoriesStrip.qml
@@ -77,9 +79,10 @@ list(APPEND NCP_QML_FILES
     qml/LockScreen.qml
     qml/PinDialog.qml
     qml/ArchivePage.qml
+    qml/ProtectedGate.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml
-    # photographer: culling, compare, similar photos, Insights, external editors (SPEC §7.1 rows §15.2, §15.5, §16.5).
+    # photographer: culling, compare, similar photos, Insights, external editors (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5).
     qml/CullServices.qml
     qml/CullView.qml
     qml/CullCompare.qml
@@ -93,7 +96,7 @@ list(APPEND NCP_QML_FILES
     qml/SimilarPage.qml
     qml/InsightsPage.qml
     qml/InsightsChart.qml
-    # capture: upload dialog, server folder browser, backup in the Library, free up space, phones (SPEC §8.1–§8.4)
+    # capture: upload dialog, server folder browser, backup in the Library, free up space, phones (SPEC-2026-11-27 §8.1–§8.4)
     qml/CaptureFolderPicker.qml
     qml/CaptureUploadDialog.qml
     qml/CaptureUploadSettings.qml
@@ -104,7 +107,7 @@ list(APPEND NCP_QML_FILES
     qml/CsdDragArea.qml
     qml/CsdWindowChrome.qml
     qml/CsdTitleBar.qml)
-# delight-a: photo of the day, wallpaper, photo frame, add from phone, living covers, guest mode (SPEC §8.8, §8.9, §16.8).
+# delight-a: photo of the day, wallpaper, photo frame, add from phone, living covers, guest mode (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8).
 list(APPEND NCP_QML_FILES
     qml/AmbientServices.qml
     qml/AmbientSettingsPage.qml
@@ -114,7 +117,7 @@ list(APPEND NCP_QML_FILES
     qml/PhoneUploadDialog.qml
     qml/GuestWindow.qml
     qml/GuestStartDialog.qml)
-# organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (SPEC §15.7, §16.4).
+# organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (Apple §15.7, §16.4).
 list(APPEND NCP_QML_FILES
     qml/OrganizeServices.qml
     qml/LibraryImportWindow.qml
@@ -123,16 +126,18 @@ list(APPEND NCP_QML_FILES
     qml/BatchPlaceDialog.qml
     qml/GpxGeotagDialog.qml
     qml/FolderRulesSettings.qml)
-# packaging: Settings › About with the update check, the "Update available" banner (SPEC §8.10).
+# packaging: Settings › About with the update check, the "Update available" banner (SPEC §2).
 list(APPEND NCP_QML_FILES qml/UpdatesAboutPage.qml qml/UpdatesBanner.qml)
-# Films: memory films, export as video, year in review, through the years (SPEC §7.1).
+# The first-run welcome of a new account.
+list(APPEND NCP_QML_FILES qml/WelcomeDialog.qml)
+# Films: memory films, export as video, year in review, through the years (SPEC-2026-11-27 §7.1).
 list(APPEND NCP_QML_FILES
     qml/FilmPlayer.qml
     qml/FilmSegmentView.qml
     qml/FilmYearReviewPage.qml
     qml/FilmYearReviewCard.qml
     qml/FilmMemoriesRows.qml)
-# delight-b: collages, postcards, stickers, then and now, travel globe, weekly prompts, family library (SPEC §15.6,
+# delight-b: collages, postcards, stickers, then and now, travel globe, weekly prompts, family library (Apple §15.6,
 # §15.8.2, §15.8.3, §16.7).
 list(APPEND NCP_QML_FILES
     qml/CollagePage.qml
@@ -159,7 +164,7 @@ set(NCP_DELIGHT_B_SOURCES
     GlobeModel.h GlobeModel.cpp
     PromptModel.h PromptModel.cpp
     FamilyModel.h FamilyModel.cpp)
-# edit2: editor tools (masks, remove, RAW, Live, presets) and batch application of a preset (SPEC §7.3).
+# edit2: editor tools (masks, remove, RAW, Live, presets) and batch application of a preset (SPEC §7.15).
 list(APPEND NCP_QML_FILES
     qml/EditMasksPanel.qml
     qml/EditRemovePanel.qml
@@ -169,7 +174,7 @@ list(APPEND NCP_QML_FILES
     qml/EditPresetsPanel.qml
     qml/EditBatchDialog.qml)
 # d8-quality: motion tokens and the viewer zoom (Apple §17), the cache settings (§18), the editable sidebar (§19), the
-# accessibility audit and the performance probes (SPEC §11, §12).
+# accessibility audit and the performance probes (SPEC §9, §10).
 list(APPEND NCP_QML_FILES
     qml/Motion.qml
     qml/MotionViewerZoom.qml
@@ -177,6 +182,9 @@ list(APPEND NCP_QML_FILES
     qml/SidebarEditDialog.qml)
 list(APPEND NCP_QML_FILES qml/SidebarRowDrag.qml) # memory-perf: drag sidebar rows to reorder them (Apple §19.1)
 list(APPEND NCP_QML_FILES qml/SmartOfflineSettings.qml) # memory-perf: smart offline (Apple §15.8.1)
+# viewer: the filmstrip (viewer and culling view), the info panel's mini map, the location picker's map.
+list(APPEND NCP_QML_FILES qml/Filmstrip.qml qml/PlaceMap.qml)
+set(NCP_VIEWER_SOURCES PhotoFacts.h PhotoFacts.cpp)
 set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set(NCP_D8_SOURCES
     CacheSettingsModel.h CacheSettingsModel.cpp
@@ -221,7 +229,7 @@ qt_add_qml_module(ncp_ui
         DiscoverModels.h DiscoverModels.cpp
         # share-offline
         AlbumSharing.h AlbumSharing.cpp
-        PublicAlbum.h PublicAlbum.cpp
+        PublicAlbum.h PublicAlbum.cpp GuardedImageResponse.h
         LinkRouter.h LinkRouter.cpp
         EditorModel.h EditorModel.cpp
         # edit2: the long exposure of Live Photos, presets' thumbnails
@@ -240,9 +248,9 @@ qt_add_qml_module(ncp_ui
         # photographer: culling, similar photos, Insights, external editors, loupe analysis
         CullModels.h CullModels.cpp
         CullAnalysis.h CullAnalysis.cpp
-        # capture: the server folder browser (SPEC §8.4)
+        # capture: the server folder browser (SPEC-2026-11-27 §8.4)
         CaptureFolderModel.h CaptureFolderModel.cpp
-        # capture: thumbnails of cameras and phones over MTP/PTP (SPEC §8.2)
+        # capture: thumbnails of cameras and phones over MTP/PTP (SPEC §7.18)
         MtpImageProvider.h MtpImageProvider.cpp
         # linux-polish: GNOME header bar (client-side decorations)
         CsdController.h CsdController.cpp
@@ -254,19 +262,20 @@ qt_add_qml_module(ncp_ui
         FrameSession.h FrameSession.cpp
         PhoneUploadController.h PhoneUploadController.cpp
         GuestModeController.h GuestModeController.cpp
-        # organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (SPEC §15.7, §16.4)
+        # organize: Import Library…, smart album builder, batch fixes, GPX geotagging, folder rules (Apple §15.7, §16.4)
         LibraryImportModel.h LibraryImportModel.cpp
         SmartAlbumBuilder.h SmartAlbumBuilder.cpp
         BatchFixes.h BatchFixes.cpp
         GpxGeotagModel.h GpxGeotagModel.cpp
         FolderRuleModel.h FolderRuleModel.cpp
-        # Films: memory films, export as video, year in review, through the years (SPEC §7.1)
+        # Films: memory films, export as video, year in review, through the years (SPEC-2026-11-27 §7.1)
         FilmController.h FilmController.cpp
         FilmExporter.h FilmExporter.cpp
         FilmYearReview.h FilmYearReview.cpp
         ${NCP_DELIGHT_B_SOURCES} # delight-b
         ${NCP_MEDIA_FINISH_SOURCES} # media-finish
         ${NCP_D8_SOURCES} # d8-quality
+        ${NCP_VIEWER_SOURCES} # viewer: the info panel's facts
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -308,7 +317,7 @@ endif()
 if(TARGET Qt6::Quick3D)
     target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_QUICK3D)
 endif()
-# win-shell: photos dragged out as virtual files on Windows (FileGroupDescriptorW / FileContents, SPEC §8.7).
+# win-shell: photos dragged out as virtual files on Windows (FileGroupDescriptorW / FileContents, SPEC §6.4).
 if(WIN32)
     target_sources(ncp_ui PRIVATE ShellWinDrag.h ShellWinDrag.cpp)
     target_link_libraries(ncp_ui PRIVATE shlwapi)

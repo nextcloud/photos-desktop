@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// delight-a (SPEC §8.8, §8.9, §16.8): photo of the day, colour from the photo, rotation, key photos, the QR encoder and
-// the phone upload share. Cases ported from photos-apple: PhotosDomainTests/ExtrasTests.swift (PhotoOfTheDayTests),
-// LookTests.swift (PhotoPaletteTests), FeelTests.swift (KeyPhotoTests), PhotosCoreTests/AmbientTests.swift.
-// QR fixtures (`fixtures/qr/matrix-N.txt`) were made with Core Image's CIQRCodeGenerator (level M) on macOS.
+// delight-a (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8): photo of the day, colour from the photo, rotation, key photos,
+// the QR encoder and the phone upload share. Cases ported from photos-apple: PhotosDomainTests/ExtrasTests.swift
+// (PhotoOfTheDayTests), LookTests.swift (PhotoPaletteTests), FeelTests.swift (KeyPhotoTests),
+// PhotosCoreTests/AmbientTests.swift. QR fixtures (`fixtures/qr/matrix-N.txt`) were made with Core Image's
+// CIQRCodeGenerator (level M) on macOS.
 
 #include "domain/AmbientKeyPhoto.h"
 #include "domain/AmbientPalette.h"
@@ -109,6 +110,20 @@ private Q_SLOTS:
         QCOMPARE(choice->fileId, 1);
         QCOMPARE(choice->reason, PhotoOfDayChoice::Reason::AroundThisDay);
         QCOMPARE(choice->years, 3);
+    }
+
+    void yearsAgoAcrossNewYearCountsLikeOnThisDay()
+    {
+        // 1 January 2026: 30 December 2024 lies around 1 January 2025, one year ago (not 2026 − 2024 = 2); a photo of
+        // 30 December 2025 is two days old and no photo of this day at all.
+        const auto choice =
+            PhotoOfDay::choose(day(2026, 1, 1), {candidate(1, day(2024, 12, 30)), candidate(2, day(2025, 12, 30))}, {},
+                               {}, QTimeZone::UTC);
+        QVERIFY(choice);
+        QCOMPARE(choice->fileId, 1);
+        QCOMPARE(choice->reason, PhotoOfDayChoice::Reason::AroundThisDay);
+        QCOMPARE(choice->years, 1);
+        QVERIFY(!PhotoOfDay::choose(day(2026, 1, 1), {candidate(2, day(2025, 12, 30))}, {}, {}, QTimeZone::UTC));
     }
 
     void favouritesAndPeopleWinAmongTheSameDay()

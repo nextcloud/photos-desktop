@@ -114,6 +114,7 @@ Page {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         visible: review.loaded && review.cards.length === 0
         text: qsTr("There are not enough photos from %1 for a review.").arg(page.year)
@@ -185,6 +186,7 @@ Page {
             Label { text: qsTr("Export Video"); font: Theme.headingFont }
             ProgressBar { Layout.fillWidth: true; value: cardExporter.progress }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText

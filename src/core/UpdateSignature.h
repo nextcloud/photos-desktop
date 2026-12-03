@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Ed25519 signature check for the update feed (SPEC §8.10): the feed is signed with Nextcloud's release key, the app
+// Ed25519 signature check for the update feed (SPEC §2): the feed is signed with Nextcloud's release key, the app
 // carries the public key (`NCP_UPDATE_PUBLIC_KEY` at configure time). Verification only; Qt has no Ed25519.
 
 #pragma once

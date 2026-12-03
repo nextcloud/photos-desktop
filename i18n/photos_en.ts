@@ -299,6 +299,16 @@
     </message>
 </context>
 <context>
+    <name>Editor</name>
+    <message numerus="yes">
+        <source>%n step(s)</source>
+        <translation>
+            <numerusform>%n step</numerusform>
+            <numerusform>%n steps</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>FamilyPage</name>
     <message numerus="yes">
         <source>Moved %n photo(s) to “%1”.</source>
@@ -503,6 +513,16 @@
         <translation>
             <numerusform>Import %n Selected</numerusform>
             <numerusform>Import %n Selected</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>InfoPanel</name>
+    <message numerus="yes">
+        <source>%n Star(s)</source>
+        <translation>
+            <numerusform>%n Star</numerusform>
+            <numerusform>%n Stars</numerusform>
         </translation>
     </message>
 </context>

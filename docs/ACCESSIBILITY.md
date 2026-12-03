@@ -1,6 +1,6 @@
 # Accessibility
 
-How the app is audited for screen readers and the keyboard ([SPEC §11](SPEC.md#11-accessibility-and-localisation)),
+How the app is audited for screen readers and the keyboard ([SPEC §9.1](SPEC.md#91-accessibility)),
 what the D8 audit (2026-11-28) found and fixed, and what is known to be open.
 
 ## How to audit
@@ -46,7 +46,7 @@ accessibility bus is already up (`dbus-send … org.a11y.Bus.GetAddress`, `org.a
 pyatspi script. Checked for the Library, the viewer, Clean Up, Edit Sidebar… and Memories in the GNOME look: no
 unnamed interactive element; the grid's tiles appear as list items ("Photo, Saturday, 28 November 2026, favorite, 2 of
 488"), Clean Up's tiles as check boxes with their checked state, the sidebar rows as list items with "selected", the
-Utilities heading as a button, the page as a named page tab, Edit Sidebar… as a dialog with a list ("Library, shown").
+More heading (Utilities until round 5) as a button, the page as a named page tab, Edit Sidebar… as a dialog with a list ("Library, shown").
 
 ### The audit in the Linux looks (devel, Xvfb)
 
@@ -61,7 +61,7 @@ not in the Tab order either). Remaining contrast findings there:
 ### Not run
 
 Narrator and NVDA (Windows) and Orca's speech itself could not be run (no Windows machine; no audio session on the
-server). Accessibility Insights for Windows and Accerciser remain to be run on the reference PCs (SPEC §11); the AT-SPI
+server). Accessibility Insights for Windows and Accerciser remain to be run on the reference PCs (SPEC §9.1); the AT-SPI
 dump above is what Accerciser would show.
 
 ## What was fixed (D8)
@@ -70,10 +70,10 @@ Starting point (first run of the tour on the Mac): 6 unnamed, 19 role, 94 keyboa
 of them the same component on many pages). After the fixes: **0 in every category on every page and dialog** of the tour
 in the Mac's look; AT-SPI on Linux (GNOME look) without unnamed interactive elements.
 
-- **The photo grid** had no accessibility at all (SPEC §6.5 asked for an interface per visible tile). It is now a list
-  whose tiles in view are list items (`PhotoGridAccessible`): name "Photo/Video/Live Photo, date, duration, favorite,
-  selected, n of N", states selectable/selected/focusable/focused, actions Open (Return), Focus, Toggle selection
-  (Space), and a focus event when the current tile changes.
+- **The photo grid** had no accessibility at all (the archived spec's §6.5 asked for an interface per visible tile). It
+  is now a list whose tiles in view are list items (`PhotoGridAccessible`): name "Photo/Video/Live Photo, date,
+  duration, favorite, selected, n of N", states selectable/selected/focusable/focused, actions Open (Return), Focus,
+  Toggle selection (Space), and a focus event when the current tile changes.
 - **Names**: the sidebar's search field, the account row ("Account: admin on localhost:8089", a menu button), the
   tags dialog's search field, the info panel's close button, album/folder/tag cards (title and details), pages (Orca
   said "page tab" without a name), Then and Now's spots and years, the editor's sliders (their shown value "+0.5 EV",
@@ -81,7 +81,7 @@ in the Mac's look; AT-SPI on Linux (GNOME look) without unnamed interactive elem
 - **Keyboard**: cards and list delegates are Tab stops (`ItemDelegate` takes no focus by default): album, folder and
   tag cards, memory cards, people, Year in Review and Through the Years, Travel's trips and countries, the tags dialog's
   tags, the editor's history, the account row. Sidebar rows: Up/Down move between rows, the Menu key or Shift+F10 opens
-  their context menu, the Utilities heading is a button (Space/Return). Clean Up and Recently Deleted tiles are check
+  their context menu, the More heading is a button (Space/Return). Clean Up and Recently Deleted tiles are check
   boxes (Space selects, Ctrl+Space adds, Return opens) with a focus ring. Then and Now's spot grid and year list take
   focus and move with the arrow keys (Return opens). Delete or Backspace on an editor slider resets it (as a double
   click on its name does). Edit Sidebar… works fully by keyboard (Space shows/hides, Ctrl+Up/Down moves).

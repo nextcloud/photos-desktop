@@ -12,6 +12,8 @@
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <utility>
+
 Q_LOGGING_CATEGORY(lcSimilar, "ncp.similar")
 
 using namespace Qt::StringLiterals;
@@ -87,7 +89,9 @@ SimilarService::SimilarService(Session *session)
                 if (!m_session || path != m_session->databasePath())
                     return;
                 if (tables.contains(u"media"_s) || tables.contains(u"similarPrint"_s))
-                    m_printsDirty = true;
+                    ++m_printsGeneration;
+                if (tables.contains(u"media"_s))
+                    m_pruneDue = true;
                 if (tables.contains(u"media"_s) && m_idleTicks > 3) {
                     m_idleTicks = 0;
                     m_timer.start(interval);
@@ -127,6 +131,8 @@ void SimilarService::tick()
     const QString path = m_session->databasePath();
     const QString cache = m_session->pipeline()->cacheDirectory();
     const bool fill = m_fill > 0;
+    // Prints of photos that left the index go once at the start and after the sync changed the index.
+    const bool prune = std::exchange(m_pruneDue, false);
     struct Outcome
     {
         int analysed = 0;
@@ -134,11 +140,13 @@ void SimilarService::tick()
         int all = 0;
         QList<media::ImageKey> wanted;
     };
-    QtConcurrent::run(&pool(), [path, cache, fill]() -> Outcome {
+    QtConcurrent::run(&pool(), [path, cache, fill, prune]() -> Outcome {
         Outcome outcome;
         try {
             store::AccountStore db(path);
             store::CullStore cull(db);
+            if (prune)
+                cull.prunePrints();
             for (const auto &p : cull.photosWithoutPrint(4000)) {
                 const auto key = previewKey(p.id, p.etag, p.mimeType, p.hasPreview);
                 const QString file = media::CachePaths::preview(cache, key);
@@ -180,96 +188,103 @@ void SimilarService::search(FileId fileId)
         return;
     const QString path = m_session->databasePath();
     const QString cache = m_session->pipeline()->cacheDirectory();
-    auto prints = m_printsDirty ? nullptr : m_prints;
-    QtConcurrent::run([path, cache, fileId, prints]() mutable -> std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> {
-        Result result;
-        result.source = fileId;
-        try {
-            store::AccountStore db(path);
-            store::CullStore cull(db);
-            auto source = cull.print(fileId);
-            if (!source) {
-                // Never indexed: analysed on demand, its preview loaded if needed.
-                const auto item = db.item(fileId);
-                if (!item)
-                    return {result, prints};
-                const auto key = previewKey(fileId, item->etag, item->mimeType, item->hasPreview);
-                const QString file = media::CachePaths::preview(cache, key);
-                if (!QFileInfo::exists(file)) {
-                    result.waiting = true;
-                    return {result, prints};
+    const quint64 generation = m_printsGeneration;
+    auto prints = m_printsReadAt == generation ? m_prints : nullptr;
+    QtConcurrent::run(
+        [path, cache, fileId,
+         prints]() mutable -> std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> {
+            Result result;
+            result.source = fileId;
+            try {
+                store::AccountStore db(path);
+                store::CullStore cull(db);
+                auto source = cull.print(fileId);
+                if (!source) {
+                    // Never indexed: analysed on demand, its preview loaded if needed.
+                    const auto item = db.item(fileId);
+                    if (!item)
+                        return {result, prints};
+                    const auto key = previewKey(fileId, item->etag, item->mimeType, item->hasPreview);
+                    const QString file = media::CachePaths::preview(cache, key);
+                    if (!QFileInfo::exists(file)) {
+                        result.waiting = true;
+                        return {result, prints};
+                    }
+                    source = analyse(file);
+                    cull.savePrint(fileId, item->etag, source);
+                    prints.reset();
+                    if (!source)
+                        return {result, prints};
                 }
-                source = analyse(file);
-                cull.savePrint(fileId, item->etag, source);
-                prints.reset();
-                if (!source)
-                    return {result, prints};
-            }
-            if (!prints)
-                prints = std::make_shared<const std::vector<store::CullStore::PrintRow>>(cull.prints());
-            std::vector<std::pair<FileId, domain::SimilarPrint>> candidates;
-            candidates.reserve(prints->size());
-            double sourceDate = 0;
-            QHash<FileId, const store::CullStore::PrintRow *> rows;
-            for (const auto &row : *prints) {
-                candidates.emplace_back(row.id, row.print);
-                rows.insert(row.id, &row);
-                if (row.id == fileId)
-                    sourceDate = row.date;
-            }
-            std::tie(result.compared, result.total) = cull.printProgress();
-            const auto matches = domain::Similarity::nearest(*source, candidates, fileId);
-            std::vector<std::tuple<FileId, double, double>> dated;
-            for (const auto &m : matches) {
-                result.ids.append(m.id);
-                result.scores.append(m.score);
-                if (const auto *row = rows.value(m.id))
-                    dated.emplace_back(m.id, row->date, m.score);
-            }
-            // The moment of the photo and its best shot (Apple: "Keep Best…").
-            result.moment = domain::SimilarShots::moment(fileId, sourceDate, dated);
-            if (result.moment.size() > 1) {
-                std::vector<domain::SimilarShots::Photo> shots;
-                for (const auto id : result.moment) {
-                    const auto *row = rows.value(id);
-                    if (!row)
-                        continue;
-                    domain::SimilarShots::Photo p;
-                    p.id = id;
-                    p.date = row->date;
-                    p.print = row->print;
-                    p.isFavorite = row->isFavorite;
-                    p.size = row->size;
-                    p.name = row->name;
-                    p.directory = row->path.section(u'/', 0, -2);
-                    p.canDelete = row->canDelete;
-                    shots.push_back(std::move(p));
+                if (!prints)
+                    prints = std::make_shared<const std::vector<store::CullStore::PrintRow>>(cull.prints());
+                std::vector<std::pair<FileId, domain::SimilarPrint>> candidates;
+                candidates.reserve(prints->size());
+                double sourceDate = 0;
+                QHash<FileId, const store::CullStore::PrintRow *> rows;
+                for (const auto &row : *prints) {
+                    candidates.emplace_back(row.id, row.print);
+                    rows.insert(row.id, &row);
+                    if (row.id == fileId)
+                        sourceDate = row.date;
                 }
-                std::vector<std::vector<domain::SimilarShots::Photo>> grouped;
-                for (auto &shot : shots)
-                    grouped.push_back({shot});
-                if (const auto group = domain::SimilarShots::group(grouped))
-                    result.best = group->best;
+                std::tie(result.compared, result.total) = cull.printProgress();
+                const auto matches = domain::Similarity::nearest(*source, candidates, fileId);
+                std::vector<std::tuple<FileId, double, double>> dated;
+                for (const auto &m : matches) {
+                    result.ids.append(m.id);
+                    result.scores.append(m.score);
+                    if (const auto *row = rows.value(m.id))
+                        dated.emplace_back(m.id, row->date, m.score);
+                }
+                // The moment of the photo and its best shot (Apple: "Keep Best…").
+                result.moment = domain::SimilarShots::moment(fileId, sourceDate, dated);
+                if (result.moment.size() > 1) {
+                    std::vector<domain::SimilarShots::Photo> shots;
+                    for (const auto id : result.moment) {
+                        const auto *row = rows.value(id);
+                        if (!row)
+                            continue;
+                        domain::SimilarShots::Photo p;
+                        p.id = id;
+                        p.date = row->date;
+                        p.print = row->print;
+                        p.isFavorite = row->isFavorite;
+                        p.size = row->size;
+                        p.name = row->name;
+                        p.directory = row->path.section(u'/', 0, -2);
+                        p.canDelete = row->canDelete;
+                        shots.push_back(std::move(p));
+                    }
+                    std::vector<std::vector<domain::SimilarShots::Photo>> grouped;
+                    for (auto &shot : shots)
+                        grouped.push_back({shot});
+                    if (const auto group = domain::SimilarShots::group(grouped))
+                        result.best = group->best;
+                }
+            } catch (const store::SqlError &error) {
+                qCWarning(lcSimilar) << error.message();
             }
-        } catch (const store::SqlError &error) {
-            qCWarning(lcSimilar) << error.message();
-        }
-        return {result, prints};
-    }).then(this, [this, fileId](const std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> &outcome) {
-        if (!m_session)
-            return;
-        if (outcome.second && outcome.second != m_prints) {
-            m_prints = outcome.second;
-            m_printsDirty = false;
-        }
-        const auto &result = outcome.first;
-        if (result.waiting) {
-            const auto item = m_session->store().item(fileId);
-            if (item)
-                m_session->pipeline()->request(previewKey(fileId, item->etag, item->mimeType, item->hasPreview), 2);
-        }
-        Q_EMIT searchFinished(result);
-    });
+            return {result, prints};
+        })
+        .then(this,
+              [this, fileId, generation](
+                  const std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> &outcome) {
+                  if (!m_session)
+                      return;
+                  if (outcome.second && outcome.second != m_prints) {
+                      m_prints = outcome.second;
+                      m_printsReadAt = generation;
+                  }
+                  const auto &result = outcome.first;
+                  if (result.waiting) {
+                      const auto item = m_session->store().item(fileId);
+                      if (item)
+                          m_session->pipeline()->request(
+                              previewKey(fileId, item->etag, item->mimeType, item->hasPreview), 2);
+                  }
+                  Q_EMIT searchFinished(result);
+              });
 }
 
 void SimilarService::findGroups()

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The command palette (Ctrl+K / ⌘K, SPEC §6.3, Apple §16.2): one field that goes anywhere and does anything —
+/// The command palette (Ctrl+K / ⌘K, SPEC §6.2, Apple §16.2): one field that goes anywhere and does anything —
 /// commands, destinations, albums, smart albums, places, people, tags, years, and searches typed in words.
 /// A floating panel over the window; a click outside or Escape closes it.
 Popup {
@@ -43,6 +43,7 @@ Popup {
         const places = [
             { id: "library", title: qsTr("Library"), icon: "library", keywords: [qsTr("timeline"), qsTr("all photos")] },
             { id: "favorites", title: qsTr("Favorites"), icon: "favorite", keywords: [qsTr("favourites"), qsTr("hearts")] },
+            { id: "recent", title: qsTr("Recently Added"), icon: "recent", keywords: [qsTr("new"), qsTr("latest"), qsTr("uploads")] },
             { id: "memories", title: qsTr("Memories"), icon: "memories", keywords: [qsTr("on this day"), qsTr("trips")] },
             { id: "places", title: qsTr("Places"), icon: "place", keywords: [qsTr("map"), qsTr("locations")] },
             { id: "albums", title: qsTr("Albums"), icon: "album", keywords: [] },
@@ -187,12 +188,14 @@ Popup {
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText
                     }
                     Label {
+                        textFormat: Text.PlainText
                         text: entry.title
                         elide: Text.ElideRight
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.text
                         Layout.fillWidth: entry.subtitle.length === 0
                     }
                     Label {
+                        textFormat: Text.PlainText
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
@@ -201,6 +204,7 @@ Popup {
                         Layout.fillWidth: true
                     }
                     Label {
+                        textFormat: Text.PlainText
                         text: entry.kindLabel
                         color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
                         font: Theme.smallFont

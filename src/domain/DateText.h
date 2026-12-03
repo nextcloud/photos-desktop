@@ -35,6 +35,8 @@ struct CalendarContext
 namespace DateText {
 /// The locale's long date format without the weekday; `abbreviated` months ("Nov"), with or without the year.
 QString dateFormat(const QLocale &locale, bool abbreviated, bool withYear);
+/// The locale's long date format with the weekday and without the year ("dddd, d. MMMM", "dddd, MMMM d").
+QString weekdayDateFormat(const QLocale &locale);
 /// "24 Nov 2013" (in the locale's order).
 QString shortDate(const QDateTime &value, const CalendarContext &calendar);
 /// "3 March 2021".

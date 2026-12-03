@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// photographer: "Edit in…" — desktop entries of the editors, their command lines, the names of saved copies.
+// photographer: "Edit in…" — desktop entries of the editors, their command lines, the names of saved copies, the
+// private folder of the copies and which files saved beside them are uploaded.
 
 #include "core/CullEditors.h"
 
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace ncp::core;
@@ -46,6 +50,55 @@ private Q_SLOTS:
         QCOMPARE(CullEditorDiscovery::copyName(u"IMG_1"_s, u"jpg"_s, 1), u"IMG_1 (edited).jpg"_s);
         QCOMPARE(CullEditorDiscovery::copyName(u"IMG_1"_s, u"tif"_s, 3), u"IMG_1 (edited 3).tif"_s);
         QCOMPARE(CullEditorDiscovery::copyName(u"README"_s, QString(), 1), u"README (edited)"_s);
+    }
+
+    void onlyPhotosSavedBesideAreUploaded()
+    {
+        QVERIFY(CullEditorDiscovery::isExport(u"IMG_1.jpg"_s));
+        QVERIFY(CullEditorDiscovery::isExport(u"IMG_1.TIF"_s));
+        QVERIFY(CullEditorDiscovery::isExport(u"IMG_1.png"_s));
+        // darktable's and RawTherapee's sidecars, hidden files and videos stay local.
+        QVERIFY(!CullEditorDiscovery::isExport(u"IMG_1.CR2.xmp"_s));
+        QVERIFY(!CullEditorDiscovery::isExport(u"IMG_1.jpg.pp3"_s));
+        QVERIFY(!CullEditorDiscovery::isExport(u".IMG_1.jpg"_s));
+        QVERIFY(!CullEditorDiscovery::isExport(u"IMG_1.mov"_s));
+        QVERIFY(!CullEditorDiscovery::isExport(u"IMG_1.xcf"_s));
+    }
+
+    void copiesGoIntoAPrivateFolder()
+    {
+        QTemporaryDir dir;
+        const QString fresh = dir.filePath(u"fresh"_s);
+        QVERIFY(CullEditorDiscovery::makePrivateFolder(fresh));
+        QVERIFY(QFileInfo(fresh).isDir());
+        QVERIFY(CullEditorDiscovery::makePrivateFolder(fresh)); // again: it is ours
+        // Not a folder, or a link to one: refused.
+        QFile file(dir.filePath(u"file"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        QVERIFY(!CullEditorDiscovery::makePrivateFolder(file.fileName()));
+        const QString link = dir.filePath(u"link"_s);
+        QVERIFY(QFile::link(fresh, link));
+        QVERIFY(!CullEditorDiscovery::makePrivateFolder(link));
+#ifdef Q_OS_UNIX
+        const auto owner = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
+        QCOMPARE(QFile::permissions(fresh) & ~(QFile::ReadUser | QFile::WriteUser | QFile::ExeUser), owner);
+        // Others may write to it: refused (somebody may have put things there).
+        const QString open = dir.filePath(u"open"_s);
+        QVERIFY(QDir().mkdir(open));
+        QVERIFY(QFile::setPermissions(open, owner | QFile::ReadOther | QFile::WriteOther | QFile::ExeOther));
+        QVERIFY(!CullEditorDiscovery::makePrivateFolder(open));
+        // Others may only read it (an older version's umask): closed.
+        const QString readable = dir.filePath(u"readable"_s);
+        QVERIFY(QDir().mkdir(readable));
+        QVERIFY(QFile::setPermissions(readable,
+                                      owner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther));
+        QVERIFY(CullEditorDiscovery::makePrivateFolder(readable));
+        QCOMPARE(QFile::permissions(readable) & ~(QFile::ReadUser | QFile::WriteUser | QFile::ExeUser), owner);
+#endif
+        const QString root = CullEditorDiscovery::privateRoot();
+        QVERIFY(!root.isEmpty());
+        QVERIFY(!root.startsWith(u"/tmp/nextcloud-photos-edit"_s));
     }
 };
 

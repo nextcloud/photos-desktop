@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// File-manager integration that the user installs from Settings › File manager (SPEC §8.4) when the package could not
-// install it (Flatpak, AppImage, a build from source): the GNOME Files (Nautilus) script and the KDE Dolphin service
-// menu, both calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed
-// by `cmake --install` on Linux).
+// File-manager integration that the user installs from Settings › File manager (SPEC-2026-11-27 §8.4) when the package
+// could not install it (AppImage, a build from source): the GNOME Files (Nautilus) script and the KDE Dolphin service
+// menu, both calling `nextcloud-photos --upload FILES…`. The files themselves are in `shell/linux/` (also installed by
+// `cmake --install` on Linux). Not inside Flatpak: the sandbox has its own ~/.local/share, so the files would never
+// reach the file manager (`available` is false and installing fails there).
 //
 // Windows (win-shell): the packages install it, so `available` is false there. The MSI installs "Send to › Nextcloud
 // Photos" (`nextcloud-photos.exe --upload --`) and the classic verb "Upload to Nextcloud Photos" for images, videos and
@@ -21,7 +22,7 @@ namespace ncp::core {
 class ShellIntegration : public QObject
 {
     Q_OBJECT
-    /// Whether this platform has something to install here (Linux).
+    /// Whether this platform has something to install here (Linux, outside Flatpak).
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(bool nautilusInstalled READ nautilusInstalled NOTIFY changed)
     Q_PROPERTY(bool dolphinInstalled READ dolphinInstalled NOTIFY changed)
@@ -53,6 +54,8 @@ public:
     /// The command that starts this app: `flatpak run com.nextcloud.photos` in a Flatpak, the AppImage, else the
     /// running executable.
     static QString launcherCommand();
+    /// Inside a Flatpak sandbox (`FLATPAK_ID` is set): files written to the data folder stay in the sandbox.
+    static bool sandboxed();
     /// The file's text with `nextcloud-photos` replaced by `command` in its Exec lines (and in the script's exec).
     static QString withCommand(const QString &text, const QString &command);
 

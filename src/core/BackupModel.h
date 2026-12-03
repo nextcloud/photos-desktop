@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Backup and device import for the UI (SPEC §8.1–§8.3; QML singleton `Backup`): settings and sources, the engine's
-// thread and status, the lists of the Backup page, pause conditions, devices and the Import window, and what the tray
-// shows. The engine runs for the backup's account while that account is the one shown (one session at a time, §4.4).
-// Ported in spirit from photos-apple: PhotosCore/BackupModel.swift.
+// Backup and device import for the UI (SPEC-2026-11-27 §8.1–§8.3; QML singleton `Backup`): settings and sources, the
+// engine's thread and status, the lists of the Backup page, pause conditions, devices and the Import window, and what
+// the tray shows. The engine runs for the backup's account while that account is the one shown (one session at a time,
+// §4.4). Ported in spirit from photos-apple: PhotosCore/BackupModel.swift.
 
 #pragma once
 
@@ -37,7 +37,7 @@ class BackupModel : public QObject
     Q_OBJECT
     // Settings
     Q_PROPERTY(bool enabled READ enabled NOTIFY settingsChanged)
-    /// server-verify: the policy `disable_backup` (SPEC §5.1.8) keeps backup off.
+    /// server-verify: the policy `disable_backup` (SPEC §5.1.9) keeps backup off.
     Q_PROPERTY(bool disabledByPolicy READ disabledByPolicy CONSTANT)
     Q_PROPERTY(QString accountId READ accountId NOTIFY settingsChanged)
     Q_PROPERTY(QString accountName READ accountName NOTIFY settingsChanged)
@@ -92,10 +92,10 @@ class BackupModel : public QObject
     Q_PROPERTY(QVariantList importDays READ importDays NOTIFY importChanged)
     Q_PROPERTY(int importNewCount READ importNewCount NOTIFY importChanged)
     Q_PROPERTY(int importTotalCount READ importTotalCount NOTIFY importChanged)
-    // capture: backup you can see (SPEC §8.1.5)
+    // capture: backup you can see (SPEC §7.17.5)
     Q_PROPERTY(bool showInLibrary READ showInLibrary NOTIFY settingsChanged)
     Q_PROPERTY(QObject *library READ library CONSTANT)
-    // capture: free up space (SPEC §8.1.6)
+    // capture: free up space (SPEC-2026-11-27 §8.1.6)
     Q_PROPERTY(QVariantMap freeUpPlan READ freeUpPlan NOTIFY freeUpChanged)
     Q_PROPERTY(bool freeUpBusy READ freeUpBusy NOTIFY freeUpChanged)
     Q_PROPERTY(bool canFreeUp READ canFreeUp NOTIFY settingsChanged)
@@ -165,13 +165,13 @@ public:
     /// The settings file (`backup.json` in the app's data folder).
     static QString settingsPath();
 
-    // capture: backup you can see (SPEC §8.1.5)
+    // capture: backup you can see (SPEC §7.17.5)
     bool showInLibrary() const { return m_settings.showInLibrary; }
     QObject *library() const;
     /// "Back Up Now" on a selection of the Library: its local photos go first, failed ones at once.
     Q_INVOKABLE int backUpSelection(const QVariantList &fileIds);
 
-    // capture: free up space (SPEC §8.1.6)
+    // capture: free up space (SPEC-2026-11-27 §8.1.6)
     QVariantMap freeUpPlan() const { return m_freeUpPlan; }
     bool freeUpBusy() const { return m_freeUpBusy; }
     /// A watched folder may be cleaned up, or a device is plugged in.
@@ -181,6 +181,8 @@ public:
     Q_INVOKABLE void prepareFreeUp();
     /// Verifies on the server and moves the files to the trash; `freeUpFinished` with what happened.
     Q_INVOKABLE void freeUp(bool includeRecent);
+    /// Stops a running free up after the file it is at (files already in the trash stay there).
+    Q_INVOKABLE void cancelFreeUp();
 
     // Setup and options
     Q_INVOKABLE void setEnabled(bool on);
@@ -245,9 +247,15 @@ private:
     AppModel *m_app;
     QPointer<Session> m_session;
     backup::BackupSettings m_settings;
-    QThread m_thread;
+    /// The engine's own thread; a new engine always gets a new one (SPEC §4.4: one backup thread).
+    QThread *m_thread = nullptr;
     backup::BackupEngine *m_engine = nullptr;
     QString m_engineAccount;
+    /// Threads of engines that were cancelled and are winding down (account → thread); waited for before an engine
+    /// of the same account starts, and on quit.
+    QList<std::pair<QString, QPointer<QThread>>> m_stopping;
+    /// Stops the engine: cancels it and lets its thread finish (in `m_stopping` until it has).
+    void stopEngine();
     backup::BackupStatus m_status;
     backup::SystemConditions *m_conditions = nullptr;
     backup::FolderWatcher *m_watcher = nullptr;
@@ -277,6 +285,7 @@ private:
     bool m_freeUpBusy = false;
     bool m_disabledByPolicy = false; // server-verify
     std::shared_ptr<const void> m_freeUpData;
+    net::CancelTokenPtr m_freeUpCancel;
     void configureLayer(); // capture
 };
 

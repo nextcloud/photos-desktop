@@ -44,7 +44,6 @@ public:
 
     void start();
     void shutdown();
-    void setConnection(const net::ServerConnection &connection);
 
     QStringList pinned() const { return m_pinned; }
     QVariantList pins() const { return m_pins; }

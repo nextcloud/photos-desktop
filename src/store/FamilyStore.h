@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// What the family features keep in the account database (SPEC §16.7.2, §16.7.3): the family library's decisions
+// What the family features keep in the account database (Apple §16.7.2, §16.7.3): the family library's decisions
 // (table `familyDecision`, migration 10), the candidates for suggestions, the named people to choose members from, and
 // the photos of a prompt's week. The family options (folder, members, move or copy) are per account and per device, in
 // `syncState` under `family.*` keys.

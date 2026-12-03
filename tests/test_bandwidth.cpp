@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// media-finish: bandwidth limits (SPEC §8.1.2) — the token bucket, the throttled upload body, uploads through the one
+// media-finish: bandwidth limits (SPEC §7.17.2) — the token bucket, the throttled upload body, uploads through the one
 // uploader and file downloads against an in-process server.
 
 #include "net/Bandwidth.h"

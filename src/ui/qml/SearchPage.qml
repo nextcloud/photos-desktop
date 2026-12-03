@@ -20,6 +20,11 @@ Page {
 
     background: Rectangle { color: Theme.contentBackground }
 
+    // The applied chips, for the sidebar's search field while it is empty.
+    readonly property string chipSummary: searchModel.chips.map(c => c.label).join(" · ")
+    onChipSummaryChanged: if (window.mainView) window.mainView.setSearchSummary(chipSummary)
+    Component.onDestruction: if (window.mainView) window.mainView.setSearchSummary("")
+
     function submit() {
         if (!searchModel.applyUnderstood() && searchModel.suggestions.length > 0 && searchModel.chips.length === 0
                 && searchModel.text.trim().length === 0)
@@ -56,11 +61,13 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
     }
@@ -123,6 +130,7 @@ Page {
                         required property var modelData
                         text: modelData.label
                         iconId: modelData.icon
+                        kindLabel: modelData.kindLabel // what the word was understood as (Place, Date, Words…)
                         applied: true
                         onClicked: searchModel.applyUnderstood()
                     }
@@ -203,5 +211,9 @@ Page {
         }
     }
 
-    Component.onCompleted: gridView.grid.forceActiveFocus()
+    Component.onCompleted: {
+        gridView.grid.forceActiveFocus()
+        if (window.mainView)
+            window.mainView.setSearchSummary(chipSummary)
+    }
 }

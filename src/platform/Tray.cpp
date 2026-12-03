@@ -29,7 +29,7 @@ Tray::Tray(core::BackupModel *backup, std::function<void()> showWindow, QObject 
     m_pauseTomorrow = m_menu->addAction(tr("Pause Until Tomorrow"), m_backup, &core::BackupModel::pauseUntilTomorrow);
     m_resume = m_menu->addAction(tr("Resume"), m_backup, &core::BackupModel::resume);
     m_devicesSeparator = m_menu->addSeparator();
-    // delight-a: the wallpaper shuffle (SPEC §8.8)
+    // delight-a: the wallpaper shuffle (SPEC-2026-11-27 §8.8)
     m_nextWallpaper = m_menu->addAction(tr("Next Wallpaper"));
     m_nextWallpaper->setVisible(false);
     m_menu->addSeparator();

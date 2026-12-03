@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// ZIP parts of an export read in place (SPEC §7.1 row §15.7, Apple §15.7 "Choosing"): the directory is listed once, one
-// entry at a time is read into memory (sidecars, CSV files) or unpacked to a file (a photo to upload), so an export of
-// any size needs no more free space than its biggest video. ZIP64 as the library supports it. Uses minizip's `unzip.h`
-// API (zlib's minizip or minizip-ng's compatibility layer) with Qt file I/O (Unicode paths on Windows); without
-// minizip (`NCP_HAVE_MINIZIP` undefined) `available()` is false and every open fails.
-// Ported in spirit from photos-apple: PhotosBackup/Import/ZipReader.swift.
+// ZIP parts of an export read in place (SPEC-2026-11-27 §7.1 row §15.7, Apple §15.7 "Choosing"): the directory is
+// listed once, one entry at a time is read into memory (sidecars, CSV files) or unpacked to a file (a photo to upload),
+// so an export of any size needs no more free space than its biggest video. ZIP64 as the library supports it. Uses
+// minizip's `unzip.h` API (zlib's minizip or minizip-ng's compatibility layer) with Qt file I/O (Unicode paths on
+// Windows); without minizip (`NCP_HAVE_MINIZIP` undefined) `available()` is false and every open fails. Ported in
+// spirit from photos-apple: PhotosBackup/Import/ZipReader.swift.
 
 #pragma once
 

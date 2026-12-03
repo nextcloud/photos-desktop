@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A small QR code encoder for "Add from Phone" (SPEC §8.9): byte mode, error correction level M, versions 1–10 (up to
-// 213 bytes — a share link is about 60). Written from ISO/IEC 18004: data bits, Reed–Solomon blocks over GF(256),
-// function patterns, the zig-zag placement, the eight masks with the standard penalty rules, format and version bits.
+// A small QR code encoder for "Add from Phone" (SPEC-2026-11-27 §8.9): byte mode, error correction level M, versions
+// 1–10 (up to 213 bytes — a share link is about 60). Written from ISO/IEC 18004: data bits, Reed–Solomon blocks over
+// GF(256), function patterns, the zig-zag placement, the eight masks with the standard penalty rules, format and
+// version bits.
 
 #pragma once
 

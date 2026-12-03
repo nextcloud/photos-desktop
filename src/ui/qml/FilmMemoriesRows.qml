@@ -84,6 +84,7 @@ ColumnLayout {
                     anchors.bottom: parent.bottom
                     anchors.margins: 10
                     Text {
+                        textFormat: Text.PlainText
                         text: yearCard.modelData.year
                         color: "white"
                         font.family: yearFont.serifFamily
@@ -142,6 +143,7 @@ ColumnLayout {
                         faceBox: person.modelData.box
                     }
                     Label {
+                        textFormat: Text.PlainText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight

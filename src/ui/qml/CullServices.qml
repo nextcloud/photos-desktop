@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// The window-wide parts of the photographer features (SPEC §7.1 rows §15.2, §15.5, §16.5): ratings and flags with
+/// The window-wide parts of the photographer features (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5): ratings and flags with
 /// their keys and commands, the culling view and Compare over the window, "Show Similar", "Edit in…" with the photos
 /// open in other apps, and the confirmation in the middle. One instance in the main window (`window.cull`).
 Item {
@@ -325,12 +325,14 @@ Item {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.editor ? qsTr("%1 in %2").arg(modelData.name).arg(modelData.editor) : modelData.name
                             color: "white"
                             elide: Text.ElideMiddle
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.state
                             color: Qt.rgba(1, 1, 1, 0.7)

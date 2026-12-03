@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app lock rules and the PIN hash (SPEC §10). The state rules follow photos-apple: PhotosCore/AppLock.swift.
+// The app lock rules and the PIN hash (SPEC §8). The state rules follow photos-apple: PhotosCore/AppLock.swift.
 
 #include "core/PinHash.h"
 #include "domain/AppLockPolicy.h"
@@ -70,6 +70,16 @@ private Q_SLOTS:
         QVERIFY(!lock.isLocked());
         lock.screenLocked(true);
         QVERIFY(lock.isLocked());
+    }
+
+    void awayWhenHiddenInTheTrayOrMinimised()
+    {
+        QVERIFY(!isAppAway(false, 1, 0));
+        QVERIFY(!isAppAway(false, 2, 1));
+        QVERIFY(isAppAway(false, 2, 2));
+        // Closed to the tray: no window is shown.
+        QVERIFY(isAppAway(false, 0, 0));
+        QVERIFY(isAppAway(true, 1, 0));
     }
 
     void pinRules()

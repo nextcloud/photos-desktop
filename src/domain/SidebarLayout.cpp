@@ -12,10 +12,11 @@ using namespace Qt::StringLiterals;
 namespace ncp::domain {
 
 namespace {
-const QStringList defaultPinned = {u"library"_s, u"favorites"_s, u"memories"_s, u"people"_s, u"places"_s,
-                                   u"travel"_s,  u"thenNow"_s,   u"stickers"_s, u"prompts"_s, u"family"_s};
-const QStringList defaultUtilities = {u"folders"_s, u"tags"_s, u"archive"_s, u"cleanup"_s,
-                                      u"insights"_s, u"trash"_s, u"backup"_s};
+// The first group holds what people open every day; the rest waits under "More" (collapsed) until it is pinned. A
+// layout stored by an older version keeps its rows where they were; only rows it does not know take these places.
+const QStringList defaultPinned = {u"library"_s, u"recent"_s, u"favorites"_s, u"memories"_s, u"people"_s, u"places"_s};
+const QStringList defaultUtilities = {u"travel"_s, u"thenNow"_s, u"prompts"_s, u"stickers"_s, u"family"_s, u"folders"_s,
+                                      u"tags"_s,   u"archive"_s, u"cleanup"_s, u"insights"_s, u"trash"_s,  u"backup"_s};
 
 QStringList strings(const QJsonValue &value)
 {

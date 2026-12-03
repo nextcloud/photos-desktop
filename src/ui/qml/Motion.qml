@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// d8-quality: motion tokens per platform (SPEC §6.2, Apple §17). Durations and curves follow each desktop's own motion:
+// d8-quality: motion tokens per platform (SPEC §6.3, Apple §17). Durations and curves follow each desktop's own motion:
 // Fluent (Windows 11: 167/250/333 ms, "fast out, slow in" decelerate), libadwaita (GNOME: 200–250 ms ease-out-cubic),
 // Kirigami/Breeze (KDE: Units.shortDuration 100, longDuration 200 ms, in-out-quad) and AppKit (macOS: 0.2–0.3 s).
 //

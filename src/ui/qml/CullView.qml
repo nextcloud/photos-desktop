@@ -28,6 +28,7 @@ FocusScope {
         implicitHeight: 30
         contentItem: Label {
             id: toggleLabel
+            textFormat: Text.PlainText
             text: toggle.text
             color: "white"
             font.weight: Font.DemiBold
@@ -141,6 +142,7 @@ FocusScope {
                     Layout.fillWidth: true
                     spacing: 0
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: view.details.name || ""
                         color: "white"
@@ -148,6 +150,7 @@ FocusScope {
                         elide: Text.ElideMiddle
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: [view.details.timestamp ? App.formatDate(view.details.timestamp, true) : "",
                                view.model ? qsTr("%1 of %2").arg(view.currentIndex + 1).arg(view.model.count) : "",
@@ -160,6 +163,7 @@ FocusScope {
                 CullMarkBadge { mark: view.mark; size: 15 }
                 // The hints of the shot.
                 Label {
+                    textFormat: Text.PlainText
                     visible: analysis.ready
                     text: analysis.focusText
                     color: analysis.focus === "soft" ? "#ff9f0a" : analysis.focus === "sharp" ? "#30d158" : Qt.rgba(1, 1, 1, 0.8)
@@ -169,6 +173,7 @@ FocusScope {
                     HoverHandler { id: focusHover }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: analysis.ready
                     text: analysis.exposureText
                     color: analysis.exposureWarning ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.8)
@@ -241,6 +246,7 @@ FocusScope {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 14
@@ -295,59 +301,14 @@ FocusScope {
             }
         }
 
-        // The filmstrip: current photo outlined and centred, marks on each, rejected ones dimmed.
-        ListView {
+        // The filmstrip: current photo outlined and centred, marks on each, rejected ones dimmed (shared with the viewer).
+        Filmstrip {
             id: strip
             Layout.fillWidth: true
             Layout.preferredHeight: 84
-            orientation: ListView.Horizontal
             model: view.model
-            currentIndex: view.currentIndex
-            spacing: 4
-            leftMargin: 8
-            rightMargin: 8
-            topMargin: 6
-            bottomMargin: 6
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            cacheBuffer: 600
-            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Center)
-            onCountChanged: positionViewAtIndex(currentIndex, ListView.Center)
-            Component.onCompleted: Qt.callLater(() => strip.positionViewAtIndex(strip.currentIndex, ListView.Center))
-            delegate: Item {
-                id: thumb
-                required property int index
-                required property var fileId
-                readonly property var mark: (window.cull.actions.revision, window.cull.actions.mark(fileId))
-                width: 72
-                height: 72
-                Image {
-                    anchors.fill: parent
-                    source: view.model.previewSource(thumb.index, 256)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize: Qt.size(144, 144)
-                    opacity: thumb.mark.flag === "reject" ? 0.4 : 1
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    border.width: thumb.index === view.currentIndex ? 3 : 0
-                    border.color: Theme.accent
-                }
-                CullMarkBadge {
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 3
-                    mark: thumb.mark
-                    size: 9
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: view.currentIndex = thumb.index
-                }
-            }
-            Rectangle { anchors.fill: parent; z: -1; color: "#101010" }
+            current: view.currentIndex
+            onActivated: index => view.currentIndex = index
         }
     }
 

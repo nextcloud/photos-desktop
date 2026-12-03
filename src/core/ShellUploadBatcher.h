@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-shell: uploads handed over from outside in quick succession become one request (SPEC §8.4). Explorer starts the
-// classic "Upload to Nextcloud Photos" verb once per selected file (`MultiSelectModel=Player` only lifts the limit
-// of 15 items), so a selection of 40 photos arrives as 40 launches; without batching that would be 40 Upload
+// win-shell: uploads handed over from outside in quick succession become one request (SPEC-2026-11-27 §8.4). Explorer
+// starts the classic "Upload to Nextcloud Photos" verb once per selected file (`MultiSelectModel=Player` only lifts the
+// limit of 15 items), so a selection of 40 photos arrives as 40 launches; without batching that would be 40 Upload
 // dialogs. Paths with the same album and folder that arrive within a short quiet time (at most a few seconds in all)
 // are collected and passed on together, in their order, without duplicates.
 

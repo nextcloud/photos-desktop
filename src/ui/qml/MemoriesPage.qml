@@ -50,7 +50,7 @@ Page {
             width: flick.width - 2 * Theme.margin
             spacing: 12
 
-            // delight-a: the photo of the day (SPEC §7.1 row §15.8.4).
+            // delight-a: the photo of the day (SPEC-2026-11-27 §7.1 row §15.8.4).
             PhotoOfDayCard {
                 id: photoOfDay
                 Layout.fillWidth: true
@@ -75,6 +75,7 @@ Page {
                     spacing: 8
                     visible: memories.count >= 0 && memories.countOf(modelData.kind) > 0
                     Label {
+                        textFormat: Text.PlainText
                         text: section.modelData.title
                         font: Theme.sectionFont
                     }

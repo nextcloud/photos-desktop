@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Settings › Advanced (SPEC §4.5, §5.1.8): the diagnostics log and its export, and what the organisation manages.
+/// Settings › Advanced (SPEC §4.5, §5.1.9): the diagnostics log and its export, and what the organisation manages.
 ColumnLayout {
     id: page
     Layout.fillWidth: true
@@ -50,6 +50,7 @@ ColumnLayout {
             onClicked: saveDialog.open()
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: page.lastExport.length > 0
             text: page.lastExport
@@ -80,8 +81,8 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             spacing: 12
-            Label { text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
-            Label { text: modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
+            Label { textFormat: Text.PlainText; text: modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
         }
     }
 

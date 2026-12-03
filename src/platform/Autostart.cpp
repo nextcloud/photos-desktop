@@ -10,6 +10,13 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QUuid>
+
+#ifdef NCP_HAVE_LINUX_DBUS
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QLoggingCategory>
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -52,19 +59,110 @@ QString desktopFilePath()
     const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
     return config + u"/autostart/com.nextcloud.photos"_s + suffix() + u".desktop"_s;
 }
+
+/// Inside Flatpak the host's autostart folder is out of reach: the Background portal makes the entry.
+bool flatpak()
+{
+    return !qEnvironmentVariableIsEmpty("FLATPAK_ID");
+}
+
+/// The portal's entry cannot be read from inside the sandbox; what was last asked for is kept here.
+QString portalKey()
+{
+    return u"autostart/backgroundPortal"_s;
+}
+
+/// Desktop-entry Exec quoting: `%` doubled (field codes), arguments with reserved characters in double quotes with `"`,
+/// `` ` ``, `$` and `\` escaped inside them; then backslashes once more, since the Exec value is itself an escaped
+/// string.
+QString quoteExecArgument(QString argument)
+{
+    argument.replace(u"%"_s, u"%%"_s);
+    static const QString reserved = u" \t\n\"'\\><~|&;$*?#()`"_s;
+    bool needsQuotes = argument.isEmpty();
+    for (const QChar c : argument)
+        needsQuotes = needsQuotes || reserved.contains(c);
+    if (!needsQuotes)
+        return argument;
+    QString quoted;
+    for (const QChar c : argument) {
+        if (c == u'"' || c == u'`' || c == u'$' || c == u'\\')
+            quoted += u'\\';
+        quoted += c;
+    }
+    quoted = u'"' + quoted + u'"';
+    return quoted.replace(u"\\"_s, u"\\\\"_s);
+}
+
+#ifdef NCP_HAVE_LINUX_DBUS
+Q_LOGGING_CATEGORY(lcAutostart, "ncp.autostart")
+
+bool requestBackground(bool on)
+{
+    QDBusMessage message =
+        QDBusMessage::createMethodCall(u"org.freedesktop.portal.Desktop"_s, u"/org/freedesktop/portal/desktop"_s,
+                                       u"org.freedesktop.portal.Background"_s, u"RequestBackground"_s);
+    const QVariantMap options{
+        {u"handle_token"_s, u"ncp_autostart_"_s + QUuid::createUuid().toString(QUuid::Id128)},
+        {u"reason"_s, QCoreApplication::translate("Autostart", "Backs up your photos in the background")},
+        {u"autostart"_s, on},
+        {u"commandline"_s, portalCommandLine(profile())},
+        {u"dbus-activatable"_s, false},
+    };
+    message << QString() << options;
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 10000);
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        qCWarning(lcAutostart) << "Background portal:" << reply.errorName() << reply.errorMessage();
+        return false;
+    }
+    return true;
+}
+#else
+bool requestBackground(bool)
+{
+    return false;
+}
+#endif
 #endif
 } // namespace
+
+QString execLine(const QString &program, const QString &profile)
+{
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+    QString line = quoteExecArgument(program) + u" --minimized"_s;
+    if (!profile.isEmpty())
+        line = u"env "_s + quoteExecArgument(u"NCP_PROFILE="_s + profile) + u' ' + line;
+    return line;
+#else
+    QString line = u'"' + program + u"\" --minimized"_s;
+    if (!profile.isEmpty())
+        line = u"env NCP_PROFILE="_s + profile + u' ' + line;
+    return line;
+#endif
+}
+
+QStringList portalCommandLine(const QString &profile)
+{
+    // Inside the sandbox: the app's own command; the portal wraps it into `flatpak run`.
+    QStringList line{u"nextcloud-photos"_s, u"--minimized"_s};
+    if (!profile.isEmpty())
+        line = QStringList{u"env"_s, u"NCP_PROFILE="_s + profile} + line;
+    return line;
+}
 
 QString command()
 {
     const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
 #if defined(Q_OS_WIN)
     return u'"' + exe + u"\" --minimized"_s;
+#elif defined(Q_OS_MACOS)
+    return execLine(exe, profile());
 #else
-    QString line = u'"' + exe + u"\" --minimized"_s;
-    if (!profile().isEmpty())
-        line = u"env NCP_PROFILE="_s + profile() + u' ' + line;
-    return line;
+    if (flatpak())
+        return portalCommandLine(profile()).join(u' ');
+    // An AppImage runs from a temporary mount that is gone after logout: start the image itself.
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    return execLine(appImage.isEmpty() ? exe : appImage, profile());
 #endif
 }
 
@@ -75,6 +173,8 @@ QString location()
 #elif defined(Q_OS_MACOS)
     return plistPath();
 #else
+    if (flatpak())
+        return u"org.freedesktop.portal.Background"_s;
     return desktopFilePath();
 #endif
 }
@@ -87,6 +187,8 @@ bool isEnabled()
 #elif defined(Q_OS_MACOS)
     return QFile::exists(plistPath());
 #else
+    if (flatpak())
+        return QSettings().value(portalKey(), false).toBool();
     return QFile::exists(desktopFilePath());
 #endif
 }
@@ -126,6 +228,13 @@ bool setEnabled(bool on)
     file.write(plist.toUtf8());
     return file.commit();
 #else
+    if (flatpak()) {
+        if (!requestBackground(on))
+            return false;
+        QSettings settings;
+        settings.setValue(portalKey(), on);
+        return true;
+    }
     if (!on)
         return !QFile::exists(desktopFilePath()) || QFile::remove(desktopFilePath());
     QDir().mkpath(QFileInfo(desktopFilePath()).absolutePath());

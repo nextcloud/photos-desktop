@@ -50,7 +50,7 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
     qRegisterMetaType<backup::ImportRequest>();
     qRegisterMetaType<backup::ImportResult>();
     m_settings = backup::BackupSettings::load(settingsPath());
-    // server-verify: an organisation's policy turns backup off (SPEC §5.1.8, Apple §5.1.9).
+    // server-verify: an organisation's policy turns backup off (SPEC §5.1.9, Apple §5.1.9).
     m_disabledByPolicy = Policy::load().disableBackup;
     if (m_disabledByPolicy)
         m_settings.enabled = false;
@@ -71,7 +71,7 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
         if (choice == u"ignore")
             return;
         if (choice == u"always" && m_engine) {
-            // Automatic import (SPEC §8.2): everything new, in the background.
+            // Automatic import (SPEC §7.18): everything new, in the background.
             m_autoImporting.insert(device.id);
             m_importDevice = device;
             scanImport();
@@ -102,7 +102,16 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
 
 BackupModel::~BackupModel()
 {
+    cancelFreeUp();
     detach();
+    // Quitting: every engine has been cancelled; wait until each has really stopped (an upload, a hash, a device
+    // transfer ends at its next cancel check) instead of tearing a thread down under it.
+    for (const auto &[account, thread] : std::exchange(m_stopping, {})) {
+        if (thread) {
+            thread->wait();
+            delete thread.data();
+        }
+    }
 }
 
 QString BackupModel::settingsPath()
@@ -130,11 +139,18 @@ void BackupModel::attach()
         Q_EMIT statusChanged();
         return;
     }
+    // An engine of this account that is still winding down works on the same ledger: it stops first.
+    for (auto it = m_stopping.begin(); it != m_stopping.end();) {
+        if (it->first == wanted && it->second)
+            it->second->wait();
+        it = it->second && it->second->isRunning() ? std::next(it) : m_stopping.erase(it);
+    }
     m_engineAccount = wanted;
     m_engine = new backup::BackupEngine(session->databasePath(), session->connection(), session->features(),
                                         {AppModel::dataRoot(), AppModel::cacheRoot()});
-    m_engine->moveToThread(&m_thread);
-    connect(&m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
+    m_thread = new QThread;
+    m_engine->moveToThread(m_thread);
+    connect(m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
     connect(this, &BackupModel::engineSettings, m_engine, &backup::BackupEngine::updateSettings);
     connect(this, &BackupModel::engineFeatures, m_engine, &backup::BackupEngine::updateFeatures);
     connect(this, &BackupModel::enginePass, m_engine, [this, engine = m_engine](bool force) {
@@ -169,6 +185,11 @@ void BackupModel::attach()
             parts << tr("%n failed", "", result.failed);
         if (result.deleted > 0)
             parts << tr("%n deleted from the device", "", result.deleted);
+        if (result.keptUnverified > 0)
+            parts << tr("%n kept on the device because the server copy could not be verified", "",
+                        result.keptUnverified);
+        if (result.trashFailed > 0)
+            parts << tr("%n kept on the device because it could not be moved to the trash", "", result.trashFailed);
         if (!result.error.isEmpty())
             parts << result.error;
         Q_EMIT message(parts.isEmpty() ? tr("Nothing to import.") : parts.join(u" · "_s));
@@ -183,8 +204,8 @@ void BackupModel::attach()
             Q_EMIT settingsChanged();
         });
     }
-    m_thread.setObjectName(u"Backup"_s);
-    m_thread.start(QThread::LowPriority);
+    m_thread->setObjectName(u"Backup"_s);
+    m_thread->start(QThread::LowPriority);
     apply();
     updatePause();
     requestPass();
@@ -194,17 +215,30 @@ void BackupModel::attach()
 
 void BackupModel::detach()
 {
-    if (m_engine)
-        m_engine->cancel();
-    if (m_thread.isRunning()) {
-        m_thread.quit();
-        m_thread.wait(15'000);
-    }
+    cancelFreeUp(); // it works for the account that is going away
+    stopEngine();
     m_engine = nullptr;
     m_engineAccount.clear();
     m_passQueued.store(false);
     if (m_layer)
         configureLayer(); // capture
+}
+
+void BackupModel::stopEngine()
+{
+    if (m_engine) {
+        m_engine->cancel();
+        // No new work for it: the next engine gets the model's requests.
+        disconnect(this, nullptr, m_engine, nullptr);
+    }
+    QThread *thread = std::exchange(m_thread, nullptr);
+    if (!thread)
+        return;
+    // The thread ends once the cancelled call returns (the engine is deleted with it); never reused for another
+    // engine.
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->quit();
+    m_stopping.append({m_engineAccount, thread});
 }
 
 void BackupModel::apply()
@@ -222,7 +256,7 @@ void BackupModel::apply()
     configureLayer();
 }
 
-// MARK: - Free up space (capture, SPEC §8.1.6)
+// MARK: - Free up space (capture, SPEC-2026-11-27 §8.1.6)
 
 bool BackupModel::canFreeUp() const
 {
@@ -242,7 +276,7 @@ void BackupModel::prepareFreeUp()
             sources.append(source.label.isEmpty() ? QDir::toNativeSeparators(source.path) : source.label);
         }
     }
-    // Devices (SPEC §8.2) that are plugged in: their imports went through the same ledger.
+    // Devices (SPEC §7.18) that are plugged in: their imports went through the same ledger.
     for (const auto &device : m_devices->devices()) {
         roots.insert(device.id, device.rootPath);
         sources.append(device.label);
@@ -277,10 +311,13 @@ void BackupModel::freeUp(bool includeRecent)
     m_freeUpBusy = true;
     Q_EMIT freeUpChanged();
     const auto connection = m_session->connection();
-    QtConcurrent::run([plan, includeRecent, connection] {
-        return backup::CaptureFreeUp::run(*plan, includeRecent, connection);
+    const auto features = m_session->features();
+    m_freeUpCancel = std::make_shared<net::CancelToken>();
+    QtConcurrent::run([plan, includeRecent, connection, features, cancel = m_freeUpCancel] {
+        return backup::CaptureFreeUp::run(*plan, includeRecent, connection, cancel, {}, features);
     }).then(this, [this](const backup::CaptureFreeUp::Result &result) {
         m_freeUpBusy = false;
+        m_freeUpCancel.reset();
         m_freeUpData.reset();
         m_freeUpPlan.clear();
         QStringList parts;
@@ -290,6 +327,8 @@ void BackupModel::freeUp(bool includeRecent)
             parts << tr("%n kept because the server copy could not be verified", "", result.notVerified);
         if (result.failed > 0)
             parts << tr("%n could not be moved to the trash", "", result.failed);
+        if (result.cancelled)
+            parts << tr("Stopped");
         if (!result.error.isEmpty())
             parts << result.error;
         Q_EMIT freeUpChanged();
@@ -298,7 +337,13 @@ void BackupModel::freeUp(bool includeRecent)
     });
 }
 
-// MARK: - Backup you can see (capture, SPEC §8.1.5)
+void BackupModel::cancelFreeUp()
+{
+    if (m_freeUpCancel)
+        m_freeUpCancel->cancel();
+}
+
+// MARK: - Backup you can see (capture, SPEC §7.17.5)
 
 void BackupModel::configureLayer()
 {
@@ -474,7 +519,7 @@ void BackupModel::setEnabled(bool on)
         }
         m_settings.keepRunning = true;
 #ifndef Q_OS_MACOS
-        // Start at login: on once backup is turned on (SPEC §8.3); the Mac build is for development and leaves it off.
+        // Start at login: on once backup is turned on (SPEC §4.4); the Mac build is for development and leaves it off.
         if (!m_settings.startAtLogin) {
             m_settings.startAtLogin = true;
             Q_EMIT startAtLoginChanged(true);
@@ -1012,7 +1057,7 @@ void BackupModel::startImport(const QString &folder, const QString &album, bool 
             request.relativePaths.append(item.relativePath);
     }
     if (m_importDevice.isMtp()) {
-        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §8.2).
+        // capture: files of a camera or phone go through a staging folder in the cache (SPEC §7.18).
         request.root = backup::MtpBackend::stagingPath(AppModel::cacheRoot() + u"/device-staging"_s, m_importDevice.id, {});
         request.mtpDevice = backup::DeviceWatcher::mtpDevice(m_importDevice);
         for (const auto &item : m_importItems) {

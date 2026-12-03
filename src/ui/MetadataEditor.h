@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Adjust Date & Time… and Adjust Location… for one or many photos (SPEC §7.1 row §16.4.2, Apple §7.16.3, §16.4.2):
-// optimistic in the index, sent through the outbox (PROPPATCH of the metadata, Nextcloud 35+ `metadataEdit`), with
-// Undo for the last change. Only the user's own files with write permission are changed.
+// Adjust Date & Time… and Adjust Location… for one or many photos (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §7.16.3,
+// §16.4.2): optimistic in the index, sent through the outbox (PROPPATCH of the metadata, Nextcloud 35+ `metadataEdit`),
+// with Undo for the last change. Only the user's own files with write permission are changed.
 
 #pragma once
 

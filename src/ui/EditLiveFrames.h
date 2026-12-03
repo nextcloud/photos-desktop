@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <QVideoSink>
 
+#include <atomic>
+#include <memory>
 #include <vector>
 
 namespace ncp::ui {
@@ -25,6 +27,8 @@ public:
 
     /// `videoPath`: a local copy of the motion; the result is no larger than `maxEdge` on its long side.
     EditLiveFrames(const QString &videoPath, int maxEdge, QObject *parent = nullptr);
+    /// Stops a calculation still running on a worker thread (it holds only the shared sums, never this object).
+    ~EditLiveFrames() override;
     void start();
 
     /// testdata: how often each frame (times in ms, ascending) counts when `count` sample times are spread evenly over
@@ -37,20 +41,29 @@ Q_SIGNALS:
     void failed();
 
 private:
+    /// The frames added up so far. Shared with the worker thread that reads the motion (macOS), which may outlive this
+    /// object: it checks `cancelled` and touches nothing else.
+    struct Sum
+    {
+        explicit Sum(int edge) : maxEdge(edge) {}
+        void add(const QImage &image);
+        const int maxEdge;
+        std::vector<float> values;
+        QSize size;
+        int count = 0;
+        std::atomic<bool> cancelled = false;
+    };
+
     void onFrame(const QVideoFrame &frame);
-    void add(const QImage &image);
     void finish();
 
     QString m_path;
-    int m_maxEdge;
     QMediaPlayer m_player;
     QVideoSink m_sink;
     QTimer m_timeout;
     std::vector<double> m_targets;
     size_t m_next = 0;
-    std::vector<float> m_sum;
-    QSize m_size;
-    int m_count = 0;
+    std::shared_ptr<Sum> m_sum;
     bool m_done = false;
 };
 

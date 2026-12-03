@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Which segmented subjects become a sticker, and which photos make a person's sticker pack (SPEC §15.8.2, Apple
+// Which segmented subjects become a sticker, and which photos make a person's sticker pack (Apple §15.8.2, Apple
 // §15.8.2). Pure, so it is unit-tested; the segmentation itself is the platform's (Windows AI where available) and the
 // desktop's manual lasso otherwise.
 // Ported from photos-apple: PhotosDomain/StickerSubjects.swift.

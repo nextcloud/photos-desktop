@@ -1,18 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# winget singleton manifest template (SPEC §14); the release workflow fills version, URL and hash.
+# winget version manifest (SPEC §13.7 D6). The three files go to microsoft/winget-pkgs as
+# manifests/n/Nextcloud/Photos/<version>/; bump PackageVersion in all three and the installer's URL and hash per release.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
 PackageIdentifier: Nextcloud.Photos
-PackageVersion: "@VERSION@"
-PackageLocale: en-US
-Publisher: Nextcloud GmbH
-PackageName: Nextcloud Photos
-License: GPL-2.0-or-later
-ShortDescription: Your photos and videos, from your own Nextcloud
-PackageUrl: https://github.com/nextcloud/photos-desktop
-Installers:
-  - Architecture: x64
-    InstallerType: wix
-    InstallerUrl: "https://github.com/nextcloud/photos-desktop/releases/download/v@VERSION@/NextcloudPhotos-@VERSION@-x64.msi"
-    InstallerSha256: "@SHA256@"
-ManifestType: singleton
+PackageVersion: 0.1.0
+DefaultLocale: en-US
+ManifestType: version
 ManifestVersion: 1.6.0

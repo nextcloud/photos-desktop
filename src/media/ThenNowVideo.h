@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// create-finish: the frames of a "Then and now" time-lapse video (SPEC §15.6 TN-4, Apple TimeLapseVideo): each year's
+// create-finish: the frames of a "Then and now" time-lapse video (Apple §15.6 TN-4, Apple TimeLapseVideo): each year's
 // photo aspect-filled, cross-faded and slowly zoomed as `domain::TimeLapsePlan` says (1.6 s hold, 0.9 s fade, no
 // loop), the year large and white in the lower left corner. 1920 × 1080, or 1080 × 1920 when most photos are
 // portrait. The film export (`ui::FilmExporter`) encodes them (AVAssetWriter on the Mac, Qt's FFmpeg recorder with

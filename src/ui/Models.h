@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// List models for QML that observe the account database (SPEC §4.3.3): every query runs off the GUI thread, re-runs
+// List models for QML that observe the account database (SPEC §4.3): every query runs off the GUI thread, re-runs
 // (debounced) when a commit touched one of its tables, and replaces the model's rows.
 
 #pragma once

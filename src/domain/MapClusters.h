@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Grid clustering of geotagged photos for the map (SPEC §6.6, Apple MP-1): the points are bucketed into square cells of
+// Grid clustering of geotagged photos for the map (SPEC §7.8, Apple MP-1): the points are bucketed into square cells of
 // the Web Mercator plane whose size follows the zoom level, one marker per non-empty cell. Linear in the number of
-// points (50 000 in a few milliseconds; budget 200 ms, SPEC §12). No I/O, no GUI.
+// points (50 000 in a few milliseconds; budget 200 ms, SPEC §10). No I/O, no GUI.
 // Ported in spirit from photos-apple: PhotosStore/Queries/LibraryStore+Map.swift (cells of the visible span),
 // PhotosDomain/Geo.swift (valid coordinates).
 

@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick3D
 import Nextcloud.Photos
 
-/// The travel globe in Qt Quick 3D (SPEC §15.6, Apple TG-2): the earth as a sphere with the travel texture (map, legs,
+/// The travel globe in Qt Quick 3D (Apple §15.6, Apple TG-2): the earth as a sphere with the travel texture (map, legs,
 /// places) made by GlobeModel. Drag to turn it, scroll or pinch to zoom; `flyTo` turns it to a place. Only built when
 /// Qt Quick 3D is there; GlobePage shows the flat map otherwise.
 Item {

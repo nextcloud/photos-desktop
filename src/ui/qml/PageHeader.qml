@@ -22,7 +22,7 @@ ToolBar {
     default property alias actions: trailing.data
     /// Items before the title (filter menus).
     property alias leading: leadingRow.data
-    /// delight-a: a wash of the cover's colour behind the header (SPEC §16.8); transparent for none.
+    /// delight-a: a wash of the cover's colour behind the header (Apple §16.8); transparent for none.
     property color wash: "transparent"
 
     // linux-polish: the header bar's parts that belong to the window, not to the page.
@@ -101,12 +101,14 @@ ToolBar {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: header.title
                 font: Theme.titleFont
                 elide: Text.ElideRight
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: header.subtitle.length > 0
                 text: header.subtitle
@@ -162,6 +164,7 @@ ToolBar {
                                                    - 2 * Math.max(centerSpace.x, header.availableWidth - centerSpace.x - centerSpace.width)
                                                    - 12)
         Label {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, centeredTitle.available)
             horizontalAlignment: Text.AlignHCenter
@@ -170,6 +173,7 @@ ToolBar {
             elide: Text.ElideRight
         }
         Label {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, centeredTitle.available)
             horizontalAlignment: Text.AlignHCenter

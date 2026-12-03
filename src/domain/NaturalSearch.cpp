@@ -58,7 +58,7 @@ std::optional<std::pair<int, int>> rating(const QStringList &words, int index)
         return std::nullopt;
     const QString &first = words[start];
     QString compact = first;
-    compact.replace(u"-star"_s, QString()).replace(u"-stars"_s, QString());
+    compact.replace(u"-stars"_s, QString()).replace(u"-star"_s, QString());
     const QString digits = compact.endsWith(u'+') ? compact.chopped(1) : compact;
     const auto n = SearchDates::number(digits);
     if (!n || *n < 1 || *n > 5 || digits == u"a" || digits == u"an")

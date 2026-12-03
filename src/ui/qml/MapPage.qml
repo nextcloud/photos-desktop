@@ -9,7 +9,7 @@ import QtPositioning
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
-/// Places as a map (SPEC §6.6, Apple MP-1, §19.1): every geotagged photo of the index, clustered per zoom level in C++;
+/// Places as a map (SPEC §7.8, Apple MP-1, §19.1): every geotagged photo of the index, clustered per zoom level in C++;
 /// a cluster opens its photos, a single photo the viewer. Raster tiles from the configured server (default
 /// OpenStreetMap) with the attribution shown, the app's User-Agent, tiles cached on disk, no prefetching.
 Page {
@@ -296,6 +296,7 @@ Page {
                                 border.width: 1.5
                                 Label {
                                     id: countLabel
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: marker.itemCount > 9999 ? Math.round(marker.itemCount / 1000) + "k"
                                                                    : marker.itemCount.toLocaleString(Qt.locale(), "f", 0)
@@ -383,7 +384,7 @@ Page {
                 leftPadding: 6
                 rightPadding: 6
                 textFormat: Text.RichText
-                text: "© <a href=\"https://www.openstreetmap.org/copyright\">" + qsTr("OpenStreetMap contributors") + "</a>"
+                text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
                 font: Theme.smallFont
                 color: "#333333"
                 linkColor: "#1a5fb4"
@@ -440,6 +441,7 @@ Page {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 12

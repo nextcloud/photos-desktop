@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Search suggestions and searches typed in words, read into filter chips on the device without a language model
-// (SPEC §7.7, §9, §16.2; Apple SR-1, §16.2): "videos of Anna at the beach last summer" → Videos · Anna · beach ·
-// Summer 2026.
-// Ported from photos-apple: PhotosDomain/NaturalSearch.swift, SearchSuggestions.swift (cameras and lenses left out:
-// the desktop index has no camera data; file types added).
+// (SPEC §7.7, SPEC-2026-11-27 §9, Apple §16.2; Apple SR-1, §16.2): "videos of Anna at the beach last summer" → Videos ·
+// Anna · beach · Summer 2026. Ported from photos-apple: PhotosDomain/NaturalSearch.swift, SearchSuggestions.swift
+// (cameras and lenses left out: the desktop index has no camera data; file types added).
 
 #pragma once
 

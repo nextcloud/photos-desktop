@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app's HTTP client on QNetworkAccessManager (SPEC §4.3): one per thread, with the app's own certificate trust.
+// The app's HTTP client on QNetworkAccessManager (SPEC §4.2): one per thread, with the app's own certificate trust.
 // Worker threads (sync, outbox, backup) use the blocking `send()`, which runs a local event loop; GUI-side code uses
 // `start()` and the reply's signals. Ported in spirit from photos-apple: PhotosNetworking/HTTP/*.swift.
 
@@ -40,6 +40,8 @@ struct Request
     bool retry = false;
     /// Streams the body into this file instead of memory.
     QString downloadTo;
+    /// A body kept in memory stops after more than this many bytes (0: no limit); the response is then `truncated`.
+    qint64 maxBytes = 0;
 
     Request &header(const QByteArray &name, const QByteArray &value)
     {
@@ -54,6 +56,8 @@ struct Response
     QHash<QByteArray, QByteArray> headers; // lower-case names
     QByteArray data;
     QUrl url;
+    /// The body grew past the request's `maxBytes`: the transfer was stopped and `data` is incomplete.
+    bool truncated = false;
 
     QByteArray header(const QByteArray &name) const { return headers.value(name.toLower()); }
     bool isSuccess() const { return status >= 200 && status < 300; }
@@ -161,8 +165,10 @@ public:
     /// Converts a finished reply into a response or a transport error.
     static Response responseFrom(QNetworkReply *reply);
     static std::optional<NetworkError> transportError(QNetworkReply *reply);
-    /// Throws the error an HTTP status stands for.
+    /// Throws the error an HTTP status stands for (anything but 2xx).
     static void throwIfError(const Response &response);
+    /// Same scheme, host (case-insensitive) and port (default ports filled in): where redirects may lead.
+    static bool isSameOrigin(const QUrl &a, const QUrl &b);
 
     QNetworkAccessManager *manager() const { return m_manager; }
 

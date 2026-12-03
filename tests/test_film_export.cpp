@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// win-verify: the video exports end to end on this platform's encoder (SPEC §7.1, §16): a film of cards with the
-// Cinematic score (H.264 + AAC, the Year in Review's path through FilmExporter::startCards, which renders with the
-// film's FilmFrameRenderer like a memory film), the then-and-now time-lapse (FilmExporter::startFrames with
-// ThenNowVideo, no sound) and HEVC where the platform encodes it. Qt's FFmpeg backend on Windows and Linux, AVAssetWriter
-// on the Mac. Each MP4 is read back (the container's duration, tracks, codecs and size; a decoded picture that is not black);
-// NCP_TEST_OUTPUT_DIR keeps the files (the Windows CI checks them with ffprobe). Skipped where nothing can encode MP4
-// (NCP_REQUIRE_MEDIA_BACKEND=1 makes that a failure).
+// win-verify: the video exports end to end on this platform's encoder (SPEC-2026-11-27 §7.1, SPEC §13): a film of cards
+// with the Cinematic score (H.264 + AAC, the Year in Review's path through FilmExporter::startCards, which renders with
+// the film's FilmFrameRenderer like a memory film), the then-and-now time-lapse (FilmExporter::startFrames with
+// ThenNowVideo, no sound) and HEVC where the platform encodes it. Qt's FFmpeg backend on Windows and Linux,
+// AVAssetWriter on the Mac. Each MP4 is read back (the container's duration, tracks, codecs and size; a decoded picture
+// that is not black); NCP_TEST_OUTPUT_DIR keeps the files (the Windows CI checks them with ffprobe). Skipped where
+// nothing can encode MP4 (NCP_REQUIRE_MEDIA_BACKEND=1 makes that a failure).
 
 #include "domain/FilmPlan.h"
 #include "domain/FilmScore.h"

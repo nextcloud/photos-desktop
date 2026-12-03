@@ -12,6 +12,8 @@ add_library(ncp_domain STATIC domain/Timeline.h domain/Timeline.cpp
     domain/MapClusters.h domain/MapClusters.cpp)
 # win-shell: what a drag of photos out of the app offers; Windows virtual files (SPEC §8.7).
 target_sources(ncp_domain PRIVATE domain/ShellDragOut.h domain/ShellDragOut.cpp)
+# File names from the server made safe for this computer (Export…).
+target_sources(ncp_domain PRIVATE domain/LocalFileName.h domain/LocalFileName.cpp)
 # share-offline: deep links (SPEC §4.8), album sharing rules (§7.6).
 target_sources(ncp_domain PRIVATE domain/DeepLink.h domain/DeepLink.cpp domain/Sharing.h domain/Sharing.cpp)
 # core-finish: log redaction, metadata edits, clean-up rules

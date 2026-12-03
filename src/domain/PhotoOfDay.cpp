@@ -5,8 +5,12 @@
 
 #include "PhotoOfDay.h"
 
-#include <QDateTime>
+#include "Memories.h"
 
+#include <QDateTime>
+#include <QHash>
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -97,24 +101,31 @@ std::optional<PhotoOfDayChoice> choose(double day, const std::vector<PhotoOfDayC
                                        const std::vector<PhotoOfDayCandidate> &favorites, const QSet<qint64> &recentlyShown,
                                        const QTimeZone &zone)
 {
-    const QDate today = QDateTime::fromSecsSinceEpoch(qint64(day), zone).date();
-    const int year = today.year();
+    const QDateTime now = QDateTime::fromSecsSinceEpoch(qint64(day), zone);
+    const QDate today = now.date();
+    CalendarContext calendar;
+    calendar.zone = zone;
+    // Years ago as On this day counts them: by the window around this date in an earlier year that holds the photo, so a
+    // photo of 30 December is "1 year ago" on 1 January, and one of last week is none.
+    const auto windows = Memories::onThisDayWindows(now, calendar);
     std::vector<const PhotoOfDayCandidate *> sameDay;
     std::vector<const PhotoOfDayCandidate *> nearby;
+    QHash<qint64, int> yearsAgo;
     for (const auto &candidate : onThisDay) {
-        const QDate date = QDateTime::fromSecsSinceEpoch(qint64(candidate.timestamp), zone).date();
-        if (date.year() >= year)
+        const auto window = std::find_if(windows.begin(), windows.end(), [&](const Memories::Window &w) { return w.contains(candidate.timestamp); });
+        if (window == windows.end())
             continue;
+        yearsAgo.insert(candidate.fileId, window->yearsAgo);
         nearby.push_back(&candidate);
+        const QDate date = QDateTime::fromSecsSinceEpoch(qint64(candidate.timestamp), zone).date();
         if (date.month() == today.month() && date.day() == today.day())
             sameDay.push_back(&candidate);
     }
     // The same calendar day first; the days next to it only when that day has nothing good.
     for (const auto &[pool, exact] : {std::pair{&sameDay, true}, std::pair{&nearby, false}}) {
         if (const auto *found = best(*pool, day, recentlyShown)) {
-            const int years = year - QDateTime::fromSecsSinceEpoch(qint64(found->timestamp), zone).date().year();
             return PhotoOfDayChoice{found->fileId, exact ? PhotoOfDayChoice::Reason::YearsAgo : PhotoOfDayChoice::Reason::AroundThisDay,
-                                    years, found->timestamp, found->place};
+                                    yearsAgo.value(found->fileId), found->timestamp, found->place};
         }
     }
     std::vector<const PhotoOfDayCandidate *> favoritePool;

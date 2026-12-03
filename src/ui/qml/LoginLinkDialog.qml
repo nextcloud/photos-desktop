@@ -83,6 +83,7 @@ Dialog {
             Label { text: qsTr("Server"); color: Theme.secondaryText }
             Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: App.pendingLink.server || ""
                 font.weight: Font.DemiBold
                 elide: Text.ElideMiddle
@@ -90,6 +91,7 @@ Dialog {
             Label { text: qsTr("User"); color: Theme.secondaryText }
             Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: App.pendingLink.user || ""
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
@@ -113,6 +115,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: dialog.following && dialog.loginState === App.LoginFailed
+            textFormat: Text.PlainText
             text: App.loginError
             color: "#e01b24"
             wrapMode: Text.Wrap

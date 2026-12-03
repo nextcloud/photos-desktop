@@ -26,6 +26,7 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+// After windows.h, in a block of its own so that sorting the includes keeps it there.
 #include <appmodel.h>
 #endif
 

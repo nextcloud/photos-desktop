@@ -142,7 +142,8 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
     const BackupRemote remote(connection, features, cancel);
     auto cancelled = [&] { return cancel && cancel->isCancelled(); };
     for (const auto &candidate : plan.candidates) {
-        if ((result.cancelled = cancelled()))
+        result.cancelled = cancelled();
+        if (result.cancelled)
             break;
         if (candidate.recent && !includeRecent)
             continue;
@@ -153,7 +154,8 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
         // The file must still be the one that was backed up: size, time and content, read again now (the plan may be
         // old).
         if (!localUnchanged(candidate.entry, candidate.localPath, cancel)) {
-            if ((result.cancelled = cancelled()))
+            result.cancelled = cancelled();
+            if (result.cancelled)
                 break;
             ++result.notVerified;
             continue;
@@ -173,7 +175,8 @@ Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &co
             ++result.notVerified;
             continue;
         }
-        if ((result.cancelled = cancelled()))
+        result.cancelled = cancelled();
+        if (result.cancelled)
             break;
         const bool moved = moveToTrash ? moveToTrash(candidate.localPath) : QFile::moveToTrash(candidate.localPath);
         if (moved) {

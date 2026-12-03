@@ -85,7 +85,7 @@ Policy Policy::fromMap(const QVariantMap &values)
     return policy;
 }
 
-static std::optional<Policy> fromFile(const QString &path)
+[[maybe_unused]] static std::optional<Policy> fromFile(const QString &path)
 {
     QFile file(path);
     if (!file.exists() || !file.open(QIODevice::ReadOnly))

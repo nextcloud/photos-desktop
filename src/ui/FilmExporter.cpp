@@ -285,10 +285,10 @@ struct FilmExportJob : public QObject
                     pictures->fallback[i] = pipeline->bestCached(keys[i].fileId, keys[i].etag, 4096);
             }
         }
-        input.picture = [keys = keys, pictures](int shot) -> QImage {
-            if (shot < 0 || size_t(shot) >= keys.size())
+        input.picture = [shotKeys = keys, pictures](int shot) -> QImage {
+            if (shot < 0 || size_t(shot) >= shotKeys.size())
                 return {};
-            const auto &key = keys[size_t(shot)];
+            const auto &key = shotKeys[size_t(shot)];
             QImage image = pictures->cached[size_t(shot)];
             if (image.isNull() && !pictures->directory.isEmpty()) {
                 QImageReader reader(media::CachePaths::preview(pictures->directory, key));

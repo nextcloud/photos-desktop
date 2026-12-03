@@ -29,8 +29,9 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libsqlite3-dev libheif-dev libraw-dev libexiv2-dev \
-            libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libegl1
+          # libheif-plugin-libde265: since libheif 1.14 Ubuntu ships the HEVC decoder as a plugin of its own.
+          sudo apt-get install -y ninja-build libsqlite3-dev libheif-dev libheif-plugin-libde265 libraw-dev \
+            libexiv2-dev libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libegl1
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}

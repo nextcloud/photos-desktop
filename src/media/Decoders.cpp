@@ -222,6 +222,12 @@ static QImage decodeHeif(heif_context *context, int maxPixels)
 /// allocate no more than Qt's image readers would either.
 static heif_context *allocHeifContext()
 {
+#if LIBHEIF_NUMERIC_VERSION >= ((1 << 24) | (13 << 16))
+    // Loads the codec plugins: distributions (Ubuntu 24.04, Fedora, Debian 13) ship libheif's HEVC decoder as a plugin,
+    // which without heif_init() is never found and no HEIC decodes. Once per process, never undone: heif_deinit()
+    // must not run after exit(), and decoding may happen until then.
+    [[maybe_unused]] static const bool initialised = heif_init(nullptr).code == heif_error_Ok;
+#endif
     heif_context *context = heif_context_alloc();
 #if LIBHEIF_NUMERIC_VERSION >= ((1 << 24) | (19 << 16))
     if (heif_security_limits *limits = heif_context_get_security_limits(context)) {

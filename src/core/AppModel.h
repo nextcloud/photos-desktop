@@ -62,6 +62,8 @@ public:
     /// win-shell: the next account opened starts syncing only after `ms` (a photo opened at start shows first, SPEC §8.5).
     void deferSessionStart(int ms) { m_sessionStartDelay = ms; }
 
+    /// Whether the account was just added and has not had its welcome yet; clears it (WelcomeDialog.qml).
+    Q_INVOKABLE bool takeWelcome(const QString &accountId);
     Q_INVOKABLE void startLogin(const QString &address);
     Q_INVOKABLE void cancelLogin();
     Q_INVOKABLE void openLoginUrl();
@@ -97,6 +99,8 @@ Q_SIGNALS:
     void message(const QString &text);
 
 private:
+    // A debug login (PHOTOS_DEBUG_LOGIN) is a scripted run: no welcome for its account.
+    bool m_debugLogin = false;
     void setLogin(LoginState state, const QString &error = {});
     void finishLogin(const net::Credentials &credentials, const QUrl &typed);
     void open(const Account &account, const QString &password);

@@ -21,7 +21,7 @@ Dialog {
             [qsTr("Add to favourites"), "Ctrl+D"], [qsTr("Delete"), "Delete"], [qsTr("Zoom in / out"), "Ctrl++ / Ctrl+−"],
             [qsTr("New album"), "Ctrl+N"], [qsTr("Export"), "Ctrl+Shift+E"]] },
         { title: qsTr("Viewer"), rows: [
-            [qsTr("Previous / next"), "← / →"], [qsTr("Zoom"), "+ / − / 0"], [qsTr("Info"), "I"], [qsTr("Back"), "Esc"]] }
+            [qsTr("Previous / next"), "← / →"], [qsTr("Zoom"), "+ / − / 0"], [qsTr("Info"), "I"], [qsTr("Filmstrip"), "T"], [qsTr("Back"), "Esc"]] }
     ]
 
     ScrollView {

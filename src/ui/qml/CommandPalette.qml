@@ -43,6 +43,7 @@ Popup {
         const places = [
             { id: "library", title: qsTr("Library"), icon: "library", keywords: [qsTr("timeline"), qsTr("all photos")] },
             { id: "favorites", title: qsTr("Favorites"), icon: "favorite", keywords: [qsTr("favourites"), qsTr("hearts")] },
+            { id: "recent", title: qsTr("Recently Added"), icon: "recent", keywords: [qsTr("new"), qsTr("latest"), qsTr("uploads")] },
             { id: "memories", title: qsTr("Memories"), icon: "memories", keywords: [qsTr("on this day"), qsTr("trips")] },
             { id: "places", title: qsTr("Places"), icon: "place", keywords: [qsTr("map"), qsTr("locations")] },
             { id: "albums", title: qsTr("Albums"), icon: "album", keywords: [] },

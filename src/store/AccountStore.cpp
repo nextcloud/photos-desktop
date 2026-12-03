@@ -797,13 +797,23 @@ std::vector<GridItem> AccountStore::gridItems(const MediaFilter &filter)
         args << v[1] << v[3];
         break;
     }
+    case MediaFilter::Source::Recent: {
+        // Servers before Nextcloud 2x report no upload time for older files: their modification time stands in.
+        conditions << u"m.isLivePhotoVideo = 0"_s << u"m.isArchived = 0"_s
+                   << u"coalesce(m.uploadedAt, m.modifiedAt) >= ?"_s;
+        const int days = filter.key.toInt() > 0 ? filter.key.toInt() : 30;
+        args << double(QDateTime::currentSecsSinceEpoch() - qint64(days) * 86400);
+        break;
+    }
     default:
         break;
     }
     QString sql = u"SELECT "_s + gridColumns + u" FROM "_s + from;
     if (!conditions.isEmpty())
         sql += u" WHERE "_s + conditions.join(u" AND "_s);
-    sql += u" ORDER BY coalesce(m.capturedAt, m.modifiedAt) DESC, m.fileId DESC"_s;
+    sql += filter.source == MediaFilter::Source::Recent
+               ? u" ORDER BY coalesce(m.uploadedAt, m.modifiedAt) DESC, m.fileId DESC"_s
+               : u" ORDER BY coalesce(m.capturedAt, m.modifiedAt) DESC, m.fileId DESC"_s;
     auto statement = m_db.prepare(sql);
     statement.bindAll(args);
     while (statement.step())

@@ -3,6 +3,8 @@
 
 #include "DiscoverStore.h"
 
+#include "domain/Culling.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -329,6 +331,44 @@ void DiscoverStore::renamePerson(const QString &from, const QString &to)
         m_db.run(u"UPDATE person SET name = ? WHERE name = ?"_s, {to, from});
         m_db.run(u"UPDATE personItem SET person = ? WHERE person = ?"_s, {to, from});
     });
+}
+
+// MARK: - One photo
+
+PhotoMemberships DiscoverStore::memberships(FileId fileId)
+{
+    PhotoMemberships result;
+    // albumItem_file and personItem_file index these by file.
+    auto albums = m_db.prepare(u"SELECT a.id, a.title FROM albumItem i JOIN album a ON a.id = i.albumId "
+                               u"WHERE i.fileId = ? AND a.kind != ? ORDER BY a.title COLLATE NOCASE, a.id"_s);
+    albums.bindAll({fileId, toString(AlbumKind::PublicLink)});
+    while (albums.step())
+        result.albums.push_back({albums.text(0), albums.text(1)});
+
+    auto people =
+        m_db.prepare(u"SELECT DISTINCT person FROM personItem WHERE fileId = ? ORDER BY person COLLATE NOCASE"_s);
+    people.bind(1, fileId);
+    std::vector<PersonRow> unnamed;
+    while (people.step()) {
+        PersonRow row;
+        row.name = people.text(0);
+        (row.isNamed() ? result.people : unnamed).push_back(row);
+    }
+    result.people.insert(result.people.end(), unnamed.begin(), unnamed.end());
+
+    // tagItem is keyed (tagId, fileId): one primary-key probe per tag instead of a scan of every assignment.
+    const QStringList culling = domain::CullTags::allNames();
+    QList<SqlValue> args{fileId};
+    for (const auto &name : culling)
+        args << name;
+    auto tags = m_db.prepare(u"SELECT t.id, t.name, coalesce(t.color, '') FROM tag t WHERE t.isUserVisible = 1 "
+                             u"AND EXISTS (SELECT 1 FROM tagItem i WHERE i.tagId = t.id AND i.fileId = ?) "
+                             u"AND t.name COLLATE NOCASE NOT IN ("_s +
+                             QStringList(culling.size(), u"?"_s).join(u", "_s) + u") ORDER BY t.name COLLATE NOCASE"_s);
+    tags.bindAll(args);
+    while (tags.step())
+        result.tags.push_back({tags.int64(0), tags.text(1), tags.text(2)});
+    return result;
 }
 
 // MARK: - Folders

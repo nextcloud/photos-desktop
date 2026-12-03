@@ -15,25 +15,27 @@ Page {
 
     property var grid: null
     property bool showDetails: false
+    // Before the first run the card's Start Backup is the one button that starts it; pausing means nothing yet.
+    readonly property bool settled: Backup.enabled && !Backup.awaitingConfirmation && Backup.phase !== "otherAccount"
 
     background: Rectangle { color: Theme.contentBackground }
 
     header: PageHeader {
         title: qsTr("Backup")
-        subtitle: Backup.enabled ? Backup.stateText : ""
+        // The state is the first line of the card below; the header does not say it again.
 
         HeaderButton {
             text: qsTr("Back Up Now")
             iconId: "upload"
             primary: true
-            visible: Backup.enabled
+            visible: page.settled
             enabled: Backup.enabled && Backup.accountShown && !Backup.running
             onClicked: Backup.backUpNow()
         }
         HeaderButton {
             text: Backup.userPaused ? qsTr("Resume") : qsTr("Pause")
             iconId: Backup.userPaused ? "play" : "pause"
-            visible: Backup.enabled
+            visible: page.settled || Backup.userPaused
             onClicked: Backup.userPaused ? Backup.resume() : pauseMenu.popup(this, 0, height)
             Menu {
                 id: pauseMenu
@@ -77,7 +79,9 @@ Page {
             // Off: what backup does, and the way to set it up.
             ColumnLayout {
                 visible: !Backup.enabled
-                Layout.fillWidth: true
+                // Centred as a block: filling the width, its centred items sat left of the page's middle.
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: 560
                 Layout.topMargin: 48
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
@@ -169,7 +173,8 @@ Page {
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: text.length > 0
+                        // Before the first run the summary card says what is already on the server.
+                        visible: text.length > 0 && !Backup.awaitingConfirmation
                         text: Backup.detailText
                         color: Theme.secondaryText
                         font: Theme.smallFont

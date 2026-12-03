@@ -92,8 +92,10 @@ QtObject {
     // Icons: Segoe Fluent Icons on Windows, the icon theme (Breeze, Adwaita) on Linux, the bundled set elsewhere.
     readonly property var icons: ({
         "library": { win: 0xE91B, gnome: "image-x-generic-symbolic", kde: "view-preview" },
-        "favorite": { win: 0xEB51, gnome: "non-starred-symbolic", kde: "emblem-favorite" },
-        "favorite-filled": { win: 0xEB52, gnome: "starred-symbolic", kde: "emblem-favorite" },
+        // A heart everywhere, like the badge on the tiles (PhotoGrid draws a heart); Adwaita and Breeze only have stars.
+        "favorite": { win: 0xEB51, gnome: "", kde: "" },
+        "favorite-filled": { win: 0xEB52, gnome: "", kde: "" },
+        "recent": { win: 0xE8B5, gnome: "", kde: "" }, // Recently Added: a tray with an arrow into it
         "album": { win: 0xE7AA, gnome: "folder-pictures-symbolic", kde: "folder-pictures" },
         "shared": { win: 0xE716, gnome: "system-users-symbolic", kde: "system-users" },
         "place": { win: 0xE707, gnome: "mark-location-symbolic", kde: "mark-location" },
@@ -121,8 +123,9 @@ QtObject {
         "menu": { win: 0xE700, gnome: "open-menu-symbolic", kde: "application-menu" },
         "edit": { win: 0xE70F, gnome: "document-edit-symbolic", kde: "document-edit" },
         "refresh": { win: 0xE72C, gnome: "view-refresh-symbolic", kde: "view-refresh" },
-        "zoom-in": { win: 0xE8A3, gnome: "zoom-in-symbolic", kde: "zoom-in" },
-        "zoom-out": { win: 0xE71F, gnome: "zoom-out-symbolic", kde: "zoom-out" },
+        // The bundled magnifiers on GNOME: Adwaita 50's zoom icons are a filled −/+ square that reads as collapse/expand.
+        "zoom-in": { win: 0xE8A3, gnome: "", kde: "zoom-in" },
+        "zoom-out": { win: 0xE71F, gnome: "", kde: "zoom-out" },
         "check": { win: 0xE73E, gnome: "object-select-symbolic", kde: "dialog-ok" },
         "select": { win: 0xE762, gnome: "selection-mode-symbolic", kde: "edit-select-all" },
         "video": { win: 0xE714, gnome: "video-x-generic-symbolic", kde: "video-symbolic" }, // linux-pass: Breeze mimetype icons are coloured

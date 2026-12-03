@@ -16,6 +16,7 @@ Page {
     property bool favoritesOnly: false
     property bool sectionHeaders: true
     property string emptyText: ""
+    property string note: "" // a fixed part of the subtitle (Recently Added: "Last 30 days")
     property string albumId: ""
     property string placeName: ""
     property bool isSearch: false
@@ -67,6 +68,8 @@ Page {
         onBackClicked: StackView.view.pop()
         subtitle: {
             const parts = []
+            if (page.note.length > 0)
+                parts.push(page.note)
             if (page.album.isShared && page.album.ownerDisplayName)
                 parts.push(qsTr("Shared by %1").arg(page.album.ownerDisplayName))
             if (page.album.location)
@@ -139,11 +142,13 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
     }

@@ -29,6 +29,9 @@ ApplicationWindow {
     CsdWindowChrome { id: settingsChrome }
 
     property string page: "account"
+    // Pages merged into others (fewer, fuller pages); the old keys still open the page that holds them now.
+    readonly property var movedPages: ({ uploads: "backup", map: "privacy", fileManager: "advanced", organize: "library" })
+    onPageChanged: if (movedPages[page]) page = movedPages[page]
 
     RowLayout {
         anchors.fill: parent
@@ -39,7 +42,7 @@ ApplicationWindow {
             Layout.preferredWidth: 200
             color: Theme.sidebarBackground
             // linux-pass: the page list scrolls when the window is shorter than the list (13 pages under GNOME's
-            // header bar did not fit).
+            // header bar did not fit; 9 since the merge, still scrolls on small screens).
             Flickable {
                 anchors.fill: parent
                 contentHeight: pageList.implicitHeight + 24
@@ -60,20 +63,16 @@ ApplicationWindow {
                         { key: "server", title: qsTr("Server"), icon: "info" },
                         // Discover: app lock (SPEC §10)
                         { key: "privacy", title: qsTr("Privacy"), icon: "lock" },
-                        // Discover
-                        { key: "map", title: qsTr("Map"), icon: "map" },
-                        // D3
-                        { key: "backup", title: qsTr("Backup"), icon: "upload" },
-                        // capture: the Upload dialog (SPEC §8.4)
-                        { key: "uploads", title: qsTr("Uploads"), icon: "transfers" },
+                        // D3, capture: Backup and the Upload dialog (SPEC §8.1, §8.4) with their bandwidth limits
+                        { key: "backup", title: qsTr("Backup & Uploads"), icon: "upload" },
                         // delight-a: wallpaper, photo frame, screen saver, photo colours
                         { key: "wallpaper", title: qsTr("Wallpaper & Look"), icon: "photo" },
-                        // organize: folder rules (SPEC §16.4.4)
-                        { key: "organize", title: qsTr("Organize"), icon: "folder" },
-                        // core-finish
-                        { key: "advanced", title: qsTr("Advanced"), icon: "settings" }
-                    ].concat(ShellIntegration.available ? [{ key: "fileManager", title: qsTr("File Manager"), icon: "folder" }] : []) // feat/qt-upload
-                     .concat([{ key: "about", title: qsTr("About"), icon: "info" }]) // packaging: version and updates
+                        // core-finish; the file manager's upload actions (feat/qt-upload) are part of it
+                        { key: "advanced", title: qsTr("Advanced"), icon: "settings" },
+                        // packaging: version and updates
+                        { key: "about", title: qsTr("About"), icon: "info" }
+                        // Map is part of Privacy, folder rules (organize) part of Library: see movedPages.
+                    ]
                     delegate: SidebarRow {
                         required property var modelData
                         required property int index
@@ -223,65 +222,43 @@ ApplicationWindow {
                     }
                 }
 
-                // File manager (Linux; SPEC §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
-                SettingsGroup {
-                    visible: settings.page === "fileManager"
-                    title: qsTr("File Manager")
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: qsTr("Add “Upload to Nextcloud Photos” to your file manager, for the photos and folders you select. Every file manager also offers “Open with Nextcloud Photos” for photos and videos.")
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Label { text: qsTr("GNOME Files") }
-                            Label {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                color: Theme.secondaryText
-                                font: Theme.smallFont
-                                text: ShellIntegration.nautilusInstalled ? qsTr("Installed: right-click › Scripts › Upload to Nextcloud Photos")
-                                                                         : qsTr("A script in Scripts of the context menu")
-                            }
-                        }
-                        Button {
-                            text: ShellIntegration.nautilusInstalled ? qsTr("Remove") : qsTr("Install")
-                            onClicked: ShellIntegration.nautilusInstalled ? ShellIntegration.removeNautilusScript()
-                                                                          : ShellIntegration.installNautilusScript()
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Label { text: qsTr("Dolphin") }
-                            Label {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                color: Theme.secondaryText
-                                font: Theme.smallFont
-                                text: ShellIntegration.dolphinInstalled ? qsTr("Installed: right-click › Nextcloud Photos › Upload to Nextcloud Photos")
-                                                                        : qsTr("An action in the context menu")
-                            }
-                        }
-                        Button {
-                            text: ShellIntegration.dolphinInstalled ? qsTr("Remove") : qsTr("Install")
-                            onClicked: ShellIntegration.dolphinInstalled ? ShellIntegration.removeDolphinServiceMenu()
-                                                                         : ShellIntegration.installDolphinServiceMenu()
-                        }
-                    }
+                // Backup (D3)
+                BackupSettingsPage {
+                    visible: settings.page === "backup"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // capture: Uploads (SPEC §8.4)
+                CaptureUploadSettings {
+                    visible: settings.page === "backup" // Backup & Uploads
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // media-finish: bandwidth limits (SPEC §8.1.2) under Backup and Uploads.
+                TransferLimitsSettings {
+                    visible: settings.page === "backup"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
+                }
+
+                // Discover: Privacy (SPEC §10).
+                PrivacySettings {
+                    visible: settings.page === "privacy"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.margin
+                    Layout.rightMargin: Theme.margin
                 }
 
                 // Map (discover, SPEC §6.6): the tile server.
                 SettingsGroup {
-                    visible: settings.page === "map"
+                    visible: settings.page === "privacy" // the tile server is a privacy choice
                     title: qsTr("Map")
+                    section: true
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -338,38 +315,6 @@ ApplicationWindow {
                     }
                 }
 
-                // Backup (D3)
-                BackupSettingsPage {
-                    visible: settings.page === "backup"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.margin
-                    Layout.rightMargin: Theme.margin
-                }
-
-                // capture: Uploads (SPEC §8.4)
-                CaptureUploadSettings {
-                    visible: settings.page === "uploads"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.margin
-                    Layout.rightMargin: Theme.margin
-                }
-
-                // media-finish: bandwidth limits (SPEC §8.1.2) under Backup and Uploads.
-                TransferLimitsSettings {
-                    visible: settings.page === "backup" || settings.page === "uploads"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.margin
-                    Layout.rightMargin: Theme.margin
-                }
-
-                // Discover: Privacy (SPEC §10).
-                PrivacySettings {
-                    visible: settings.page === "privacy"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.margin
-                    Layout.rightMargin: Theme.margin
-                }
-
                 // delight-a: Settings › Wallpaper & Look (SPEC §8.8, §16.8)
                 AmbientSettingsPage {
                     visible: settings.page === "wallpaper"
@@ -380,7 +325,7 @@ ApplicationWindow {
 
                 // organize: folder rules (SPEC §16.4.4)
                 FolderRulesSettings {
-                    visible: settings.page === "organize"
+                    visible: settings.page === "library" // folder rules sort what reaches the library
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
@@ -389,6 +334,62 @@ ApplicationWindow {
                 // core-finish: diagnostics log and export, managed policies
                 AdvancedSettingsPage {
                     visible: settings.page === "advanced"
+                }
+
+                // File manager (Linux; SPEC §8.4; feat/qt-upload): the upload actions for GNOME Files and Dolphin.
+                SettingsGroup {
+                    visible: settings.page === "advanced" && ShellIntegration.available
+                    title: qsTr("File Manager")
+                    section: true
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Add “Upload to Nextcloud Photos” to your file manager, for the photos and folders you select. Every file manager also offers “Open with Nextcloud Photos” for photos and videos.")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label { text: qsTr("GNOME Files") }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: Theme.secondaryText
+                                font: Theme.smallFont
+                                text: ShellIntegration.nautilusInstalled ? qsTr("Installed: right-click › Scripts › Upload to Nextcloud Photos")
+                                                                         : qsTr("A script in Scripts of the context menu")
+                            }
+                        }
+                        Button {
+                            text: ShellIntegration.nautilusInstalled ? qsTr("Remove") : qsTr("Install")
+                            onClicked: ShellIntegration.nautilusInstalled ? ShellIntegration.removeNautilusScript()
+                                                                          : ShellIntegration.installNautilusScript()
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label { text: qsTr("Dolphin") }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                color: Theme.secondaryText
+                                font: Theme.smallFont
+                                text: ShellIntegration.dolphinInstalled ? qsTr("Installed: right-click › Nextcloud Photos › Upload to Nextcloud Photos")
+                                                                        : qsTr("An action in the context menu")
+                            }
+                        }
+                        Button {
+                            text: ShellIntegration.dolphinInstalled ? qsTr("Remove") : qsTr("Install")
+                            onClicked: ShellIntegration.dolphinInstalled ? ShellIntegration.removeDolphinServiceMenu()
+                                                                         : ShellIntegration.installDolphinServiceMenu()
+                        }
+                    }
                 }
 
                 // packaging: About, with the update check (SPEC §8.10).
@@ -419,13 +420,16 @@ ApplicationWindow {
 
     component SettingsGroup: ColumnLayout {
         property string title
+        /// A group shown under another page's title (Map in Privacy, File Manager in Advanced): a section heading.
+        property bool section: false
         Layout.fillWidth: true
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
+        Layout.topMargin: section ? 8 : 0
         spacing: 10
         Label {
             text: parent.title
-            font: Theme.headingFont
+            font: parent.section ? Theme.sectionFont : Theme.headingFont
         }
     }
 

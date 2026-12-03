@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QDateTime>
 #include <QTest>
 
 using namespace ncp;
@@ -93,6 +94,31 @@ private Q_SLOTS:
         results = m_store->gridItems(filter);
         QCOMPARE(results.size(), size_t(1));
         QCOMPARE(results[0].fileId, 2);
+    }
+
+    void recentlyAdded()
+    {
+        // Recently Added: by upload time, newest first, only the last 30 days; the modification time stands in for
+        // files the server has no upload time for. No Live Photo motion, no archive.
+        const double now = double(QDateTime::currentSecsSinceEpoch());
+        auto oldPhotoNewUpload = item(1, now - 400 * 86400, u"/Photos/scan-1975.jpg"_s);
+        oldPhotoNewUpload.uploadedAt = now - 3600;
+        auto newPhotoOldUpload = item(2, now - 40 * 86400, u"/Photos/a.jpg"_s);
+        newPhotoOldUpload.uploadedAt = now - 40 * 86400;
+        auto noUploadTime = item(3, now - 2 * 86400, u"/Photos/b.jpg"_s); // modifiedAt: two days ago
+        auto archived = item(4, now - 100, u"/.archive/Photos/c.jpg"_s);
+        archived.isArchived = true;
+        archived.uploadedAt = now - 100;
+        m_store->upsert({oldPhotoNewUpload, newPhotoOldUpload, noUploadTime, archived});
+
+        MediaFilter recent;
+        recent.source = MediaFilter::Source::Recent;
+        const auto rows = m_store->gridItems(recent);
+        QCOMPARE(rows.size(), size_t(2));
+        QCOMPARE(rows[0].fileId, 1); // uploaded an hour ago, although taken long ago
+        QCOMPARE(rows[1].fileId, 3);
+        recent.key = u"60"_s; // more days
+        QCOMPARE(m_store->gridItems(recent).size(), size_t(3));
     }
 
     void albumsAndCollectionMedia()

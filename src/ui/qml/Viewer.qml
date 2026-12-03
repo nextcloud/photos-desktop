@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -12,9 +13,9 @@ import Nextcloud.Photos.Core
 /// original), zoom and pan, videos and Live Photos, controls that step aside while you look, an info panel.
 FocusScope {
     id: viewer
-    // d8-quality: the viewer's controls have keys (arrows, Space, Escape, F, I, E, Delete); the audit takes this as their
+    // d8-quality: the viewer's controls have keys (arrows, Space, Escape, F, I, E, T, Delete); the audit takes this as their
     // keyboard way (they also take Tab focus where the platform gives it to buttons).
-    property string a11yKeyboardAlternative: qsTr("Arrow keys, Space, Escape, F, I, E, Delete")
+    property string a11yKeyboardAlternative: qsTr("Arrow keys, Space, Escape, F, I, E, T, Delete")
 
     property var model
     property int startIndex: 0
@@ -25,7 +26,8 @@ FocusScope {
 
     readonly property var current: model && currentIndex >= 0 && currentIndex < model.count ? model.get(currentIndex) : ({})
     readonly property var currentFileId: current.fileId || 0
-    readonly property var details: currentFileId && App.session ? App.session.item(currentFileId) : ({})
+    // viewer: read again when the index changed (a date or place adjusted from the info panel shows at once).
+    readonly property var details: (facts.mediaRevision, currentFileId && App.session ? App.session.item(currentFileId) : ({}))
     readonly property bool isVideo: !!current.isVideo
     readonly property string title: details.timestamp ? App.formatDate(details.timestamp, true) : ""
     // Editing (D5): an edited photo shows its rendition (from the previews; the original file is not edited).
@@ -34,6 +36,11 @@ FocusScope {
                                    && App.session.edits.hasEdit(currentFileId)
 
     property bool chromeVisible: true
+    // viewer: the filmstrip along the bottom (T or its button; remembered), shown and hidden with the other controls.
+    readonly property bool filmstripShown: viewerSettings.filmstrip && !!model && model.count > 1
+    // linux-polish: the window buttons of a frameless GNOME window sit in the window's top-right corner: over the photo,
+    // or in the info panel's header when it is open (never next to the panel's own close button).
+    readonly property bool csdFrameless: Csd.enabled && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
     property real zoom: 1
     property string originalPath: ""
     property real originalProgress: 0
@@ -84,6 +91,43 @@ FocusScope {
     function showChrome() {
         chromeVisible = true
         hideTimer.restart()
+    }
+    function toggleFilmstrip() {
+        viewerSettings.filmstrip = !viewerSettings.filmstrip
+        showChrome()
+    }
+    /// viewer: an album, place, person or tag from the info panel: its page, with the viewer closed.
+    function openCollection(target, args) {
+        switch (target) {
+        case "album":
+        case "place":
+            window.navigate(target, args)
+            break
+        case "person":
+        case "tag": {
+            // People and tags open from their overview pages (Back returns there).
+            window.navigate(target === "person" ? "people" : "tags")
+            const page = window.mainView ? window.mainView.stack.currentItem : null
+            if (page && target === "person" && page.openPerson)
+                page.openPerson(args.name, args.isNamed)
+            else if (page && target === "tag" && page.openTag)
+                page.openTag(args.tagId, args.name)
+            break
+        }
+        }
+        window.closeViewer()
+    }
+
+    Settings {
+        id: viewerSettings
+        category: "viewer"
+        property bool filmstrip: true
+    }
+    PhotoFacts {
+        id: facts
+        session: App.session
+        // Read only while the panel shows them (the exposure line may ask the server).
+        fileId: viewer.infoVisible ? viewer.currentFileId : 0
     }
 
     onCurrentFileIdChanged: {
@@ -320,7 +364,7 @@ FocusScope {
                 Rectangle {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 28
+                    anchors.bottomMargin: 28 + (filmstrip.visible ? filmstrip.height : 0)
                     width: Math.min(parent.width - 48, 640)
                     height: 48
                     radius: 24
@@ -433,9 +477,17 @@ FocusScope {
                     anchors.rightMargin: 12
                     spacing: 6
                     CsdWindowControls {
-                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                        visible: viewer.csdFrameless && buttons.length > 0
                         buttons: Csd.startButtons
                         color: "white"
+                    }
+                    Rectangle { // linux-polish: window buttons apart from the viewer's own
+                        visible: viewer.csdFrameless && Csd.startButtons.length > 0
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 22
+                        Layout.leftMargin: 4
+                        Layout.rightMargin: 4
+                        color: Qt.rgba(1, 1, 1, 0.3)
                     }
                     ViewerButton {
                         iconId: "back"
@@ -482,9 +534,16 @@ FocusScope {
                     }
                     ViewerButton {
                         iconId: "info"
-                        text: qsTr("Info")
+                        text: viewer.infoVisible ? qsTr("Hide Info (I)") : qsTr("Show Info (I)")
                         checked: viewer.infoVisible
                         onClicked: viewer.infoToggled()
+                    }
+                    ViewerButton {
+                        visible: !!viewer.model && viewer.model.count > 1
+                        iconId: "grid"
+                        text: viewerSettings.filmstrip ? qsTr("Hide Filmstrip (T)") : qsTr("Show Filmstrip (T)")
+                        checked: viewerSettings.filmstrip
+                        onClicked: viewer.toggleFilmstrip()
                     }
                     ViewerButton {
                         iconId: "download"
@@ -542,11 +601,40 @@ FocusScope {
                             MenuItem { action: window.commands.fullScreen }
                         }
                     }
-                    CsdWindowControls { // linux-polish
-                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
+                    // linux-polish: the window's buttons, set apart; in the info panel's header while it is open.
+                    Rectangle {
+                        visible: endControls.visible
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 22
+                        Layout.leftMargin: 4
+                        Layout.rightMargin: 4
+                        color: Qt.rgba(1, 1, 1, 0.3)
+                    }
+                    CsdWindowControls {
+                        id: endControls
+                        visible: viewer.csdFrameless && buttons.length > 0 && !viewer.infoVisible
                         buttons: Csd.endButtons
                         color: "white"
                     }
+                }
+            }
+
+            // viewer: the filmstrip (shared with the culling view), over the photo with the other controls.
+            Filmstrip {
+                id: filmstrip
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 84
+                visible: viewer.filmstripShown && opacity > 0
+                opacity: viewer.chromeVisible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+                color: Qt.rgba(0, 0, 0, 0.55)
+                model: viewer.model
+                current: viewer.currentIndex
+                onActivated: index => {
+                    viewer.currentIndex = index
+                    viewer.showChrome()
                 }
             }
 
@@ -555,6 +643,8 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 16
+                anchors.bottomMargin: 16 + (filmstrip.visible ? filmstrip.height : 0)
+                Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
                 mark: window.cull ? (window.cull.actions.revision, viewer.currentFileId ? window.cull.actions.mark(viewer.currentFileId) : ({})) : ({})
                 size: 15
             }
@@ -574,7 +664,12 @@ FocusScope {
             Layout.preferredWidth: 320
             visible: viewer.infoVisible
             details: viewer.details
+            facts: facts
+            windowControls: viewer.csdFrameless && Csd.endButtons.length > 0
             onCloseRequested: viewer.infoToggled()
+            onNavigateRequested: (target, args) => viewer.openCollection(target, args)
+            onAdjustDateRequested: window.adjustDate([viewer.currentFileId])
+            onAdjustLocationRequested: window.adjustLocation([viewer.currentFileId])
         }
     }
 
@@ -582,7 +677,7 @@ FocusScope {
         id: hideTimer
         interval: 2500
         running: true
-        onTriggered: if (!moreMenu.visible) viewer.chromeVisible = viewer.isVideo ? player.playbackState !== MediaPlayer.PlayingState : false
+        onTriggered: if (!moreMenu.visible && !filmstrip.hovered) viewer.chromeVisible = viewer.isVideo ? player.playbackState !== MediaPlayer.PlayingState : false
     }
 
     Keys.onPressed: event => {
@@ -611,6 +706,7 @@ FocusScope {
         case Qt.Key_Delete:
         case Qt.Key_Backspace: window.confirmDelete([viewer.currentFileId]); break
         case Qt.Key_I: if (!(event.modifiers & Qt.ControlModifier)) viewer.infoToggled(); else return; break
+        case Qt.Key_T: if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) viewer.toggleFilmstrip(); else return; break
         case Qt.Key_Return:
         case Qt.Key_Enter: if (!viewer.isVideo) window.openEditor(viewer.currentFileId); break // Editing (D5)
         default: return

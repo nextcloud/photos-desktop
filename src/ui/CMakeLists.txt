@@ -47,6 +47,7 @@ set(NCP_QML_FILES
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
     qml/ImportWindow.qml)
+list(APPEND NCP_QML_FILES qml/Automation.qml) # the automation commands of Main.qml (screenshots, UI smoke tests)
 # share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
 list(APPEND NCP_QML_FILES
     qml/AlbumShareDialog.qml
@@ -125,6 +126,8 @@ list(APPEND NCP_QML_FILES
     qml/FolderRulesSettings.qml)
 # packaging: Settings › About with the update check, the "Update available" banner (SPEC §8.10).
 list(APPEND NCP_QML_FILES qml/UpdatesAboutPage.qml qml/UpdatesBanner.qml)
+# The first-run welcome of a new account.
+list(APPEND NCP_QML_FILES qml/WelcomeDialog.qml)
 # Films: memory films, export as video, year in review, through the years (SPEC §7.1).
 list(APPEND NCP_QML_FILES
     qml/FilmPlayer.qml
@@ -177,6 +180,9 @@ list(APPEND NCP_QML_FILES
     qml/SidebarEditDialog.qml)
 list(APPEND NCP_QML_FILES qml/SidebarRowDrag.qml) # memory-perf: drag sidebar rows to reorder them (Apple §19.1)
 list(APPEND NCP_QML_FILES qml/SmartOfflineSettings.qml) # memory-perf: smart offline (Apple §15.8.1)
+# viewer: the filmstrip (viewer and culling view), the info panel's mini map, the location picker's map.
+list(APPEND NCP_QML_FILES qml/Filmstrip.qml qml/PlaceMap.qml)
+set(NCP_VIEWER_SOURCES PhotoFacts.h PhotoFacts.cpp)
 set_source_files_properties(qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set(NCP_D8_SOURCES
     CacheSettingsModel.h CacheSettingsModel.cpp
@@ -267,6 +273,7 @@ qt_add_qml_module(ncp_ui
         ${NCP_DELIGHT_B_SOURCES} # delight-b
         ${NCP_MEDIA_FINISH_SOURCES} # media-finish
         ${NCP_D8_SOURCES} # d8-quality
+        ${NCP_VIEWER_SOURCES} # viewer: the info panel's facts
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

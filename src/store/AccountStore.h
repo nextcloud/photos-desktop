@@ -53,7 +53,10 @@ struct MediaFilter
         Ids,
         // Map (discover): geotagged items in a rectangle, key `minLat,minLon,maxLat,maxLon` (DiscoverStore::regionKey).
         Region,
-        Query
+        Query,
+        /// Recently Added: timeline items that reached the server in the last `recentDays` days, newest upload first
+        /// (`uploadedAt`; the file's modification time when the server has no upload time). `key`: the days, else 30.
+        Recent
     };
     enum class Kind { All, Photos, Videos };
     Source source = Source::Timeline;

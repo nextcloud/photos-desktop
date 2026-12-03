@@ -340,6 +340,58 @@ private Q_SLOTS:
         QCOMPARE(m_store->gridItems(person).size(), size_t(0));
     }
 
+    void memberships()
+    {
+        m_store->upsert({item(1, u"/Photos/a.jpg"_s), item(2, u"/Photos/b.jpg"_s)});
+        DiscoverStore discover(*m_store);
+        // Albums: own and shared by title; a public link album is not listed.
+        Album trip{AlbumKind::Own, u"Trip"_s, u"Trip"_s};
+        Album beach{AlbumKind::Shared, u"Beach (bob)"_s, u"Beach"_s};
+        Album link{AlbumKind::PublicLink, u"token"_s, u"Link"_s};
+        m_store->replaceAlbums(AlbumKind::Own, {trip});
+        m_store->replaceAlbums(AlbumKind::Shared, {beach});
+        m_store->replaceAlbums(AlbumKind::PublicLink, {link});
+        AccountStore::AlbumChild child{item(1, u"/Photos/a.jpg"_s), u"1-a.jpg"_s, {}, {}};
+        m_store->addAlbumItems(trip.id(), {child});
+        m_store->addAlbumItems(beach.id(), {child});
+        m_store->addAlbumItems(link.id(), {child});
+        // People: named first, an unnamed cluster after; two faces of one person count once.
+        discover.replacePeople({{u"Zoe"_s, 1, 1, {}}, {u"17"_s, 1, 1, {}}, {u"Anna"_s, 1, 1, {}}});
+        discover.setPersonMembers(u"Zoe"_s, {{1, u"1-a.jpg"_s, 1, {}}, {2, u"1-a.jpg"_s, 1, {}}});
+        discover.setPersonMembers(u"17"_s, {{3, u"1-a.jpg"_s, 1, {}}});
+        discover.setPersonMembers(u"Anna"_s, {{4, u"1-a.jpg"_s, 1, {}}, {5, u"2-b.jpg"_s, 2, {}}});
+        // Tags: the culling tags are the rating and flag, not tags; invisible tags stay hidden.
+        discover.replaceTagsInUse({{10, u"street"_s, true, true, true, 1, 1, u"#ff0000"_s},
+                                   {11, u"Pick"_s, true, true, true, 1, 1, {}},
+                                   {12, u"hidden"_s, false, true, true, 1, 1, {}},
+                                   {13, u"Old"_s, true, true, true, 1, 2, {}}});
+        discover.setTagMembers(10, {1});
+        discover.setTagMembers(11, {1});
+        discover.setTagMembers(12, {1});
+        discover.setTagMembers(13, {2});
+
+        const auto facts = discover.memberships(1);
+        QCOMPARE(facts.albums.size(), size_t(2));
+        QCOMPARE(facts.albums[0].title, u"Beach"_s);
+        QCOMPARE(facts.albums[0].id, beach.id());
+        QCOMPARE(facts.albums[1].id, trip.id());
+        QCOMPARE(facts.people.size(), size_t(3));
+        QCOMPARE(facts.people[0].name, u"Anna"_s);
+        QCOMPARE(facts.people[1].name, u"Zoe"_s);
+        QCOMPARE(facts.people[2].name, u"17"_s);
+        QVERIFY(!facts.people[2].isNamed());
+        QCOMPARE(facts.tags.size(), size_t(1));
+        QCOMPARE(facts.tags[0].id, 10);
+        QCOMPARE(facts.tags[0].color, u"#ff0000"_s);
+
+        const auto other = discover.memberships(2);
+        QVERIFY(other.albums.empty());
+        QCOMPARE(other.people.size(), size_t(1));
+        QCOMPARE(other.tags.size(), size_t(1));
+        QCOMPARE(other.tags[0].name, u"Old"_s);
+        QVERIFY(discover.memberships(99).people.empty());
+    }
+
     void folders()
     {
         m_store->upsert({item(1, u"/Photos/2024/a.jpg"_s), item(2, u"/Photos/2024/Trip/b.jpg"_s),

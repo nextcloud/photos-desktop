@@ -53,7 +53,7 @@ QString iconFor(const SearchFilter &filter)
     case K::Videos: return u"video"_s;
     case K::Photos:
     case K::FileType: return u"photo"_s;
-    case K::Rating: return u"favorite-filled"_s;
+    case K::Rating: return u"star"_s; // stars, as in the culling view (favourites are hearts)
     case K::Text:
     case K::Label: return u"search"_s;
     }

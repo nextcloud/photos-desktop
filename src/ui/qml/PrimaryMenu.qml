@@ -30,6 +30,7 @@ Menu {
     MenuItem { action: window.commands.cullingView }
     MenuItem { action: window.commands.goInsights }
     MenuSeparator {}
+    MenuItem { action: window.commands.syncNow }
     MenuItem { action: window.commands.selectAll }
     MenuItem { action: window.commands.squareTiles }
     MenuItem { action: window.commands.toggleSidebar }

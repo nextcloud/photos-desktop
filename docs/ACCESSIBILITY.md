@@ -46,7 +46,7 @@ accessibility bus is already up (`dbus-send … org.a11y.Bus.GetAddress`, `org.a
 pyatspi script. Checked for the Library, the viewer, Clean Up, Edit Sidebar… and Memories in the GNOME look: no
 unnamed interactive element; the grid's tiles appear as list items ("Photo, Saturday, 28 November 2026, favorite, 2 of
 488"), Clean Up's tiles as check boxes with their checked state, the sidebar rows as list items with "selected", the
-Utilities heading as a button, the page as a named page tab, Edit Sidebar… as a dialog with a list ("Library, shown").
+More heading (Utilities until round 5) as a button, the page as a named page tab, Edit Sidebar… as a dialog with a list ("Library, shown").
 
 ### The audit in the Linux looks (devel, Xvfb)
 
@@ -81,7 +81,7 @@ in the Mac's look; AT-SPI on Linux (GNOME look) without unnamed interactive elem
 - **Keyboard**: cards and list delegates are Tab stops (`ItemDelegate` takes no focus by default): album, folder and
   tag cards, memory cards, people, Year in Review and Through the Years, Travel's trips and countries, the tags dialog's
   tags, the editor's history, the account row. Sidebar rows: Up/Down move between rows, the Menu key or Shift+F10 opens
-  their context menu, the Utilities heading is a button (Space/Return). Clean Up and Recently Deleted tiles are check
+  their context menu, the More heading is a button (Space/Return). Clean Up and Recently Deleted tiles are check
   boxes (Space selects, Ctrl+Space adds, Return opens) with a focus ring. Then and Now's spot grid and year list take
   focus and move with the arrow keys (Return opens). Delete or Backspace on an editor slider resets it (as a double
   click on its name does). Edit Sidebar… works fully by keyboard (Space shows/hides, Ctrl+Up/Down moves).

@@ -94,6 +94,7 @@ MenuBar {
         MenuItem { action: bar.commands.goLibrary }
         MenuItem { action: bar.commands.goPhotos }
         MenuItem { action: bar.commands.goVideos }
+        MenuItem { action: bar.commands.goRecent }
         MenuItem { action: bar.commands.goFavorites }
         MenuItem { action: bar.commands.goPlaces }
         MenuItem { action: bar.commands.goAlbums }

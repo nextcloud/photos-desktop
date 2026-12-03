@@ -68,11 +68,13 @@ Page {
         HeaderButton {
             text: qsTr("Zoom Out")
             iconId: "zoom-out"
+            shortcut: "Ctrl+-"
             onClicked: gridView.grid.zoomOut()
         }
         HeaderButton {
             text: qsTr("Zoom In")
             iconId: "zoom-in"
+            shortcut: "Ctrl++"
             onClicked: gridView.grid.zoomIn()
         }
     }

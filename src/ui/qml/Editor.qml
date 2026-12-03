@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -273,6 +274,8 @@ FocusScope {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         Layout.preferredHeight: 0
+                        // A panel taller than the room left (short windows) ends at the History, never under it.
+                        clip: true
                         currentIndex: editor.allTools.indexOf(editor.tool)
 
                         // Adjust: the Apple editor's sliders, in its order.
@@ -581,20 +584,54 @@ FocusScope {
                         EditLivePanel { model: editorModel }
                     }
 
-                    // History: every step, the current one marked; click to go back to it.
+                    // History: every step, the current one marked; click to go back to it. Folded by default, so the
+                    // tool above keeps the room; it remembers being opened.
                     Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separator }
-                    Label {
-                        Layout.leftMargin: Theme.margin
-                        Layout.topMargin: 8
+                    Settings {
+                        id: editorSettings
+                        category: "editor"
+                        property bool historyOpen: false
+                    }
+                    AbstractButton {
+                        id: historyToggle
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        hoverEnabled: true
                         text: qsTr("History")
-                        font: Theme.captionFont
-                        color: Theme.secondaryText
+                        Accessible.role: Accessible.Button
+                        Accessible.description: editorSettings.historyOpen ? qsTr("Expanded") : qsTr("Collapsed")
+                        onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
+                        background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Label {
+                                Layout.leftMargin: Theme.margin
+                                text: historyToggle.text
+                                font: Theme.captionFont
+                                color: Theme.secondaryText
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: editorModel.history.length > 0 ? qsTr("%n step(s)", "", editorModel.history.length) : ""
+                                font: Theme.smallFont
+                                color: Theme.tertiaryText
+                            }
+                            Icon {
+                                Layout.rightMargin: Theme.margin
+                                iconId: "back"
+                                rotation: editorSettings.historyOpen ? 90 : -90
+                                size: 12
+                                color: Theme.secondaryText
+                            }
+                        }
                     }
                     ListView {
                         id: historyList
                         Layout.fillWidth: true
                         Layout.preferredHeight: 116
                         Layout.minimumHeight: 116
+                        Layout.bottomMargin: 4
+                        visible: editorSettings.historyOpen
                         clip: true
                         model: editorModel.history
                         currentIndex: editorModel.historyIndex

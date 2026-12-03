@@ -414,6 +414,8 @@ static QVariantMap itemMap(const MediaItem &item)
         map.insert(u"duration"_s, *item.duration);
     if (item.capturedAt)
         map.insert(u"capturedAt"_s, *item.capturedAt);
+    if (item.captureOffset) // viewer: the info panel names the capture's zone when it is not the computer's
+        map.insert(u"captureOffset"_s, *item.captureOffset);
     return map;
 }
 

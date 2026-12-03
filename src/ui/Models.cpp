@@ -148,7 +148,7 @@ store::MediaFilter MediaModel::filter() const
                                            {u"archive"_s, S::Archive},   {u"search"_s, S::Search},
                                            // Map (discover); search chips (JSON) and memories (comma-separated file ids)
                                            {u"region"_s, S::Region},     {u"query"_s, S::Query},
-                                           {u"ids"_s, S::Ids}};
+                                           {u"ids"_s, S::Ids},           {u"recent"_s, S::Recent}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
     filter.cull = m_cullFilter; // photographer

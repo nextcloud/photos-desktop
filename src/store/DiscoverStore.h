@@ -52,6 +52,29 @@ struct PersonMember
     std::optional<QRectF> box;
 };
 
+/// What one photo belongs to, for the viewer's info panel: its albums, the people found in it, its tags (not the
+/// culling tags: those are its rating and flag).
+struct PhotoMemberships
+{
+    struct AlbumRef
+    {
+        QString id;
+        QString title;
+        bool operator==(const AlbumRef &) const = default;
+    };
+    struct TagRef
+    {
+        qint64 id = 0;
+        QString name;
+        QString color;
+        bool operator==(const TagRef &) const = default;
+    };
+    std::vector<AlbumRef> albums;
+    /// Named people first, then unnamed clusters (by their numeric id).
+    std::vector<PersonRow> people;
+    std::vector<TagRef> tags;
+};
+
 /// Items under a folder (recursively) in the index, and its newest photo.
 struct FolderStats
 {
@@ -111,6 +134,10 @@ public:
     void setPersonMembers(const QString &person, const std::vector<PersonMember> &members,
                           const std::vector<MediaItem> &extraItems = {});
     void renamePerson(const QString &from, const QString &to);
+
+    // One photo
+    /// Its albums, people and tags; each an indexed lookup by file id (cheap enough to run per photo shown).
+    PhotoMemberships memberships(FileId fileId);
 
     // Folders
     FolderStats folderStats(const QString &folder);

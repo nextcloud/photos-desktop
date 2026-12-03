@@ -21,6 +21,8 @@ Item {
     property list<QtObject> extraMenuItems
 
     readonly property bool loading: !grid.model || !grid.model.loaded
+    /// How far the grid is scrolled (the Library folds its memories strip away once the timeline scrolls).
+    readonly property alias contentY: flick.contentY
 
     /// capture: a local photo that is not backed up yet opens in the local viewer (SPEC §8.1.5, §8.5).
     function activate(index) {
@@ -109,19 +111,20 @@ Item {
         }
     }
 
-    // The month of the photos at the top, while scrolled (the header that scrolled away).
+    // The month of the photos at the top, while scrolled (the header that scrolled away). Opaque: a see-through bar
+    // over the first row looked like dimmed photos rather than a heading.
     Rectangle {
-        visible: grid.sectionHeaders && grid.stickyTitle.length > 0 && flick.contentY > 40
+        visible: grid.sectionHeaders && grid.stickyTitle.length > 0 && flick.contentY > Theme.gridHeaderHeight
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.rightMargin: scrollBar.visible ? scrollBar.width : 0
         height: 36
-        color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, 0.92)
+        color: Theme.contentBackground
         Label {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 6
+            anchors.leftMargin: 4 // where the grid draws its headers
             text: grid.stickyTitle
             font: Theme.sectionFont
         }

@@ -19,7 +19,6 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QLoggingCategory>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
@@ -143,6 +142,21 @@ void AppModel::saveAccounts()
     Q_EMIT accountsChanged();
 }
 
+// The account id holds "//" (its server URL), which QSettings reads as groups: the key is hex.
+static QString welcomeKey(const QString &accountId)
+{
+    return u"welcome/"_s + QString::fromLatin1(accountId.toUtf8().toHex());
+}
+
+bool AppModel::takeWelcome(const QString &accountId)
+{
+    QSettings settings;
+    if (!settings.value(welcomeKey(accountId)).toBool())
+        return false;
+    settings.remove(welcomeKey(accountId));
+    return true;
+}
+
 void AppModel::restore()
 {
 #ifndef NDEBUG
@@ -151,6 +165,7 @@ void AppModel::restore()
     if (!debugLogin.isEmpty()) {
         qCInfo(lcApp) << "debug login";
         if (const auto credentials = net::Login::parseLoginUrl(debugLogin)) {
+            m_debugLogin = true;
             finishLogin(*credentials, credentials->serverUrl);
             return;
         }
@@ -404,6 +419,9 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
         }
         if (!replaced)
             m_accounts.append(account);
+        // A new account gets the welcome once (WelcomeDialog.qml reads and clears `welcome/<account>`).
+        if (!replaced && !m_debugLogin)
+            QSettings().setValue(welcomeKey(account.id()), true);
         saveAccounts();
         setLogin(LoginIdle);
         open(account, secured.appPassword);
@@ -549,8 +567,11 @@ QString AppModel::formatBytes(double bytes) const
 QString AppModel::formatDate(double unixSeconds, bool withTime) const
 {
     const auto dt = QDateTime::fromSecsSinceEpoch(qint64(unixSeconds));
-    return withTime ? QLocale().toString(dt, QLocale::LongFormat).remove(QRegularExpression(u" [A-Z]{3,5}$"_s))
-                    : QLocale().toString(dt.date(), QLocale::LongFormat);
+    const QLocale locale;
+    const QString date = locale.toString(dt.date(), QLocale::LongFormat);
+    // viewer: the long date and the short time, composed: the locale's long date-time format ends in the zone ("+0100",
+    // "MEZ", "Central European Standard Time" depending on the platform), which says nothing in a photo's date.
+    return withTime ? date + u' ' + locale.toString(dt.time(), QLocale::ShortFormat) : date;
 }
 
 QString AppModel::formatDuration(double seconds) const

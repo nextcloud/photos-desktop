@@ -37,7 +37,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Outbox: optimistic, up to 5 in parallel, ordered per file and per album, back-off, 423 | ✅ | Unit tests; 8 favourites with 5 in flight |
 | Photo grid, sections, zoom, rubber band, keyboard, badges, BlurHash placeholders | ✅ | |
 | Previews: memory/disk cache, WebP storage (−18.8 %), local thumbnails (libheif, LibRaw) | ✅ / 🟡 | Also for HEIC/RAW in grids when the server has no preview; local video poster frames (AVFoundation on the Mac ✅; FFmpeg on Linux ✅ after a demuxer-thread crash fix; at most 16 MiB of byte ranges per video, none on metered connections) |
-| Viewer: progressive loading, zoom, info, edited renditions | ✅ | |
+| Viewer: progressive loading, zoom, info, edited renditions, filmstrip | ✅ | Info panel: rating and flag, camera and exposure, mini map, albums/people/tags opening their pages, Adjust Date…/Set Location… in place; filmstrip (T) shared with the culling view; GNOME window buttons in the window's corner (in the info panel's header when it is open) |
 | Video: byte-range streaming, renditions | ✅ | Streaming on Darwin and FFmpeg (Linux); renditions converted, downloaded and played (forced with `NCP_VIDEO_FORCE_RENDITION=1` against :8091) |
 | Live Photos | ✅ | Badge, viewer motion, editor Live/Loop/Bounce/Long Exposure (Mac; test data on :8089) |
 | Desktop-client synced copies (§5.6) | ✅ | Real client 4.0.6 on Linux: copies used also while it holds its journal, synced files never uploaded manually or by backup |
@@ -103,7 +103,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 | Item | Status | Notes |
 |---|---|---|
 | Recently deleted | ✅ | |
-| Metadata editing (date, location, batch), Rename… with patterns, location from a photo | ✅ | No map picker |
+| Metadata editing (date, location, batch), Rename… with patterns, location from a photo | ✅ | Map picker in Adjust Location… (click or drag the pin; tiles only, no place search) |
 | Clean up (duplicates, large videos, screenshots, similar shots) | ✅ | |
 | Culling (ratings, flags, culling view, loupe, focus/clipping overlays, compare) | ✅ | Ratings are the Apple app's tags (`★`…`★★★★★`, `Pick`, `Rejected`); rating keys in the import window not tried |
 | Similar photos, Insights | ✅ | |
@@ -151,7 +151,7 @@ Last update: 2026-11-28 (round 1 merged; round 2: photographer, capture, Linux p
 
 - Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
   the shared editor tab widths; not seen.)
-- Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type.
+- Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type. Written up as issues to file in [UPSTREAM.md](UPSTREAM.md).
 - Fixed in round 4: PhotoGrid width binding loop, Travel dialog loop, KDE Undo/Redo dimming, batch-preset button order, GNOME Then and Now icon, Live badge on bright photos, RAW panel wording.
 - Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left
   alive after navigation (dialogs stayed on screen).

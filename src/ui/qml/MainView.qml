@@ -69,6 +69,10 @@ Item {
         switch (target) {
         case "library":
             return libraryPage.createObject(pages, { kind: args.kind || "all" })
+        case "recent": // what reached the server lately: a backup, an import, the phone's uploads (newest first)
+            return collectionPage.createObject(pages, { title: qsTr("Recently Added"), source: "recent", sectionHeaders: false,
+                                                        note: qsTr("Last 30 days"),
+                                                        emptyText: qsTr("Nothing was added to your Nextcloud in the last 30 days. New photos from a backup, an import or your phone show up here first.") })
         case "favorites":
             return collectionPage.createObject(pages, { title: qsTr("Favorites"), source: "timeline", favoritesOnly: true,
                                                         emptyText: qsTr("Mark photos as favourites with the heart, and they show up here.") })
@@ -158,6 +162,9 @@ Item {
     function setSearchText(text) {
         sidebar.setSearchText(text)
     }
+    function setSearchSummary(text) {
+        sidebar.searchSummary = text
+    }
 
     Component { id: libraryPage; LibraryPage {} }
     Component { id: collectionPage; CollectionPage {} }
@@ -230,7 +237,15 @@ Item {
         }
     }
 
-    Component.onCompleted: navigate("library", {})
+    Component.onCompleted: {
+        navigate("library", {})
+        Qt.callLater(welcome.showIfNew) // a new account: what the app does, and the few choices worth making now
+    }
+    WelcomeDialog {
+        id: welcome
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+    }
 
     // Back with Alt+Left / the mouse's back button, as browsers and file managers do.
     Shortcut {

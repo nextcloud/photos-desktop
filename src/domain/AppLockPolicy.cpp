@@ -65,6 +65,11 @@ void AppLockState::unlocked()
     m_awaySince.reset();
 }
 
+bool isAppAway(bool appHidden, int visibleWindows, int minimisedWindows)
+{
+    return appHidden || visibleWindows <= 0 || minimisedWindows >= visibleWindows;
+}
+
 namespace AppLockPin {
 
 bool isAcceptable(const QString &pin)

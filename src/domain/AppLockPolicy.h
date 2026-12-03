@@ -52,6 +52,10 @@ private:
     std::optional<double> m_awaySince;
 };
 
+/// The app is away when it is hidden, when no window is shown (closed to the tray) or when every shown window is
+/// minimised: a window in the background, not merely another app in front (as the Apple Mac app).
+bool isAppAway(bool appHidden, int visibleWindows, int minimisedWindows);
+
 namespace AppLockPin {
 /// At least 6 digits, or a passphrase of at least 6 characters that is not only digits (SPEC §10).
 bool isAcceptable(const QString &pin);

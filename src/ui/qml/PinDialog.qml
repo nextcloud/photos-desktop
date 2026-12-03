@@ -18,13 +18,16 @@ Dialog {
     property bool enableLockAfter: false
     /// Open the Archive once the PIN is saved (its first visit on Linux).
     property bool unlockArchiveAfter: false
+    /// What the PIN opens in "archive" mode: its title and text (Recently Deleted uses the same gate).
+    property string archiveTitle: qsTr("Open the Archive")
+    property string archiveText: qsTr("Enter your app PIN to show the Archive.")
     signal finished(bool ok)
 
     parent: Overlay.overlay
     anchors.centerIn: parent
     modal: true
     width: Math.min(420, parent ? parent.width - 48 : 420)
-    title: mode === "set" ? (AppLock.hasPin ? qsTr("Change App PIN") : qsTr("Set App PIN")) : qsTr("Open the Archive")
+    title: mode === "set" ? (AppLock.hasPin ? qsTr("Change App PIN") : qsTr("Set App PIN")) : archiveTitle
     closePolicy: Popup.CloseOnEscape
 
     function openSet(enableLock, unlockArchive) {
@@ -125,7 +128,7 @@ Dialog {
             wrapMode: Text.Wrap
             text: dialog.mode === "set"
                   ? qsTr("The PIN unlocks Nextcloud Photos and the Archive on this computer. Use at least 6 digits or characters.")
-                  : qsTr("Enter your app PIN to show the Archive.")
+                  : dialog.archiveText
         }
         TextField {
             id: first

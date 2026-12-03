@@ -78,6 +78,7 @@ list(APPEND NCP_QML_FILES
     qml/LockScreen.qml
     qml/PinDialog.qml
     qml/ArchivePage.qml
+    qml/ProtectedGate.qml
     qml/PrivacySettings.qml
     qml/DiscoverServices.qml
     # photographer: culling, compare, similar photos, Insights, external editors (SPEC §7.1 rows §15.2, §15.5, §16.5).

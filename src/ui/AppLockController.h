@@ -75,8 +75,9 @@ public:
     Q_INVOKABLE bool isAcceptablePin(const QString &pin) const;
     Q_INVOKABLE void lockNow();
     /// The Archive asks every time it is opened: the system's prompt, else the PIN (`archivePinRequired`), else setting
-    /// up a PIN first (`archivePinSetupRequired`).
-    Q_INVOKABLE void authenticateArchive();
+    /// up a PIN first (`archivePinSetupRequired`). Recently Deleted shares it; `reason` is shown in the system's prompt
+    /// (default: "open the Archive").
+    Q_INVOKABLE void authenticateArchive(const QString &reason = {});
     Q_INVOKABLE void unlockArchiveWithPin(const QString &pin);
     Q_INVOKABLE void relockArchive();
     // Guest mode (delight-a): the owner's confirmation with the same means and lock-out as the app lock.

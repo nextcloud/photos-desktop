@@ -323,14 +323,15 @@ void AppLockController::removePin()
         setEnabled(false);
 }
 
-void AppLockController::authenticateArchive()
+void AppLockController::authenticateArchive(const QString &reason)
 {
     if (m_archiveUnlocked || m_authenticating)
         return;
     setMessage({});
     if (systemUsable()) {
         setAuthenticating(true);
-        platform::authenticate(tr("open the Archive"), this, [this](bool granted, const QString &message) {
+        const QString why = reason.isEmpty() ? tr("open the Archive") : reason;
+        platform::authenticate(why, this, [this](bool granted, const QString &message) {
             setAuthenticating(false);
             if (!granted) {
                 setMessage(message);

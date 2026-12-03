@@ -396,12 +396,8 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
         account.userId = result.first->id.isEmpty() ? secured.loginName : result.first->id;
         account.loginName = secured.loginName;
         account.displayName = result.first->displayName;
-        QString error;
-        if (!Secrets::write(account.id(), secured.appPassword, &error)) {
-            setLogin(LoginFailed, tr("The password could not be stored in the system's keychain: %1").arg(error));
-            return;
-        }
-        // core-finish: one account only (policy disable_multiaccount); logging in again to it is fine.
+        // core-finish: one account only (policy disable_multiaccount); logging in again to it is fine. Checked before
+        // the password reaches the keychain.
         if (m_policy.disableMultiaccount) {
             for (const auto &existing : std::as_const(m_accounts)) {
                 if (existing.id() != account.id()) {
@@ -409,6 +405,11 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
                     return;
                 }
             }
+        }
+        QString error;
+        if (!Secrets::write(account.id(), secured.appPassword, &error)) {
+            setLogin(LoginFailed, tr("The password could not be stored in the system's keychain: %1").arg(error));
+            return;
         }
         bool replaced = false;
         for (auto &existing : m_accounts) {

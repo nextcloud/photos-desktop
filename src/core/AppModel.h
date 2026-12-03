@@ -16,6 +16,9 @@
 #include <QSslCertificate>
 #include <QVariant>
 
+#include <functional>
+#include <optional>
+
 namespace ncp::core {
 
 class AppModel : public QObject
@@ -28,6 +31,10 @@ class AppModel : public QObject
     Q_PROPERTY(QString loginError READ loginError NOTIFY loginChanged)
     Q_PROPERTY(QString loginUrl READ loginUrl NOTIFY loginChanged)
     Q_PROPERTY(QVariantMap pendingCertificate READ pendingCertificate NOTIFY loginChanged)
+    /// The http server waiting for the user's consent (LoginInsecure).
+    Q_PROPERTY(QString insecureServer READ insecureServer NOTIFY loginChanged)
+    /// A login link waiting for confirmation (LoginConfirmLink): server, host, user, insecure.
+    Q_PROPERTY(QVariantMap pendingLink READ pendingLink NOTIFY loginChanged)
     Q_PROPERTY(QString platform READ platform CONSTANT)
     Q_PROPERTY(QString desktop READ desktop CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
@@ -37,7 +44,18 @@ class AppModel : public QObject
     Q_PROPERTY(bool canAddAccount READ canAddAccount NOTIFY accountsChanged)
 
 public:
-    enum LoginState { LoginIdle, LoginChecking, LoginWaiting, LoginFinishing, LoginFailed, LoginCertificate };
+    enum LoginState {
+        LoginIdle,
+        LoginChecking,
+        LoginWaiting,
+        LoginFinishing,
+        LoginFailed,
+        LoginCertificate,
+        /// An http address: the user must accept the unencrypted connection first.
+        LoginInsecure,
+        /// A login link: its server and user are shown before anything is sent.
+        LoginConfirmLink
+    };
     Q_ENUM(LoginState)
 
     explicit AppModel(QObject *parent = nullptr);
@@ -50,6 +68,8 @@ public:
     QString loginError() const { return m_loginError; }
     QString loginUrl() const { return m_loginUrl; }
     QVariantMap pendingCertificate() const { return m_pendingCertificate; }
+    QString insecureServer() const { return m_insecureServer; }
+    QVariantMap pendingLink() const { return m_pendingLinkInfo; }
     /// "windows", "linux" or "macos".
     QString platform() const;
     /// The look: "windows", "kde", "gnome" or "macos" (SPEC §6.2).
@@ -61,6 +81,8 @@ public:
     void restore();
     /// win-shell: the next account opened starts syncing only after `ms` (a photo opened at start shows first, SPEC §8.5).
     void deferSessionStart(int ms) { m_sessionStartDelay = ms; }
+    /// Whether the app lock is locked now (login links are refused then).
+    void setLockCheck(std::function<bool()> locked) { m_isLocked = std::move(locked); }
 
     /// Whether the account was just added and has not had its welcome yet; clears it (WelcomeDialog.qml).
     Q_INVOKABLE bool takeWelcome(const QString &accountId);
@@ -68,7 +90,12 @@ public:
     Q_INVOKABLE void cancelLogin();
     Q_INVOKABLE void openLoginUrl();
     Q_INVOKABLE void copyLoginUrl();
+    /// Takes a pasted or handed-over login link: checks it against the policy and asks for confirmation
+    /// (LoginConfirmLink); nothing goes to the server before `confirmLinkLogin`. False when it is no login link.
     Q_INVOKABLE bool loginWithLink(const QString &text);
+    Q_INVOKABLE void confirmLinkLogin();
+    /// The user accepts the unencrypted connection to `insecureServer` (for this login).
+    Q_INVOKABLE void acceptInsecureServer();
     Q_INVOKABLE void trustPendingCertificate();
     Q_INVOKABLE void switchAccount(const QString &accountId);
     /// Removes the account and everything local; `revoke` deletes its app password on the server first (not after a
@@ -103,6 +130,8 @@ private:
     bool m_debugLogin = false;
     void setLogin(LoginState state, const QString &error = {});
     void finishLogin(const net::Credentials &credentials, const QUrl &typed);
+    /// The policy `disable_multiaccount` and an account on another server exists (no network needed).
+    bool refusesSecondAccount(const QUrl &serverUrl) const;
     void open(const Account &account, const QString &password);
     void saveAccounts();
     void loadAccounts();
@@ -115,6 +144,13 @@ private:
     QString m_loginUrl;
     QString m_loginAddress;
     QVariantMap m_pendingCertificate;
+    QString m_insecureServer;
+    // The http server ("http://host:port") the user accepted for the login under way.
+    QString m_acceptedInsecureOrigin;
+    std::optional<net::Credentials> m_pendingLink;
+    bool m_pendingLinkOnetime = false;
+    QVariantMap m_pendingLinkInfo;
+    std::function<bool()> m_isLocked;
     QSslCertificate m_certificate;
     QString m_certificateHost;
     net::CancelTokenPtr m_loginCancel;

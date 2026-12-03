@@ -27,6 +27,8 @@
 #include <QUrlQuery>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
+
 Q_LOGGING_CATEGORY(lcApp, "ncp.app")
 
 using namespace Qt::StringLiterals;
@@ -142,6 +144,13 @@ void AppModel::saveAccounts()
     Q_EMIT accountsChanged();
 }
 
+// "http://host:port" of a server: what the user's consent to an unencrypted connection is for.
+static QString origin(const QUrl &url)
+{
+    const auto scheme = url.scheme().toLower();
+    return scheme + u"://"_s + url.host().toLower() + u':' + QString::number(url.port(scheme == u"http" ? 80 : 443));
+}
+
 // The account id holds "//" (its server URL), which QSettings reads as groups: the key is hex.
 static QString welcomeKey(const QString &accountId)
 {
@@ -166,6 +175,7 @@ void AppModel::restore()
         qCInfo(lcApp) << "debug login";
         if (const auto credentials = net::Login::parseLoginUrl(debugLogin)) {
             m_debugLogin = true;
+            m_acceptedInsecureOrigin = origin(credentials->serverUrl);
             finishLogin(*credentials, credentials->serverUrl);
             return;
         }
@@ -278,6 +288,15 @@ void AppModel::startLogin(const QString &address)
     }
     m_loginAddress = address;
     m_loginUrl.clear();
+    m_insecureServer.clear();
+    m_pendingLink.reset();
+    m_pendingLinkInfo.clear();
+    // An http address is used only after the user accepted the unencrypted connection (password and photos in clear).
+    if (net::Login::needsInsecureConsent(*url) && origin(*url) != m_acceptedInsecureOrigin) {
+        m_insecureServer = url->toString(QUrl::RemoveUserInfo);
+        setLogin(LoginInsecure);
+        return;
+    }
     m_loginCancel = std::make_shared<net::CancelToken>();
     setLogin(LoginChecking);
     const auto cancel = m_loginCancel;
@@ -310,14 +329,25 @@ void AppModel::startLogin(const QString &address)
             if (!result.certificate.isNull()) {
                 m_certificate = result.certificate;
                 m_certificateHost = result.host;
+                const auto fingerprint = [](const QSslCertificate &certificate) {
+                    return QString::fromLatin1(certificate.digest(QCryptographicHash::Sha256).toHex(':').toUpper());
+                };
                 m_pendingCertificate = {
                     {u"host"_s, result.host},
                     {u"subject"_s, result.certificate.subjectDisplayName()},
                     {u"issuer"_s, result.certificate.issuerDisplayName()},
                     {u"expires"_s, QLocale().toString(result.certificate.expiryDate(), QLocale::LongFormat)},
-                    {u"fingerprint"_s,
-                     QString::fromLatin1(result.certificate.digest(QCryptographicHash::Sha256).toHex(':').toUpper())},
+                    {u"fingerprint"_s, fingerprint(result.certificate)},
                 };
+                // SPEC §5.1.4: a host whose certificate the user trusted before now presents another one — which is
+                // what an attacker in the middle looks like. Both fingerprints are shown, with a stronger warning.
+                if (const auto previous = net::TrustStore::instance().trustedCertificate(result.host);
+                    previous && *previous != result.certificate) {
+                    m_pendingCertificate.insert(u"changed"_s, true);
+                    m_pendingCertificate.insert(u"previousFingerprint"_s, fingerprint(*previous));
+                    m_pendingCertificate.insert(u"previousExpires"_s,
+                                                QLocale().toString(previous->expiryDate(), QLocale::LongFormat));
+                }
                 setLogin(LoginCertificate, result.error);
             } else {
                 setLogin(LoginFailed, result.error);
@@ -355,26 +385,41 @@ void AppModel::startLogin(const QString &address)
     });
 }
 
+bool AppModel::refusesSecondAccount(const QUrl &serverUrl) const
+{
+    if (!m_policy.disableMultiaccount)
+        return false;
+    for (const auto &existing : std::as_const(m_accounts)) {
+        if (!existing.serverUrl.isEmpty() &&
+            QUrl(existing.serverUrl).host().compare(serverUrl.host(), Qt::CaseInsensitive) != 0)
+            return true;
+    }
+    return false;
+}
+
 void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &typed)
 {
     qCInfo(lcApp) << "finishing login at" << credentials.serverUrl;
-    // core-finish: policies refuse other servers (also from login links) and second accounts.
-    if (!m_policy.allowsServer(credentials.serverUrl)) {
-        setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
-        return;
-    }
-    if (m_policy.disableMultiaccount) {
-        for (const auto &existing : std::as_const(m_accounts)) {
-            if (!existing.serverUrl.isEmpty() && QUrl(existing.serverUrl).host().compare(credentials.serverUrl.host(), Qt::CaseInsensitive) != 0) {
-                setLogin(LoginFailed, tr("Your organisation allows only one account in this app."));
-                return;
-            }
-        }
-    }
-    setLogin(LoginFinishing);
     net::Credentials secured = credentials;
     if (credentials.serverUrl.host().toLower() == typed.host().toLower())
         secured.serverUrl = net::ServerConnection::normalized(net::Login::keepingEncryption(credentials.serverUrl, typed));
+    // core-finish: policies refuse other servers (also from login links) and second accounts.
+    if (!m_policy.allowsServer(secured.serverUrl)) {
+        setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
+        return;
+    }
+    if (refusesSecondAccount(secured.serverUrl)) {
+        setLogin(LoginFailed, tr("Your organisation allows only one account in this app."));
+        return;
+    }
+    // The server named an http address the user did not accept (it answered for another host than the one typed).
+    if (net::Login::needsInsecureConsent(secured.serverUrl) && origin(secured.serverUrl) != m_acceptedInsecureOrigin) {
+        setLogin(LoginFailed, tr("The server answered with an unencrypted address (%1). Log in with this address to "
+                                 "confirm that you want to use it.")
+                                  .arg(secured.serverUrl.toString(QUrl::RemoveUserInfo)));
+        return;
+    }
+    setLogin(LoginFinishing);
     auto future = QtConcurrent::run([secured]() -> std::pair<std::optional<net::Login::Profile>, QString> {
         try {
             const net::ServerConnection connection(secured.serverUrl, secured.loginName, secured.loginName,
@@ -424,6 +469,7 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
         if (!replaced && !m_debugLogin)
             QSettings().setValue(welcomeKey(account.id()), true);
         saveAccounts();
+        m_acceptedInsecureOrigin.clear();
         setLogin(LoginIdle);
         open(account, secured.appPassword);
         Q_EMIT loginSucceeded();
@@ -435,13 +481,28 @@ void AppModel::cancelLogin()
     if (m_loginCancel)
         m_loginCancel->cancel();
     m_loginUrl.clear();
+    m_insecureServer.clear();
+    m_acceptedInsecureOrigin.clear();
+    m_pendingLink.reset();
+    m_pendingLinkInfo.clear();
     setLogin(LoginIdle);
 }
 
 void AppModel::openLoginUrl()
 {
-    if (!m_loginUrl.isEmpty())
-        QDesktopServices::openUrl(QUrl(m_loginUrl));
+    // startFlow accepted only https (or the accepted http server's own scheme); checked again before the browser.
+    const QUrl url(m_loginUrl);
+    if (!m_loginUrl.isEmpty() && (url.scheme() == u"https" || url.scheme() == u"http") && !url.host().isEmpty())
+        QDesktopServices::openUrl(url);
+}
+
+void AppModel::acceptInsecureServer()
+{
+    if (m_loginState != LoginInsecure || m_insecureServer.isEmpty())
+        return;
+    m_acceptedInsecureOrigin = origin(QUrl(m_insecureServer));
+    m_insecureServer.clear();
+    startLogin(m_loginAddress);
 }
 
 void AppModel::copyLoginUrl()
@@ -455,23 +516,69 @@ bool AppModel::loginWithLink(const QString &text)
     const auto credentials = net::Login::parseLoginUrl(text, &onetime);
     if (!credentials)
         return false;
+    if (m_isLocked && m_isLocked()) {
+        Q_EMIT message(tr("Unlock Nextcloud Photos before using a login link."));
+        return true;
+    }
+    // Policies first: nothing goes to a server the organisation does not allow (not even status.php).
+    if (!m_policy.allowsServer(credentials->serverUrl)) {
+        setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
+        Q_EMIT message(m_loginError);
+        return true;
+    }
+    if (refusesSecondAccount(credentials->serverUrl)) {
+        setLogin(LoginFailed, tr("Your organisation allows only one account in this app."));
+        Q_EMIT message(m_loginError);
+        return true;
+    }
+    if (m_loginCancel)
+        m_loginCancel->cancel();
+    // SPEC §5.1: the server and the user are shown before logging in (LoginLinkDialog.qml).
+    m_pendingLink = *credentials;
+    m_pendingLinkOnetime = onetime;
+    m_pendingLinkInfo = {{u"server"_s, credentials->serverUrl.toString(QUrl::RemoveUserInfo)},
+                         {u"host"_s, credentials->serverUrl.host()},
+                         {u"user"_s, credentials->loginName},
+                         {u"insecure"_s, net::Login::needsInsecureConsent(credentials->serverUrl)}};
+    setLogin(LoginConfirmLink);
+    return true;
+}
+
+void AppModel::confirmLinkLogin()
+{
+    if (m_loginState != LoginConfirmLink || !m_pendingLink)
+        return;
+    if (m_isLocked && m_isLocked()) {
+        cancelLogin();
+        return;
+    }
+    const net::Credentials credentials = *m_pendingLink;
+    const bool onetime = m_pendingLinkOnetime;
+    m_pendingLink.reset();
+    m_pendingLinkInfo.clear();
+    // Confirming a link to an http server accepts its unencrypted connection (the dialog says so).
+    if (net::Login::needsInsecureConsent(credentials.serverUrl))
+        m_acceptedInsecureOrigin = origin(credentials.serverUrl);
+    m_loginCancel = std::make_shared<net::CancelToken>();
+    const auto cancel = m_loginCancel;
     setLogin(LoginChecking);
-    auto future = QtConcurrent::run([credentials = *credentials, onetime]() -> std::pair<std::optional<net::Credentials>, QString> {
+    auto future = QtConcurrent::run([credentials, onetime, cancel]() -> std::pair<std::optional<net::Credentials>, QString> {
         try {
-            net::Login::status(credentials.serverUrl);
+            net::Login::status(credentials.serverUrl, cancel);
             return {onetime ? net::Login::exchangeOnetimeToken(credentials) : credentials, {}};
         } catch (const net::NetworkError &error) {
             return {std::nullopt, error.description()};
         }
     });
-    future.then(this, [this](const std::pair<std::optional<net::Credentials>, QString> &result) {
+    future.then(this, [this, cancel](const std::pair<std::optional<net::Credentials>, QString> &result) {
+        if (cancel->isCancelled())
+            return;
         if (!result.first) {
             setLogin(LoginFailed, result.second);
             return;
         }
         finishLogin(*result.first, result.first->serverUrl);
     });
-    return true;
 }
 
 void AppModel::trustPendingCertificate()
@@ -524,6 +631,13 @@ void AppModel::removeAccount(const QString &accountId, bool revoke)
         });
     }
     Secrets::remove(accountId);
+    // The certificate the user trusted for this host goes with its last account (SPEC §5.1.4).
+    const QString host = QUrl(removed->serverUrl).host();
+    const bool hostInUse = std::any_of(m_accounts.cbegin(), m_accounts.cend(), [&host](const Account &account) {
+        return QUrl(account.serverUrl).host().compare(host, Qt::CaseInsensitive) == 0;
+    });
+    if (!host.isEmpty() && !hostInUse)
+        net::TrustStore::instance().forget(host);
     QDir(dataRoot() + u"/accounts/"_s + removed->folderName()).removeRecursively();
     QDir(cacheRoot() + u'/' + removed->folderName()).removeRecursively();
     saveAccounts();

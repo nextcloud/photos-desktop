@@ -505,9 +505,13 @@ QtObject {
         case "sv-login-cancel": App.cancelLogin(); return "cancelled"
         case "sv-login-state":
             return JSON.stringify({ state: App.loginState, error: App.loginError, url: App.loginUrl, certificate: App.pendingCertificate,
+                                    insecureServer: App.insecureServer, link: App.pendingLink,
                                     accounts: App.accounts, session: App.session ? App.session.accountId : "",
                                     signedOut: App.session ? App.session.signedOut : false })
         case "sv-trust": App.trustPendingCertificate(); return "trusting"
+        case "sv-accept-insecure": App.acceptInsecureServer(); return "accepted"
+        case "sv-login-link": return String(App.loginWithLink(argument))
+        case "sv-login-link-confirm": App.confirmLinkLogin(); return "confirmed"
         case "sv-switch-account": App.switchAccount(argument); return "switched"
         case "sv-remove-account": App.removeAccount(argument); return "removed"
         case "sv-notifications": return JSON.stringify({ mode: ui.discover.notifications.mode, features: App.session ? App.session.features : {} })

@@ -20,6 +20,7 @@ set(NCP_QML_FILES
     qml/AlbumCard.qml
     qml/PlacesPage.qml
     qml/LoginPage.qml
+    qml/LoginLinkDialog.qml
     qml/Viewer.qml
     qml/ViewerButton.qml
     qml/InfoPanel.qml

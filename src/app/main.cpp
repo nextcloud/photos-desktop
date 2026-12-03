@@ -22,6 +22,7 @@
 #include "ui/TrashModel.h"
 // delight-a: wallpaper shuffle and Guest Mode with the tray (SPEC §8.8, §16.8)
 #include "ui/AmbientWallpaper.h"
+#include "ui/AppLockController.h"
 #include "ui/GuestModeController.h"
 #include "ui/TransferLimits.h" // media-finish
 
@@ -224,6 +225,8 @@ int main(int argc, char *argv[])
     QThreadPool::globalInstance()->setMaxThreadCount(std::max(2, QThread::idealThreadCount() - 1));
 
     ncp::core::AppModel model;
+    // Login links are refused while the app lock is locked.
+    model.setLockCheck([] { return ncp::ui::AppLockController::instance()->locked(); });
     // Manual uploads (feat/qt-upload); destroyed before the model.
     ncp::core::Uploads uploads(&model);
     // capture: uploads from outside the app wait for the Upload dialog unless "Upload without asking" (SPEC §8.4).

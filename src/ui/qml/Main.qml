@@ -925,6 +925,11 @@ ApplicationWindow {
         id: linkHandler
         anchors.fill: parent
     }
+    // Login links ask before they sign in (SPEC §5.1).
+    LoginLinkDialog {
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+    }
     // core-finish: Adjust Date & Time… / Adjust Location…
     MetadataDialogs { id: metadataDialogs }
     // organize: Import Library…, smart album builder, batch fixes, GPX, folder rules (SPEC §15.7, §16.4).

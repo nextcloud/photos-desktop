@@ -1,12 +1,93 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "MockNextcloud.h"
+#include "store/Outbox.h"
 #include "store/OutboxScheduler.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
 #include <QTest>
 
+using namespace ncp;
 using namespace ncp::store;
+using namespace Qt::StringLiterals;
 using Entry = OutboxScheduler::Entry;
+using ncp::test::MockNextcloud;
+
+namespace {
+
+/// The outbox against the mock server, with the account database it sends from.
+struct Fixture
+{
+    QTemporaryDir dir;
+    MockNextcloud server;
+    std::unique_ptr<AccountStore> store;
+    std::unique_ptr<Outbox> outbox;
+
+    Fixture()
+    {
+        store = std::make_unique<AccountStore>(dir.filePath(u"library.sqlite"_s));
+        store->migrate();
+        outbox = std::make_unique<Outbox>(dir.filePath(u"library.sqlite"_s),
+                                          net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"secret"_s));
+    }
+
+    void index(FileId id, const QString &path, const QString &etag)
+    {
+        MediaItem m;
+        m.fileId = id;
+        m.path = path;
+        m.name = path.section(u'/', -1);
+        m.mimeType = u"image/jpeg"_s;
+        m.kind = MediaKind::Image;
+        m.etag = etag;
+        m.capturedAt = 1000;
+        store->upsert({m});
+    }
+
+    void queue(PendingOperation::Kind kind, FileId fileId, const QString &path, const QString &etag, const QJsonObject &payload = {})
+    {
+        PendingOperation op;
+        op.kind = kind;
+        op.fileId = fileId;
+        op.path = path;
+        op.etag = etag;
+        op.payload = payload;
+        OutboxQueue::enqueue(*store, op);
+    }
+
+    void localAlbum(const QString &name)
+    {
+        store->db().run(u"INSERT INTO album(id, kind, name, title, location, itemCount, lastModified) "
+                        u"VALUES (?, 'own', ?, ?, '', 0, 0)"_s,
+                        {u"own:"_s + name, name, name});
+    }
+
+    struct State
+    {
+        QString state;
+        int attempts = -1;
+        int lockedAttempts = -1;
+        std::optional<double> nextAttemptAt;
+        QString lastError;
+    };
+    /// The first queued operation; an empty state when the queue is empty (everything sent).
+    State first()
+    {
+        auto statement = store->db().prepare(
+            u"SELECT state, attempts, lockedAttempts, nextAttemptAt, lastError FROM operation ORDER BY id LIMIT 1"_s);
+        State state;
+        if (statement.step())
+            state = {statement.text(0), statement.integer(1), statement.integer(2), statement.optReal(3), statement.text(4)};
+        return state;
+    }
+    bool sent() { return first().state.isEmpty(); }
+    bool failed() { return first().state == u"failed"; }
+};
+
+} // namespace
 
 class TestOutbox : public QObject
 {
@@ -79,6 +160,124 @@ private Q_SLOTS:
         rename.albums.append("own:B");
         const QList<Entry> renamed{rename, album(2, "own:B", false, 5)};
         QCOMPARE(OutboxScheduler::pick(renamed, {}), (QList<qint64>{1}));
+    }
+
+    // MARK: - Sending (against the mock server)
+
+    void deleteAfter412IsRefusedAndUndone()
+    {
+        // Changed on the server since it was indexed (another ETag at the same path): never deleted without the ETag.
+        Fixture f;
+        const QString serverETag = f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000).etag;
+        f.index(7, u"/Photos/a.jpg"_s, u"old"_s);
+        f.queue(PendingOperation::Kind::Delete, 7, u"/Photos/a.jpg"_s, u"old"_s);
+        QVERIFY(!f.store->item(7)); // removed at once
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QVERIFY(f.server.files.contains(u"/Photos/a.jpg"_s));
+        QCOMPARE(f.server.count("DELETE"), 1);
+        QCOMPARE(f.server.requests.first().headers.value("if-match"), QByteArray("\"old\""));
+        QVERIFY(serverETag != u"old"_s);
+        // Undone: the next sync owes a reconciliation, which brings the file back.
+        QCOMPARE(f.store->syncValue(u"reconcileOwed"_s), std::optional(u"1"_s));
+    }
+
+    void deleteOfAMovedFileUsesItsCurrentETag()
+    {
+        // Moved elsewhere on the server, and another file took its old name: the other file is not touched.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 8, 1000);
+        const QString current = f.server.addFile(u"/Photos/Trip/a.jpg"_s, 7, 1000).etag;
+        f.index(7, u"/Photos/a.jpg"_s, u"old"_s);
+        f.queue(PendingOperation::Kind::Delete, 7, u"/Photos/a.jpg"_s, u"old"_s);
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+        QVERIFY(f.server.files.contains(u"/Photos/a.jpg"_s));
+        QVERIFY(!f.server.files.contains(u"/Photos/Trip/a.jpg"_s));
+        QCOMPARE(f.server.count("DELETE"), 2);
+        QCOMPARE(f.server.requests.last().headers.value("if-match"), '"' + current.toUtf8() + '"');
+    }
+
+    void deleteOfAFileGoneAlreadyIsDone()
+    {
+        Fixture f;
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Delete, 7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+    }
+
+    void moveWhoseAnswerWasLostIsDone()
+    {
+        // The first attempt moved the file but its answer never arrived: the retry finds it at the destination and
+        // does not move the destination onto itself.
+        Fixture f;
+        f.server.addFile(u"/Photos/Trip/a.jpg"_s, 7, 1000);
+        f.index(7, u"/Photos/a.jpg"_s, u"old"_s);
+        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, u"old"_s, {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+        QCOMPARE(f.server.count("MOVE"), 1);
+        QVERIFY(f.server.files.contains(u"/Photos/Trip/a.jpg"_s));
+    }
+
+    void moveOntoATakenNameFails()
+    {
+        Fixture f;
+        const QString etag = f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000).etag;
+        f.server.addFile(u"/Photos/Trip/a.jpg"_s, 8, 1000);
+        f.index(7, u"/Photos/a.jpg"_s, etag);
+        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, etag, {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QCOMPARE(f.server.pathOf(7), std::optional(u"/Photos/a.jpg"_s));
+        QCOMPARE(f.server.pathOf(8), std::optional(u"/Photos/Trip/a.jpg"_s));
+    }
+
+    void albumAddOfAFileInTheAlbumIsDone()
+    {
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.albums.insert(u"Trip"_s, {u"a.jpg"_s});
+        f.localAlbum(u"Trip"_s);
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent()); // 409
+        // A server that answers COPY onto an existing child with 412 (Overwrite: F) is taken the same way.
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "COPY" ? std::optional(412) : std::nullopt;
+        };
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+    }
+
+    void albumAddOfAMovedFileCopiesFromWhereItIs()
+    {
+        Fixture f;
+        f.server.addFile(u"/Photos/Trip/a.jpg"_s, 7, 1000);
+        f.server.albums.insert(u"Trip"_s, {});
+        f.localAlbum(u"Trip"_s);
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+        QCOMPARE(f.server.albums.value(u"Trip"_s), QSet<QString>{u"a.jpg"_s});
+    }
+
+    void albumRenameWhoseAnswerWasLostIsDone()
+    {
+        Fixture f;
+        f.server.albums.insert(u"New"_s, {});
+        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {}, {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"New"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.sent());
+        // Neither the old nor the new name: refused.
+        f.server.albums.clear();
+        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {}, {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"Other"_s}});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
     }
 };
 

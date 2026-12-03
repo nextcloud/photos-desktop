@@ -11,13 +11,17 @@ import Nextcloud.Photos.Core
 
 ApplicationWindow {
     id: window
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     width: 1280
     height: 820
     minimumWidth: 720
     minimumHeight: 480
     visible: !startMinimized && !GuestMode.active // delight-a: Guest Mode shows its own window
-    title: viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
+    // Locked: nothing of the account in the title (task switchers and the taskbar show it).
+    title: !AppLock.locked && viewer.active && viewer.item ? viewer.item.title + " – " + qsTr("Nextcloud Photos") : qsTr("Nextcloud Photos")
     color: windowChrome.radius > 0 ? "transparent" : Theme.contentBackground
     // linux-polish: GNOME draws its title bar in the app (client-side decorations, SPEC §6.2): the page headers are
     // the header bar; CsdWindowChrome resizes and rounds the frameless window.

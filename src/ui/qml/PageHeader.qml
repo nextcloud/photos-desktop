@@ -101,12 +101,14 @@ ToolBar {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: header.title
                 font: Theme.titleFont
                 elide: Text.ElideRight
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: header.subtitle.length > 0
                 text: header.subtitle
@@ -162,6 +164,7 @@ ToolBar {
                                                    - 2 * Math.max(centerSpace.x, header.availableWidth - centerSpace.x - centerSpace.width)
                                                    - 12)
         Label {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, centeredTitle.available)
             horizontalAlignment: Text.AlignHCenter
@@ -170,6 +173,7 @@ ToolBar {
             elide: Text.ElideRight
         }
         Label {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, centeredTitle.available)
             horizontalAlignment: Text.AlignHCenter

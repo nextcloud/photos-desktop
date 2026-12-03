@@ -264,6 +264,18 @@ private Q_SLOTS:
                  open(DeepLink::album(u"own:Trip/extra/photo/1"_s)));
     }
 
+    void onlyWebLinksOfTheServerOpen()
+    {
+        const QString server = u"https://cloud.example.com/nextcloud"_s;
+        QVERIFY(isServerWebLink(QUrl(u"https://cloud.example.com/s/T0k3n"_s), server));
+        QVERIFY(isServerWebLink(QUrl(u"http://Cloud.Example.com/s/T0k3n"_s), server));
+        QVERIFY(!isServerWebLink(QUrl(u"https://evil.example.org/s/T0k3n"_s), server));
+        QVERIFY(!isServerWebLink(QUrl(u"https://cloud.example.com.evil.org/s/T0k3n"_s), server));
+        QVERIFY(!isServerWebLink(QUrl(u"file:///etc/passwd"_s), server));
+        QVERIFY(!isServerWebLink(QUrl(u"smb://cloud.example.com/share"_s), server));
+        QVERIFY(!isServerWebLink(QUrl(), server));
+    }
+
     // MARK: Sharing rules (Apple SharingAPI.mergeCollaborators)
 
     void mergeKeepsWhatOthersAddedAndAppliesTheChange()

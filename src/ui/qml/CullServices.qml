@@ -325,12 +325,14 @@ Item {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.editor ? qsTr("%1 in %2").arg(modelData.name).arg(modelData.editor) : modelData.name
                             color: "white"
                             elide: Text.ElideMiddle
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: modelData.state
                             color: Qt.rgba(1, 1, 1, 0.7)

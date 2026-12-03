@@ -29,21 +29,19 @@ double now()
     return double(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
 }
 
-/// The app is away when it is hidden or all its windows are minimised (as the Apple Mac app: a window in the background,
-/// not merely another app in front).
+/// The app is away when it is hidden, closed to the tray (no window shown) or all its windows are minimised.
 bool isAway(Qt::ApplicationState state)
 {
-    if (state == Qt::ApplicationHidden || state == Qt::ApplicationSuspended)
-        return true;
-    bool anyVisible = false;
+    int visible = 0;
+    int minimised = 0;
     for (QWindow *window : QGuiApplication::topLevelWindows()) {
         if (!window->isVisible() || window->type() == Qt::Popup || window->type() == Qt::ToolTip)
             continue;
-        anyVisible = true;
-        if (window->visibility() != QWindow::Minimized)
-            return false;
+        ++visible;
+        if (window->visibility() == QWindow::Minimized)
+            ++minimised;
     }
-    return anyVisible;
+    return domain::isAppAway(state == Qt::ApplicationHidden || state == Qt::ApplicationSuspended, visible, minimised);
 }
 } // namespace
 
@@ -97,6 +95,10 @@ AppLockController::AppLockController(QObject *parent)
     });
 
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, &AppLockController::applicationStateChanged);
+    // Closing the last window to the tray need not change the application state (on a Mac the app stays active), but
+    // it does take the focus window away: look again then, and when a window comes back.
+    connect(qGuiApp, &QGuiApplication::focusWindowChanged, this,
+            [this] { applicationStateChanged(qGuiApp->applicationState()); });
     m_lockoutTimer.setInterval(1000);
     connect(&m_lockoutTimer, &QTimer::timeout, this, [this] {
         Q_EMIT lockoutChanged();
@@ -321,14 +323,15 @@ void AppLockController::removePin()
         setEnabled(false);
 }
 
-void AppLockController::authenticateArchive()
+void AppLockController::authenticateArchive(const QString &reason)
 {
     if (m_archiveUnlocked || m_authenticating)
         return;
     setMessage({});
     if (systemUsable()) {
         setAuthenticating(true);
-        platform::authenticate(tr("open the Archive"), this, [this](bool granted, const QString &message) {
+        const QString why = reason.isEmpty() ? tr("open the Archive") : reason;
+        platform::authenticate(why, this, [this](bool granted, const QString &message) {
             setAuthenticating(false);
             if (!granted) {
                 setMessage(message);

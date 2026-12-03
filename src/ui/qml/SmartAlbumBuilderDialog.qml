@@ -93,6 +93,7 @@ Dialog {
                 spacing: 6
 
                 Label {
+                    textFormat: Text.PlainText
                     Layout.preferredWidth: 130
                     Layout.maximumWidth: 130
                     elide: Text.ElideRight
@@ -183,6 +184,7 @@ Dialog {
                     text: qsTr("days")
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: !row.modelData.editable
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -253,6 +255,7 @@ Dialog {
             }
             // create-finish: camera conditions count what has been read so far.
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: builder.cameraNote.length > 0
                 elide: Text.ElideRight

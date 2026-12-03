@@ -51,6 +51,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: Backup.enabled && Backup.phase === "confirm"
         wrapMode: Text.Wrap
@@ -65,6 +66,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Label {
+                textFormat: Text.PlainText
                 text: Backup.accountName.length > 0 ? Backup.accountName : (App.session ? App.session.displayName : "")
                 Layout.fillWidth: true
                 elide: Text.ElideRight
@@ -93,6 +95,7 @@ ColumnLayout {
                 spacing: 8
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: Backup.folder
                     elide: Text.ElideMiddle
@@ -112,6 +115,7 @@ ColumnLayout {
                 visible: !Backup.folderInTimeline
                 Layout.fillWidth: true
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
@@ -162,6 +166,7 @@ ColumnLayout {
 
             Label { text: qsTr("Example"); color: Theme.secondaryText }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: Backup.examplePath
                 elide: Text.ElideMiddle
@@ -186,8 +191,9 @@ ColumnLayout {
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label {
+                        textFormat: Text.PlainText
                         text: modelData.exists ? modelData.path : qsTr("%1 (not found)").arg(modelData.path)
                         color: modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
                         font: Theme.smallFont
@@ -326,6 +332,7 @@ ColumnLayout {
         enabled: Backup.enabled || title === qsTr("Account")
         opacity: enabled ? 1 : 0.55
         Label {
+            textFormat: Text.PlainText
             text: parent.title
             font: Theme.sectionFont
             Layout.topMargin: 6

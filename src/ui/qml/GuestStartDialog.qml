@@ -70,6 +70,7 @@ Dialog {
             text: qsTr("A guest sees only the albums you choose, full screen: photos, videos and a slideshow. No sharing, deleting, editing, favourites, info, other albums, search or settings.")
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Theme.smallFont

@@ -372,6 +372,7 @@ Page {
     }
 
     component Caption: Label {
+        textFormat: Text.PlainText
         Layout.leftMargin: 16
         Layout.topMargin: 6
         font: Theme.captionFont

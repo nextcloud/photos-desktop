@@ -52,6 +52,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         visible: shots.analysed < shots.total
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -70,6 +71,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: qsTr("%n shot(s)", "", groupView.modelData.shots.length) + " · " + App.formatBytes(groupView.modelData.bytes)
                       + " · " + qsTr("Suggested: %1").arg(groupView.modelData.reason)
                 color: Theme.secondaryText

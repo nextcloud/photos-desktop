@@ -125,6 +125,7 @@ Page {
                         Layout.fillWidth: true
                         spacing: 6
                         Label {
+                            textFormat: Text.PlainText
                             text: qsTr("%n copies", "", setView.modelData.copies.length) + " · " + App.formatBytes(setView.modelData.wasted)
                             color: Theme.secondaryText
                             font: Theme.smallFont
@@ -141,7 +142,7 @@ Page {
                                     source: modelData.preview
                                     title: modelData.name
                                     subtitle: modelData.folder
-                                    isVideo: modelData.isVideo
+                                    showsVideo: modelData.isVideo
                                     selected: modelData.fileId === setView.keep
                                     badge: modelData.fileId === setView.keep ? (modelData.reason || qsTr("Keep")) + " · " + qsTr("Keep")
                                                                              : modelData.canDelete ? qsTr("Delete") : qsTr("Can't delete")
@@ -241,6 +242,7 @@ Page {
         title: qsTr("Delete %n item(s)?", "", ids.length)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.Wrap
             text: qsTr("%1 will be deleted from your Nextcloud.").arg(App.formatBytes(confirm.bytes)) + " "
@@ -283,10 +285,11 @@ Page {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { Layout.fillWidth: true; text: section.title; font: Theme.sectionFont; elide: Text.ElideRight }
-                    Label { Layout.fillWidth: true; text: section.summary; color: Theme.secondaryText; font: Theme.smallFont; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: section.title; font: Theme.sectionFont; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: section.summary; color: Theme.secondaryText; font: Theme.smallFont; elide: Text.ElideRight }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: section.bytes > 0
                     text: App.formatBytes(section.bytes)
                     font: Theme.sectionFont
@@ -317,7 +320,7 @@ Page {
                 source: modelData.preview
                 title: modelData.name
                 subtitle: App.formatBytes(modelData.size) + " · " + modelData.folder
-                isVideo: modelData.isVideo
+                showsVideo: modelData.isVideo
                 selected: !!flow.selection[modelData.fileId]
                 onClicked: flow.toggled(modelData.fileId)
             }

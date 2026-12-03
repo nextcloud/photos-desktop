@@ -35,6 +35,7 @@ ColumnLayout {
                 onClicked: panel.model.liveEffect = modelData.effect
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 Layout.fillWidth: true
                 text: modelData.detail

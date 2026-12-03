@@ -49,6 +49,7 @@ Dialog {
                 Layout.fillWidth: true
                 spacing: 2
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     font: Theme.sectionFont
                     wrapMode: Text.Wrap
@@ -57,6 +58,7 @@ Dialog {
                                                               : qsTr("%n photo(s) · %1", "", dialog.count).arg(App.formatBytes(dialog.bytes))
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.secondaryText
@@ -69,6 +71,7 @@ Dialog {
         }
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: qsTr("These photos and videos are on your Nextcloud. They are moved to the %1, so you can still get them back there. Each one is checked on your server first; anything that is not there exactly as on this computer stays.").arg(dialog.trashName)

@@ -33,59 +33,15 @@ Page {
         onLoaded: window.activeGrid = item.grid
     }
 
-    ColumnLayout {
+    ProtectedGate {
         anchors.centerIn: parent
-        visible: !AppLock.archiveUnlocked
         width: Math.min(parent.width - 48, 420)
-        spacing: 10
-        Icon {
-            Layout.alignment: Qt.AlignHCenter
-            iconId: "lock"
-            size: 56
-            color: Theme.tertiaryText
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: qsTr("The Archive is locked")
-            font: Theme.titleFont
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            color: Theme.secondaryText
-            text: AppLock.systemAuthAvailable ? qsTr("Unlock it with %1 to see your archived photos.").arg(AppLock.systemAuthName)
-                  : AppLock.hasPin ? qsTr("Enter your app PIN to see your archived photos.")
-                  : qsTr("Set an app PIN to protect your archived photos on this computer.")
-        }
-        Button {
-            Layout.alignment: Qt.AlignHCenter
-            highlighted: true
-            enabled: !AppLock.authenticating
-            text: AppLock.systemAuthAvailable || AppLock.hasPin ? qsTr("Unlock") : qsTr("Set App PIN…")
-            onClicked: AppLock.authenticateArchive()
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            visible: text.length > 0
-            color: Theme.secondaryText
-            text: AppLock.message
-        }
+        heading: qsTr("The Archive is locked")
+        systemText: qsTr("Unlock it with %1 to see your archived photos.")
+        pinText: qsTr("Enter your app PIN to see your archived photos.")
+        setupText: qsTr("Set an app PIN to protect your archived photos on this computer.")
+        reason: qsTr("open the Archive")
+        pinTitle: qsTr("Open the Archive")
+        pinTextInDialog: qsTr("Enter your app PIN to show the Archive.")
     }
-
-    PinDialog {
-        id: pinDialog
-    }
-
-    Connections {
-        target: AppLock
-        function onArchivePinRequired() { pinDialog.openArchive() }
-        function onArchivePinSetupRequired() { pinDialog.openSet(false, true) }
-    }
-
-    Component.onCompleted: AppLock.authenticateArchive()
-    Component.onDestruction: AppLock.relockArchive()
 }

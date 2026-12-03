@@ -31,6 +31,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.leftMargin: 28
         wrapMode: Text.Wrap

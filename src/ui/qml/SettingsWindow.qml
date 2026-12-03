@@ -12,6 +12,9 @@ import Nextcloud.Photos.Core
 /// Settings of Windows and Mac apps and GNOME's preferences window are.
 ApplicationWindow {
     id: settings
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 760
     height: 600 // linux-pass: all pages fit below GNOME's header bar
     minimumWidth: 600
@@ -207,7 +210,7 @@ ApplicationWindow {
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { text: modelData[1]; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: modelData[1]; Layout.fillWidth: true }
                             Label {
                                 readonly property bool on: App.session && App.session.features[modelData[0]] === true
                                 text: on ? qsTr("Available") : qsTr("Not available")
@@ -428,6 +431,7 @@ ApplicationWindow {
         Layout.topMargin: section ? 8 : 0
         spacing: 10
         Label {
+            textFormat: Text.PlainText
             text: parent.title
             font: parent.section ? Theme.sectionFont : Theme.headingFont
         }
@@ -439,11 +443,13 @@ ApplicationWindow {
         Layout.fillWidth: true
         spacing: 12
         Label {
+            textFormat: Text.PlainText
             text: parent.label
             color: Theme.secondaryText
             Layout.preferredWidth: 150
         }
         Label {
+            textFormat: Text.PlainText
             text: parent.value
             Layout.fillWidth: true
             elide: Text.ElideMiddle

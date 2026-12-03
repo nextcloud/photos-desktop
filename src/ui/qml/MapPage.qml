@@ -296,6 +296,7 @@ Page {
                                 border.width: 1.5
                                 Label {
                                     id: countLabel
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: marker.itemCount > 9999 ? Math.round(marker.itemCount / 1000) + "k"
                                                                    : marker.itemCount.toLocaleString(Qt.locale(), "f", 0)
@@ -383,7 +384,7 @@ Page {
                 leftPadding: 6
                 rightPadding: 6
                 textFormat: Text.RichText
-                text: "© <a href=\"https://www.openstreetmap.org/copyright\">" + qsTr("OpenStreetMap contributors") + "</a>"
+                text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
                 font: Theme.smallFont
                 color: "#333333"
                 linkColor: "#1a5fb4"
@@ -440,6 +441,7 @@ Page {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 12

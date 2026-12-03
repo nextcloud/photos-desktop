@@ -40,6 +40,7 @@ ColumnLayout {
         onToggled: AmbientWallpaper.enabled = checked
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.leftMargin: 28
         wrapMode: Text.Wrap
@@ -151,6 +152,7 @@ ColumnLayout {
         ColumnLayout {
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: AmbientWallpaper.statusText
                 color: Theme.secondaryText
                 visible: text.length > 0

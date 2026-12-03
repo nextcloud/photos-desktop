@@ -356,12 +356,14 @@ private Q_SLOTS:
         m_store->addAlbumItems(beach.id(), {child});
         m_store->addAlbumItems(link.id(), {child});
         // People: named first, an unnamed cluster after; two faces of one person count once.
-        discover.replacePeople({{u"Zoe"_s, 1, 1, {}}, {u"17"_s, 1, 1, {}}, {u"Anna"_s, 1, 1, {}}});
+        discover.replacePeople({{u"Zoe"_s, 1, 1, {}}, {u"17"_s, 1, 1, {}}, {u"Anna"_s, 1, 1, {}}, {u"2"_s, 1, 1, {}}});
         discover.setPersonMembers(u"Zoe"_s, {{1, u"1-a.jpg"_s, 1, {}}, {2, u"1-a.jpg"_s, 1, {}}});
         discover.setPersonMembers(u"17"_s, {{3, u"1-a.jpg"_s, 1, {}}});
+        discover.setPersonMembers(u"2"_s, {{6, u"1-a.jpg"_s, 1, {}}});
         discover.setPersonMembers(u"Anna"_s, {{4, u"1-a.jpg"_s, 1, {}}, {5, u"2-b.jpg"_s, 2, {}}});
-        // Tags: the culling tags are the rating and flag, not tags; invisible tags stay hidden.
-        discover.replaceTagsInUse({{10, u"street"_s, true, true, true, 1, 1, u"#ff0000"_s},
+        // Tags: the culling tags are the rating and flag, not tags; invisible tags stay hidden. The server's colour has
+        // no '#'.
+        discover.replaceTagsInUse({{10, u"street"_s, true, true, true, 1, 1, u"ff0000"_s},
                                    {11, u"Pick"_s, true, true, true, 1, 1, {}},
                                    {12, u"hidden"_s, false, true, true, 1, 1, {}},
                                    {13, u"Old"_s, true, true, true, 1, 2, {}}});
@@ -375,14 +377,16 @@ private Q_SLOTS:
         QCOMPARE(facts.albums[0].title, u"Beach"_s);
         QCOMPARE(facts.albums[0].id, beach.id());
         QCOMPARE(facts.albums[1].id, trip.id());
-        QCOMPARE(facts.people.size(), size_t(3));
+        QCOMPARE(facts.people.size(), size_t(4));
         QCOMPARE(facts.people[0].name, u"Anna"_s);
         QCOMPARE(facts.people[1].name, u"Zoe"_s);
-        QCOMPARE(facts.people[2].name, u"17"_s);
-        QVERIFY(!facts.people[2].isNamed());
+        // Unnamed clusters by number, not as text.
+        QCOMPARE(facts.people[2].name, u"2"_s);
+        QCOMPARE(facts.people[3].name, u"17"_s);
+        QVERIFY(!facts.people[3].isNamed());
         QCOMPARE(facts.tags.size(), size_t(1));
         QCOMPARE(facts.tags[0].id, 10);
-        QCOMPARE(facts.tags[0].color, u"#ff0000"_s);
+        QCOMPARE(facts.tags[0].color, u"ff0000"_s);
 
         const auto other = discover.memberships(2);
         QVERIFY(other.albums.empty());

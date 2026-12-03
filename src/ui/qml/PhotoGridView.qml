@@ -122,6 +122,7 @@ Item {
         height: 36
         color: Theme.contentBackground
         Label {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: 4 // where the grid draws its headers
@@ -166,6 +167,7 @@ Item {
         Repeater {
             model: scrubber.visible ? scrubber.placed() : []
             delegate: Label {
+                textFormat: Text.PlainText
                 required property var modelData
                 y: modelData.y
                 anchors.right: parent.right
@@ -196,6 +198,7 @@ Item {
             color: Theme.tertiaryText
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: App.session && App.session.syncState === 1 ? qsTr("Loading your library…") : view.emptyTitle
@@ -203,6 +206,7 @@ Item {
             wrapMode: Text.Wrap
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             visible: text.length > 0
@@ -234,6 +238,7 @@ Item {
         color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
         Label {
             id: prepareLabel
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             color: "white"
             text: qsTr("Downloading %1 of %2 for the drop…").arg(Math.min(PhotoDrag.prepared + 1, PhotoDrag.total)).arg(PhotoDrag.total)

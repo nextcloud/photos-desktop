@@ -30,6 +30,7 @@ Rectangle {
             radius: width / 2
             color: badge.mark && badge.mark.flag === "pick" ? "#34c759" : "#ff453a"
             Label {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: badge.mark && badge.mark.flag === "pick" ? "✓" : "✕"
                 color: "white"
@@ -38,6 +39,7 @@ Rectangle {
             }
         }
         Label {
+            textFormat: Text.PlainText
             visible: badge.showStars && !!badge.mark && badge.mark.rating > 0
             text: badge.mark ? badge.mark.stars || "" : ""
             color: "#ffcc00"

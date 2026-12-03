@@ -84,6 +84,7 @@ Popup {
                 font: Theme.titleFont
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
@@ -119,7 +120,7 @@ Popup {
                 Layout.alignment: Qt.AlignHCenter
                 visible: AppLock.hasPin
                 enabled: pinField.enabled && pinField.text.length > 0
-                highlighted: true
+                highlighted: enabled
                 text: qsTr("Unlock with PIN")
                 onClicked: AppLock.unlockWithPin(pinField.text)
             }
@@ -131,6 +132,7 @@ Popup {
                 implicitHeight: 28
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap

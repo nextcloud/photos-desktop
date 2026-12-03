@@ -34,6 +34,7 @@ Rectangle {
         spacing: 12
         Label {
             id: label
+            textFormat: Text.PlainText
             color: "white"
             wrapMode: Text.Wrap
             maximumLineCount: 3
@@ -51,6 +52,7 @@ Rectangle {
             implicitHeight: 30
             contentItem: Label {
                 id: actionLabel
+                textFormat: Text.PlainText
                 text: actionButton.text
                 color: "#8fd0ff"
                 font.weight: Font.DemiBold

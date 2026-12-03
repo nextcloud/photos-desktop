@@ -72,6 +72,16 @@ private Q_SLOTS:
         QVERIFY(lock.isLocked());
     }
 
+    void awayWhenHiddenInTheTrayOrMinimised()
+    {
+        QVERIFY(!isAppAway(false, 1, 0));
+        QVERIFY(!isAppAway(false, 2, 1));
+        QVERIFY(isAppAway(false, 2, 2));
+        // Closed to the tray: no window is shown.
+        QVERIFY(isAppAway(false, 0, 0));
+        QVERIFY(isAppAway(true, 1, 0));
+    }
+
     void pinRules()
     {
         QVERIFY(!AppLockPin::isAcceptable(u"12345"_s));

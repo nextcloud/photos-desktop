@@ -313,7 +313,7 @@ FocusScope {
                             text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
                             onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
                         }
-                        Label { color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
                         Slider {
                             Layout.fillWidth: true
                             from: 0
@@ -321,7 +321,7 @@ FocusScope {
                             value: player.position
                             onMoved: player.position = value
                         }
-                        Label { color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
                     }
                 }
             }
@@ -420,6 +420,7 @@ FocusScope {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: viewer.info.name || ""
                             color: "white"
@@ -427,6 +428,7 @@ FocusScope {
                             elide: Text.ElideMiddle
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: [viewer.info.date ? App.formatDate(viewer.info.date, true) : "",
                                    localModel.count > 1 ? qsTr("%1 of %2").arg(localModel.index + 1).arg(localModel.count) : ""]
@@ -639,8 +641,9 @@ FocusScope {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Label { Layout.fillWidth: true; text: line.title; wrapMode: Text.Wrap }
+            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: line.title; wrapMode: Text.Wrap }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: line.subtitle
@@ -659,6 +662,7 @@ FocusScope {
         title: qsTr("Move “%1” to the %2?").arg(viewer.info.name || "").arg(viewer.trashWord)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 360
             wrapMode: Text.Wrap
             text: localModel.presence === LocalViewerModel.OnServer
@@ -720,7 +724,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Save Rotated Copy…")
-                highlighted: true
+                highlighted: enabled
                 enabled: !localModel.rotating
                 onClicked: viewer.saveRotatedCopy()
             }

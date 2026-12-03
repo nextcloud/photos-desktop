@@ -37,6 +37,7 @@ ColumnLayout {
                 font: Theme.sectionFont
             }
             Label {
+                textFormat: Text.PlainText
                 text: qsTr("Version %1").arg(Updates.currentVersion)
                 color: Theme.secondaryText
             }
@@ -44,6 +45,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.secondaryText
@@ -58,6 +60,7 @@ ColumnLayout {
         font: Theme.sectionFont
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: Updates.supported && text.length > 0
         wrapMode: Text.Wrap
@@ -78,6 +81,7 @@ ColumnLayout {
         text: qsTr("Uploads or the backup are running. The installer starts when they have finished.")
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: text.length > 0
         wrapMode: Text.Wrap
@@ -104,6 +108,7 @@ ColumnLayout {
         }
     }
     Label {
+        textFormat: Text.PlainText
         visible: Updates.supported && text.length > 0
         text: Updates.lastCheckText
         color: Theme.tertiaryText
@@ -123,7 +128,9 @@ ColumnLayout {
         text: qsTr("Your photos and videos, from your own Nextcloud. Free software under the GNU General Public License, version 2 or later.")
     }
     Label {
-        text: "<a href=\"https://github.com/nextcloud/photos-desktop\">" + qsTr("Source code") + "</a> · <a href=\"https://nextcloud.com/privacy\">" + qsTr("Privacy") + "</a>"
+        textFormat: Text.RichText // fixed links
+        text: qsTr("<a href=\"%1\">Source code</a> · <a href=\"%2\">Privacy</a>")
+              .arg("https://github.com/nextcloud/photos-desktop").arg("https://nextcloud.com/privacy")
         onLinkActivated: link => Qt.openUrlExternally(link)
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }

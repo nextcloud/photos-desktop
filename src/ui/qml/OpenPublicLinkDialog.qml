@@ -57,6 +57,7 @@ Dialog {
             rowSpacing: 4
             Label { text: qsTr("Server"); color: Theme.secondaryText }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: dialog.parsed.host || ""
                 font.weight: Font.DemiBold

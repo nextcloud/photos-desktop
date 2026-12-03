@@ -37,6 +37,7 @@ Dialog {
         spacing: 12
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: dialog.albumId.length > 0
@@ -76,6 +77,7 @@ Dialog {
         }
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: controller.state === "failed"
             wrapMode: Text.Wrap
@@ -104,6 +106,7 @@ Dialog {
         }
 
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: controller.state === "ready"
             wrapMode: Text.Wrap
@@ -130,6 +133,7 @@ Dialog {
                 color: Theme.accent
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: controller.arrivals === 0 ? qsTr("Waiting for photos…")

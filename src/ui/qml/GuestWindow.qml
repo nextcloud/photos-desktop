@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// window cannot be closed; "End Guest Mode" asks for the owner (system authentication or the app PIN).
 Window {
     id: guest
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property int albumIndex: 0
     property int viewerIndex: -1
@@ -84,12 +87,14 @@ Window {
                     }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: GuestMode.albumTitles.length === 1
                     text: GuestMode.albumTitles.length === 1 ? GuestMode.albumTitles[0] : ""
                     color: Theme.secondaryText
                 }
                 Item { Layout.fillWidth: true }
                 Label {
+                    textFormat: Text.PlainText
                     visible: GuestMode.message.length > 0
                     text: GuestMode.message
                     color: Theme.isWindows ? "#c42b1c" : "#e01b24"
@@ -108,7 +113,7 @@ Window {
                     text: qsTr("End Guest Mode")
                     icon.name: Theme.iconName("lock")
                     icon.source: Theme.iconSource("lock")
-                    highlighted: true
+                    highlighted: enabled
                     enabled: !GuestMode.ending
                     onClicked: GuestMode.requestEnd()
                 }

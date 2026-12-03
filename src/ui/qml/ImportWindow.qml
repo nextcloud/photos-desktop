@@ -12,6 +12,9 @@ import Nextcloud.Photos.Core
 /// verified upload"; what to do the next time this device is connected.
 ApplicationWindow {
     id: importWindow
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 980
     height: 720
     minimumWidth: 640
@@ -107,6 +110,7 @@ ApplicationWindow {
             width: days.width
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: modelData.title
                 font: Theme.sectionFont
             }
@@ -147,6 +151,7 @@ ApplicationWindow {
                             color: Qt.rgba(0, 0, 0, 0.6)
                             Label {
                                 id: markLabel
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 color: "white"
                                 font: Theme.smallFont
@@ -166,6 +171,7 @@ ApplicationWindow {
                         }
                         // photographer: the culling mark given here.
                         Label {
+                            textFormat: Text.PlainText
                             readonly property string markText: window.cull
                                 ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
                             visible: markText.length > 0
@@ -283,6 +289,7 @@ ApplicationWindow {
                 Component.onCompleted: currentIndex = Math.max(0, indexOfValue(Backup.deviceChoice(Backup.importDeviceId)))
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.columnSpan: 3
                 Layout.fillWidth: true
                 text: Backup.importProgressText
@@ -291,7 +298,7 @@ ApplicationWindow {
             }
             Button {
                 Layout.alignment: Qt.AlignRight
-                highlighted: true
+                highlighted: enabled
                 enabled: importWindow.selectedCount > 0 && !Backup.importRunning && !Backup.importScanning
                 text: qsTr("Import %n Selected", "", importWindow.selectedCount)
                 onClicked: Backup.startImport(destination.text, album.text, deleteAfter.checked, remember.currentValue)
@@ -315,4 +322,7 @@ ApplicationWindow {
         timelineFolders: Backup.timelineFolders
         onChosen: path => destination.text = path
     }
+
+    // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §10).
+    LockScreen {}
 }

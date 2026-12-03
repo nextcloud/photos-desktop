@@ -139,7 +139,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Done")
-                highlighted: true
+                highlighted: enabled
                 enabled: editorModel.ready
                 onClicked: editor.done()
             }
@@ -262,6 +262,7 @@ FocusScope {
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.leftMargin: Theme.margin
                         Layout.topMargin: 2
                         Layout.bottomMargin: 4
@@ -310,6 +311,7 @@ FocusScope {
                                 EditorSlider { model: editorModel; name: "noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1 }
                                 EditorSlider { model: editorModel; name: "colorNoiseReduction"; label: qsTr("Color Noise"); from: 0; to: 1 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     visible: editorModel.maskNote.length > 0
                                     text: editorModel.maskNote
@@ -458,6 +460,7 @@ FocusScope {
                                     }
                                 }
                                 Label {
+                                    textFormat: Text.PlainText
                                     anchors.top: thumbFrame.bottom
                                     anchors.topMargin: 2
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -545,6 +548,7 @@ FocusScope {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
                                 text: colorPanel.names[colorPanel.band]
                                 font: Theme.sectionFont
@@ -599,12 +603,15 @@ FocusScope {
                         hoverEnabled: true
                         text: qsTr("History")
                         Accessible.role: Accessible.Button
-                        Accessible.description: editorSettings.historyOpen ? qsTr("Expanded") : qsTr("Collapsed")
+                        // The open state as screen readers know it (expanded/collapsed), not as a description.
+                        Accessible.expandable: true
+                        Accessible.expanded: editorSettings.historyOpen
                         onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
                         background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
                         contentItem: RowLayout {
                             spacing: 6
                             Label {
+                                textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
                                 text: historyToggle.text
                                 font: Theme.captionFont
@@ -619,6 +626,7 @@ FocusScope {
                             Icon {
                                 Layout.rightMargin: Theme.margin
                                 iconId: "back"
+                                mirrorInRtl: false
                                 rotation: editorSettings.historyOpen ? 90 : -90
                                 size: 12
                                 color: Theme.secondaryText

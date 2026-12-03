@@ -32,7 +32,7 @@ Pane {
         function onLoginSucceeded() { page.done() }
     }
 
-    readonly property int state: App.loginState
+    readonly property int loginState: App.loginState
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -54,7 +54,7 @@ Pane {
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            visible: page.state !== App.LoginWaiting
+            visible: page.loginState !== App.LoginWaiting
             text: qsTr("Your photos and videos, from your own Nextcloud.")
             color: Theme.secondaryText
             wrapMode: Text.Wrap
@@ -64,7 +64,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
-            visible: page.state !== App.LoginWaiting && page.state !== App.LoginCertificate
+            visible: page.loginState !== App.LoginWaiting && page.loginState !== App.LoginCertificate
             Label { text: qsTr("Server address") }
             TextField {
                 id: address
@@ -74,7 +74,7 @@ Pane {
                 // core-finish: the organisation's server is fixed (policy serverUrl).
                 text: App.policy.serverUrl || ""
                 readOnly: (App.policy.serverUrl || "").length > 0
-                enabled: page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                enabled: page.loginState !== App.LoginChecking && page.loginState !== App.LoginFinishing
                 focus: true
                 onAccepted: connect()
                 function connect() {
@@ -86,14 +86,16 @@ Pane {
             }
             Button {
                 Layout.fillWidth: true
-                text: page.state === App.LoginChecking || page.state === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
-                highlighted: true
-                enabled: address.text.trim().length > 0 && page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                text: page.loginState === App.LoginChecking || page.loginState === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
+                // Disabled: a plain button, not the accent fill with a dim label (the native styles keep the fill).
+                highlighted: enabled
+                enabled: address.text.trim().length > 0 && page.loginState !== App.LoginChecking && page.loginState !== App.LoginFinishing
                 onClicked: address.connect()
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
-                visible: page.state === App.LoginFailed && App.loginError.length > 0
+                visible: page.loginState === App.LoginFailed && App.loginError.length > 0
                 text: App.loginError
                 color: "#e01b24"
                 wrapMode: Text.Wrap
@@ -137,7 +139,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
-            visible: page.state === App.LoginWaiting
+            visible: page.loginState === App.LoginWaiting
             BusyIndicator {
                 Layout.alignment: Qt.AlignHCenter
                 running: parent.visible
@@ -172,8 +174,9 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            visible: page.state === App.LoginCertificate
+            visible: page.loginState === App.LoginCertificate
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.weight: Font.DemiBold
@@ -189,13 +192,14 @@ Pane {
                 columns: 2
                 columnSpacing: 12
                 Label { text: qsTr("Issued to"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Issued by"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Expires"); color: Theme.secondaryText }
-                Label { text: App.pendingCertificate.expires || "" }
+                Label { textFormat: Text.PlainText; text: App.pendingCertificate.expires || "" }
                 Label { text: qsTr("SHA-256"); color: Theme.secondaryText; Layout.alignment: Qt.AlignTop }
                 Label {
+                    textFormat: Text.PlainText
                     // server-verify: lines break between the byte pairs, never inside one.
                     text: (App.pendingCertificate.fingerprint || "").replace(/:/g, ":\u200B")
                     Layout.fillWidth: true
@@ -221,6 +225,7 @@ Pane {
     }
 
     Label {
+        textFormat: Text.PlainText
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: 16

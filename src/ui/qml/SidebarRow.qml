@@ -99,6 +99,7 @@ AbstractButton {
             visible: row.iconId.length > 0
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: row.text
             elide: Text.ElideRight
@@ -106,6 +107,7 @@ AbstractButton {
             font.weight: Theme.isGnome && row.selected ? Font.DemiBold : Font.Normal
         }
         Label {
+            textFormat: Text.PlainText
             text: row.count
             visible: row.count.length > 0
             color: row.macSelected ? "white" : Theme.secondaryText // d8-quality: 5:1 on the selection (0.8 was 3.8:1)

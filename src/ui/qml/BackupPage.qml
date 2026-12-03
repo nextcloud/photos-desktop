@@ -134,12 +134,14 @@ Page {
                             spacing: 2
                             Layout.fillWidth: true
                             Label {
+                                textFormat: Text.PlainText
                                 text: Backup.stateText
                                 font: Theme.sectionFont
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 text: qsTr("To %1 on %2").arg(Backup.folder).arg(Backup.accountName)
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
@@ -166,12 +168,14 @@ Page {
                             source: Backup.currentPath.length > 0 ? "image://local/" + encodeURIComponent(Backup.currentPath) + "?max=128" : ""
                         }
                         Label {
+                            textFormat: Text.PlainText
                             text: Backup.currentName
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         // Before the first run the summary card says what is already on the server.
                         visible: text.length > 0 && !Backup.awaitingConfirmation
@@ -181,6 +185,7 @@ Page {
                         wrapMode: Text.Wrap
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: Backup.paused && Backup.pauseReason.length > 0 && Backup.phase !== "paused"
                         text: Backup.pauseReason
@@ -199,6 +204,7 @@ Page {
                     anchors.margins: 16
                     spacing: 10
                     Label {
+                        textFormat: Text.PlainText
                         text: qsTr("Already on your server: %1 · Will upload: %2")
                               .arg(Backup.alreadyOnServer.toLocaleString(Qt.locale(), "f", 0))
                               .arg(Backup.willUpload.toLocaleString(Qt.locale(), "f", 0))
@@ -335,8 +341,8 @@ Page {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Label { text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                            Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { textFormat: Text.PlainText; text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
                         }
                         Button {
                             text: qsTr("Import…")
@@ -384,10 +390,12 @@ Page {
             Layout.fillWidth: true
             spacing: 6
             Label {
+                textFormat: Text.PlainText
                 text: section.title
                 font: Theme.sectionFont
             }
             Label {
+                textFormat: Text.PlainText
                 visible: section.count >= 0
                 text: section.count.toLocaleString(Qt.locale(), "f", 0)
                 color: Theme.secondaryText
@@ -404,6 +412,7 @@ Page {
             }
         }
         Label {
+            textFormat: Text.PlainText
             visible: section.note.length > 0 && !section.collapsed
             Layout.fillWidth: true
             text: section.note
@@ -436,8 +445,9 @@ Page {
         ColumnLayout {
             spacing: 0
             Layout.fillWidth: true
-            Label { text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
             Label {
+                textFormat: Text.PlainText
                 text: detail
                 visible: detail.length > 0
                 color: warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText

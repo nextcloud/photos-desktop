@@ -16,7 +16,7 @@ Item {
     property string subtitle
     property string badge
     property bool selected: false
-    property bool isVideo: false
+    property bool showsVideo: false
     signal clicked(int modifiers)
     signal doubleClicked()
 
@@ -52,12 +52,13 @@ Item {
         Icon {
             anchors.centerIn: parent
             visible: tile.source.length === 0
-            iconId: tile.isVideo ? "video" : "photo"
+            iconId: tile.showsVideo ? "video" : "photo"
             size: 32
             color: Theme.tertiaryText
         }
         Label {
-            visible: tile.isVideo || tile.badge.length > 0
+            textFormat: Text.PlainText
+            visible: tile.showsVideo || tile.badge.length > 0
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 6
@@ -104,11 +105,13 @@ Item {
         anchors.right: parent.right
         spacing: 1
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: tile.title
             elide: Text.ElideMiddle
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: text.length > 0
             text: tile.subtitle

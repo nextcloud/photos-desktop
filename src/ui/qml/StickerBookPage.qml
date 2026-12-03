@@ -187,6 +187,7 @@ Page {
         spacing: 10
         BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
         Label {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             color: Theme.secondaryText
             text: qsTr("Choosing photos of %1…").arg(book.packPerson)
@@ -227,6 +228,7 @@ Page {
                     mipmap: true
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: tile.modelData.pack.length > 0
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -469,6 +471,7 @@ Page {
                 onClicked: book.autoCut(page.stickerStyle)
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: !book.segmentationAvailable && !page.packing
                 wrapMode: Text.Wrap
@@ -478,6 +481,7 @@ Page {
             }
             // create-finish: the stickers of the pack made so far.
             Label {
+                textFormat: Text.PlainText
                 visible: page.packing && book.packMade.length > 0
                 Layout.topMargin: 8
                 text: qsTr("%n sticker(s) of %1 so far", "", book.packMade.length).arg(book.packPerson)

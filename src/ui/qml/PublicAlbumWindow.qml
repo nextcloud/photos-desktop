@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// A window of its own, so it never mixes with the library of the account shown.
 ApplicationWindow {
     id: publicWindow
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property alias link: album.link
     property int viewerIndex: -1
@@ -83,6 +86,7 @@ ApplicationWindow {
         focus: true
         ScrollBar.vertical: ScrollBar {}
         header: Label {
+            textFormat: Text.PlainText
             width: grid.width
             visible: album.description.length > 0
             height: visible ? implicitHeight : 0
@@ -179,6 +183,7 @@ ApplicationWindow {
             text: album.state === PublicAlbumModel.Failed ? qsTr("The album could not be opened") : qsTr("This album is empty")
         }
         Label {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -278,6 +283,7 @@ ApplicationWindow {
                 onClicked: publicWindow.closeViewer()
             }
             Label {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 color: "white"

@@ -28,6 +28,7 @@ FocusScope {
         implicitHeight: 30
         contentItem: Label {
             id: toggleLabel
+            textFormat: Text.PlainText
             text: toggle.text
             color: "white"
             font.weight: Font.DemiBold
@@ -141,6 +142,7 @@ FocusScope {
                     Layout.fillWidth: true
                     spacing: 0
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: view.details.name || ""
                         color: "white"
@@ -148,6 +150,7 @@ FocusScope {
                         elide: Text.ElideMiddle
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: [view.details.timestamp ? App.formatDate(view.details.timestamp, true) : "",
                                view.model ? qsTr("%1 of %2").arg(view.currentIndex + 1).arg(view.model.count) : "",
@@ -160,6 +163,7 @@ FocusScope {
                 CullMarkBadge { mark: view.mark; size: 15 }
                 // The hints of the shot.
                 Label {
+                    textFormat: Text.PlainText
                     visible: analysis.ready
                     text: analysis.focusText
                     color: analysis.focus === "soft" ? "#ff9f0a" : analysis.focus === "sharp" ? "#30d158" : Qt.rgba(1, 1, 1, 0.8)
@@ -169,6 +173,7 @@ FocusScope {
                     HoverHandler { id: focusHover }
                 }
                 Label {
+                    textFormat: Text.PlainText
                     visible: analysis.ready
                     text: analysis.exposureText
                     color: analysis.exposureWarning ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.8)
@@ -241,6 +246,7 @@ FocusScope {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 14

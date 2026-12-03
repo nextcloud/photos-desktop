@@ -68,8 +68,9 @@ Dialog {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { text: modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
                             Label {
+                                textFormat: Text.PlainText
                                 visible: text.length > 0
                                 text: modelData.isGroup ? qsTr("Group") : modelData.detail
                                 color: Theme.secondaryText
@@ -90,6 +91,7 @@ Dialog {
                 }
             }
             Label {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: results.count === 0
                 padding: 8
@@ -107,6 +109,7 @@ Dialog {
                 spacing: 10
                 Icon { iconId: modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: modelData.label
                     elide: Text.ElideRight

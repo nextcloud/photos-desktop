@@ -339,6 +339,7 @@ FocusScope {
                     spacing: 10
                     BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible && parent.waiting; visible: running }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -380,7 +381,7 @@ FocusScope {
                             text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
                             onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
                         }
-                        Label { color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
                         Slider {
                             Layout.fillWidth: true
                             from: 0
@@ -388,7 +389,7 @@ FocusScope {
                             value: player.position
                             onMoved: player.position = value
                         }
-                        Label { color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
+                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
                     }
                 }
             }
@@ -498,6 +499,7 @@ FocusScope {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: viewer.title
                             color: "white"
@@ -505,6 +507,7 @@ FocusScope {
                             elide: Text.ElideRight
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: [viewer.details.place || "", viewer.model ? qsTr("%1 of %2").arg(viewer.currentIndex + 1).arg(viewer.model.count) : ""]
                                   .filter(s => s.length > 0).join(" · ")

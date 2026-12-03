@@ -52,6 +52,7 @@ Dialog {
             value: dialog.presets ? dialog.presets.batchDone : 0
         }
         Label {
+            textFormat: Text.PlainText
             visible: dialog.running
             text: dialog.presets ? qsTr("%1 of %2").arg(dialog.presets.batchDone).arg(dialog.presets.batchTotal) : ""
             color: Theme.secondaryText
@@ -75,7 +76,7 @@ Dialog {
             Button {
                 text: qsTr("Apply")
                 enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
-                highlighted: true
+                highlighted: enabled
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             onAccepted: dialog.presets.applyToPhotos(presetBox.currentValue, dialog.fileIds)

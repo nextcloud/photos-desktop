@@ -75,6 +75,7 @@ Page {
                     spacing: 8
                     visible: memories.count >= 0 && memories.countOf(modelData.kind) > 0
                     Label {
+                        textFormat: Text.PlainText
                         text: section.modelData.title
                         font: Theme.sectionFont
                     }

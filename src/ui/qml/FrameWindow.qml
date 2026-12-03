@@ -13,6 +13,9 @@ import Nextcloud.Photos.Core
 /// previews (works offline), keeping the display awake. Any key or click ends it; ←/→ step, Space pauses.
 Window {
     id: frame
+    // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     property string frameSource: "favorites"
     property string frameKey: ""
@@ -23,7 +26,7 @@ Window {
     property bool frontIsA: true
     signal closeRequested()
 
-    title: frameTitle.length > 0 ? qsTr("Photo Frame – %1").arg(frameTitle) : qsTr("Photo Frame")
+    title: !AppLock.locked && frameTitle.length > 0 ? qsTr("Photo Frame – %1").arg(frameTitle) : qsTr("Photo Frame")
     color: "black"
     flags: Qt.Window | Qt.FramelessWindowHint
     width: 1280
@@ -146,6 +149,7 @@ Window {
         spacing: 2
         Label {
             id: clockLabel
+            textFormat: Text.PlainText
             color: "white"
             font.pixelSize: Math.round(frame.height / 10)
             font.weight: Font.Light
@@ -154,6 +158,7 @@ Window {
         }
         Label {
             id: dateLabel
+            textFormat: Text.PlainText
             color: "white"
             font.pixelSize: Math.round(frame.height / 40)
             style: Text.Raised

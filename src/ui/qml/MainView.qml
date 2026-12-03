@@ -246,6 +246,11 @@ Item {
         parent: Overlay.overlay
         anchors.centerIn: parent
     }
+    // An account added (or switched to) in the app: its welcome too (MainView stays, so onCompleted doesn't run again).
+    Connections {
+        target: App
+        function onSessionChanged() { Qt.callLater(welcome.showIfNew) }
+    }
 
     // Back with Alt+Left / the mouse's back button, as browsers and file managers do.
     Shortcut {

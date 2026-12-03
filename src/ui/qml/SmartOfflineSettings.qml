@@ -73,12 +73,14 @@ ColumnLayout {
         text: qsTr("When off, photos are kept as previews of 2048 pixels, which fill a screen. Videos are always kept as previews.")
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: smart.budget !== "off"
         wrapMode: Text.Wrap
         text: smart.usageText
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: smart.budget !== "off" && text.length > 0
         wrapMode: Text.Wrap
@@ -87,6 +89,7 @@ ColumnLayout {
         text: smart.coverageText
     }
     Label {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: text.length > 0
         wrapMode: Text.Wrap

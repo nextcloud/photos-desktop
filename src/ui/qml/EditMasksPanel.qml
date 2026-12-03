@@ -91,6 +91,7 @@ ScrollView {
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: panel.title(card.modelData)
                             font.bold: true
@@ -113,6 +114,7 @@ ScrollView {
                         }
                     }
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: panel.statusText(card.modelData)

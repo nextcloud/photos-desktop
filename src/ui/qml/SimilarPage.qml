@@ -89,6 +89,7 @@ Page {
         title: qsTr("Keep the best shot?")
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
+            textFormat: Text.PlainText
             width: 380
             wrapMode: Text.Wrap
             text: qsTr("%n other shot(s) of this moment will be deleted.", "", search.others.length) + " "

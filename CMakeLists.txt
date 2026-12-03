@@ -15,16 +15,21 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_AUTOMOC ON)
 
-option(NCP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+# SPEC §3.1: every warning in the app's own code is an error. Turn it off only for a local experiment.
+option(NCP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(NCP_BUILD_TESTS "Build the unit tests" ON)
+# Release builds: QtKeychain, libheif, LibRaw and Exiv2 must be there (a missing one fails the configure step instead of
+# switching a part of the app off silently). The `release-all-deps` preset turns it on.
+option(NCP_REQUIRE_ALL_DEPS "Fail when QtKeychain, libheif, LibRaw or Exiv2 is missing" OFF)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS
+# SPEC §3.1: Qt 6.10 is the minimum (what CI, the Flatpak runtime and the release builds use).
+find_package(Qt6 6.10 REQUIRED COMPONENTS
     Core Gui Widgets Quick QuickControls2 Qml Network Concurrent Svg Multimedia Positioning Location Test QuickTest LinguistTools)
-find_package(Qt6 6.8 QUIET COMPONENTS DBus Quick3D)
-# Discover: notify_push (SPEC §5.5) when Qt WebSockets is there; polling otherwise.
-find_package(Qt6 6.8 QUIET COMPONENTS WebSockets)
+find_package(Qt6 6.10 QUIET COMPONENTS DBus Quick3D)
+# Discover: notify_push (SPEC-2026-11-27 §5.5) when Qt WebSockets is there; polling otherwise.
+find_package(Qt6 6.10 QUIET COMPONENTS WebSockets)
 # create-finish: printing collages (QPrintDialog) when Qt Print Support is there.
-find_package(Qt6 6.8 QUIET COMPONENTS PrintSupport)
+find_package(Qt6 6.10 QUIET COMPONENTS PrintSupport)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 
@@ -33,12 +38,20 @@ find_package(SQLite3 REQUIRED)
 if(NOT TARGET SQLite3::SQLite3 AND TARGET SQLite::SQLite3)
     add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
 endif()
-find_package(Qt6Keychain QUIET)
-find_package(PkgConfig QUIET)
+if(NCP_REQUIRE_ALL_DEPS)
+    set(NCP_OPTIONAL_DEP REQUIRED)
+else()
+    set(NCP_OPTIONAL_DEP QUIET)
+endif()
+find_package(Qt6Keychain ${NCP_OPTIONAL_DEP})
+find_package(PkgConfig ${NCP_OPTIONAL_DEP})
 if(PkgConfig_FOUND)
-    pkg_check_modules(LIBHEIF IMPORTED_TARGET libheif)
-    pkg_check_modules(LIBRAW IMPORTED_TARGET libraw_r)
-    pkg_check_modules(EXIV2 IMPORTED_TARGET exiv2)
+    if(NCP_REQUIRE_ALL_DEPS)
+        set(NCP_OPTIONAL_PC REQUIRED)
+    endif()
+    pkg_check_modules(LIBHEIF ${NCP_OPTIONAL_PC} IMPORTED_TARGET libheif)
+    pkg_check_modules(LIBRAW ${NCP_OPTIONAL_PC} IMPORTED_TARGET libraw_r)
+    pkg_check_modules(EXIV2 ${NCP_OPTIONAL_PC} IMPORTED_TARGET exiv2)
 endif()
 
 message(STATUS "QtKeychain: ${Qt6Keychain_FOUND}  libheif: ${LIBHEIF_FOUND}  LibRaw: ${LIBRAW_FOUND}  Exiv2: ${EXIV2_FOUND}")

@@ -1,0 +1,85 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "NCP_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "dev-debug",
+      "displayName": "Development (Debug, tests, warnings as errors)",
+      "description": "Daily development on any platform. On macOS set CMAKE_PREFIX_PATH to Homebrew's sqlite and prefix (scripts/check.sh does).",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NCP_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (warnings as errors, tests)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NCP_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "release-all-deps",
+      "displayName": "Release with every optional library required",
+      "description": "Fails to configure when QtKeychain, libheif, LibRaw or Exiv2 is missing (NCP_REQUIRE_ALL_DEPS).",
+      "inherits": "release",
+      "cacheVariables": {
+        "NCP_REQUIRE_ALL_DEPS": "ON"
+      }
+    },
+    {
+      "name": "windows-release-all-deps",
+      "displayName": "Windows release (vcpkg, every optional library required)",
+      "description": "MSVC from a Developer PowerShell; dependencies from vcpkg ($env:VCPKG_ROOT).",
+      "inherits": "release-all-deps",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev-debug", "configurePreset": "dev-debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "release-all-deps", "configurePreset": "release-all-deps" },
+    { "name": "windows-release-all-deps", "configurePreset": "windows-release-all-deps" }
+  ],
+  "testPresets": [
+    {
+      "name": "dev-debug",
+      "configurePreset": "dev-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "release-all-deps",
+      "configurePreset": "release-all-deps",
+      "output": { "outputOnFailure": true }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "dev-debug",
+      "steps": [
+        { "type": "configure", "name": "dev-debug" },
+        { "type": "build", "name": "dev-debug" },
+        { "type": "test", "name": "dev-debug" }
+      ]
+    }
+  ]
+}

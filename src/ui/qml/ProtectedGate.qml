@@ -50,7 +50,7 @@ ColumnLayout {
     }
     Button {
         Layout.alignment: Qt.AlignHCenter
-        highlighted: true
+        highlighted: enabled
         enabled: !AppLock.authenticating
         text: AppLock.systemAuthAvailable || AppLock.hasPin ? qsTr("Unlock") : qsTr("Set App PIN…")
         onClicked: AppLock.authenticateArchive(gate.reason)

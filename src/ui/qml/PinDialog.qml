@@ -113,7 +113,7 @@ Dialog {
             }
             Button {
                 text: dialog.mode === "set" ? qsTr("Save") : qsTr("Open")
-                highlighted: true
+                highlighted: enabled
                 enabled: !AppLock.authenticating && AppLock.lockoutRemaining === 0
                 onClicked: dialog.submit()
             }

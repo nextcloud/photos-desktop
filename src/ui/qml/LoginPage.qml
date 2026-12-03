@@ -87,7 +87,8 @@ Pane {
             Button {
                 Layout.fillWidth: true
                 text: page.loginState === App.LoginChecking || page.loginState === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
-                highlighted: true
+                // Disabled: a plain button, not the accent fill with a dim label (the native styles keep the fill).
+                highlighted: enabled
                 enabled: address.text.trim().length > 0 && page.loginState !== App.LoginChecking && page.loginState !== App.LoginFinishing
                 onClicked: address.connect()
             }

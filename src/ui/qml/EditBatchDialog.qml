@@ -76,7 +76,7 @@ Dialog {
             Button {
                 text: qsTr("Apply")
                 enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
-                highlighted: true
+                highlighted: enabled
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             onAccepted: dialog.presets.applyToPhotos(presetBox.currentValue, dialog.fileIds)

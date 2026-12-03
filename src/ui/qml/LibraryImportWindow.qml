@@ -535,7 +535,7 @@ ApplicationWindow {
             }
             Button {
                 text: qsTr("Import %n Item(s)", "", win.plan.total || 0)
-                highlighted: true
+                highlighted: enabled
                 visible: importer.phase === "ready"
                 enabled: (win.plan.total || 0) > 0
                 onClicked: { importer.destination = destinationField.text; importer.start() }

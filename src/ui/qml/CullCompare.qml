@@ -85,7 +85,7 @@ FocusScope {
                 Button {
                     text: qsTr("Keep This One…")
                     // linux-pass: the suggested action; a plain button is dark on dark in the light looks.
-                    highlighted: true
+                    highlighted: enabled
                     enabled: media.count > 1
                     onClicked: keepDialog.open()
                 }

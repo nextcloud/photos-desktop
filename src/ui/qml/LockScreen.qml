@@ -120,7 +120,7 @@ Popup {
                 Layout.alignment: Qt.AlignHCenter
                 visible: AppLock.hasPin
                 enabled: pinField.enabled && pinField.text.length > 0
-                highlighted: true
+                highlighted: enabled
                 text: qsTr("Unlock with PIN")
                 onClicked: AppLock.unlockWithPin(pinField.text)
             }

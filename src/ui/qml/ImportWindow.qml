@@ -298,7 +298,7 @@ ApplicationWindow {
             }
             Button {
                 Layout.alignment: Qt.AlignRight
-                highlighted: true
+                highlighted: enabled
                 enabled: importWindow.selectedCount > 0 && !Backup.importRunning && !Backup.importScanning
                 text: qsTr("Import %n Selected", "", importWindow.selectedCount)
                 onClicked: Backup.startImport(destination.text, album.text, deleteAfter.checked, remember.currentValue)

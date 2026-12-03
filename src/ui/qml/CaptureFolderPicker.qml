@@ -227,7 +227,7 @@ Dialog {
             Button {
                 id: chooseButton
                 text: picker.acceptText
-                highlighted: true
+                highlighted: enabled
                 enabled: !folders.loading && !!App.session
                 onClicked: {
                     const target = list.currentIndex >= 0 && list.currentIndex < folders.folders.length

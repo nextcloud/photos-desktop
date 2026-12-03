@@ -194,7 +194,7 @@ Page {
                 Layout.leftMargin: Theme.margin
                 Layout.topMargin: 8
                 text: qsTr("Use This Folder")
-                highlighted: true
+                highlighted: enabled
                 enabled: page.chosenFolder.length > 0
                 onClicked: {
                     family.setFolder(page.chosenFolder)
@@ -276,7 +276,7 @@ Page {
                             spacing: 8
                             Button {
                                 text: family.mode === "move" ? qsTr("Move %n", "", card.modelData.count) : qsTr("Copy %n", "", card.modelData.count)
-                                highlighted: true
+                                highlighted: enabled
                                 enabled: !family.busy
                                 onClicked: family.share(family.idsOf(card.modelData.fileIds))
                             }

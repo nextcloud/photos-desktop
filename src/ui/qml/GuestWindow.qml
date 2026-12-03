@@ -113,7 +113,7 @@ Window {
                     text: qsTr("End Guest Mode")
                     icon.name: Theme.iconName("lock")
                     icon.source: Theme.iconSource("lock")
-                    highlighted: true
+                    highlighted: enabled
                     enabled: !GuestMode.ending
                     onClicked: GuestMode.requestEnd()
                 }

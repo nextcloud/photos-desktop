@@ -724,7 +724,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Save Rotated Copy…")
-                highlighted: true
+                highlighted: enabled
                 enabled: !localModel.rotating
                 onClicked: viewer.saveRotatedCopy()
             }

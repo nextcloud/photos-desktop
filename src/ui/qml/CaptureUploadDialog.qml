@@ -254,7 +254,7 @@ Dialog {
     footer: DialogButtonBox {
         Button {
             text: qsTr("Upload")
-            highlighted: true
+            highlighted: enabled
             enabled: !!App.session && (albumBox.currentIndex !== albumBox.newIndex || newAlbumName.text.trim().length > 0)
             DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
         }

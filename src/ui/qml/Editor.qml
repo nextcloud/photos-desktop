@@ -139,7 +139,7 @@ FocusScope {
             }
             Button {
                 text: qsTr("Done")
-                highlighted: true
+                highlighted: enabled
                 enabled: editorModel.ready
                 onClicked: editor.done()
             }

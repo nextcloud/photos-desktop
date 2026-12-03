@@ -114,7 +114,7 @@ modules:
         sha256: 8fc7bf40f979459509b87dd4ff1aae9b6c1c2b4724d37db576081eec15406ace
   - name: nextcloud-photos
     buildsystem: cmake-ninja
-    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF]
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF, -DNCP_DEV_OVERRIDES=OFF]
     sources:
       # Local builds and CI: the working tree.
       - type: dir

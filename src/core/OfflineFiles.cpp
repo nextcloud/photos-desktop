@@ -67,7 +67,6 @@ public:
     }
 
     void cancel() { m_cancel->cancel(); }
-    void setConnection(const net::ServerConnection &connection) { m_connection = connection; }
 
 public Q_SLOTS:
     void runPass(bool full, bool keepOriginals)
@@ -329,13 +328,6 @@ void OfflineFiles::shutdown()
         m_thread.wait(10'000);
     }
     m_worker = nullptr;
-}
-
-void OfflineFiles::setConnection(const net::ServerConnection &connection)
-{
-    m_connection = connection;
-    if (m_worker)
-        QMetaObject::invokeMethod(m_worker, [worker = m_worker, connection] { worker->setConnection(connection); });
 }
 
 void OfflineFiles::setKeepOriginals(bool value)

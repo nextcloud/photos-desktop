@@ -25,7 +25,7 @@ bool usesDevelopmentStore()
 #ifndef NCP_HAVE_QTKEYCHAIN
     return true;
 #else
-#if !defined(NDEBUG) || defined(NCP_TEST_OVERRIDES)
+#ifdef NCP_DEV_OVERRIDES
     // Debug and test builds only: a release build never moves app passwords out of the keychain into a file.
     if (qEnvironmentVariableIsSet("NCP_DEV_SECRETS"))
         return qEnvironmentVariableIntValue("NCP_DEV_SECRETS") != 0;

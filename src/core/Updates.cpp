@@ -44,7 +44,7 @@ namespace {
 #define NCP_UPDATE_PUBLIC_KEY ""
 #endif
 
-#ifdef NCP_UPDATE_TESTING
+#ifdef NCP_DEV_OVERRIDES
 /// Development and test builds: `NCP_UPDATE_URL` and plain HTTP to this computer for a local test feed.
 constexpr bool testingBuild = true;
 #else

@@ -20,11 +20,18 @@ target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)
-# NCP_POLICY_FILE and NCP_DEV_SECRETS are honoured in debug builds and in builds with the unit tests only (the release
-# packages are built with NCP_BUILD_TESTS=OFF): a variable in the environment must not lift an organisation's policy or
-# move app passwords out of the keychain.
-if(NCP_BUILD_TESTS)
-    target_compile_definitions(ncp_core PRIVATE NCP_TEST_OVERRIDES)
+# Development and test overrides from the environment: NCP_POLICY_FILE, NCP_DEV_SECRETS and NCP_UPDATE_URL (a feed on
+# http://localhost, used by the Windows CI to try the installer path end to end). On by default in debug builds and in
+# builds with the unit tests, which need them; release packages are built with NCP_DEV_OVERRIDES=OFF, so a variable in
+# the environment can't lift an organisation's policy, move app passwords out of the keychain or change the update feed.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR NCP_BUILD_TESTS)
+    set(_ncp_dev_overrides_default ON)
+else()
+    set(_ncp_dev_overrides_default OFF)
+endif()
+option(NCP_DEV_OVERRIDES "Honour NCP_POLICY_FILE, NCP_DEV_SECRETS and NCP_UPDATE_URL (development, tests, CI)" ${_ncp_dev_overrides_default})
+if(NCP_DEV_OVERRIDES)
+    target_compile_definitions(ncp_core PRIVATE NCP_DEV_OVERRIDES)
 endif()
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)
@@ -70,19 +77,8 @@ if(NOT NCP_UPDATE_PUBLIC_KEY STREQUAL "")
         message(FATAL_ERROR "NCP_UPDATE_PUBLIC_KEY must be the base64 of the 32-byte Ed25519 public key (44 characters)")
     endif()
 endif()
-# Development and test hooks of the updater: the NCP_UPDATE_URL environment variable (a feed on http://localhost, used
-# by the Windows CI to try the installer path end to end). Never in release packages (release.yml sets it OFF).
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR NCP_BUILD_TESTS)
-    set(_ncp_update_testing_default ON)
-else()
-    set(_ncp_update_testing_default OFF)
-endif()
-option(NCP_UPDATE_TESTING "Updater test hooks: honour NCP_UPDATE_URL and local http feeds (development, CI)" ${_ncp_update_testing_default})
 target_sources(ncp_core PRIVATE UpdateLogic.h UpdateLogic.cpp UpdateSignature.h UpdateSignature.cpp Updates.h Updates.cpp)
 target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FEED_URL}" NCP_UPDATE_PUBLIC_KEY="${NCP_UPDATE_PUBLIC_KEY}")
-if(NCP_UPDATE_TESTING)
-    target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_TESTING)
-endif()
 target_link_libraries(ncp_core PUBLIC Qt6::Network)
 # delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
 target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)

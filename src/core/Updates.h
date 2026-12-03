@@ -9,7 +9,7 @@
 // downloads. MSI: download (SHA-256 from the signed feed, checked again right before msiexec starts) and start the
 // installer, never while uploads or a backup run. AppImage: a note where to get the new image. MSIX (Store), Flatpak
 // (Flathub) and distribution packages are updated by their stores and never check. `NCP_UPDATE_URL` (a local test
-// feed) is only read by development and test builds (`NCP_UPDATE_TESTING`), and the policy's URL still wins.
+// feed) is only read by development and test builds (`NCP_DEV_OVERRIDES`), and the policy's URL still wins.
 
 #pragma once
 

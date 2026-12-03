@@ -101,7 +101,7 @@ static std::optional<Policy> fromFile(const QString &path)
 
 Policy Policy::load()
 {
-#if !defined(NDEBUG) || defined(NCP_TEST_OVERRIDES)
+#ifdef NCP_DEV_OVERRIDES
     // Debug and test builds only: in a release build an environment variable must not replace the organisation's
     // policy.
     const QString overridePath = qEnvironmentVariable("NCP_POLICY_FILE");

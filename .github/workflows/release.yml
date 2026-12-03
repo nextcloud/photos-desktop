@@ -155,7 +155,7 @@ jobs:
           $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
           $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"
           if (-not $env:NCP_UPDATE_PUBLIC_KEY) { Write-Host "::warning::no NCP_UPDATE_PUBLIC_KEY: this MSI announces updates but never installs them itself" }
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_UPDATE_TESTING=OFF `
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF `
             -DNCP_UPDATE_PUBLIC_KEY="$env:NCP_UPDATE_PUBLIC_KEY" `
             -DNCP_VERSION_STRING="$env:VERSION" `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
@@ -356,7 +356,7 @@ jobs:
           NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
         run: |
           [ -n "$NCP_UPDATE_PUBLIC_KEY" ] || echo "::warning::no NCP_UPDATE_PUBLIC_KEY: this AppImage only announces updates"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_UPDATE_TESTING=OFF \
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF \
             -DNCP_UPDATE_PUBLIC_KEY="$NCP_UPDATE_PUBLIC_KEY" -DCMAKE_CXX_COMPILER=g++-12 \
             -DNCP_VERSION_STRING="$VERSION" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
       - name: Build
@@ -432,7 +432,7 @@ jobs:
           appstreamcli validate --no-net --explain packaging/linux/com.nextcloud.photos.metainfo.xml
           desktop-file-validate shell/linux/com.nextcloud.photos.desktop || true
       - name: Version in the manifest
-        run: sed -i "s/-DNCP_BUILD_TESTS=OFF]/-DNCP_BUILD_TESTS=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
+        run: sed -i "s/-DNCP_DEV_OVERRIDES=OFF]/-DNCP_DEV_OVERRIDES=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
       - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6 (v6.8)
         with:
           bundle: NextcloudPhotos-${{ env.VERSION }}.flatpak

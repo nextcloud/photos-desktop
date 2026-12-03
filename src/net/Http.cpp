@@ -118,7 +118,9 @@ QString NetworkError::serverMessage(const QByteArray &body)
 
 std::optional<NetworkError> NetworkError::fromStatus(int status, const QByteArray &body)
 {
-    if (status >= 200 && status < 400)
+    // Only 2xx is success: a 3xx that was not followed (another server, a redirect loop) or a 304 nobody asked for
+    // means the request did not do what it was sent for. Callers that expect 304 (If-None-Match) check it first.
+    if (status >= 200 && status < 300)
         return std::nullopt;
     const auto message = serverMessage(body);
     switch (status) {

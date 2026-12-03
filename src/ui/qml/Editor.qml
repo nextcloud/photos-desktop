@@ -603,7 +603,9 @@ FocusScope {
                         hoverEnabled: true
                         text: qsTr("History")
                         Accessible.role: Accessible.Button
-                        Accessible.description: editorSettings.historyOpen ? qsTr("Expanded") : qsTr("Collapsed")
+                        // The open state as screen readers know it (expanded/collapsed), not as a description.
+                        Accessible.expandable: true
+                        Accessible.expanded: editorSettings.historyOpen
                         onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
                         background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
                         contentItem: RowLayout {

@@ -297,7 +297,7 @@ private:
         const QString root = m_directory;
         // Edit renditions (D5): an edited key is delivered edited.
         const auto hook = key.edit.isEmpty() || !m_pipeline ? nullptr : m_pipeline->renditionHook();
-        QThreadPool::globalInstance()->start([this, pipeline, key, path, maxPixels, fromOriginal, root, hook, serverData] {
+        m_decodePool.start([this, pipeline, key, path, maxPixels, fromOriginal, root, hook, serverData] {
 #ifndef NDEBUG
             // Debug builds: NCP_DEBUG_PREVIEW_DELAY_MS slows previews down to look at the loading state (BlurHash).
             static const int debugDelay = qEnvironmentVariableIntValue("NCP_DEBUG_PREVIEW_DELAY_MS");
@@ -345,7 +345,7 @@ private:
         if (key.fileId < 0 && !key.path.isEmpty()) {
             ++m_running;
             QPointer<ImagePipeline> pipeline = m_pipeline;
-            QThreadPool::globalInstance()->start([this, pipeline, key] {
+            m_decodePool.start([this, pipeline, key] {
                 const QImage image = decodeFileForTile(key.path, key.bucket, TileTarget{key.side, key.fill, key.box});
                 QMetaObject::invokeMethod(this, [this, pipeline, key, image] {
                     --m_running;
@@ -562,6 +562,9 @@ private:
     QTimer *m_trimTimer = nullptr;
     // media-finish: posters run on their own two threads (a frame can take seconds; previews must not wait for it).
     QThreadPool m_posterPool;
+    // Decodes run on the worker's own pool: their tasks call back into the worker, so it waits for them before it goes
+    // (the global pool would let them outlive it).
+    QThreadPool m_decodePool;
     QHash<QString, net::CancelTokenPtr> m_posterCancels;
     QSet<QString> m_posterUnreadable;
 
@@ -570,10 +573,20 @@ public:
     {
         for (const auto &token : std::as_const(m_posterCancels))
             token->cancel();
+        // Decodes not started yet are dropped; running ones finish (their results go nowhere: the events they post
+        // to this worker are discarded with it).
+        m_decodePool.clear();
+        m_posterPool.clear();
+        m_decodePool.waitForDone();
         m_posterPool.waitForDone();
     }
 
-    void initPosterPool() { m_posterPool.setMaxThreadCount(2); }
+    void initPosterPool()
+    {
+        m_posterPool.setMaxThreadCount(2);
+        m_decodePool.setMaxThreadCount(std::max(2, QThread::idealThreadCount()));
+        m_decodePool.setObjectName(u"ImageDecode"_s);
+    }
 };
 
 ImagePipeline::ImagePipeline(QString cacheDirectory, net::ServerConnection connection, QObject *parent)

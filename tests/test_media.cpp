@@ -52,6 +52,31 @@ private Q_SLOTS:
 #endif
     }
 
+    void pipelineGoesWithDecodesInFlight()
+    {
+        // Many local pictures decoding when the pipeline is destroyed: the decoding threads must not call back into
+        // the worker after it is gone.
+        QTemporaryDir dir;
+        QImage picture(2400, 1600, QImage::Format_RGB32);
+        picture.fill(Qt::darkCyan);
+        const QString file = dir.filePath(u"photo.jpg"_s);
+        QVERIFY(picture.save(file, "JPEG"));
+        for (int round = 0; round < 3; ++round) {
+            auto pipeline = std::make_unique<ImagePipeline>(dir.filePath(u"cache"_s), ncp::net::ServerConnection());
+            for (int i = 1; i <= 40; ++i) {
+                ImageKey key;
+                key.fileId = -(round * 100 + i);
+                key.path = file;
+                key.bucket = 1024;
+                pipeline->request(key);
+            }
+            QTest::qWait(5);
+            pipeline.reset();
+            QTest::qWait(50);
+        }
+        QVERIFY(true);
+    }
+
     void rangeHeader()
     {
         QCOMPARE(RangePlan::rangeHeader(0, 1), QByteArray("bytes=0-0"));

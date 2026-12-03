@@ -4,8 +4,11 @@
 #include "EditFiles.h"
 
 #include <QBuffer>
+#include <QColorSpace>
 #include <QFileInfo>
 #include <QImageWriter>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -136,6 +139,41 @@ QByteArray withExif(const QByteArray &jpeg, const QByteArray &segment)
     return result;
 }
 
+namespace {
+bool isIcc(const QByteArray &jpeg, const Segment &segment)
+{
+    return segment.marker == 0xE2 && segment.length >= 16 && jpeg.mid(segment.start + 4, 12) == QByteArray("ICC_PROFILE\0", 12);
+}
+
+/// The ICC profile of a JPEG as its APP2 segments (a large profile spans several), in order; empty when none.
+QByteArray iccSegments(const QByteArray &jpeg)
+{
+    QByteArray result;
+    for (const auto &segment : segments(jpeg)) {
+        if (isIcc(jpeg, segment))
+            result += jpeg.mid(segment.start, segment.length);
+    }
+    return result;
+}
+
+/// `icc` (APP2 segments) inserted after the leading APP0/APP1 segments of a JPEG that has no profile.
+QByteArray withIcc(const QByteArray &jpeg, const QByteArray &icc)
+{
+    const auto list = segments(jpeg);
+    if (icc.isEmpty() || jpeg.size() < 2 || std::any_of(list.begin(), list.end(), [&](const Segment &s) { return isIcc(jpeg, s); }))
+        return jpeg;
+    qsizetype insertAt = 2;
+    for (const auto &segment : list) {
+        if (segment.marker != 0xE0 && segment.marker != 0xE1)
+            break;
+        insertAt = segment.start + segment.length;
+    }
+    QByteArray result = jpeg;
+    result.insert(insertAt, icc);
+    return result;
+}
+} // namespace
+
 QByteArray encode(const QImage &image, const QString &format, const QByteArray &original)
 {
     QByteArray data;
@@ -145,10 +183,15 @@ QByteArray encode(const QImage &image, const QString &format, const QByteArray &
     QImageWriter writer(&buffer, png ? "png" : "jpeg");
     if (!png)
         writer.setQuality(92);
+    // The writer embeds the picture's colour profile (EditRenderer::render keeps the original's).
     if (!writer.write(png ? image : image.convertToFormat(QImage::Format_RGB32)))
         return {};
-    if (!png)
+    if (!png) {
         data = withExif(data, exifSegment(original));
+        // A profile Qt could not read (so the picture has none) is still the one its values are in: copied as it is.
+        if (!image.colorSpace().isValid())
+            data = withIcc(data, iccSegments(original));
+    }
     return data;
 }
 

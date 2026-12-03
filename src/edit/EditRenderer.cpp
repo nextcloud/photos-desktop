@@ -6,6 +6,7 @@
 #include "EditFittedData.h"
 #include "EditMaskProviders.h"
 
+#include <QColorSpace>
 #include <QPainter>
 #include <QPainterPath>
 #include <QThread>
@@ -1577,7 +1578,13 @@ FloatImage EditRenderer::renderFloat(FloatImage image, const EditRecipe &recipe,
 
 QImage EditRenderer::render(const QImage &input, const EditRecipe &recipe, const RenderOptions &options)
 {
-    return renderFloat(FloatImage::fromImage(input), recipe, options).toImage();
+    QImage output = renderFloat(FloatImage::fromImage(input), recipe, options).toImage();
+    // The edit works on the picture's own values (Display P3 and sRGB share the transfer curve); its colour profile
+    // stays with them, so a file written from the result embeds it ("Apply edits to the file", EDIT-FORMAT §6) and
+    // wide-gamut colours are neither clipped nor shown as sRGB.
+    if (const QColorSpace space = input.colorSpace(); space.isValid() && space.colorModel() == QColorSpace::ColorModel::Rgb)
+        output.setColorSpace(space);
+    return output;
 }
 
 } // namespace ncp::edit

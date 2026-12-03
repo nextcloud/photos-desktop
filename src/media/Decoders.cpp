@@ -5,6 +5,7 @@
 #include "domain/TileDecode.h"
 
 #include <QBuffer>
+#include <QColorSpace>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -99,6 +100,61 @@ static QImage decodeWithQt(QIODevice *device, int maxPixels, const TileTarget &t
 }
 
 #ifdef NCP_HAVE_LIBHEIF
+namespace {
+/// The colour space of an nclx box (ITU-T H.273 code points), from the primaries libheif decoded.
+QColorSpace colorSpaceFromNclx(const heif_color_profile_nclx &nclx)
+{
+    // Unspecified primaries: nothing to say (the picture is taken as sRGB, as everywhere else).
+    if (nclx.color_primaries == heif_color_primaries_unspecified)
+        return {};
+    QColorSpace::TransferFunction transfer = QColorSpace::TransferFunction::SRgb;
+    float gamma = 0;
+    switch (int(nclx.transfer_characteristics)) {
+    case 8: transfer = QColorSpace::TransferFunction::Linear; break;
+    case 4: transfer = QColorSpace::TransferFunction::Gamma; gamma = 2.2f; break;
+    case 5: transfer = QColorSpace::TransferFunction::Gamma; gamma = 2.8f; break;
+    default: break; // sRGB (13), and the BT.709-like curves phone pictures use
+    }
+    // The primaries Qt names (so that the profile written later is the standard one), else as libheif decoded them.
+    switch (int(nclx.color_primaries)) {
+    case 1: return QColorSpace(QColorSpace::Primaries::SRgb, transfer, gamma);
+    case 9: return QColorSpace(QColorSpace::Primaries::Bt2020, transfer, gamma);
+    case 12: return QColorSpace(QColorSpace::Primaries::DciP3D65, transfer, gamma);
+    default: break;
+    }
+    const QColorSpace space(QPointF(nclx.color_primary_white_x, nclx.color_primary_white_y),
+                            QPointF(nclx.color_primary_red_x, nclx.color_primary_red_y),
+                            QPointF(nclx.color_primary_green_x, nclx.color_primary_green_y),
+                            QPointF(nclx.color_primary_blue_x, nclx.color_primary_blue_y), transfer, gamma);
+    return space.isValid() ? space : QColorSpace();
+}
+
+/// The picture's colour profile: the embedded ICC profile, else the nclx colour description (most iPhone HEICs are
+/// Display P3). Without it the pixels would be read, edited and written as sRGB.
+QColorSpace heifColorSpace(const heif_image_handle *handle)
+{
+    const auto type = heif_image_handle_get_color_profile_type(handle);
+    if (type == heif_color_profile_type_prof || type == heif_color_profile_type_rICC) {
+        const size_t size = heif_image_handle_get_raw_color_profile_size(handle);
+        if (size > 0 && size < 4 * 1024 * 1024) {
+            QByteArray icc(qsizetype(size), Qt::Uninitialized);
+            if (heif_image_handle_get_raw_color_profile(handle, icc.data()).code == heif_error_Ok) {
+                const QColorSpace space = QColorSpace::fromIccProfile(icc);
+                if (space.isValid() && space.colorModel() == QColorSpace::ColorModel::Rgb)
+                    return space;
+            }
+        }
+    }
+    heif_color_profile_nclx *nclx = nullptr;
+    QColorSpace space;
+    if (heif_image_handle_get_nclx_color_profile(handle, &nclx).code == heif_error_Ok && nclx)
+        space = colorSpaceFromNclx(*nclx);
+    if (nclx)
+        heif_nclx_color_profile_free(nclx);
+    return space;
+}
+} // namespace
+
 static QImage decodeHeif(heif_context *context, int maxPixels)
 {
     heif_image_handle *handle = nullptr;
@@ -125,6 +181,8 @@ static QImage decodeHeif(heif_context *context, int maxPixels)
             result = QImage(data, width, height, stride, QImage::Format_RGBA8888).copy();
         heif_image_release(image);
     }
+    if (!result.isNull())
+        result.setColorSpace(heifColorSpace(handle));
     if (thumbnail)
         heif_image_handle_release(thumbnail);
     heif_image_handle_release(handle);

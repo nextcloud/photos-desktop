@@ -8,6 +8,7 @@
 #include "store/AccountStore.h"
 
 #include <QBuffer>
+#include <QColorSpace>
 #include <QTemporaryDir>
 
 #include <QFile>
@@ -888,6 +889,42 @@ private Q_SLOTS:
         QVERIFY(!QImage::fromData(written).isNull());
         QVERIFY(files::canRewrite(u"a.JPG"_s));
         QVERIFY(!files::canRewrite(u"a.heic"_s));
+    }
+
+    void colourProfileSurvivesApplyingTheEdit()
+    {
+        // A Display P3 photo (as phones take them): the rendered file must say P3 again, or every colour shifts.
+        QImage photo = solid(32, 24, QColor(200, 60, 40));
+        photo.setColorSpace(QColorSpace(QColorSpace::DisplayP3));
+        QByteArray original;
+        {
+            QBuffer buffer(&original);
+            buffer.open(QIODevice::WriteOnly);
+            QVERIFY(photo.save(&buffer, "JPEG"));
+        }
+        const QImage decoded = QImage::fromData(original);
+        QCOMPARE(decoded.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+        EditRecipe recipe;
+        recipe.edits.adjustments.exposure = 0.3;
+        recipe.edits.rotation = 1;
+        const QImage rendered = EditRenderer::render(decoded, recipe);
+        QCOMPARE(rendered.size(), QSize(24, 32));
+        QCOMPARE(rendered.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+        for (const auto *format : {u"jpg", u"png"}) {
+            const QByteArray written = files::encode(rendered, QString::fromUtf16(format), original);
+            const QImage again = QImage::fromData(written);
+            QVERIFY(!again.isNull());
+            QVERIFY2(again.colorSpace().isValid(), "no colour profile in the written file");
+            QCOMPARE(again.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+            QVERIFY(again.colorSpace() != QColorSpace(QColorSpace::SRgb));
+        }
+        // A picture without a profile stays without one (taken as sRGB everywhere).
+        QVERIFY(!EditRenderer::render(solid(4, 4, Qt::red), recipe).colorSpace().isValid());
+        // A profile the reader did not take: the original's profile segments are copied.
+        QImage unprofiled = rendered;
+        unprofiled.setColorSpace(QColorSpace());
+        const QImage copied = QImage::fromData(files::encode(unprofiled, u"jpg"_s, original));
+        QCOMPARE(copied.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
     }
 
     void renderKeepsIdentityPictures()

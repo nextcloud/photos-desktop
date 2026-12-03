@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "media/Decoders.h"
 #include "media/ImagePipeline.h"
 #include "media/PreviewStorage.h"
 #include "media/VideoStream.h"
 #include "store/AccountStore.h"
 
 #include <QBuffer>
+#include <QColorSpace>
+#include <QFile>
 #include <QImage>
 #include <QPainter>
 #include <QTemporaryDir>
@@ -21,6 +24,24 @@ class TestMedia : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void heifKeepsItsColourSpace()
+    {
+#ifndef NCP_HAVE_LIBHEIF
+        QSKIP("built without libheif");
+#else
+        // 1024 × 512, Display P3 in an nclx box (heif-enc --colour_primaries 12 --transfer_characteristic 13).
+        QFile file(QFINDTESTDATA("fixtures/heif-p3-1024x512.heic"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray data = file.readAll();
+        const QImage image = decodeData(data, 0, u"image/heic"_s);
+        QCOMPARE(image.size(), QSize(1024, 512));
+        QVERIFY(image.colorSpace().isValid());
+        QCOMPARE(image.colorSpace().primaries(), QColorSpace::Primaries::DciP3D65);
+        QCOMPARE(image.colorSpace().transferFunction(), QColorSpace::TransferFunction::SRgb);
+
+#endif
+    }
+
     void rangeHeader()
     {
         QCOMPARE(RangePlan::rangeHeader(0, 1), QByteArray("bytes=0-0"));

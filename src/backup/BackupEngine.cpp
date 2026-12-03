@@ -18,6 +18,7 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMutexLocker>
+#include <QScopeGuard>
 
 #include <algorithm>
 #include <cmath>
@@ -492,7 +493,8 @@ void BackupEngine::finishPass()
 
 BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase)
 {
-    if (m_paused.load()) {
+    // An import the user started goes on through their pause; the pause itself stays as `setPaused` left it.
+    if (m_paused.load() && !m_userImport) {
         QMutexLocker lock(&m_mutex);
         m_status.phase = BackupStatus::Phase::Paused;
         m_status.message = m_pauseReason;
@@ -829,13 +831,14 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
     const QString folder = request.folder.isEmpty() ? m_settings.folder : request.folder;
     m_reservedNames.clear();
     m_createdFolders.clear();
+    // The user started this import: it is not held by the backup's pause (which `setPaused` alone changes).
+    m_userImport = true;
+    const auto endImport = qScopeGuard([this] { m_userImport = false; });
     int done = 0;
     for (auto &w : work) {
         Q_EMIT importProgress(request.deviceId, done++, int(work.size()), w.entry.name());
         if (!w.entry.isDone()) {
-            const bool wasPaused = m_paused.exchange(false); // The user started this import.
             const auto outcome = upload(w, folder);
-            m_paused.store(wasPaused);
             if (outcome == Outcome::Stop) {
                 result.error = m_status.message;
                 return false;

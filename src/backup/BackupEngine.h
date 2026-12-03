@@ -204,7 +204,10 @@ private:
     QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;
     std::atomic<bool> m_cancelled{false};
+    /// Owned by `setPaused` (any thread); an import does not change it.
     std::atomic<bool> m_paused{false};
+    /// An import the user started is uploading (engine thread only): it goes on while the backup is paused.
+    bool m_userImport = false;
     mutable QMutex m_mutex;
     QString m_pauseReason;
     BackupStatus m_status;

@@ -9,12 +9,14 @@
 #include "backup/CaptureFreeUp.h"
 #include "backup/WatchBackend.h"
 #include "net/Uploader.h"
+#include "store/AccountStore.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QMap>
+#include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -166,6 +168,9 @@ private:
             xml += "</d:multistatus>";
             return send(socket, 207, xml, {{"Content-Type", "application/xml; charset=utf-8"}});
         }
+        if (method == "SEARCH" || method == "REPORT") // reconciliation and indexing: nothing on this server
+            return send(socket, 207, "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"></d:multistatus>",
+                        {{"Content-Type", "application/xml; charset=utf-8"}});
         if (method == "MKCOL") {
             if (entries.contains(path))
                 return send(socket, 405);
@@ -239,6 +244,47 @@ QByteArray pattern(qint64 size)
 QString hexSha(const QByteArray &data)
 {
     return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+}
+
+struct CardImport
+{
+    QTemporaryDir dir;
+    QString database;
+    QString card;
+
+    CardImport()
+    {
+        database = dir.filePath(u"library.sqlite"_s);
+        store::AccountStore store(database);
+        store.migrate();
+        card = dir.filePath(u"card"_s);
+        QDir().mkpath(card + u"/DCIM/100CANON"_s);
+    }
+    QString put(const QString &relative, const QByteArray &data) const
+    {
+        QFile file(card + u'/' + relative);
+        if (file.open(QIODevice::WriteOnly))
+            file.write(data);
+        return file.fileName();
+    }
+    backup::ImportRequest request(const QStringList &relativePaths) const
+    {
+        backup::ImportRequest r;
+        r.deviceId = u"card-1"_s;
+        r.root = card;
+        r.relativePaths = relativePaths;
+        r.folder = u"/Photos"_s;
+        return r;
+    }
+};
+
+backup::ImportResult runImport(backup::BackupEngine &engine, const backup::ImportRequest &request)
+{
+    QSignalSpy finished(&engine, &backup::BackupEngine::importFinished);
+    engine.importFiles(request);
+    if (finished.size() != 1)
+        qFatal("no import result");
+    return finished.first().first().value<backup::ImportResult>();
 }
 
 } // namespace
@@ -452,6 +498,33 @@ private Q_SLOTS:
         const QString three = writeFile(dir, u"IMG_3.JPG"_s, "abc");
         const auto third = backup::BackupEngine::uploadChecked(uploader, three, u"/Photos"_s, u"IMG_3.JPG"_s, 3, 0, {}, reserved);
         QCOMPARE(third.path, u"/Photos/IMG_3 (2).JPG"_s);
+    }
+
+    // MARK: Card import (SPEC §8.2)
+
+    void cardImportKeepsThePause()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        CardImport card;
+        card.put(u"DCIM/100CANON/IMG_0001.JPG"_s, "card photo one");
+        backup::BackupEngine engine(card.database, connectionTo(dav), {}, {});
+        engine.setPaused(true, u"Paused by you"_s);
+        const auto result = runImport(engine, card.request({u"DCIM/100CANON/IMG_0001.JPG"_s}));
+        QCOMPARE(result.uploaded, 1); // the user's import goes on through the pause
+        QVERIFY(engine.isPaused());   // and the pause is still there afterwards
+
+        // The backup is paused while the import uploads (a metered network, say): the pause holds afterwards.
+        engine.setPaused(false, {});
+        card.put(u"DCIM/100CANON/IMG_0002.JPG"_s, "card photo two");
+        const auto pauseNow = connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                                      [&engine](const backup::BackupStatus &status) {
+                                          if (status.phase == backup::BackupStatus::Phase::Uploading)
+                                              engine.setPaused(true, u"Metered network"_s);
+                                      }, Qt::DirectConnection);
+        QCOMPARE(runImport(engine, card.request({u"DCIM/100CANON/IMG_0002.JPG"_s})).uploaded, 1);
+        disconnect(pauseNow);
+        QVERIFY(engine.isPaused());
     }
 
     // MARK: Folder watching (SPEC §8.1.1)

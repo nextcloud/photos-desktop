@@ -66,6 +66,7 @@ public:
     /// All rows of a source by relative path.
     QHash<QString, LedgerEntry> entries(const QString &sourceId) const;
     /// A done row (uploaded or matched) with this content: the same file under another name or in another source.
+    /// Rows whose server copy is known by content (our upload, `ownUpload`, `serverHash`) come first.
     std::optional<LedgerEntry> doneBySha(const QString &sha256) const;
     /// A row for this server file (the Library's "Backed up from this computer").
     std::optional<LedgerEntry> byServerFileId(FileId fileId) const;

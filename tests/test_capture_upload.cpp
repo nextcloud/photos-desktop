@@ -36,6 +36,8 @@ public:
         bool folder = false;
         QByteArray data;
         qint64 fileId = 0;
+        /// `OC-Checksum` the upload sent (`SHA256:<hex>`), listed as `oc:checksums`.
+        QByteArray checksum;
     };
     struct Seen
     {
@@ -47,6 +49,8 @@ public:
     QMap<QString, Entry> entries; // decoded path below /remote.php/dav, without a trailing slash
     QList<Seen> requests;
     qint64 nextId = 100;
+    /// Paths the next PROPFIND does not list (a file that appears right after a name was found free).
+    QSet<QString> hiddenOnce;
 
     MockDav()
     {
@@ -63,7 +67,14 @@ public:
 
     QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
     void addFolder(const QString &path) { entries.insert(path, {true, {}, nextId++}); }
-    void addFile(const QString &path, const QByteArray &data) { entries.insert(path, {false, data, nextId++}); }
+    void addFile(const QString &path, const QByteArray &data, const QByteArray &checksum = {})
+    {
+        entries.insert(path, {false, data, nextId++, checksum});
+    }
+    static QByteArray etagOf(const Entry &entry)
+    {
+        return "e" + QByteArray::number(entry.fileId) + "-" + QByteArray::number(entry.data.size());
+    }
     int count(const QByteArray &method, const QString &contains = {}) const
     {
         return int(std::count_if(requests.begin(), requests.end(),
@@ -111,8 +122,10 @@ private:
     QByteArray propResponse(const QString &path, const Entry &entry) const
     {
         QByteArray href = "/remote.php/dav/" + QUrl::toPercentEncoding(path, "/") + (entry.folder ? "/" : "");
-        QByteArray props = "<oc:fileid>" + QByteArray::number(entry.fileId) + "</oc:fileid><d:getetag>\"e" +
-                           QByteArray::number(entry.fileId) + "-" + QByteArray::number(entry.data.size()) + "\"</d:getetag>";
+        QByteArray props = "<oc:fileid>" + QByteArray::number(entry.fileId) + "</oc:fileid><d:getetag>\"" + etagOf(entry) +
+                           "\"</d:getetag>";
+        if (!entry.checksum.isEmpty())
+            props += "<oc:checksums><oc:checksum>" + entry.checksum + "</oc:checksum></oc:checksums>";
         if (entry.folder)
             props += "<d:resourcetype><d:collection/></d:resourcetype>";
         else
@@ -139,7 +152,7 @@ private:
         requests.append({method, path, headers});
         if (method == "PROPFIND") {
             const auto it = entries.constFind(path);
-            if (it == entries.constEnd())
+            if (it == entries.constEnd() || hiddenOnce.remove(path))
                 return send(socket, 404);
             QByteArray xml = "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\" "
                              "xmlns:nc=\"http://nextcloud.org/ns\">";
@@ -167,9 +180,9 @@ private:
             if (!entries.contains(parentOf(path)))
                 return send(socket, 409);
             const bool existed = entries.contains(path);
-            addFile(path, body);
+            addFile(path, body, headers.value("oc-checksum"));
             const QByteArray id = QByteArray::number(entries[path].fileId).rightJustified(8, '0') + "ocinstance";
-            return send(socket, existed ? 204 : 201, {}, {{"OC-FileId", id}, {"OC-ETag", "\"new\""}});
+            return send(socket, existed ? 204 : 201, {}, {{"OC-FileId", id}, {"OC-ETag", "\"" + etagOf(entries[path]) + "\""}});
         }
         if (method == "MOVE") {
             const QString destination = davPath(headers.value("destination"));
@@ -190,7 +203,7 @@ private:
             for (auto it = entries.begin(); it != entries.end();) {
                 it = (it.key() == folder || it.key().startsWith(folder + u'/')) ? entries.erase(it) : std::next(it);
             }
-            addFile(destination, data);
+            addFile(destination, data, headers.value("oc-checksum"));
             const QByteArray id = QByteArray::number(entries[destination].fileId).rightJustified(8, '0') + "ocinstance";
             return send(socket, 201, {}, {{"OC-FileId", id}});
         }
@@ -276,11 +289,59 @@ private Q_SLOTS:
             QCOMPARE(error.kind(), net::NetworkError::Kind::PreconditionFailed);
         }
         QCOMPARE(dav.entries.value(u"files/alice/Photos/a.jpg"_s).data, QByteArray("other content, other size"));
-        // The same size there: this upload's lost answer, taken as done.
+        // The same size there, but nothing says it is this content: not taken as this upload.
         dav.entries[u"files/alice/Photos/a.jpg"_s].data = "MINE";
+        try {
+            uploader.uploadTo(local, u"/Photos/a.jpg"_s, {});
+            QFAIL("a file of the same size is not this upload");
+        } catch (const net::NetworkError &error) {
+            QCOMPARE(error.kind(), net::NetworkError::Kind::PreconditionFailed);
+        }
+        // Another checksum there: not this upload either.
+        dav.entries[u"files/alice/Photos/a.jpg"_s].checksum = "SHA256:" + hexSha("MINE").toLatin1();
+        QVERIFY_THROWS_EXCEPTION(net::NetworkError, uploader.uploadTo(local, u"/Photos/a.jpg"_s, {}));
+        // The checksum this upload sends: its lost answer, taken as done.
+        dav.entries[u"files/alice/Photos/a.jpg"_s].checksum = "SHA1:abc SHA256:" + hexSha("mine").toUpper().toLatin1();
         const auto found = uploader.uploadTo(local, u"/Photos/a.jpg"_s, {});
         QVERIFY(found.alreadyThere);
+        QVERIFY(found.hasSha256(hexSha("mine")));
         QCOMPARE(found.fileId, dav.entries.value(u"files/alice/Photos/a.jpg"_s).fileId);
+    }
+
+    void manualUploadLostAnswerNeedsTheChecksum()
+    {
+        // `upload()` finds a free name, then a file of the same size takes it (412): not this upload → the next name.
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        const QString local = writeFile(dir, u"b.jpg"_s, "mine");
+        net::Uploader uploader(connectionTo(dav));
+        dav.addFile(u"files/alice/Photos/b.jpg"_s, "MINE");
+        dav.hiddenOnce.insert(u"files/alice/Photos/b.jpg"_s);
+        const auto uploaded = uploader.upload(local, u"/Photos"_s, u"b.jpg"_s, std::nullopt);
+        QCOMPARE(uploaded.path, u"/Photos/b (2).jpg"_s);
+        QVERIFY(!uploaded.alreadyThere);
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/b.jpg"_s).data, QByteArray("MINE"));
+        // With this upload's checksum there, it is this upload's lost answer.
+        dav.entries[u"files/alice/Photos/b.jpg"_s].checksum = "SHA256:" + hexSha("mine").toLatin1();
+        dav.hiddenOnce.insert(u"files/alice/Photos/b.jpg"_s);
+        const auto again = uploader.upload(local, u"/Photos"_s, u"b.jpg"_s, std::nullopt);
+        QCOMPARE(again.path, u"/Photos/b.jpg"_s);
+        QVERIFY(again.alreadyThere);
+    }
+
+    void checksumsParsed()
+    {
+        const auto xml = dav::parseXml("<oc:checksums xmlns:oc=\"http://owncloud.org/ns\"><oc:checksum>SHA1:AB MD5:cd "
+                                       "SHA256:EF01</oc:checksum><oc:checksum>ADLER32:9</oc:checksum></oc:checksums>");
+        QVERIFY(xml);
+        QCOMPARE(net::Uploader::parseChecksums(&*xml), (QStringList{u"sha1:ab"_s, u"md5:cd"_s, u"sha256:ef01"_s, u"adler32:9"_s}));
+        QVERIFY(net::Uploader::parseChecksums(nullptr).isEmpty());
+        net::UploadedFile file;
+        file.checksums = net::Uploader::parseChecksums(&*xml);
+        QVERIFY(file.hasSha256(u"EF01"_s));
+        QVERIFY(!file.hasSha256(u"ab"_s));
+        QVERIFY(!file.hasSha256({}));
     }
 
     void manualUploadRenames()
@@ -341,8 +402,14 @@ private Q_SLOTS:
         QVERIFY(facts);
         QCOMPARE(facts->size, 5);
         QVERIFY(facts->fileId > 0);
+        QVERIFY(facts->checksums.isEmpty());
         QVERIFY(uploader.existingFile(u"/Photos/a.jpg"_s, 5));
         QVERIFY(!uploader.existingFile(u"/Photos/a.jpg"_s, 6));
+        // With a hash, only a file whose checksum the server lists.
+        QVERIFY(!uploader.existingFile(u"/Photos/a.jpg"_s, 5, hexSha("12345")));
+        dav.entries[u"files/alice/Photos/a.jpg"_s].checksum = "SHA256:" + hexSha("12345").toLatin1();
+        QVERIFY(uploader.existingFile(u"/Photos/a.jpg"_s, 5, hexSha("12345")));
+        QVERIFY(!uploader.existingFile(u"/Photos/a.jpg"_s, 5, hexSha("54321")));
         uploader.ensureFolder(u"/Photos/2026/05"_s);
         QVERIFY(dav.entries.value(u"files/alice/Photos/2026/05"_s).folder);
     }
@@ -365,6 +432,12 @@ private Q_SLOTS:
         QVERIFY(first.alreadyThere);
         QCOMPARE(first.path, u"/Photos/IMG_1.JPG"_s);
         QCOMPARE(dav.count("PUT"), 0);
+        // Name and size only: not uploaded again, but nothing says it is this content.
+        QVERIFY(!first.hasSha256(hexSha("SAME")));
+        dav.entries[u"files/alice/Photos/IMG_1.JPG"_s].checksum = "SHA256:" + hexSha("SAME").toLatin1();
+        reserved.clear();
+        QVERIFY(backup::BackupEngine::uploadChecked(uploader, one, u"/Photos"_s, u"IMG_1.JPG"_s, 4, 1000, hexSha("SAME"), reserved)
+                    .hasSha256(hexSha("SAME")));
 
         const auto second = backup::BackupEngine::uploadChecked(uploader, two, u"/Photos"_s, u"IMG_2.JPG"_s, 4, 1000.7, hexSha("mine"), reserved);
         QVERIFY(!second.alreadyThere);
@@ -401,22 +474,61 @@ private Q_SLOTS:
         using namespace backup;
         LedgerEntry e;
         e.serverPath = u"/Photos/a.jpg"_s;
+        e.sha256 = hexSha("a");
         e.state = LedgerState::Uploaded;
         QVERIFY(CaptureFreeUp::isVerifiable(e));
         e.state = LedgerState::Matched;
-        for (auto reason : {MatchReason::OwnUpload, MatchReason::ServerHash, MatchReason::ServerDestination, MatchReason::ServerTimeSize}) {
+        // Only matches by content.
+        for (auto reason : {MatchReason::OwnUpload, MatchReason::ServerHash}) {
             e.matchedBy = reason;
             QVERIFY(CaptureFreeUp::isVerifiable(e));
         }
-        for (auto reason : {MatchReason::ServerTimeName, MatchReason::DesktopClient, MatchReason::User}) {
+        for (auto reason : {MatchReason::ServerDestination, MatchReason::ServerTimeSize, MatchReason::ServerTimeName,
+                            MatchReason::DesktopClient, MatchReason::User}) {
             e.matchedBy = reason;
             QVERIFY(!CaptureFreeUp::isVerifiable(e));
         }
         e.state = LedgerState::Pending;
         QVERIFY(!CaptureFreeUp::isVerifiable(e));
         e.state = LedgerState::Uploaded;
+        e.sha256.clear();
+        QVERIFY(!CaptureFreeUp::isVerifiable(e));
+        e.sha256 = hexSha("a");
         e.serverPath.clear();
         QVERIFY(!CaptureFreeUp::isVerifiable(e));
+    }
+
+    void serverContentChecks()
+    {
+        using namespace backup;
+        LedgerEntry e;
+        e.size = 4;
+        e.sha256 = hexSha("abcd");
+        e.state = LedgerState::Matched;
+        e.matchedBy = MatchReason::ServerHash;
+        e.serverFileId = 7;
+        e.serverEtag = u"v1"_s;
+        net::UploadedFile server;
+        server.fileId = 7;
+        server.size = 4;
+        server.etag = u"v1"_s;
+        // Same size, id and ETag, but no checksum and not our upload: not verified.
+        QVERIFY(!CaptureFreeUp::serverHasContent(e, server));
+        server.checksums = {u"sha256:"_s + hexSha("abcd")};
+        QVERIFY(CaptureFreeUp::serverHasContent(e, server));
+        server.fileId = 8; // another file with that content
+        QVERIFY(!CaptureFreeUp::serverHasContent(e, server));
+        server.fileId = 7;
+        server.size = 5;
+        QVERIFY(!CaptureFreeUp::serverHasContent(e, server));
+        // Our own upload without a checksum on the server: still the version it created.
+        server.size = 4;
+        server.checksums.clear();
+        e.state = LedgerState::Uploaded;
+        e.matchedBy.reset();
+        QVERIFY(CaptureFreeUp::serverHasContent(e, server));
+        server.etag = u"v2"_s; // changed on the server since
+        QVERIFY(!CaptureFreeUp::serverHasContent(e, server));
     }
 
     void freeUpPlanAndRun()
@@ -426,7 +538,8 @@ private Q_SLOTS:
         dav.addFolder(u"files/alice/Photos"_s);
         QTemporaryDir dir;
         const double now = 2'000'000'000;
-        auto row = [&](const QString &name, const QByteArray &data, double age, bool onServer, qint64 serverExtra = 0) {
+        // `server`: the content on the server (empty: not there); `checksum`: whether the server lists its SHA-256.
+        auto row = [&](const QString &name, const QByteArray &data, double age, const QByteArray &server, bool checksum = true) {
             const QString path = writeFile(dir, name, data);
             const double mtime = now - age;
             QFile file(path);
@@ -434,49 +547,72 @@ private Q_SLOTS:
                 qFatal("test file");
             file.setFileTime(QDateTime::fromMSecsSinceEpoch(qint64(mtime * 1000), QTimeZone::UTC), QFileDevice::FileModificationTime);
             file.close();
-            if (onServer)
-                dav.addFile(u"files/alice/Photos/"_s + name, data + QByteArray(serverExtra, 'x'));
+            if (!server.isEmpty())
+                dav.addFile(u"files/alice/Photos/"_s + name, server, checksum ? "SHA256:" + hexSha(server).toLatin1() : QByteArray());
             LedgerEntry e;
             e.sourceId = u"folder:a"_s;
             e.relativePath = name;
             e.size = data.size();
             e.mtime = mtime;
             e.captureTime = mtime;
+            e.sha256 = hexSha(data);
             e.state = LedgerState::Uploaded;
             e.serverPath = u"/Photos/"_s + name;
-            if (onServer)
+            if (!server.isEmpty())
                 e.serverFileId = dav.entries.value(u"files/alice/Photos/"_s + name).fileId;
             return e;
         };
         const double day = 24 * 3600;
-        std::vector<LedgerEntry> rows{row(u"old.jpg"_s, "old!", 90 * day, true),
-                                      row(u"recent.jpg"_s, "new!", 3 * day, true),
-                                      row(u"gone.jpg"_s, "gone", 90 * day, false),          // not on the server any more
-                                      row(u"other.jpg"_s, "othr", 90 * day, true, 2)};      // another size there
-        LedgerEntry changed = row(u"changed.jpg"_s, "chg!", 90 * day, true);
+        std::vector<LedgerEntry> rows{row(u"old.jpg"_s, "old!", 90 * day, "old!"),
+                                      row(u"recent.jpg"_s, "new!", 3 * day, "new!"),
+                                      row(u"gone.jpg"_s, "gone", 90 * day, {}),            // not on the server any more
+                                      row(u"other.jpg"_s, "othr", 90 * day, "othrxx"),     // another size there
+                                      row(u"twin.jpg"_s, "twin", 90 * day, "TWIN", false)}; // same size, other content
+        LedgerEntry changed = row(u"changed.jpg"_s, "chg!", 90 * day, "chg!");
         changed.size = 99; // the local file is not the one that was uploaded
         rows.push_back(changed);
-        LedgerEntry nameOnly = row(u"name.jpg"_s, "name", 90 * day, true);
+        LedgerEntry nameOnly = row(u"name.jpg"_s, "name", 90 * day, "name");
         nameOnly.state = LedgerState::Matched;
         nameOnly.matchedBy = MatchReason::ServerTimeName;
         rows.push_back(nameOnly);
+        LedgerEntry sized = row(u"sized.jpg"_s, "size", 90 * day, "size");
+        sized.state = LedgerState::Matched;
+        sized.matchedBy = MatchReason::ServerDestination; // same name and size: never a reason to delete
+        rows.push_back(sized);
+        // Our own upload, no checksum on the server, but still the version our upload created (its ETag).
+        LedgerEntry etag = row(u"etag.jpg"_s, "etag", 90 * day, "etag", false);
+        etag.serverEtag = QString::fromLatin1(MockDav::etagOf(dav.entries.value(u"files/alice/Photos/etag.jpg"_s)));
+        rows.push_back(etag);
+        // Rewritten in place since the plan with the same size and time: read again before it goes.
+        LedgerEntry rewritten = row(u"rewritten.jpg"_s, "rewr", 90 * day, "rewr");
+        rows.push_back(rewritten);
 
         const auto plan = CaptureFreeUp::plan(rows, {{u"folder:a"_s, dir.path()}}, now);
-        QCOMPARE(plan.count, 4); // old, recent, gone, other
+        QCOMPARE(plan.count, 7); // old, recent, gone, other, twin, etag, rewritten
         QCOMPARE(plan.recentCount, 1);
-        QCOMPARE(plan.bytes, 16);
+        QCOMPARE(plan.bytes, 28);
+        {
+            const QString path = dir.filePath(u"rewritten.jpg"_s);
+            const QDateTime time = QFileInfo(path).lastModified(QTimeZone::UTC);
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("REWR");
+            file.close();
+            QVERIFY(file.open(QIODevice::ReadWrite));
+            QVERIFY(file.setFileTime(time, QFileDevice::FileModificationTime));
+        }
 
         QStringList trashed;
         const auto trash = [&](const QString &path) { trashed.append(QFileInfo(path).fileName()); return true; };
         auto result = CaptureFreeUp::run(plan, false, connectionTo(dav), nullptr, trash);
-        QCOMPARE(trashed, QStringList{u"old.jpg"_s});
-        QCOMPARE(result.removed, 1);
-        QCOMPARE(result.notVerified, 2);
-        QCOMPARE(result.bytes, 4);
+        QCOMPARE(trashed, (QStringList{u"old.jpg"_s, u"etag.jpg"_s}));
+        QCOMPARE(result.removed, 2);
+        QCOMPARE(result.notVerified, 4); // gone, other, twin, rewritten
+        QCOMPARE(result.bytes, 8);
 
         trashed.clear();
         result = CaptureFreeUp::run(plan, true, connectionTo(dav), nullptr, trash);
-        QCOMPARE(trashed, (QStringList{u"old.jpg"_s, u"recent.jpg"_s}));
+        QCOMPARE(trashed, (QStringList{u"old.jpg"_s, u"recent.jpg"_s, u"etag.jpg"_s}));
     }
 };
 

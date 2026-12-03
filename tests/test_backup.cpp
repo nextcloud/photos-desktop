@@ -482,6 +482,16 @@ private Q_SLOTS:
         QVERIFY(done);
         QCOMPARE(done->serverFileId, 42);
         QCOMPARE(ledger.byServerFileId(42)->relativePath, e.relativePath);
+        // A newer row with that content matched by name and size only does not hide the upload.
+        LedgerEntry sized = e;
+        sized.sourceId = u"folder:b"_s;
+        sized.state = LedgerState::Matched;
+        sized.matchedBy = MatchReason::ServerDestination;
+        sized.serverFileId = 43;
+        sized.updatedAt = 99;
+        ledger.upsert(sized);
+        QCOMPARE(ledger.doneBySha(u"aa"_s)->serverFileId, 42);
+        ledger.remove(sized.sourceId, sized.relativePath);
 
         LedgerEntry other = e;
         other.relativePath = u"IMG_2.JPG"_s;

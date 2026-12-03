@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureFreeUp.h"
+#include "BackupRemote.h"
 
 #include "net/Uploader.h"
 #include "store/AccountStore.h"
@@ -18,24 +19,71 @@ Q_LOGGING_CATEGORY(lcCaptureFreeUp, "ncp.capture.freeup")
 
 namespace ncp::backup::CaptureFreeUp {
 
+namespace {
+double mtimeOf(const QFileInfo &info)
+{
+    return double(info.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()) / 1000.0;
+}
+} // namespace
+
 bool isVerifiable(const LedgerEntry &entry)
 {
-    if (entry.serverPath.isEmpty())
+    if (entry.serverPath.isEmpty() || entry.sha256.isEmpty())
         return false;
     if (entry.state == LedgerState::Uploaded)
         return true;
     if (entry.state != LedgerState::Matched || !entry.matchedBy)
         return false;
     switch (*entry.matchedBy) {
-    case MatchReason::OwnUpload:
-    case MatchReason::ServerHash:
-    case MatchReason::ServerDestination:
-    case MatchReason::ServerTimeSize: // capture second and exact size; the size is checked again before
+    case MatchReason::OwnUpload:  // the same content as a file we uploaded
+    case MatchReason::ServerHash: // the server's hash of the content
         return true;
-    case MatchReason::ServerTimeName: // name-only and converted copies never qualify
-    case MatchReason::DesktopClient:  // the desktop client would delete it on the server too
+    case MatchReason::ServerDestination: // same name and size: maybe another photo
+    case MatchReason::ServerTimeSize:    // same second and size: maybe another photo
+    case MatchReason::ServerTimeName:    // name only
+    case MatchReason::DesktopClient:     // the desktop client would delete it on the server too
     case MatchReason::User:
         return false;
+    }
+    return false;
+}
+
+bool serverHasContent(const LedgerEntry &entry, const net::UploadedFile &server)
+{
+    if (entry.sha256.isEmpty() || server.size != entry.size || server.fileId <= 0)
+        return false;
+    if (entry.serverFileId && server.fileId != *entry.serverFileId)
+        return false;
+    if (server.hasSha256(entry.sha256))
+        return true;
+    // Our own upload, and the file has not changed on the server since (its ETag changes with every new content).
+    return entry.state == LedgerState::Uploaded && !entry.serverEtag.isEmpty() && server.etag == entry.serverEtag;
+}
+
+bool localUnchanged(const LedgerEntry &entry, const QString &path, const net::CancelTokenPtr &cancel)
+{
+    const QFileInfo info(path);
+    if (!info.isFile() || info.size() != entry.size || std::abs(mtimeOf(info) - entry.mtime) > 0.001)
+        return false;
+    if (entry.sha256.isEmpty())
+        return false;
+    const QString now = net::Uploader::sha256(path, cancel);
+    return !now.isEmpty() && now.compare(entry.sha256, Qt::CaseInsensitive) == 0;
+}
+
+bool verifyOnServer(const LedgerEntry &entry, const net::Uploader &uploader, const BackupRemote *remote)
+{
+    const auto server = uploader.stat(entry.serverPath);
+    if (!server)
+        return false;
+    if (serverHasContent(entry, *server))
+        return true;
+    // The companion's hash index (SERVER-COMPANION §S3): it must still name this very file.
+    if (remote && remote->hasHashLookup() && entry.matchedBy == MatchReason::ServerHash && server->size == entry.size &&
+        server->fileId > 0 && (!entry.serverFileId || server->fileId == *entry.serverFileId)) {
+        const auto found = remote->lookupHashes({entry.sha256.toLower()});
+        const auto it = found.constFind(entry.sha256.toLower());
+        return it != found.constEnd() && it->fileId == server->fileId;
     }
     return false;
 }
@@ -53,8 +101,7 @@ Plan plan(const std::vector<LedgerEntry> &rows, const QHash<QString, QString> &r
         candidate.entry = row;
         candidate.localPath = QDir(root).filePath(row.relativePath);
         const QFileInfo info(candidate.localPath);
-        if (!info.isFile() || info.size() != row.size ||
-            std::abs(double(info.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()) / 1000.0 - row.mtime) > 0.001)
+        if (!info.isFile() || info.size() != row.size || std::abs(mtimeOf(info) - row.mtime) > 0.001)
             continue; // changed since it was backed up: not the file the server has
         candidate.recent = now - row.captureTime.value_or(row.mtime) < recentDays * 24 * 3600;
         ++result.count;
@@ -85,36 +132,45 @@ std::vector<LedgerEntry> doneRows(const QString &databasePath, const QStringList
     return rows;
 }
 
-Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &connection, const std::atomic<bool> *cancel,
-           const std::function<bool(const QString &)> &moveToTrash)
+Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &connection, const net::CancelTokenPtr &cancel,
+           const std::function<bool(const QString &)> &moveToTrash, const ServerFeatures &features)
 {
     Result result;
-    const net::Uploader uploader(connection);
+    const net::Uploader uploader(connection, cancel);
+    const BackupRemote remote(connection, features, cancel);
+    auto cancelled = [&] { return cancel && cancel->isCancelled(); };
     for (const auto &candidate : plan.candidates) {
-        if (cancel && cancel->load())
+        if (cancelled())
             break;
         if (candidate.recent && !includeRecent)
             continue;
-        // The file must still be the one that was backed up.
-        const QFileInfo info(candidate.localPath);
-        if (!info.isFile() || info.size() != candidate.entry.size) {
+        if (!isVerifiable(candidate.entry)) {
             ++result.notVerified;
             continue;
         }
-        std::optional<net::UploadedFile> server;
+        // The file must still be the one that was backed up: size, time and content, read again now (the plan may be
+        // old).
+        if (!localUnchanged(candidate.entry, candidate.localPath, cancel)) {
+            if (cancelled())
+                break;
+            ++result.notVerified;
+            continue;
+        }
+        bool verified = false;
         try {
-            server = uploader.stat(candidate.entry.serverPath);
+            verified = verifyOnServer(candidate.entry, uploader, &remote);
         } catch (const net::NetworkError &error) {
             // Without an answer nothing is removed; the rest would fail the same way.
-            result.error = error.description();
+            if (error.kind() != net::NetworkError::Kind::Cancelled)
+                result.error = error.description();
             break;
         }
-        const bool sameFile = server && server->size == candidate.entry.size &&
-                              (!candidate.entry.serverFileId || server->fileId == *candidate.entry.serverFileId);
-        if (!sameFile) {
+        if (!verified) {
             ++result.notVerified;
             continue;
         }
+        if (cancelled())
+            break;
         const bool moved = moveToTrash ? moveToTrash(candidate.localPath) : QFile::moveToTrash(candidate.localPath);
         if (moved) {
             ++result.removed;

@@ -6,6 +6,7 @@
 
 #include "BackupEngine.h"
 #include "BackupRemote.h"
+#include "CaptureFreeUp.h"
 
 #include "net/PhotosApi.h"
 #include "net/Uploader.h"
@@ -211,10 +212,12 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
         m_ledger->upsert(entry);
         return std::nullopt;
     }
-    // Layer 1: the same content was uploaded or matched before (renamed or moved within the sources).
+    // Layer 1: the same content was uploaded or matched before (renamed or moved within the sources). Only a row whose
+    // server copy is known by content makes this one `ownUpload`; a row matched by name, size or time passes its
+    // reason on (no upload, but never a reason to delete the local file).
     if (const auto done = m_ledger->doneBySha(entry.sha256)) {
         entry.state = LedgerState::Matched;
-        entry.matchedBy = MatchReason::OwnUpload;
+        entry.matchedBy = CaptureFreeUp::isVerifiable(*done) ? MatchReason::OwnUpload : done->matchedBy;
         entry.serverPath = done->serverPath;
         entry.serverFileId = done->serverFileId;
         entry.serverEtag = done->serverEtag;
@@ -522,7 +525,10 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
                                            publish();
                                        });
         entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
-        entry.matchedBy = result.alreadyThere ? std::optional(MatchReason::ServerDestination) : std::nullopt;
+        // Found at the destination: by content when the server lists this file's checksum, else by name and size only.
+        entry.matchedBy = !result.alreadyThere              ? std::nullopt
+                          : result.hasSha256(entry.sha256) ? std::optional(MatchReason::ServerHash)
+                                                           : std::optional(MatchReason::ServerDestination);
         entry.serverPath = result.path;
         entry.serverFileId = result.fileId > 0 ? std::optional(result.fileId) : std::nullopt;
         entry.serverEtag = result.etag;
@@ -575,9 +581,10 @@ net::UploadedFile BackupEngine::uploadChecked(const net::Uploader &uploader, con
                                               const QString &sha256, QSet<QString> &reserved,
                                               const net::Uploader::Progress &progress)
 {
-    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already; different → the next
-    // free "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a
-    // name that was taken since (412), and the next pass looks again.
+    // Layer 5 (SPEC §8.1.4): the destination's name. Same size → this file is there already (not uploaded again; the
+    // caller tells a content match — the server's checksum — from a name and size match); different → the next free
+    // "name (n).ext". Names other uploads of this pass took are skipped. Never overwritten: `uploadTo` refuses a name
+    // that was taken since (412), and the next pass looks again.
     QString name = fileName;
     for (int n = 2;; ++n) {
         if (!reserved.contains(name)) {
@@ -822,21 +829,19 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
             } catch (const NetworkError &) {
             }
         }
-        // Delete from the device only after a verified upload: the server lists the file with exactly this size (and
-        // file id when known); name-only and converted matches never qualify (SPEC §8.1.6, Apple §7.18.8).
-        const bool verifiable = w.entry.state == LedgerState::Uploaded ||
-                                (w.entry.state == LedgerState::Matched &&
-                                 (w.entry.matchedBy == MatchReason::OwnUpload || w.entry.matchedBy == MatchReason::ServerHash ||
-                                  w.entry.matchedBy == MatchReason::ServerDestination));
-        if (request.deleteAfterUpload && verifiable && !w.entry.serverPath.isEmpty()) {
+        // Delete from the device only when the server copy is verified by content: our own upload or a content
+        // match, the card's file read again (still the hashed one), and the server listing this file with the same
+        // size, file id and content (checksum, or still our upload's version). Matches by name, size, time or
+        // destination and converted copies never qualify (SPEC §8.1.6, Apple §7.18.8).
+        if (request.deleteAfterUpload && CaptureFreeUp::isVerifiable(w.entry)) {
+            bool verified = false;
             try {
-                const auto server = m_uploader->existingFile(w.entry.serverPath, w.entry.size);
-                if (server && (!w.entry.serverFileId || server->fileId == *w.entry.serverFileId)) {
-                    if (QFile::moveToTrash(w.absolutePath) || QFile::remove(w.absolutePath))
-                        ++result.deleted;
-                }
+                verified = CaptureFreeUp::localUnchanged(w.entry, w.absolutePath, m_cancel) &&
+                           CaptureFreeUp::verifyOnServer(w.entry, *m_uploader, m_remote.get());
             } catch (const NetworkError &) {
             }
+            if (verified && (QFile::moveToTrash(w.absolutePath) || QFile::remove(w.absolutePath)))
+                ++result.deleted;
         }
     }
     return true;

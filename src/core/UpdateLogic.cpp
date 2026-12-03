@@ -198,7 +198,8 @@ std::optional<UpdateOffer> parseGitHubRelease(const QJsonObject &release, const 
         offer.version.remove(0, 1);
     if (offer.version.isEmpty() || compareVersions(offer.version, u"0.0.0"_s) < 0)
         return std::nullopt;
-    if (const QString page = release.value(u"html_url"_s).toString(); isHttps(page))
+    // Unsigned: only a page on GitHub (the release's own), never somewhere else.
+    if (const QString page = release.value(u"html_url"_s).toString(); page.startsWith(u"https://github.com/"_s))
         offer.page = page;
     for (const auto &value : release.value(u"assets"_s).toArray()) {
         const QJsonObject asset = value.toObject();
@@ -215,6 +216,40 @@ std::optional<UpdateOffer> parseGitHubRelease(const QJsonObject &release, const 
         break;
     }
     return offer;
+}
+
+QString githubAssetUrl(const QJsonObject &release, const QString &name)
+{
+    for (const auto &value : release.value(u"assets"_s).toArray()) {
+        const QJsonObject asset = value.toObject();
+        if (asset.value(u"name"_s).toString() != name)
+            continue;
+        const QString url = asset.value(u"browser_download_url"_s).toString();
+        return isHttps(url) ? url : QString();
+    }
+    return {};
+}
+
+FeedTrust feedTrust(bool haveKey, bool signatureValid, bool testingOverride)
+{
+    if (haveKey)
+        return signatureValid ? FeedTrust::Install : FeedTrust::Reject;
+    return testingOverride ? FeedTrust::Install : FeedTrust::NotifyOnly;
+}
+
+QString chooseFeedUrl(const QString &policyUrl, const QString &environmentUrl, const QString &builtInUrl, bool testingBuild,
+                      bool *fromEnvironment)
+{
+    if (fromEnvironment)
+        *fromEnvironment = false;
+    if (!policyUrl.trimmed().isEmpty())
+        return policyUrl.trimmed();
+    if (testingBuild && !environmentUrl.trimmed().isEmpty()) {
+        if (fromEnvironment)
+            *fromEnvironment = true;
+        return environmentUrl.trimmed();
+    }
+    return builtInUrl.trimmed();
 }
 
 bool isCheckDue(const QDateTime &lastCheck, const QDateTime &now)

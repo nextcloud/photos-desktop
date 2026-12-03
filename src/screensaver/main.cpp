@@ -251,7 +251,16 @@ int main(int argc, char *argv[])
             parentWindow = arguments.at(1).toULongLong();
     }
 
+    // Nothing while the app lock is on (SPEC §10): no photos, and no album titles in the settings either.
+    const bool locked = QSettings().value(u"appLock/enabled"_s, false).toBool();
+
     if (mode == u"c") {
+        if (locked) {
+            reportLater([] { return QJsonObject{{u"mode"_s, u"c"_s}, {u"locked"_s, true}, {u"albums"_s, 0}}; }, true);
+            QMessageBox::information(nullptr, QApplication::translate("Screensaver", "Nextcloud Photos"),
+                                     QApplication::translate("Screensaver", "Nextcloud Photos is locked. Choose the album in the app's settings."));
+            return 0;
+        }
         const auto list = albums();
         if (list.isEmpty()) {
             QMessageBox::information(nullptr, QApplication::translate("Screensaver", "Nextcloud Photos"),
@@ -278,8 +287,6 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    // Nothing while the app lock is on (SPEC §10).
-    const bool locked = QSettings().value(u"appLock/enabled"_s, false).toBool();
     const QStringList files = locked ? QStringList() : cachedPreviews();
 
     if (mode == u"p") {

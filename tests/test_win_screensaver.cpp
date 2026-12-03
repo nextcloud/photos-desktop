@@ -4,7 +4,7 @@
 // win-verify: the Windows screen saver `NextcloudPhotos.scr` (SPEC §8.8) as Windows starts it: `/s` full screen on
 // every display with the album's previews from an account database and preview cache made here (and nothing while
 // the app lock is on), ending on mouse input; `/p <hwnd>` as a child of a window of this test that ends when the
-// window goes; `/c` with and without an album to choose from. The saver runs with its own profile (NCP_PROFILE) and
+// window goes; `/c` with and without an album to choose from, and while the app lock is on. The saver runs with its own profile (NCP_PROFILE) and
 // reports what it shows through NCP_SCREENSAVER_REPORT. Windows only; input is sent on CI runners only.
 
 #include "media/ImagePipeline.h"
@@ -140,6 +140,7 @@ private Q_SLOTS:
     void previewWithoutAWindow();
     void settingsDialog();
     void settingsWithoutAnAlbum();
+    void settingsWhileLocked();
     void cleanupTestCase();
 
 private:
@@ -391,6 +392,25 @@ void TestWinScreensaver::settingsWithoutAnAlbum()
     QVERIFY(saver.waitForFinished(5000));
     QCOMPARE(saver.exitCode(), 0);
     settings->setValue(u"screensaver/database"_s, database);
+#endif
+}
+
+void TestWinScreensaver::settingsWhileLocked()
+{
+#ifdef Q_OS_WIN
+    // The app lock is checked before the album titles are read: a note, no album list.
+    saverSettings()->setValue(u"appLock/enabled"_s, true);
+    const QString report = m_dir.filePath(u"report-c-locked.json"_s);
+    QProcess saver;
+    QVERIFY(start(saver, {u"/c"_s}, report));
+    QVERIFY(saver.waitForFinished(15'000));
+    saverSettings()->remove(u"appLock"_s);
+    QCOMPARE(saver.exitCode(), 0);
+    const QJsonObject state = readReport(report);
+    QCOMPARE(state.value(u"mode"_s).toString(), u"c"_s);
+    QVERIFY(state.value(u"locked"_s).toBool());
+    QCOMPARE(state.value(u"albums"_s).toInt(), 0);
+    QCOMPARE(saverSettings()->value(u"screensaver/albumId"_s).toString(), m_albumId);
 #endif
 }
 

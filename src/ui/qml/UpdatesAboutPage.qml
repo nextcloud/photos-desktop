@@ -97,7 +97,8 @@ ColumnLayout {
             onClicked: Updates.downloadAndInstall()
         }
         Button {
-            text: Updates.packageKind === "appimage" ? qsTr("Open Download Page") : qsTr("Release Notes")
+            // Without a verified download (AppImage, or a build without the signing key) the page is where to get it.
+            text: Updates.manualDownload ? qsTr("Open Download Page") : qsTr("Release Notes")
             visible: Updates.availableVersion.length > 0
             onClicked: Updates.openReleasePage()
         }

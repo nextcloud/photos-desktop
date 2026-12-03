@@ -109,6 +109,8 @@ ncp_add_test(test_smart_offline ncp_store ncp_domain) # memory-perf: smart offli
 # rotation and "Show in Library" (SPEC §8.4, §8.5, §8.7).
 ncp_add_test(test_winshell ncp_core)
 target_include_directories(test_winshell PRIVATE ${PROJECT_SOURCE_DIR}/shell/windows)
+# Start at login: AppImage and Flatpak entries (SPEC §8.3).
+ncp_add_test(test_autostart ncp_platform)
 # win-verify: Windows-only tests (skipped elsewhere): folder and device watching, registry policies, the platform layer
 # (screen reader, memory, tray, Hello, wallpaper, lock screen), the screen saver; the video exports on every platform.
 ncp_add_test(test_win_watch ncp_backup)

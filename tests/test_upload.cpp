@@ -191,6 +191,19 @@ private Q_SLOTS:
         menu.close();
         QVERIFY(shell.removeNautilusScript());
         QVERIFY(!shell.nautilusInstalled());
+
+        // Inside Flatpak the files would land in the sandbox: nothing to offer, installing fails.
+        qputenv("FLATPAK_ID", "com.nextcloud.photos");
+        QVERIFY(core::ShellIntegration::sandboxed());
+        QVERIFY(!shell.available());
+        QVERIFY(!shell.installNautilusScript());
+        QVERIFY(!shell.nautilusInstalled());
+        QCOMPARE(core::ShellIntegration::launcherCommand(), u"flatpak run com.nextcloud.photos"_s);
+        qunsetenv("FLATPAK_ID");
+        QVERIFY(!core::ShellIntegration::sandboxed());
+#ifdef Q_OS_LINUX
+        QVERIFY(shell.available());
+#endif
     }
 };
 

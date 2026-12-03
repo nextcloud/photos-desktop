@@ -51,11 +51,32 @@ target_sources(ncp_core PRIVATE CaptureUploadRouter.h CaptureUploadRouter.cpp)
 # capture: photos not backed up yet in the Library (SPEC §8.1.5).
 target_sources(ncp_core PRIVATE CaptureLocalLayer.h CaptureLocalLayer.cpp)
 # packaging: updater for MSI and AppImage builds (SPEC §8.10). The feed URL and its Ed25519 public key (base64) are
-# brand settings; without a feed URL the app reads GitHub's latest release.
+# brand settings; without a feed URL the app reads GitHub's latest release and its signed manifest. Without a key the
+# app never downloads an update, it only announces new versions (fails closed).
 set(NCP_UPDATE_FEED_URL "" CACHE STRING "Signed update feed (empty: GitHub releases of nextcloud/photos-desktop)")
-set(NCP_UPDATE_PUBLIC_KEY "" CACHE STRING "Base64 Ed25519 public key the update feed is signed with")
+set(NCP_UPDATE_PUBLIC_KEY "" CACHE STRING "Base64 Ed25519 public key the update feed is signed with (empty: updates are only announced)")
+if(NOT NCP_UPDATE_PUBLIC_KEY STREQUAL "" AND NOT NCP_UPDATE_PUBLIC_KEY MATCHES "^[A-Za-z0-9+/]+=?=?$")
+    message(FATAL_ERROR "NCP_UPDATE_PUBLIC_KEY must be the base64 of the 32-byte Ed25519 public key")
+endif()
+if(NOT NCP_UPDATE_PUBLIC_KEY STREQUAL "")
+    string(LENGTH "${NCP_UPDATE_PUBLIC_KEY}" _ncp_key_length)
+    if(NOT _ncp_key_length EQUAL 44)
+        message(FATAL_ERROR "NCP_UPDATE_PUBLIC_KEY must be the base64 of the 32-byte Ed25519 public key (44 characters)")
+    endif()
+endif()
+# Development and test hooks of the updater: the NCP_UPDATE_URL environment variable (a feed on http://localhost, used
+# by the Windows CI to try the installer path end to end). Never in release packages (release.yml sets it OFF).
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR NCP_BUILD_TESTS)
+    set(_ncp_update_testing_default ON)
+else()
+    set(_ncp_update_testing_default OFF)
+endif()
+option(NCP_UPDATE_TESTING "Updater test hooks: honour NCP_UPDATE_URL and local http feeds (development, CI)" ${_ncp_update_testing_default})
 target_sources(ncp_core PRIVATE UpdateLogic.h UpdateLogic.cpp UpdateSignature.h UpdateSignature.cpp Updates.h Updates.cpp)
 target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_FEED_URL="${NCP_UPDATE_FEED_URL}" NCP_UPDATE_PUBLIC_KEY="${NCP_UPDATE_PUBLIC_KEY}")
+if(NCP_UPDATE_TESTING)
+    target_compile_definitions(ncp_core PRIVATE NCP_UPDATE_TESTING)
+endif()
 target_link_libraries(ncp_core PUBLIC Qt6::Network)
 # delight-b: the sticker book and the manual cut-out (SPEC §15.8.2).
 target_sources(ncp_core PRIVATE StickerBook.h StickerBook.cpp)

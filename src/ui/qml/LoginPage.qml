@@ -32,7 +32,7 @@ Pane {
         function onLoginSucceeded() { page.done() }
     }
 
-    readonly property int state: App.loginState
+    readonly property int loginState: App.loginState
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -54,7 +54,7 @@ Pane {
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            visible: page.state !== App.LoginWaiting
+            visible: page.loginState !== App.LoginWaiting
             text: qsTr("Your photos and videos, from your own Nextcloud.")
             color: Theme.secondaryText
             wrapMode: Text.Wrap
@@ -64,7 +64,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
-            visible: page.state !== App.LoginWaiting && page.state !== App.LoginCertificate
+            visible: page.loginState !== App.LoginWaiting && page.loginState !== App.LoginCertificate
             Label { text: qsTr("Server address") }
             TextField {
                 id: address
@@ -74,7 +74,7 @@ Pane {
                 // core-finish: the organisation's server is fixed (policy serverUrl).
                 text: App.policy.serverUrl || ""
                 readOnly: (App.policy.serverUrl || "").length > 0
-                enabled: page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                enabled: page.loginState !== App.LoginChecking && page.loginState !== App.LoginFinishing
                 focus: true
                 onAccepted: connect()
                 function connect() {
@@ -86,14 +86,14 @@ Pane {
             }
             Button {
                 Layout.fillWidth: true
-                text: page.state === App.LoginChecking || page.state === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
+                text: page.loginState === App.LoginChecking || page.loginState === App.LoginFinishing ? qsTr("Connecting…") : qsTr("Log In")
                 highlighted: true
-                enabled: address.text.trim().length > 0 && page.state !== App.LoginChecking && page.state !== App.LoginFinishing
+                enabled: address.text.trim().length > 0 && page.loginState !== App.LoginChecking && page.loginState !== App.LoginFinishing
                 onClicked: address.connect()
             }
             Label {
                 Layout.fillWidth: true
-                visible: page.state === App.LoginFailed && App.loginError.length > 0
+                visible: page.loginState === App.LoginFailed && App.loginError.length > 0
                 text: App.loginError
                 color: "#e01b24"
                 wrapMode: Text.Wrap
@@ -137,7 +137,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
-            visible: page.state === App.LoginWaiting
+            visible: page.loginState === App.LoginWaiting
             BusyIndicator {
                 Layout.alignment: Qt.AlignHCenter
                 running: parent.visible
@@ -172,7 +172,7 @@ Pane {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            visible: page.state === App.LoginCertificate
+            visible: page.loginState === App.LoginCertificate
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

@@ -137,7 +137,7 @@ Page {
                 source: preview
                 title: name
                 subtitle: qsTr("Deleted %1").arg(App.formatDate(deletedAt)) + (location.length > 0 ? " · " + location : "")
-                isVideo: isVideo
+                showsVideo: isVideo
                 selected: !!page.selection[index]
                 onClicked: modifiers => page.select(index, modifiers)
                 onDoubleClicked: { page.select(index, 0); trash.restore([index]) }

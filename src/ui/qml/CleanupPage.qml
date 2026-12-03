@@ -141,7 +141,7 @@ Page {
                                     source: modelData.preview
                                     title: modelData.name
                                     subtitle: modelData.folder
-                                    isVideo: modelData.isVideo
+                                    showsVideo: modelData.isVideo
                                     selected: modelData.fileId === setView.keep
                                     badge: modelData.fileId === setView.keep ? (modelData.reason || qsTr("Keep")) + " · " + qsTr("Keep")
                                                                              : modelData.canDelete ? qsTr("Delete") : qsTr("Can't delete")
@@ -317,7 +317,7 @@ Page {
                 source: modelData.preview
                 title: modelData.name
                 subtitle: App.formatBytes(modelData.size) + " · " + modelData.folder
-                isVideo: modelData.isVideo
+                showsVideo: modelData.isVideo
                 selected: !!flow.selection[modelData.fileId]
                 onClicked: flow.toggled(modelData.fileId)
             }

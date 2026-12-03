@@ -175,27 +175,34 @@ int main(int argc, char *argv[])
     const bool uploading = parser.isSet(upload) || parser.isSet(album) || !shared.isEmpty();
 
     // Single instance (SPEC §4.4): a second launch hands its arguments over and exits. win-shell: launches that come
-    // at once (Explorer's verb starts the app once per selected file) wait for the one that starts.
-    const QString serverName = u"com.nextcloud.photos-"_s + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME")) +
-                               (profile.isEmpty() ? QString() : u'-' + profile);
+    // at once (Explorer's verb starts the app once per selected file) wait for the one that starts. The server is the
+    // user's own (a private socket folder on Unix, the user's SID and an owner check on Windows), and the hand-over is
+    // one JSON line, so file names with newlines stay file names.
+    using HandOver = ncp::core::ShellInstance::HandOver;
+    const QString serverName = ncp::core::ShellInstance::serverName(profile);
     auto instance = ncp::core::ShellInstance::connectOrLock(serverName, parser.isSet(automation) ? 0 : 15000);
     if (!instance.isInstance()) {
         QLocalSocket &socket = *instance.socket;
         if (parser.isSet(automation)) {
-            socket.write("automation\t" + parser.value(automation).toUtf8() + "\n");
+            HandOver command;
+            command.kind = HandOver::Kind::Automation;
+            command.command = parser.value(automation);
+            socket.write(ncp::core::ShellInstance::encode(command));
             socket.waitForBytesWritten(1000);
             socket.waitForReadyRead(15000);
             const auto answer = socket.readAll();
             fputs(answer.constData(), stdout);
             return answer.startsWith("ok") ? 0 : 1;
         }
-        QByteArray message; // win-shell: one write (the instance waits for the closing "show" line anyway)
+        // win-shell: one write. `--upload FILES… [--album NAME] [--folder PATH]` (feat/qt-upload), else files and links.
+        HandOver message;
+        message.kind = uploading ? HandOver::Kind::Upload : HandOver::Kind::Show;
+        message.items = arguments;
         if (uploading) {
-            // "upload<TAB>album<TAB>folder", then the files (feat/qt-upload).
-            message += "upload\t" + parser.value(album).toUtf8() + '\t' + parser.value(folder).toUtf8() + '\n';
+            message.album = parser.value(album);
+            message.folder = parser.value(folder);
         }
-        message += arguments.join(u'\n').toUtf8() + "\nshow\n";
-        socket.write(message);
+        socket.write(ncp::core::ShellInstance::encode(message));
         socket.waitForBytesWritten(1000);
         // win-shell: wait for the instance to confirm (it reads once its window has loaded); a launch that quits right
         // after writing could leave its hand-over unread on Windows.
@@ -207,9 +214,10 @@ int main(int argc, char *argv[])
         fputs("error: the app is not running\n", stdout);
         return 2;
     }
-    QLocalServer::removeServer(serverName);
+    // Without a server (it could not listen) this instance runs on and later launches open their own window; the name
+    // is never left to someone else silently.
     QLocalServer instanceServer;
-    instanceServer.listen(serverName);
+    ncp::core::ShellInstance::listen(instanceServer, serverName);
 
     // English plural forms first, then the user's language on top (untranslated strings stay English).
     QTranslator english;
@@ -313,30 +321,36 @@ int main(int argc, char *argv[])
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
             const auto handle = [&engine, &uploadBatcher, &tray, socket] {
-                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its last line
-                // ("show" after files and uploads, the line of an automation command).
+                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line end.
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
-                if (data.startsWith("automation\t") ? !data.endsWith('\n') : !data.endsWith("show\n")) {
-                    socket->setProperty("ncpPending", data);
+                const auto message = ncp::core::ShellInstance::decode(data);
+                if (!message) {
+                    if (data.size() > ncp::core::ShellInstance::maximumHandOver)
+                        socket->abort();
+                    else
+                        socket->setProperty("ncpPending", data);
                     return;
                 }
                 socket->setProperty("ncpPending", QByteArray());
-                auto lines = QString::fromUtf8(data).split(u'\n', Qt::SkipEmptyParts);
-                // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
-                if (!lines.isEmpty() && lines.first().startsWith(u"upload\t"_s)) {
-                    const QStringList header = lines.takeFirst().split(u'\t');
-                    lines.removeAll(u"show"_s);
-                    uploadBatcher.add(lines, header.value(1), header.value(2)); // capture: the Upload dialog (win-shell: batched)
-                    lines = QStringList{u"show"_s};
+                if (message->kind == HandOver::Kind::Invalid) {
+                    socket->write("error: unknown hand-over\n");
+                    socket->flush();
+                    return;
                 }
-                if (!lines.isEmpty() && lines.first().startsWith(u"automation\t"_s)) {
+                QStringList files = message->items;
+                // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
+                if (message->kind == HandOver::Kind::Upload) {
+                    uploadBatcher.add(files, message->album, message->folder); // capture: the Upload dialog (win-shell: batched)
+                    files.clear();
+                }
+                if (message->kind == HandOver::Kind::Automation) {
 #ifdef NDEBUG
                     if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
                         socket->write("error: automation is off\n");
                         return;
                     }
 #endif
-                    const QString command = lines.first().mid(11);
+                    const QString command = message->command;
                     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
                     if (!window) {
                         socket->write("error: no window\n");
@@ -399,8 +413,6 @@ int main(int argc, char *argv[])
                         window->show();
                         window->raise();
                         window->requestActivate();
-                        QStringList files = lines;
-                        files.removeAll(u"show"_s);
                         if (!files.isEmpty())
                             QMetaObject::invokeMethod(window, "openArguments", Q_ARG(QVariant, files));
                     }

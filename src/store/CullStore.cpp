@@ -331,11 +331,6 @@ void CullStore::prunePrints()
     m_db.run(u"DELETE FROM similarPrint WHERE fileId NOT IN (SELECT fileId FROM media)"_s);
 }
 
-void CullStore::deletePrints()
-{
-    m_db.run(u"DELETE FROM similarPrint"_s);
-}
-
 // MARK: - Insights
 
 std::vector<CullStore::ExifPending> CullStore::photosWithoutExif(int limit)

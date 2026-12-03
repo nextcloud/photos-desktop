@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
@@ -355,7 +356,9 @@ int StickerBook::importPaths(const QStringList &paths)
         sticker.width = image.width();
         sticker.height = image.height();
         const QString target = path(sticker);
-        if (!(QFile::copy(file, target) || (QFileInfo(file).suffix().compare(u"png"_s, Qt::CaseInsensitive) != 0 && image.save(target, "PNG"))))
+        // A real PNG is kept byte for byte; anything else (a JPEG, or a JPEG named .png) is stored as a PNG.
+        const bool png = QImageReader::imageFormat(file) == "png";
+        if (!(png ? QFile::copy(file, target) : image.save(target, "PNG")))
             return;
         known.insert(sticker.id);
         added.append(sticker);

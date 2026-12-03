@@ -17,6 +17,7 @@
 #include "Session.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -50,6 +51,14 @@ QStringList splitExec(const QString &exec);
 QStringList arguments(const ExternalEditor &editor, const QString &file);
 /// `<name> (edited).<ext>`, then `<name> (edited 2).<ext>` … for `attempt` 1, 2 ….
 QString copyName(const QString &name, const QString &extension, int attempt);
+/// A folder only this user can use: created with mode 0700 when missing; false when it is a link or not a folder,
+/// belongs to someone else, or others can write to it (its mode is narrowed to 0700 when others could only read it).
+bool makePrivateFolder(const QString &path);
+/// The private folder the copies being edited go into (empty when there is none): `nextcloud-photos-edit` in
+/// $XDG_RUNTIME_DIR on Linux, in the user's temporary folder on macOS and Windows.
+QString privateRoot();
+/// Whether a file an editor saved beside the photo is uploaded: photos, not sidecars (.xmp, .pp3) or videos.
+bool isExport(const QString &fileName);
 } // namespace CullEditorDiscovery
 
 class CullEditors : public QObject
@@ -102,7 +111,15 @@ private:
         qint64 uploadedSize = -1;
         QDateTime uploadedTime;
         bool uploading = false;
-        QSet<QString> uploadedOthers;
+        /// Files saved beside it in other formats, by name: the version last tried and the copy it went to.
+        struct Export
+        {
+            qint64 size = -1;
+            QDateTime time;
+            QString path;
+            QString etag;
+        };
+        QHash<QString, Export> exports;
         QString state;
         QDateTime savedAt;
     };

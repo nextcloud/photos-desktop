@@ -103,6 +103,11 @@ void InsightsService::step()
         int asked = 0;
         try {
             asked = readBatch(path, connection);
+            if (asked == 0) {
+                // All read: facts of photos that left the index go.
+                store::AccountStore db(path);
+                store::CullStore(db).pruneExif();
+            }
         } catch (const net::NetworkError &error) {
             qCWarning(lcInsights) << "EXIF:" << error.description();
             asked = -1;

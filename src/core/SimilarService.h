@@ -22,6 +22,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <optional>
 
 namespace ncp::core {
 
@@ -79,7 +80,12 @@ private:
     int m_idleTicks = 0;
     /// The prints of the library (shared with workers; replaced when the index changed).
     std::shared_ptr<const std::vector<store::CullStore::PrintRow>> m_prints;
-    bool m_printsDirty = true;
+    /// Counts changes of the index; `m_prints` is current while it was read at the same count (a change that arrives
+    /// while a search reads the prints leaves the cache stale).
+    quint64 m_printsGeneration = 0;
+    std::optional<quint64> m_printsReadAt;
+    /// `similarPrint` rows of photos no longer in the index are removed at the next tick.
+    bool m_pruneDue = true;
     /// Previews asked for by the indexer (a failure marks the photo as not analysable).
     QSet<QString> m_requested;
 };

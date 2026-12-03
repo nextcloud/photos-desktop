@@ -181,6 +181,10 @@ private Q_SLOTS:
         // Row of photo 1 carries its culling mark (★★★ + Pick).
         const auto first = std::find_if(rows.begin(), rows.end(), [](const auto &r) { return r.first == 1; });
         QVERIFY(first->second.mark == CullMark(3, CullFlag::Pick));
+        // Facts of photos that left the index are pruned.
+        m_store->removeItems({2});
+        cull.pruneExif();
+        QCOMPARE(m_store->db().scalar(u"SELECT count(*) FROM insightsExif"_s).value().toInt(), 1);
     }
 
     void exifFromTheServer()

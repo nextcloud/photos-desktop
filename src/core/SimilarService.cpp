@@ -12,6 +12,8 @@
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <utility>
+
 Q_LOGGING_CATEGORY(lcSimilar, "ncp.similar")
 
 using namespace Qt::StringLiterals;
@@ -87,7 +89,9 @@ SimilarService::SimilarService(Session *session)
                 if (!m_session || path != m_session->databasePath())
                     return;
                 if (tables.contains(u"media"_s) || tables.contains(u"similarPrint"_s))
-                    m_printsDirty = true;
+                    ++m_printsGeneration;
+                if (tables.contains(u"media"_s))
+                    m_pruneDue = true;
                 if (tables.contains(u"media"_s) && m_idleTicks > 3) {
                     m_idleTicks = 0;
                     m_timer.start(interval);
@@ -127,6 +131,8 @@ void SimilarService::tick()
     const QString path = m_session->databasePath();
     const QString cache = m_session->pipeline()->cacheDirectory();
     const bool fill = m_fill > 0;
+    // Prints of photos that left the index go once at the start and after the sync changed the index.
+    const bool prune = std::exchange(m_pruneDue, false);
     struct Outcome
     {
         int analysed = 0;
@@ -134,11 +140,13 @@ void SimilarService::tick()
         int all = 0;
         QList<media::ImageKey> wanted;
     };
-    QtConcurrent::run(&pool(), [path, cache, fill]() -> Outcome {
+    QtConcurrent::run(&pool(), [path, cache, fill, prune]() -> Outcome {
         Outcome outcome;
         try {
             store::AccountStore db(path);
             store::CullStore cull(db);
+            if (prune)
+                cull.prunePrints();
             for (const auto &p : cull.photosWithoutPrint(4000)) {
                 const auto key = previewKey(p.id, p.etag, p.mimeType, p.hasPreview);
                 const QString file = media::CachePaths::preview(cache, key);
@@ -180,7 +188,8 @@ void SimilarService::search(FileId fileId)
         return;
     const QString path = m_session->databasePath();
     const QString cache = m_session->pipeline()->cacheDirectory();
-    auto prints = m_printsDirty ? nullptr : m_prints;
+    const quint64 generation = m_printsGeneration;
+    auto prints = m_printsReadAt == generation ? m_prints : nullptr;
     QtConcurrent::run([path, cache, fileId, prints]() mutable -> std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> {
         Result result;
         result.source = fileId;
@@ -255,12 +264,12 @@ void SimilarService::search(FileId fileId)
             qCWarning(lcSimilar) << error.message();
         }
         return {result, prints};
-    }).then(this, [this, fileId](const std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> &outcome) {
+    }).then(this, [this, fileId, generation](const std::pair<Result, std::shared_ptr<const std::vector<store::CullStore::PrintRow>>> &outcome) {
         if (!m_session)
             return;
         if (outcome.second && outcome.second != m_prints) {
             m_prints = outcome.second;
-            m_printsDirty = false;
+            m_printsReadAt = generation;
         }
         const auto &result = outcome.first;
         if (result.waiting) {

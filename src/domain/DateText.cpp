@@ -32,6 +32,18 @@ QDateTime CalendarContext::startOfDay(const QDateTime &value) const
 
 namespace DateText {
 
+namespace {
+
+void removeYear(QString &format)
+{
+    static const QRegularExpression year(u"[,\\s]*y+[年.]?"_s);
+    format.remove(year);
+    static const QRegularExpression trailing(u"[,\\s]+$"_s);
+    format.remove(trailing);
+}
+
+} // namespace
+
 QString dateFormat(const QLocale &locale, bool abbreviated, bool withYear)
 {
     QString format = locale.dateFormat(QLocale::LongFormat);
@@ -41,12 +53,18 @@ QString dateFormat(const QLocale &locale, bool abbreviated, bool withYear)
     format.remove(weekdayBefore);
     if (abbreviated)
         format.replace(u"MMMM"_s, u"MMM"_s);
-    if (!withYear) {
-        static const QRegularExpression year(u"[,\\s]*y+[年.]?"_s);
-        format.remove(year);
-        static const QRegularExpression trailing(u"[,\\s]+$"_s);
-        format.remove(trailing);
-    }
+    if (!withYear)
+        removeYear(format);
+    return format.trimmed();
+}
+
+QString weekdayDateFormat(const QLocale &locale)
+{
+    // The long format keeps the weekday where the language puts it ("Montag, 3. März", "Monday, March 3").
+    QString format = locale.dateFormat(QLocale::LongFormat);
+    removeYear(format);
+    if (!format.contains(u"dddd"_s))
+        format = u"dddd, "_s + dateFormat(locale, false, false);
     return format.trimmed();
 }
 

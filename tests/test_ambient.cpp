@@ -111,6 +111,19 @@ private Q_SLOTS:
         QCOMPARE(choice->years, 3);
     }
 
+    void yearsAgoAcrossNewYearCountsLikeOnThisDay()
+    {
+        // 1 January 2026: 30 December 2024 lies around 1 January 2025, one year ago (not 2026 − 2024 = 2); a photo of
+        // 30 December 2025 is two days old and no photo of this day at all.
+        const auto choice = PhotoOfDay::choose(day(2026, 1, 1), {candidate(1, day(2024, 12, 30)), candidate(2, day(2025, 12, 30))}, {},
+                                               {}, QTimeZone::UTC);
+        QVERIFY(choice);
+        QCOMPARE(choice->fileId, 1);
+        QCOMPARE(choice->reason, PhotoOfDayChoice::Reason::AroundThisDay);
+        QCOMPARE(choice->years, 1);
+        QVERIFY(!PhotoOfDay::choose(day(2026, 1, 1), {candidate(2, day(2025, 12, 30))}, {}, {}, QTimeZone::UTC));
+    }
+
     void favouritesAndPeopleWinAmongTheSameDay()
     {
         const std::vector<PhotoOfDayCandidate> photos{candidate(1, day(2020, 11, 24)),

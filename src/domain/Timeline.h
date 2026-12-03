@@ -110,7 +110,6 @@ public:
     std::vector<Header> headersIn(double top, double bottom) const;
     /// The section shown at a content y.
     int sectionAt(double y) const;
-    double sectionTop(int section) const;
     const std::vector<TimelineSection> &sections() const { return m_sections; }
     int itemCount() const { return m_itemCount; }
     /// The item in the row above/below (keyboard navigation).

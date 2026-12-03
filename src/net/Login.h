@@ -77,7 +77,6 @@ ServerFeatures detect(const ServerConnection &connection, const std::optional<Se
                       const CancelTokenPtr &cancel = {});
 /// A short string that changes when the server's version or Photos capability changes.
 QString fingerprint(const QJsonObject &capabilities);
-QString currentFingerprint(const ServerConnection &connection);
 /// What remains usable after a detection failed with this error; nothing when the cached value stays.
 std::optional<ServerFeatures> fallback(const NetworkError &error, const ServerFeatures &cached);
 bool isMissingApi(const NetworkError &error);

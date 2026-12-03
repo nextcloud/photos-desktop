@@ -817,12 +817,4 @@ void Session::markSignedOut()
     Q_EMIT accountChanged();
 }
 
-void Session::updateCredentials(const QString &appPassword)
-{
-    m_connection.appPassword = appPassword;
-    m_offline->setConnection(m_connection);
-    m_account.signedOut = false;
-    Q_EMIT accountChanged();
-}
-
 } // namespace ncp::core

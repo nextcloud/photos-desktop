@@ -655,16 +655,6 @@ QUrl PhotosApi::publicPreviewUrl(FileId fileId, int size, const QString &token) 
     return connection().url(u"index.php/apps/photos/api/v1/publicPreview/"_s + QString::number(fileId), query);
 }
 
-QUrl PhotosApi::directDownloadUrl(FileId fileId) const
-{
-    const auto data = m_ocs.request("POST", u"ocs/v2.php/apps/dav/api/v1/direct"_s, {},
-                                    {{u"fileId"_s, QString::number(fileId)}});
-    const QUrl url(data.toObject().value(u"url").toString());
-    if (!url.isValid())
-        throw NetworkError(NetworkError::Kind::InvalidResponse, u"direct download"_s);
-    return url;
-}
-
 // MARK: - Initial state
 
 namespace InitialStateScraper {

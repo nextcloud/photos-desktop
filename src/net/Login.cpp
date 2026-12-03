@@ -277,11 +277,6 @@ QString fingerprint(const QJsonObject &capabilities)
     return version + u"|photos "_s + photos.toObject().value(u"version").toString() + u'|' + names.join(u',');
 }
 
-QString currentFingerprint(const ServerConnection &connection)
-{
-    return fingerprint(OcsClient(connection).request("GET", u"ocs/v2.php/cloud/capabilities"_s).toObject());
-}
-
 bool isMissingApi(const NetworkError &error)
 {
     switch (error.kind()) {

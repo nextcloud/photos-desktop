@@ -6,6 +6,7 @@
 #include "domain/DeepLink.h"
 
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QGuiApplication>
 
 using namespace Qt::StringLiterals;
@@ -124,6 +125,14 @@ QString LinkRouter::publicLinkUrl(const QString &serverUrl, const QString &token
 QString LinkRouter::clipboardText() const
 {
     return QGuiApplication::clipboard()->text().trimmed();
+}
+
+bool LinkRouter::openServerLink(const QString &link, const QString &serverUrl) const
+{
+    const QUrl url(link);
+    if (!domain::isServerWebLink(url, serverUrl))
+        return false;
+    return QDesktopServices::openUrl(url);
 }
 
 } // namespace ncp::ui

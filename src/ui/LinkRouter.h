@@ -28,6 +28,9 @@ public:
     Q_INVOKABLE QVariantMap parsePublicLink(const QString &text) const;
     /// The web app's link of a public album.
     Q_INVOKABLE QString publicLinkUrl(const QString &serverUrl, const QString &token) const;
+    /// Opens a link the server handed out in the browser, only when it is http(s) on the account's server
+    /// (domain::isServerWebLink). False when refused or the browser couldn't be started.
+    Q_INVOKABLE bool openServerLink(const QString &link, const QString &serverUrl) const;
     /// The clipboard's text (QML can't read it), for pasted links.
     Q_INVOKABLE QString clipboardText() const;
 };

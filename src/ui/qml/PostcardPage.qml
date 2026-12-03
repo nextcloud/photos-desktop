@@ -283,7 +283,10 @@ Page {
                     }
                     Button {
                         text: qsTr("Open Link")
-                        onClicked: Qt.openUrlExternally(postcard.link)
+                        // Only a web link of the account's server (the link comes from the server).
+                        enabled: !!App.session
+                        onClicked: if (!Links.openServerLink(postcard.link, App.session.serverUrl))
+                                       window.showMessage(qsTr("The link can't be opened."))
                     }
                 }
                 Label {

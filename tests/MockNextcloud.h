@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Just enough of a Nextcloud server for the sync engine, the outbox and the label sync, in-process (QTcpServer on the
-// test's thread; the blocking clients run a local event loop, so they are served on the same thread):
-// files below /remote.php/dav/files/<user> (PROPFIND depth 0/1, SEARCH with the conditions the app sends, DELETE and
-// MOVE with If-Match and Overwrite, MKCOL, PROPPATCH of the favourite flag), albums below /remote.php/dav/photos
-// (COPY into, MOVE = rename, DELETE, MKCOL, PROPFIND), the Photos user config (PUT), system tags (PROPFIND of the tags
-// in use, REPORT of a tag's files). `intercept` answers a request with another status (423, 503, …) before it is
-// handled; `before` sees each request first (to change the server's state while a client waits for an answer).
+// Just enough of a Nextcloud server for the sync engine, the outbox, offline files and the label sync, in-process
+// (QTcpServer on the test's thread; the blocking clients run a local event loop, so they are served on the same
+// thread): files below /remote.php/dav/files/<user> (GET, PROPFIND depth 0/1, SEARCH with the conditions the app sends,
+// DELETE and MOVE with If-Match and Overwrite, MKCOL, PROPPATCH of the favourite flag), albums below
+// /remote.php/dav/photos (COPY into, MOVE = rename, DELETE, MKCOL, PROPFIND), the Photos user config (PUT), system tags
+// (PROPFIND of the tags in use, REPORT of a tag's files). `intercept` answers a request with another status (423,
+// 503, …) before it is handled; `before` sees each request first (to change the server's state, or the app's, while a
+// client waits for the answer).
 
 #pragma once
 
@@ -429,6 +430,12 @@ private:
         const auto path = userPath(seen.path);
         if (!path)
             return send(socket, 404);
+        if (method == "GET") {
+            const auto it = files.constFind(*path);
+            if (it == files.cend() || it->folder)
+                return send(socket, 404);
+            return send(socket, 200, "original of " + path->toUtf8(), it->mime.toUtf8());
+        }
         if (method == "PROPFIND") {
             const auto it = files.constFind(*path);
             if (it == files.cend())

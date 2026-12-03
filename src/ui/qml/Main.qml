@@ -635,9 +635,11 @@ ApplicationWindow {
         const local = []
         for (let i = 0; i < args.length; ++i) {
             const text = args[i]
-            if (text.startsWith("nc://login") || text.startsWith("nc://onetime-login"))
-                App.loginWithLink(text)
-            else if (text.startsWith("/") || text.startsWith("file:") || /^[A-Za-z]:[\\/]/.test(text))
+            if (text.startsWith("nc://login") || text.startsWith("nc://onetime-login")) {
+                // Never while the app lock is on: a login link from outside must not change accounts behind the lock.
+                if (!AppLock.locked)
+                    App.loginWithLink(text)
+            } else if (text.startsWith("/") || text.startsWith("file:") || /^[A-Za-z]:[\\/]/.test(text))
                 local.push(text) // a local file: the local viewer (SPEC §8.5; feat/qt-upload)
             else
                 linkHandler.open(text) // share-offline: deep links, web and public album links (SPEC §4.8)

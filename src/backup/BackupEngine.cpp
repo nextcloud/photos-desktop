@@ -542,7 +542,7 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
                                        });
         entry.state = result.alreadyThere ? LedgerState::Matched : LedgerState::Uploaded;
         // Found at the destination: by content when the server lists this file's checksum, else by name and size only.
-        entry.matchedBy = !result.alreadyThere              ? std::nullopt
+        entry.matchedBy = !result.alreadyThere             ? std::nullopt
                           : result.hasSha256(entry.sha256) ? std::optional(MatchReason::ServerHash)
                                                            : std::optional(MatchReason::ServerDestination);
         entry.serverPath = result.path;
@@ -735,17 +735,19 @@ void BackupEngine::importNow(const ImportRequest &request)
                 // on a case-insensitive disk) get their own files.
                 for (int n = 2; !local.isEmpty() && used.contains(local.toLower()); ++n) {
                     const qsizetype slash = relative.lastIndexOf(u'/');
-                    local = QDir(request.root).filePath(relative.left(slash + 1) +
-                                                        net::Uploader::numberedName(relative.mid(slash + 1), n));
+                    local = QDir(request.root)
+                                .filePath(relative.left(slash + 1) +
+                                          net::Uploader::numberedName(relative.mid(slash + 1), n));
                 }
-                if (local.isEmpty() || part.localPaths.contains(file.path) || !MtpBackend::isInside(request.root, local)) {
+                if (local.isEmpty() || part.localPaths.contains(file.path) ||
+                    !MtpBackend::isInside(request.root, local)) {
                     qCWarning(lcBackup) << "unsafe device path skipped:" << file.path;
                     ++result.failed;
                     continue;
                 }
                 const QString folder = QFileInfo(local).absolutePath();
-                if (!QDir().mkpath(folder) || !MtpBackend::isInside(request.root, local) ||
-                    !mtp || !mtp->download(request.mtpDevice, file, local, &m_cancelled)) {
+                if (!QDir().mkpath(folder) || !MtpBackend::isInside(request.root, local) || !mtp ||
+                    !mtp->download(request.mtpDevice, file, local, &m_cancelled)) {
                     ++result.failed;
                     continue;
                 }

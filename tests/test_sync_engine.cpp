@@ -43,8 +43,10 @@ struct Fixture
         features.imageMimeTypes = {u"image/jpeg"_s};
         features.userConfig.photosSourceFolders = {u"/Photos"_s};
         features.userConfig.photosLocation = u"/Photos"_s;
-        engine = std::make_unique<SyncEngine>(path, net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"x"_s), features);
-        QObject::connect(engine.get(), &SyncEngine::statusChanged, engine.get(), [this](const SyncStatus &status) { last = status; });
+        engine = std::make_unique<SyncEngine>(path, net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"x"_s),
+                                              features);
+        QObject::connect(engine.get(), &SyncEngine::statusChanged, engine.get(),
+                         [this](const SyncStatus &status) { last = status; });
         server.addFolder(u"/Photos"_s);
     }
 
@@ -73,7 +75,7 @@ private Q_SLOTS:
         f.server.addFile(u"/Photos/a.jpg"_s, 1, 1000);
         f.server.addFile(u"/Photos/b.jpg"_s, 2, 2000);
         f.server.addFile(u"/Photos/Trip/c.jpg"_s, 3, 2000); // the same second as b: the boundary page completes it
-        f.server.addFile(u"/Other/d.jpg"_s, 4, 3000);        // not a timeline folder
+        f.server.addFile(u"/Other/d.jpg"_s, 4, 3000);       // not a timeline folder
         f.server.files[u"/Photos/a.jpg"_s].favorite = true;
         QVERIFY(f.sync(R::IfDue));
         QCOMPARE(f.store->count(), 3);
@@ -162,7 +164,8 @@ private Q_SLOTS:
         QVERIFY(f.sync(R::Now));
         QCOMPARE(f.store->count(), 30);
         // An hour later the walk sees them missing still, and a sample answers 404: removed.
-        f.store->setSyncValue(u"suspectedMassDelete"_s, QString::number(now() - SyncEngine::massDeleteConfirmationDelay - 10, 'f', 0));
+        f.store->setSyncValue(u"suspectedMassDelete"_s,
+                              QString::number(now() - SyncEngine::massDeleteConfirmationDelay - 10, 'f', 0));
         QVERIFY(f.sync(R::Now));
         QCOMPARE(f.store->count(), 10);
         QVERIFY(!f.store->syncDouble(u"suspectedMassDelete"_s));
@@ -181,7 +184,8 @@ private Q_SLOTS:
         QVERIFY(f.store->syncDouble(u"suspectedMassDelete"_s));
         // The storage is back before the confirming walk.
         f.server.files = saved;
-        f.store->setSyncValue(u"suspectedMassDelete"_s, QString::number(now() - SyncEngine::massDeleteConfirmationDelay - 10, 'f', 0));
+        f.store->setSyncValue(u"suspectedMassDelete"_s,
+                              QString::number(now() - SyncEngine::massDeleteConfirmationDelay - 10, 'f', 0));
         QVERIFY(f.sync(R::Now));
         QCOMPARE(f.store->count(), 30);
         QVERIFY(!f.store->syncDouble(u"suspectedMassDelete"_s));

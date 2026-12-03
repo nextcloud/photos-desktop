@@ -488,7 +488,8 @@ void Outbox::execute(const PendingOperation &op)
         break;
     case K::Move: {
         const auto destination = op.payload.value(u"destination").toString();
-        withCurrentPath([&](const QString &path, const QString &etag) { api.move(path, destination, etag); }, destination);
+        withCurrentPath([&](const QString &path, const QString &etag) { api.move(path, destination, etag); },
+                        destination);
         Q_EMIT filesChanged();
         break;
     }

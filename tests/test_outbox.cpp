@@ -49,7 +49,8 @@ struct Fixture
         store->upsert({m});
     }
 
-    void queue(PendingOperation::Kind kind, FileId fileId, const QString &path, const QString &etag, const QJsonObject &payload = {})
+    void queue(PendingOperation::Kind kind, FileId fileId, const QString &path, const QString &etag,
+               const QJsonObject &payload = {})
     {
         PendingOperation op;
         op.kind = kind;
@@ -82,7 +83,8 @@ struct Fixture
             u"SELECT state, attempts, lockedAttempts, nextAttemptAt, lastError FROM operation ORDER BY id LIMIT 1"_s);
         State state;
         if (statement.step())
-            state = {statement.text(0), statement.integer(1), statement.integer(2), statement.optReal(3), statement.text(4)};
+            state = {statement.text(0), statement.integer(1), statement.integer(2), statement.optReal(3),
+                     statement.text(4)};
         return state;
     }
     bool sent() { return first().state.isEmpty(); }
@@ -221,7 +223,8 @@ private Q_SLOTS:
         Fixture f;
         f.server.addFile(u"/Photos/Trip/a.jpg"_s, 7, 1000);
         f.index(7, u"/Photos/a.jpg"_s, u"old"_s);
-        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, u"old"_s, {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
+        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, u"old"_s,
+                {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent());
         QCOMPARE(f.server.count("MOVE"), 1);
@@ -234,7 +237,8 @@ private Q_SLOTS:
         const QString etag = f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000).etag;
         f.server.addFile(u"/Photos/Trip/a.jpg"_s, 8, 1000);
         f.index(7, u"/Photos/a.jpg"_s, etag);
-        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, etag, {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
+        f.queue(PendingOperation::Kind::Move, 7, u"/Photos/a.jpg"_s, etag,
+                {{u"destination"_s, u"/Photos/Trip/a.jpg"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.failed());
         QCOMPARE(f.server.pathOf(7), std::optional(u"/Photos/a.jpg"_s));
@@ -248,14 +252,16 @@ private Q_SLOTS:
         f.server.albums.insert(u"Trip"_s, {u"a.jpg"_s});
         f.localAlbum(u"Trip"_s);
         f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
-        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {},
+                {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent()); // 409
         // A server that answers COPY onto an existing child with 412 (Overwrite: F) is taken the same way.
         f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
             return seen.method == "COPY" ? std::optional(412) : std::nullopt;
         };
-        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {},
+                {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent());
     }
@@ -267,7 +273,8 @@ private Q_SLOTS:
         f.server.albums.insert(u"Trip"_s, {});
         f.localAlbum(u"Trip"_s);
         f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
-        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
+        f.queue(PendingOperation::Kind::AlbumAdd, 7, u"/Photos/a.jpg"_s, {},
+                {{u"albumId"_s, u"own:Trip"_s}, {u"userPath"_s, u"/Photos/a.jpg"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent());
         QCOMPARE(f.server.albums.value(u"Trip"_s), QSet<QString>{u"a.jpg"_s});
@@ -277,12 +284,14 @@ private Q_SLOTS:
     {
         Fixture f;
         f.server.albums.insert(u"New"_s, {});
-        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {}, {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"New"_s}});
+        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {},
+                {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"New"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent());
         // Neither the old nor the new name: refused.
         f.server.albums.clear();
-        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {}, {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"Other"_s}});
+        f.queue(PendingOperation::Kind::AlbumRename, 0, {}, {},
+                {{u"albumId"_s, u"own:Old"_s}, {u"newName"_s, u"Other"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.failed());
     }
@@ -343,10 +352,12 @@ private Q_SLOTS:
     void userConfigIsWrittenInOrder()
     {
         Fixture f;
-        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Pictures"_s}});
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {},
+                {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Pictures"_s}});
         f.queue(PendingOperation::Kind::UserConfig, 0, {}, {},
                 {{u"key"_s, u"photosSourceFolders"_s}, {u"value"_s, u"[\"/Photos\",\"/Camera\"]"_s}});
-        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Uploads"_s}});
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {},
+                {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/Uploads"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.sent());
         QCOMPARE(f.server.config.value(u"photosLocation"_s), u"/Uploads"_s); // the later one last
@@ -363,7 +374,8 @@ private Q_SLOTS:
             return seen.method == "PUT" ? std::optional(400) : std::nullopt;
         };
         QSignalSpy refused(f.outbox.get(), &Outbox::userConfigRefused);
-        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {}, {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/a/../b"_s}});
+        f.queue(PendingOperation::Kind::UserConfig, 0, {}, {},
+                {{u"key"_s, u"photosLocation"_s}, {u"value"_s, u"/a/../b"_s}});
         f.outbox->run();
         QTRY_VERIFY(f.failed());
         QCOMPARE(refused.count(), 1);

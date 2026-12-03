@@ -191,17 +191,19 @@ QSet<QString> SyncFolderTree::subfolderNames(const QString &folder)
     const auto [lower, upper] = range(folder);
     QSet<QString> names;
     // The offset in characters, as in rowsDirectlyIn().
-    auto rows = m_store.db().prepare(u"SELECT DISTINCT substr(rest, 1, instr(rest, '/') - 1) FROM ("
-                                     u"SELECT substr(path, length(?) + 1) AS rest FROM media WHERE path >= ? AND path < ?) "
-                                     u"WHERE instr(rest, '/') > 0"_s);
+    auto rows =
+        m_store.db().prepare(u"SELECT DISTINCT substr(rest, 1, instr(rest, '/') - 1) FROM ("
+                             u"SELECT substr(path, length(?) + 1) AS rest FROM media WHERE path >= ? AND path < ?) "
+                             u"WHERE instr(rest, '/') > 0"_s);
     rows.bind(1, lower);
     rows.bind(2, lower);
     rows.bind(3, upper);
     while (rows.step())
         names.insert(rows.text(0));
-    auto folders = m_store.db().prepare(u"SELECT DISTINCT CASE WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1) "
-                                        u"ELSE rest END FROM (SELECT substr(path, length(?) + 1) AS rest FROM syncFolder "
-                                        u"WHERE path >= ? AND path < ?)"_s);
+    auto folders = m_store.db().prepare(
+        u"SELECT DISTINCT CASE WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1) "
+        u"ELSE rest END FROM (SELECT substr(path, length(?) + 1) AS rest FROM syncFolder "
+        u"WHERE path >= ? AND path < ?)"_s);
     folders.bind(1, lower);
     folders.bind(2, lower);
     folders.bind(3, upper);

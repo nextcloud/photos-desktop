@@ -16,8 +16,8 @@
 #include <QThread>
 
 #ifdef Q_OS_WIN
-#include <windows.h>
 #include <sddl.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -77,8 +77,8 @@ bool privateDirectory(const QString &path)
     const QFileInfo info(path);
     if (!info.isDir() || info.ownerId() != uint(geteuid()))
         return false;
-    constexpr auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther |
-                            QFileDevice::WriteOther | QFileDevice::ExeOther;
+    constexpr auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup |
+                            QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
     return !(info.permissions() & others);
 }
 
@@ -91,10 +91,14 @@ bool serverIsOurs(const QLocalSocket &)
 QString kindName(HandOver::Kind kind)
 {
     switch (kind) {
-    case HandOver::Kind::Show: return u"show"_s;
-    case HandOver::Kind::Upload: return u"upload"_s;
-    case HandOver::Kind::Automation: return u"automation"_s;
-    case HandOver::Kind::Invalid: break;
+    case HandOver::Kind::Show:
+        return u"show"_s;
+    case HandOver::Kind::Upload:
+        return u"upload"_s;
+    case HandOver::Kind::Automation:
+        return u"automation"_s;
+    case HandOver::Kind::Invalid:
+        break;
     }
     return u"invalid"_s;
 }
@@ -177,7 +181,8 @@ Start connectOrLock(const QString &serverName, int waitMs)
             }
             // Never hand files, links or commands to another user's server.
             if (!start.foreignServer)
-                qCWarning(lcShellInstance) << "the single-instance server" << serverName << "belongs to another user; ignoring it";
+                qCWarning(lcShellInstance)
+                    << "the single-instance server" << serverName << "belongs to another user; ignoring it";
             start.foreignServer = true;
             socket->abort();
         }
@@ -201,8 +206,8 @@ bool listen(QLocalServer &server, const QString &serverName)
     QLocalServer::removeServer(serverName);
     server.setSocketOptions(QLocalServer::UserAccessOption);
     if (!server.listen(serverName)) {
-        qCWarning(lcShellInstance) << "cannot listen as the single instance on" << serverName << ":" << server.errorString()
-                                   << "- other launches start their own window";
+        qCWarning(lcShellInstance) << "cannot listen as the single instance on" << serverName << ":"
+                                   << server.errorString() << "- other launches start their own window";
         return false;
     }
     return true;

@@ -110,7 +110,8 @@ std::optional<PersonPhoto> personPhoto(const dav::Resource &resource, const Serv
         return std::nullopt;
     photo.item = std::move(*item);
     // testdata: every detection on the file is listed; this child is the one with its id.
-    const auto detections = QJsonDocument::fromJson(resource.jsonText(p::faceDetections).value_or(QString()).toUtf8()).array();
+    const auto detections =
+        QJsonDocument::fromJson(resource.jsonText(p::faceDetections).value_or(QString()).toUtf8()).array();
     for (const auto &detection : detections) {
         const auto object = detection.toObject();
         if (jsonId(object[u"id"]) == photo.detectionId) {

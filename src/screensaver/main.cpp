@@ -258,8 +258,10 @@ int main(int argc, char *argv[])
     if (mode == u"c") {
         if (locked) {
             reportLater([] { return QJsonObject{{u"mode"_s, u"c"_s}, {u"locked"_s, true}, {u"albums"_s, 0}}; }, true);
-            QMessageBox::information(nullptr, QApplication::translate("Screensaver", "Nextcloud Photos"),
-                                     QApplication::translate("Screensaver", "Nextcloud Photos is locked. Choose the album in the app's settings."));
+            QMessageBox::information(
+                nullptr, QApplication::translate("Screensaver", "Nextcloud Photos"),
+                QApplication::translate("Screensaver",
+                                        "Nextcloud Photos is locked. Choose the album in the app's settings."));
             return 0;
         }
         const auto list = albums();

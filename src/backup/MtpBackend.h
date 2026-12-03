@@ -82,8 +82,8 @@ public:
     /// A device path (`DCIM/100APPLE/IMG_0001.HEIC`) as a relative local path of safe names; empty segments are left
     /// out. Empty when nothing is left.
     static QString safeRelativePath(const QString &devicePath);
-    /// Whether `path` lies strictly below the existing folder `root`, also after resolving symbolic links of the part of
-    /// `path` that exists. Checked before anything is created, written or removed there.
+    /// Whether `path` lies strictly below the existing folder `root`, also after resolving symbolic links of the part
+    /// of `path` that exists. Checked before anything is created, written or removed there.
     static bool isInside(const QString &root, const QString &path);
 };
 

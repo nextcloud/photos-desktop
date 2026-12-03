@@ -91,7 +91,8 @@ private Q_SLOTS:
         // Others may only read it (an older version's umask): closed.
         const QString readable = dir.filePath(u"readable"_s);
         QVERIFY(QDir().mkdir(readable));
-        QVERIFY(QFile::setPermissions(readable, owner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther));
+        QVERIFY(QFile::setPermissions(readable,
+                                      owner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther));
         QVERIFY(CullEditorDiscovery::makePrivateFolder(readable));
         QCOMPARE(QFile::permissions(readable) & ~(QFile::ReadUser | QFile::WriteUser | QFile::ExeUser), owner);
 #endif

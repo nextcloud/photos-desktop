@@ -19,11 +19,14 @@ namespace ncp::backup {
 namespace {
 const QList<std::pair<MatchReason, QString>> &reasonNames()
 {
-    static const QList<std::pair<MatchReason, QString>> names{
-        {MatchReason::OwnUpload, u"ownUpload"_s},           {MatchReason::DesktopClient, u"desktopClient"_s},
-        {MatchReason::ServerHash, u"serverHash"_s},         {MatchReason::ServerTimeSize, u"serverTimeSize"_s},
-        {MatchReason::ServerTimeName, u"serverTimeName"_s}, {MatchReason::ServerDestination, u"serverDestination"_s},
-        {MatchReason::User, u"user"_s},                     {MatchReason::ServerConverted, u"serverConverted"_s}};
+    static const QList<std::pair<MatchReason, QString>> names{{MatchReason::OwnUpload, u"ownUpload"_s},
+                                                              {MatchReason::DesktopClient, u"desktopClient"_s},
+                                                              {MatchReason::ServerHash, u"serverHash"_s},
+                                                              {MatchReason::ServerTimeSize, u"serverTimeSize"_s},
+                                                              {MatchReason::ServerTimeName, u"serverTimeName"_s},
+                                                              {MatchReason::ServerDestination, u"serverDestination"_s},
+                                                              {MatchReason::User, u"user"_s},
+                                                              {MatchReason::ServerConverted, u"serverConverted"_s}};
     return names;
 }
 } // namespace
@@ -242,7 +245,8 @@ bool Index::isAmbiguousName(const LocalResource &resource, const QString &stem, 
 
 QString Index::claimKey(const LocalResource &resource)
 {
-    return resource.contentHash.isEmpty() ? u"id:"_s + resource.localIdentifier : u"sha256:"_s + resource.contentHash.toLower();
+    return resource.contentHash.isEmpty() ? u"id:"_s + resource.localIdentifier
+                                          : u"sha256:"_s + resource.contentHash.toLower();
 }
 
 bool Index::isAvailable(const Candidate &candidate, const QString &key) const
@@ -287,12 +291,15 @@ std::optional<Match> Index::match(const LocalResource &resource)
 
     // Rule 1: exact copy — unless another local file of that second has the same size (a burst of equal sizes, two
     // edits): the size cannot tell which one the server has.
-    const bool sizeIsAmbiguous = resource.byteSize && std::any_of(siblings.begin(), siblings.end(), [&](const Local *other) {
-        return other->value.localIdentifier != resource.localIdentifier && other->value.kind == resource.kind &&
-               other->value.rendition == resource.rendition && other->isRaw == localIsRaw &&
-               other->value.byteSize == resource.byteSize && std::abs(other->value.createdAt - resource.createdAt) < tolerance &&
-               (resource.contentHash.isEmpty() || other->value.contentHash.compare(resource.contentHash, Qt::CaseInsensitive) != 0);
-    });
+    const bool sizeIsAmbiguous =
+        resource.byteSize && std::any_of(siblings.begin(), siblings.end(), [&](const Local *other) {
+            return other->value.localIdentifier != resource.localIdentifier && other->value.kind == resource.kind &&
+                   other->value.rendition == resource.rendition && other->isRaw == localIsRaw &&
+                   other->value.byteSize == resource.byteSize &&
+                   std::abs(other->value.createdAt - resource.createdAt) < tolerance &&
+                   (resource.contentHash.isEmpty() ||
+                    other->value.contentHash.compare(resource.contentHash, Qt::CaseInsensitive) != 0);
+        });
     if (resource.byteSize && *resource.byteSize > 0 && !sizeIsAmbiguous) {
         for (const Candidate *candidate : sameKind) {
             if (candidate->value.size == *resource.byteSize && sameSecond(candidate->value, resource.createdAt))
@@ -340,8 +347,9 @@ std::optional<Match> Index::match(const LocalResource &resource)
         m_examined += shifted.size();
         for (const int position : shifted) {
             const Candidate &candidate = m_candidates[position];
-            if (candidate.value.kind != resource.kind || candidate.isRaw != localIsRaw || candidate.isEdited != isEdit ||
-                !candidate.value.capturedAt || !isAvailable(candidate, key) || !namesAgree(localStem, localNumbers, candidate))
+            if (candidate.value.kind != resource.kind || candidate.isRaw != localIsRaw ||
+                candidate.isEdited != isEdit || !candidate.value.capturedAt || !isAvailable(candidate, key) ||
+                !namesAgree(localStem, localNumbers, candidate))
                 continue;
             const double difference = *candidate.value.capturedAt - resource.createdAt;
             const double hours = std::round(difference / 3600);

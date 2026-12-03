@@ -1012,8 +1012,10 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
             return std::nullopt;
         };
         RawAdjustments raw;
-        raw.exposure = ranged(u"exposure", -RawAdjustments::maximumExposure, RawAdjustments::maximumExposure).value_or(0);
-        raw.temperature = ranged(u"temperature", RawAdjustments::minimumTemperature, RawAdjustments::maximumTemperature);
+        raw.exposure =
+            ranged(u"exposure", -RawAdjustments::maximumExposure, RawAdjustments::maximumExposure).value_or(0);
+        raw.temperature =
+            ranged(u"temperature", RawAdjustments::minimumTemperature, RawAdjustments::maximumTemperature);
         raw.tint = ranged(u"tint", -150, 150);
         raw.highlightRecovery = boolean(r.value(u"highlightRecovery"_s)).value_or(false);
         raw.shadowBoost = ranged(u"shadowBoost", 0, 1).value_or(0);
@@ -1035,7 +1037,8 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
     if (object.value(u"retouch"_s).isObject()) {
         int skipped = 0;
         for (const auto &value : object.value(u"retouch"_s).toObject().value(u"strokes"_s).toArray()) {
-            const auto stroke = int(recipe.retouch.size()) < maximumStrokes ? RetouchStroke::fromJson(value) : std::nullopt;
+            const auto stroke =
+                int(recipe.retouch.size()) < maximumStrokes ? RetouchStroke::fromJson(value) : std::nullopt;
             if (stroke) {
                 recipe.retouch.push_back(*stroke);
             } else if (value.isObject()) {
@@ -1045,7 +1048,8 @@ EditRecipe::ParseResult EditRecipe::parse(const QJsonObject &object)
             }
         }
         if (skipped > 0)
-            qCWarning(lcEditRecipe) << "recipe has" << skipped << "removed objects beyond" << maximumStrokes << "- not rendered";
+            qCWarning(lcEditRecipe) << "recipe has" << skipped << "removed objects beyond" << maximumStrokes
+                                    << "- not rendered";
     }
     return {recipe, ParseError::None, version};
 }

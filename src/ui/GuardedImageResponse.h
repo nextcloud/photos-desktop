@@ -19,16 +19,13 @@ namespace ncp::ui {
 class GuardedImageResponse final : public QQuickImageResponse
 {
 public:
-    struct Handle {
+    struct Handle
+    {
         std::mutex mutex;
         GuardedImageResponse *response = nullptr;
     };
 
-    GuardedImageResponse()
-        : m_handle(std::make_shared<Handle>())
-    {
-        m_handle->response = this;
-    }
+    GuardedImageResponse() : m_handle(std::make_shared<Handle>()) { m_handle->response = this; }
     ~GuardedImageResponse() override
     {
         const std::lock_guard lock(m_handle->mutex);
@@ -45,7 +42,10 @@ public:
             handle->response->finish(image, error);
     }
 
-    QQuickTextureFactory *textureFactory() const override { return QQuickTextureFactory::textureFactoryForImage(m_image); }
+    QQuickTextureFactory *textureFactory() const override
+    {
+        return QQuickTextureFactory::textureFactoryForImage(m_image);
+    }
     QString errorString() const override { return m_error; }
     void cancel() override
     {

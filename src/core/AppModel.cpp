@@ -402,7 +402,8 @@ void AppModel::finishLogin(const net::Credentials &credentials, const QUrl &type
     qCInfo(lcApp) << "finishing login at" << credentials.serverUrl;
     net::Credentials secured = credentials;
     if (credentials.serverUrl.host().toLower() == typed.host().toLower())
-        secured.serverUrl = net::ServerConnection::normalized(net::Login::keepingEncryption(credentials.serverUrl, typed));
+        secured.serverUrl =
+            net::ServerConnection::normalized(net::Login::keepingEncryption(credentials.serverUrl, typed));
     // core-finish: policies refuse other servers (also from login links) and second accounts.
     if (!m_policy.allowsServer(secured.serverUrl)) {
         setLogin(LoginFailed, tr("Your organisation only allows logging in to %1.").arg(m_policy.serverUrl));
@@ -562,14 +563,15 @@ void AppModel::confirmLinkLogin()
     m_loginCancel = std::make_shared<net::CancelToken>();
     const auto cancel = m_loginCancel;
     setLogin(LoginChecking);
-    auto future = QtConcurrent::run([credentials, onetime, cancel]() -> std::pair<std::optional<net::Credentials>, QString> {
-        try {
-            net::Login::status(credentials.serverUrl, cancel);
-            return {onetime ? net::Login::exchangeOnetimeToken(credentials) : credentials, {}};
-        } catch (const net::NetworkError &error) {
-            return {std::nullopt, error.description()};
-        }
-    });
+    auto future =
+        QtConcurrent::run([credentials, onetime, cancel]() -> std::pair<std::optional<net::Credentials>, QString> {
+            try {
+                net::Login::status(credentials.serverUrl, cancel);
+                return {onetime ? net::Login::exchangeOnetimeToken(credentials) : credentials, {}};
+            } catch (const net::NetworkError &error) {
+                return {std::nullopt, error.description()};
+            }
+        });
     future.then(this, [this, cancel](const std::pair<std::optional<net::Credentials>, QString> &result) {
         if (cancel->isCancelled())
             return;

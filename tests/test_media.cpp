@@ -15,12 +15,12 @@
 #include <QImageReader>
 #include <QPainter>
 #include <QSignalSpy>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
-#include <QtConcurrent/QtConcurrentRun>
 
 #include <atomic>
 
@@ -41,7 +41,13 @@ public:
     }
     ~EndlessServer() override
     {
-        QMetaObject::invokeMethod(this, [this] { m_server->close(); delete m_server; }, Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_server->close();
+                delete m_server;
+            },
+            Qt::BlockingQueuedConnection);
         m_thread.quit();
         m_thread.wait();
     }
@@ -76,7 +82,8 @@ private:
     void more(QTcpSocket *socket)
     {
         static const QByteArray chunk(1 << 20, 'j');
-        while (socket->state() == QAbstractSocket::ConnectedState && socket->bytesToWrite() < (4 << 20) && sent < total) {
+        while (socket->state() == QAbstractSocket::ConnectedState && socket->bytesToWrite() < (4 << 20) &&
+               sent < total) {
             socket->write(chunk);
             sent += chunk.size();
         }
@@ -152,7 +159,8 @@ private Q_SLOTS:
         // No preview on the server, so the original is fetched for a thumbnail; it never says how large it is.
         EndlessServer server;
         QTemporaryDir dir;
-        ImagePipeline pipeline(dir.filePath(u"cache"_s), ncp::net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"pw"_s));
+        ImagePipeline pipeline(dir.filePath(u"cache"_s),
+                               ncp::net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"pw"_s));
         QSignalSpy failed(&pipeline, &ImagePipeline::failed);
         ImageKey key;
         key.fileId = 77;
@@ -164,7 +172,8 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(failed.count() == 1, 30000);
         QTRY_VERIFY_WITH_TIMEOUT(server.hungUp.load(), 10000);
         // Stopped soon after the cap, not at the end of the file; nothing kept as the original.
-        QVERIFY2(server.sent.load() < maxThumbnailOriginalBytes * 2, QByteArray::number(server.sent.load()).constData());
+        QVERIFY2(server.sent.load() < maxThumbnailOriginalBytes * 2,
+                 QByteArray::number(server.sent.load()).constData());
         QVERIFY(!QFileInfo::exists(CachePaths::original(dir.filePath(u"cache"_s), key.fileId, key.etag, key.path)));
     }
 

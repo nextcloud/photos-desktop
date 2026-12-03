@@ -17,9 +17,7 @@
 namespace ncp::ui {
 
 EditLiveFrames::EditLiveFrames(const QString &videoPath, int maxEdge, QObject *parent)
-    : QObject(parent)
-    , m_path(videoPath)
-    , m_sum(std::make_shared<Sum>(std::max(64, maxEdge)))
+    : QObject(parent), m_path(videoPath), m_sum(std::make_shared<Sum>(std::max(64, maxEdge)))
 {
     m_player.setVideoSink(&m_sink);
     connect(&m_sink, &QVideoSink::videoFrameChanged, this, &EditLiveFrames::onFrame);
@@ -69,10 +67,12 @@ void EditLiveFrames::start()
     // as context does not run after it is gone.
     QtConcurrent::run([sum = m_sum, path = m_path] {
         std::vector<double> times;
-        if (!FilmClipReader::read(path, 0, QSize(64, 64), [&](double time, const QImage &) {
-                times.push_back(time * 1000);
-                return !sum->cancelled;
-            }) || times.empty() || sum->cancelled)
+        if (!FilmClipReader::read(path, 0, QSize(64, 64),
+                                  [&](double time, const QImage &) {
+                                      times.push_back(time * 1000);
+                                      return !sum->cancelled;
+                                  }) ||
+            times.empty() || sum->cancelled)
             return;
         const double step = times.size() > 1 ? (times.back() - times.front()) / double(times.size() - 1) : 33.3;
         const auto weights = sampleWeights(times, times.back() + step);
@@ -121,7 +121,8 @@ void EditLiveFrames::Sum::add(const QImage &frame)
         size = frame.size().scaled(maxEdge, maxEdge, Qt::KeepAspectRatio).boundedTo(frame.size());
         values.assign(size_t(size.width()) * size_t(size.height()) * 3, 0.0f);
     }
-    const QImage image = frame.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBX8888);
+    const QImage image =
+        frame.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBX8888);
     for (int y = 0; y < size.height(); ++y) {
         const uchar *line = image.constScanLine(y);
         float *out = values.data() + size_t(y) * size_t(size.width()) * 3;

@@ -133,8 +133,9 @@ std::vector<LedgerEntry> doneRows(const QString &databasePath, const QStringList
     return rows;
 }
 
-Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &connection, const net::CancelTokenPtr &cancel,
-           const std::function<bool(const QString &)> &moveToTrash, const ServerFeatures &features)
+Result run(const Plan &plan, bool includeRecent, const net::ServerConnection &connection,
+           const net::CancelTokenPtr &cancel, const std::function<bool(const QString &)> &moveToTrash,
+           const ServerFeatures &features)
 {
     Result result;
     const net::Uploader uploader(connection, cancel);

@@ -340,8 +340,8 @@ private Q_SLOTS:
     void mediaTypes()
     {
         // The one classifier of local files (backup, device import, manual uploads).
-        const QStringList images{u"jpg"_s, u"JPEG"_s, u"heic"_s, u"heif"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"webp"_s,
-                                 u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"tif"_s, u"jxl"_s};
+        const QStringList images{u"jpg"_s,  u"JPEG"_s, u"heic"_s, u"heif"_s, u"dng"_s,  u"cr3"_s, u"nef"_s, u"arw"_s,
+                                 u"webp"_s, u"avif"_s, u"png"_s,  u"gif"_s,  u"tiff"_s, u"tif"_s, u"jxl"_s};
         const QStringList videos{u"mp4"_s, u"mov"_s, u"MOV"_s, u"m4v"_s, u"3gp"_s};
         const QStringList others{u"xmp"_s, u"aae"_s, u"txt"_s, u"svg"_s, u"pdf"_s, u"psd"_s};
         for (const auto &ext : images)

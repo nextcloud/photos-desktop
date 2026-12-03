@@ -9,8 +9,8 @@
 #include <QColorSpace>
 #include <QPainter>
 #include <QPainterPath>
-#include <QThread>
 #include <QtConcurrent/QtConcurrentMap>
+#include <QThread>
 
 #include <algorithm>
 #include <cmath>
@@ -29,8 +29,7 @@ inline float clamp01(float v)
 }
 
 /// `low`…`high`; not a number gives `low`. For every value that becomes a table index.
-template<typename T>
-inline T clampIndex(T v, T low, T high)
+template <typename T> inline T clampIndex(T v, T low, T high)
 {
     return v > low ? (v < high ? v : high) : low;
 }
@@ -1302,8 +1301,8 @@ std::optional<PixelRect> pixelBounds(const RetouchStroke &stroke, int width, int
 
 /// One stroke as a side × side mask of the window (`toSquare` maps picture pixels into it), cut at half; `growth` is
 /// how far it is to be grown (in the window's pixels).
-std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int height, const QTransform &toSquare, int side,
-                                double scale, double *growth)
+std::vector<uint8_t> strokeMask(const RetouchStroke &stroke, int width, int height, const QTransform &toSquare,
+                                int side, double scale, double *growth)
 {
     QImage canvas(side, side, QImage::Format_Grayscale8);
     canvas.fill(0);
@@ -1402,7 +1401,8 @@ void EditRenderer::applyRetouch(FloatImage &image, const std::vector<RetouchStro
         for (const auto *stroke : together) {
             double growth = 0;
             const auto mask = strokeMask(*stroke, width, height, toSquare, side, (sx + sy) / 2, &growth);
-            auto group = std::find_if(byGrowth.begin(), byGrowth.end(), [&](const auto &g) { return g.first == growth; });
+            auto group =
+                std::find_if(byGrowth.begin(), byGrowth.end(), [&](const auto &g) { return g.first == growth; });
             if (group == byGrowth.end()) {
                 byGrowth.emplace_back(growth, mask);
                 continue;
@@ -1582,7 +1582,8 @@ QImage EditRenderer::render(const QImage &input, const EditRecipe &recipe, const
     // The edit works on the picture's own values (Display P3 and sRGB share the transfer curve); its colour profile
     // stays with them, so a file written from the result embeds it ("Apply edits to the file", EDIT-FORMAT §6) and
     // wide-gamut colours are neither clipped nor shown as sRGB.
-    if (const QColorSpace space = input.colorSpace(); space.isValid() && space.colorModel() == QColorSpace::ColorModel::Rgb)
+    if (const QColorSpace space = input.colorSpace();
+        space.isValid() && space.colorModel() == QColorSpace::ColorModel::Rgb)
         output.setColorSpace(space);
     return output;
 }

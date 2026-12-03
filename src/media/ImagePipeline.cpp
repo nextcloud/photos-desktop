@@ -62,9 +62,11 @@ QString preview(const QString &root, const ImageKey &key)
 
 QString original(const QString &root, FileId fileId, const QString &etag, const QString &name)
 {
-    // The suffix comes from the server's file name: letters and digits only, so the cache name stays one plain file name.
+    // The suffix comes from the server's file name: letters and digits only, so the cache name stays one plain file
+    // name.
     auto suffix = QFileInfo(name).suffix().toLower();
-    if (suffix.size() > 10 || std::any_of(suffix.cbegin(), suffix.cend(), [](QChar c) { return !c.isLetterOrNumber() || c.unicode() > 127; }))
+    if (suffix.size() > 10 ||
+        std::any_of(suffix.cbegin(), suffix.cend(), [](QChar c) { return !c.isLetterOrNumber() || c.unicode() > 127; }))
         suffix.clear();
     return root + u"/originals/"_s + QString::number(fileId) + u'-' + etagHash(etag) +
            (suffix.isEmpty() ? QString() : u'.' + suffix);

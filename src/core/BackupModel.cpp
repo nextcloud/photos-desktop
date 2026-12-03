@@ -186,7 +186,8 @@ void BackupModel::attach()
         if (result.deleted > 0)
             parts << tr("%n deleted from the device", "", result.deleted);
         if (result.keptUnverified > 0)
-            parts << tr("%n kept on the device because the server copy could not be verified", "", result.keptUnverified);
+            parts << tr("%n kept on the device because the server copy could not be verified", "",
+                        result.keptUnverified);
         if (result.trashFailed > 0)
             parts << tr("%n kept on the device because it could not be moved to the trash", "", result.trashFailed);
         if (!result.error.isEmpty())

@@ -86,9 +86,9 @@ private:
         QString error;
     };
     void reloadIndex();
-    static Outcome runPass(const QString &databasePath, const QString &directory, const net::ServerConnection &connection,
-                           domain::SmartOffline::Budget budget, domain::SmartOffline::Quality quality,
-                           const net::CancelTokenPtr &cancel);
+    static Outcome runPass(const QString &databasePath, const QString &directory,
+                           const net::ServerConnection &connection, domain::SmartOffline::Budget budget,
+                           domain::SmartOffline::Quality quality, const net::CancelTokenPtr &cancel);
 
     Session *m_session;
     QString m_directory;

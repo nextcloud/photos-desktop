@@ -238,7 +238,8 @@ std::vector<MtpFile> MtpGphoto::list(const MtpDevice &device, const std::atomic<
     return files;
 }
 
-bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QString &localPath, const std::atomic<bool> *cancel)
+bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                         const std::atomic<bool> *cancel)
 {
     QMutexLocker lock(&m_mutex);
     Camera *camera = open(device);
@@ -261,7 +262,8 @@ bool MtpGphoto::download(const MtpDevice &device, const MtpFile &file, const QSt
         gp_context_set_cancel_func(
             m_context,
             [](GPContext *, void *data) {
-                return static_cast<const std::atomic<bool> *>(data)->load() ? GP_CONTEXT_FEEDBACK_CANCEL : GP_CONTEXT_FEEDBACK_OK;
+                return static_cast<const std::atomic<bool> *>(data)->load() ? GP_CONTEXT_FEEDBACK_CANCEL
+                                                                            : GP_CONTEXT_FEEDBACK_OK;
             },
             const_cast<std::atomic<bool> *>(cancel));
     }

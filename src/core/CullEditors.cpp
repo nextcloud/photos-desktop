@@ -158,7 +158,8 @@ bool makePrivateFolder(const QString &path)
         return false;
     }
     struct stat st{};
-    bool ok = ::fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == ::geteuid() && (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
+    bool ok = ::fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == ::geteuid() &&
+              (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
     // Ours and nobody else could write to it: readable for others only by an older version's umask, closed now.
     if (ok && (st.st_mode & 077) != 0)
         ok = ::fchmod(fd, 0700) == 0;
@@ -369,8 +370,8 @@ CullEditors::CullEditors(Session *session)
         const QString accountRoot = root + u'/' + session->account().folderName();
         // Leftover copies of an earlier run are removed (Apple §15.2); the folder is checked first, so neither it nor
         // a link inside it leads elsewhere.
-        if (CullEditorDiscovery::makePrivateFolder(accountRoot) && QDir(accountRoot).removeRecursively()
-            && CullEditorDiscovery::makePrivateFolder(accountRoot))
+        if (CullEditorDiscovery::makePrivateFolder(accountRoot) && QDir(accountRoot).removeRecursively() &&
+            CullEditorDiscovery::makePrivateFolder(accountRoot))
             m_root = accountRoot;
     }
     m_timer.setInterval(1000);

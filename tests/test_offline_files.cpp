@@ -4,8 +4,8 @@
 // Offline files (SPEC §7.19) against the in-process server: a pass downloads what the pins want; "Remove all" while
 // a pass runs leaves nothing behind.
 
-#include "MockNextcloud.h"
 #include "core/OfflineFiles.h"
+#include "MockNextcloud.h"
 #include "store/AccountStore.h"
 #include "store/OfflineStore.h"
 
@@ -57,7 +57,8 @@ private Q_SLOTS:
         store::Offline::pin(store, u"selection:x"_s, u"Two"_s, {7, 8});
 
         const QString offline = dir.filePath(u"Offline"_s);
-        core::OfflineFiles files(store, database, offline, net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"x"_s));
+        core::OfflineFiles files(store, database, offline,
+                                 net::ServerConnection(server.url(), u"alice"_s, u"alice"_s, u"x"_s));
         files.setKeepOriginals(true);
         QSignalSpy messages(&files, &core::OfflineFiles::message);
         // "Remove all" while the pass waits for the first download.

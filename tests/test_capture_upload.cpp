@@ -125,8 +125,8 @@ private:
     QByteArray propResponse(const QString &path, const Entry &entry) const
     {
         QByteArray href = "/remote.php/dav/" + QUrl::toPercentEncoding(path, "/") + (entry.folder ? "/" : "");
-        QByteArray props = "<oc:fileid>" + QByteArray::number(entry.fileId) + "</oc:fileid><d:getetag>\"" + etagOf(entry) +
-                           "\"</d:getetag>";
+        QByteArray props = "<oc:fileid>" + QByteArray::number(entry.fileId) + "</oc:fileid><d:getetag>\"" +
+                           etagOf(entry) + "\"</d:getetag>";
         if (!entry.checksum.isEmpty())
             props += "<oc:checksums><oc:checksum>" + entry.checksum + "</oc:checksum></oc:checksums>";
         if (entry.folder)
@@ -188,7 +188,8 @@ private:
             const bool existed = entries.contains(path);
             addFile(path, body, headers.value("oc-checksum"));
             const QByteArray id = QByteArray::number(entries[path].fileId).rightJustified(8, '0') + "ocinstance";
-            return send(socket, existed ? 204 : 201, {}, {{"OC-FileId", id}, {"OC-ETag", "\"" + etagOf(entries[path]) + "\""}});
+            return send(socket, existed ? 204 : 201, {},
+                        {{"OC-FileId", id}, {"OC-ETag", "\"" + etagOf(entries[path]) + "\""}});
         }
         if (method == "MOVE") {
             const QString destination = davPath(headers.value("destination"));
@@ -382,7 +383,8 @@ private Q_SLOTS:
         const auto xml = dav::parseXml("<oc:checksums xmlns:oc=\"http://owncloud.org/ns\"><oc:checksum>SHA1:AB MD5:cd "
                                        "SHA256:EF01</oc:checksum><oc:checksum>ADLER32:9</oc:checksum></oc:checksums>");
         QVERIFY(xml);
-        QCOMPARE(net::Uploader::parseChecksums(&*xml), (QStringList{u"sha1:ab"_s, u"md5:cd"_s, u"sha256:ef01"_s, u"adler32:9"_s}));
+        QCOMPARE(net::Uploader::parseChecksums(&*xml),
+                 (QStringList{u"sha1:ab"_s, u"md5:cd"_s, u"sha256:ef01"_s, u"adler32:9"_s}));
         QVERIFY(net::Uploader::parseChecksums(nullptr).isEmpty());
         net::UploadedFile file;
         file.checksums = net::Uploader::parseChecksums(&*xml);
@@ -483,7 +485,8 @@ private Q_SLOTS:
         QVERIFY(!first.hasSha256(hexSha("SAME")));
         dav.entries[u"files/alice/Photos/IMG_1.JPG"_s].checksum = "SHA256:" + hexSha("SAME").toLatin1();
         reserved.clear();
-        QVERIFY(backup::BackupEngine::uploadChecked(uploader, one, u"/Photos"_s, u"IMG_1.JPG"_s, 4, 1000, hexSha("SAME"), reserved)
+        QVERIFY(backup::BackupEngine::uploadChecked(uploader, one, u"/Photos"_s, u"IMG_1.JPG"_s, 4, 1000,
+                                                    hexSha("SAME"), reserved)
                     .hasSha256(hexSha("SAME")));
 
         const auto second = backup::BackupEngine::uploadChecked(uploader, two, u"/Photos"_s, u"IMG_2.JPG"_s, 4, 1000.7, hexSha("mine"), reserved);
@@ -518,11 +521,13 @@ private Q_SLOTS:
         // The backup is paused while the import uploads (a metered network, say): the pause holds afterwards.
         engine.setPaused(false, {});
         card.put(u"DCIM/100CANON/IMG_0002.JPG"_s, "card photo two");
-        const auto pauseNow = connect(&engine, &backup::BackupEngine::statusChanged, &engine,
-                                      [&engine](const backup::BackupStatus &status) {
-                                          if (status.phase == backup::BackupStatus::Phase::Uploading)
-                                              engine.setPaused(true, u"Metered network"_s);
-                                      }, Qt::DirectConnection);
+        const auto pauseNow = connect(
+            &engine, &backup::BackupEngine::statusChanged, &engine,
+            [&engine](const backup::BackupStatus &status) {
+                if (status.phase == backup::BackupStatus::Phase::Uploading)
+                    engine.setPaused(true, u"Metered network"_s);
+            },
+            Qt::DirectConnection);
         QCOMPARE(runImport(engine, card.request({u"DCIM/100CANON/IMG_0002.JPG"_s})).uploaded, 1);
         disconnect(pauseNow);
         QVERIFY(engine.isPaused());
@@ -548,8 +553,8 @@ private Q_SLOTS:
             trashed.append(QFileInfo(path).fileName());
             return true;
         });
-        auto request = card.request({u"DCIM/100CANON/IMG_0001.JPG"_s, u"DCIM/100CANON/IMG_0002.JPG"_s,
-                                     u"DCIM/100CANON/IMG_0003.JPG"_s});
+        auto request = card.request(
+            {u"DCIM/100CANON/IMG_0001.JPG"_s, u"DCIM/100CANON/IMG_0002.JPG"_s, u"DCIM/100CANON/IMG_0003.JPG"_s});
         request.deleteAfterUpload = true;
         const auto result = runImport(engine, request);
         QCOMPARE(result.uploaded, 2);
@@ -588,7 +593,8 @@ private Q_SLOTS:
         settings.sources = {source};
         engine.updateSettings(settings);
         backup::BackupStatus last;
-        connect(&engine, &backup::BackupEngine::statusChanged, &engine, [&last](const backup::BackupStatus &s) { last = s; });
+        connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                [&last](const backup::BackupStatus &s) { last = s; });
 
         engine.runPass(false);
         QCOMPARE(last.retryIn, int(backup::LocalFiles::stableSeconds) + 2); // seen once: wait
@@ -699,7 +705,8 @@ private Q_SLOTS:
         QTemporaryDir dir;
         const double now = 2'000'000'000;
         // `server`: the content on the server (empty: not there); `checksum`: whether the server lists its SHA-256.
-        auto row = [&](const QString &name, const QByteArray &data, double age, const QByteArray &server, bool checksum = true) {
+        auto row = [&](const QString &name, const QByteArray &data, double age, const QByteArray &server,
+                       bool checksum = true) {
             const QString path = writeFile(dir, name, data);
             const double mtime = now - age;
             QFile file(path);
@@ -708,7 +715,8 @@ private Q_SLOTS:
             file.setFileTime(QDateTime::fromMSecsSinceEpoch(qint64(mtime * 1000), QTimeZone::UTC), QFileDevice::FileModificationTime);
             file.close();
             if (!server.isEmpty())
-                dav.addFile(u"files/alice/Photos/"_s + name, server, checksum ? "SHA256:" + hexSha(server).toLatin1() : QByteArray());
+                dav.addFile(u"files/alice/Photos/"_s + name, server,
+                            checksum ? "SHA256:" + hexSha(server).toLatin1() : QByteArray());
             LedgerEntry e;
             e.sourceId = u"folder:a"_s;
             e.relativePath = name;
@@ -725,8 +733,8 @@ private Q_SLOTS:
         const double day = 24 * 3600;
         std::vector<LedgerEntry> rows{row(u"old.jpg"_s, "old!", 90 * day, "old!"),
                                       row(u"recent.jpg"_s, "new!", 3 * day, "new!"),
-                                      row(u"gone.jpg"_s, "gone", 90 * day, {}),            // not on the server any more
-                                      row(u"other.jpg"_s, "othr", 90 * day, "othrxx"),     // another size there
+                                      row(u"gone.jpg"_s, "gone", 90 * day, {}),        // not on the server any more
+                                      row(u"other.jpg"_s, "othr", 90 * day, "othrxx"), // another size there
                                       row(u"twin.jpg"_s, "twin", 90 * day, "TWIN", false)}; // same size, other content
         LedgerEntry changed = row(u"changed.jpg"_s, "chg!", 90 * day, "chg!");
         changed.size = 99; // the local file is not the one that was uploaded

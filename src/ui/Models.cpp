@@ -142,13 +142,20 @@ store::MediaFilter MediaModel::filter() const
 {
     using S = store::MediaFilter::Source;
     store::MediaFilter filter;
-    static const QHash<QString, S> sources{{u"timeline"_s, S::Timeline}, {u"album"_s, S::Album},
-                                           {u"place"_s, S::Place},       {u"person"_s, S::Person},
-                                           {u"tag"_s, S::Tag},           {u"folder"_s, S::Folder},
-                                           {u"archive"_s, S::Archive},   {u"search"_s, S::Search},
-                                           // Map (discover); search chips (JSON) and memories (comma-separated file ids)
-                                           {u"region"_s, S::Region},     {u"query"_s, S::Query},
-                                           {u"ids"_s, S::Ids},           {u"recent"_s, S::Recent}};
+    static const QHash<QString, S> sources{
+        {u"timeline"_s, S::Timeline},
+        {u"album"_s, S::Album},
+        {u"place"_s, S::Place},
+        {u"person"_s, S::Person},
+        {u"tag"_s, S::Tag},
+        {u"folder"_s, S::Folder},
+        {u"archive"_s, S::Archive},
+        {u"search"_s, S::Search},
+        // Map (discover); search chips (JSON) and memories (comma-separated file ids)
+        {u"region"_s, S::Region},
+        {u"query"_s, S::Query},
+        {u"ids"_s, S::Ids},
+        {u"recent"_s, S::Recent}};
     filter.source = sources.value(m_source, S::Timeline);
     filter.key = m_key;
     filter.cull = m_cullFilter; // photographer

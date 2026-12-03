@@ -192,8 +192,8 @@ bool Updates::canInstall() const
 #else
     const bool windows = false;
 #endif
-    return windows && m_kind == updates::PackageKind::Msi && m_trusted && !m_offer.url.isEmpty() && !m_offer.sha256.isEmpty() &&
-           (m_state == u"available" || m_state == u"failed");
+    return windows && m_kind == updates::PackageKind::Msi && m_trusted && !m_offer.url.isEmpty() &&
+           !m_offer.sha256.isEmpty() && (m_state == u"available" || m_state == u"failed");
 }
 
 bool Updates::manualDownload() const
@@ -329,26 +329,30 @@ void Updates::fetchFeed()
         fetchSigned(url, signatureUrl);
         return;
     }
-    fetch(url, [this](const QByteArray &body) {
-        const QJsonObject release = QJsonDocument::fromJson(body).object();
-        if (!haveSigningKey()) {
-            // Nothing to verify against: the version and the release page only, never a download.
-            handleOffer(updates::parseGitHubRelease(release, assetSuffix()), updates::FeedTrust::NotifyOnly);
-            return;
-        }
-        if (!updates::parseGitHubRelease(release, assetSuffix())) {
-            handleOffer(std::nullopt, updates::FeedTrust::Reject);
-            return;
-        }
-        // GitHub's answer is not signed; the release's manifest is.
-        const QString manifest = updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestName));
-        const QString signature = updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestSignatureName));
-        if (manifest.isEmpty() || signature.isEmpty()) {
-            fail(tr("The update information could not be verified."));
-            return;
-        }
-        fetchSigned(QUrl(manifest), QUrl(signature));
-    }, true);
+    fetch(
+        url,
+        [this](const QByteArray &body) {
+            const QJsonObject release = QJsonDocument::fromJson(body).object();
+            if (!haveSigningKey()) {
+                // Nothing to verify against: the version and the release page only, never a download.
+                handleOffer(updates::parseGitHubRelease(release, assetSuffix()), updates::FeedTrust::NotifyOnly);
+                return;
+            }
+            if (!updates::parseGitHubRelease(release, assetSuffix())) {
+                handleOffer(std::nullopt, updates::FeedTrust::Reject);
+                return;
+            }
+            // GitHub's answer is not signed; the release's manifest is.
+            const QString manifest = updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestName));
+            const QString signature =
+                updates::githubAssetUrl(release, QString::fromLatin1(updates::manifestSignatureName));
+            if (manifest.isEmpty() || signature.isEmpty()) {
+                fail(tr("The update information could not be verified."));
+                return;
+            }
+            fetchSigned(QUrl(manifest), QUrl(signature));
+        },
+        true);
 }
 
 void Updates::fetchSigned(const QUrl &url, const QUrl &signatureUrl)
@@ -375,7 +379,9 @@ void Updates::handleFeed(const QByteArray &body, updates::FeedTrust trust)
         return;
     }
     const QJsonDocument document = QJsonDocument::fromJson(body);
-    handleOffer(updates::parseFeed(document.object(), packageArch(), m_testingOverride && updates::isLocalHttp(m_feedUrl)), trust);
+    handleOffer(
+        updates::parseFeed(document.object(), packageArch(), m_testingOverride && updates::isLocalHttp(m_feedUrl)),
+        trust);
 }
 
 void Updates::handleOffer(std::optional<updates::UpdateOffer> offer, updates::FeedTrust trust)

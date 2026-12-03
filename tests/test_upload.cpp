@@ -118,9 +118,9 @@ private Q_SLOTS:
         QVERIFY(core::LocalFiles::isVideo(u"clip.MOV"_s));
         QVERIFY(!core::LocalFiles::isVideo(u"IMG_1.jpg"_s));
         // Manual uploads take exactly what the backup takes (one classifier), with paths too.
-        for (const auto &ext : {u"jpg"_s, u"heic"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"mp4"_s, u"mov"_s, u"m4v"_s,
-                                u"3gp"_s, u"webp"_s, u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"xmp"_s, u"aae"_s, u"bmp"_s,
-                                u"svg"_s}) {
+        for (const auto &ext :
+             {u"jpg"_s, u"heic"_s, u"dng"_s, u"cr3"_s, u"nef"_s, u"arw"_s, u"mp4"_s, u"mov"_s, u"m4v"_s, u"3gp"_s,
+              u"webp"_s, u"avif"_s, u"png"_s, u"gif"_s, u"tiff"_s, u"xmp"_s, u"aae"_s, u"bmp"_s, u"svg"_s}) {
             const QString name = u"/a.b/IMG_1."_s + ext;
             const auto kind = backup::LocalFiles::kindOf(u"IMG_1."_s + ext);
             QCOMPARE(isMedia(name), kind.has_value());

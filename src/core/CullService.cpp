@@ -158,7 +158,8 @@ bool CullService::queueMarks(const QHash<FileId, CullMark> &marks, bool undoable
     if (!m_session->features().has(ServerFeature::Systemtags)) {
         // Import-window marks wait quietly (the server's features may not be known yet).
         if (pending.isEmpty())
-            Q_EMIT m_session->message(tr("Ratings and flags are kept as collaborative tags, which this server does not offer."));
+            Q_EMIT m_session->message(
+                tr("Ratings and flags are kept as collaborative tags, which this server does not offer."));
         return false;
     }
     if (undoable) {

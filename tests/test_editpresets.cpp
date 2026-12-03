@@ -37,8 +37,7 @@ QByteArray fixture()
 class PresetServer : public QObject
 {
 public:
-    explicit PresetServer(QByteArray file)
-        : m_file(std::move(file))
+    explicit PresetServer(QByteArray file) : m_file(std::move(file))
     {
         m_thread.start();
         moveToThread(&m_thread);
@@ -46,7 +45,13 @@ public:
     }
     ~PresetServer() override
     {
-        QMetaObject::invokeMethod(this, [this] { m_server->close(); delete m_server; }, Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_server->close();
+                delete m_server;
+            },
+            Qt::BlockingQueuedConnection);
         m_thread.quit();
         m_thread.wait();
     }
@@ -104,15 +109,17 @@ private:
         std::lock_guard lock(m_mutex);
         const QByteArray etag = '"' + QByteArray::number(m_version) + '"';
         const auto reply = [&](const QByteArray &status, const QByteArray &content, const QByteArray &extra = {}) {
-            return "HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(content.size()) + "\r\nETag: " + etag +
-                   "\r\n" + extra + "\r\n" + content;
+            return "HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(content.size()) +
+                   "\r\nETag: " + etag + "\r\n" + extra + "\r\n" + content;
         };
         if (method == "GET")
             return reply("200 OK", m_file, "Content-Type: application/json\r\n");
         if (method == "PROPFIND") {
             const QByteArray xml = "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"><d:response>"
                                    "<d:href>/remote.php/dav/files/alice/.nextcloud-photos/edit-presets.json</d:href>"
-                                   "<d:propstat><d:prop><d:getetag>" + etag + "</d:getetag></d:prop>"
+                                   "<d:propstat><d:prop><d:getetag>" +
+                                   etag +
+                                   "</d:getetag></d:prop>"
                                    "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>";
             return reply("207 Multi-Status", xml, "Content-Type: application/xml\r\n");
         }
@@ -124,7 +131,8 @@ private:
             ++acceptedPuts;
             m_file = body;
             ++m_version;
-            return "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nETag: \"" + QByteArray::number(m_version) + "\"\r\n\r\n";
+            return "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nETag: \"" + QByteArray::number(m_version) +
+                   "\"\r\n\r\n";
         }
         return reply("405 Method Not Allowed", {});
     }
@@ -209,7 +217,8 @@ private Q_SLOTS:
         QVERIFY(contents && !contents->newerVersion);
         QCOMPARE(contents->presets.size(), size_t(2));
         const QJsonObject root = QJsonDocument::fromJson(json).object();
-        const QJsonObject written = QJsonDocument::fromJson(EditPresetFile::encode(contents->presets, contents->root)).object();
+        const QJsonObject written =
+            QJsonDocument::fromJson(EditPresetFile::encode(contents->presets, contents->root)).object();
         QCOMPARE(written.value(u"sharedWith"_s), root.value(u"sharedWith"_s));
         const QJsonArray before = root.value(u"presets"_s).toArray();
         const QJsonArray after = written.value(u"presets"_s).toArray();
@@ -223,14 +232,20 @@ private Q_SLOTS:
         renamed[0].name = u"Dusk"_s;
         renamed[0].updatedAt = renamed[0].updatedAt.addSecs(60);
         const QJsonObject first = QJsonDocument::fromJson(EditPresetFile::encode(renamed, contents->root))
-                                      .object().value(u"presets"_s).toArray()[0].toObject();
+                                      .object()
+                                      .value(u"presets"_s)
+                                      .toArray()[0]
+                                      .toObject();
         QCOMPARE(first.value(u"name"_s).toString(), u"Dusk"_s);
         QCOMPARE(first.value(u"colour"_s).toString(), u"orange"_s);
-        QCOMPARE(first.value(u"recipe"_s).toObject().value(u"futureLook"_s).toObject().value(u"grain"_s).toDouble(), 0.2);
-        QCOMPARE(first.value(u"recipe"_s).toObject().value(u"adjustments"_s).toObject().value(u"clarity"_s).toDouble(), 0.4);
+        QCOMPARE(first.value(u"recipe"_s).toObject().value(u"futureLook"_s).toObject().value(u"grain"_s).toDouble(),
+                 0.2);
+        QCOMPARE(first.value(u"recipe"_s).toObject().value(u"adjustments"_s).toObject().value(u"clarity"_s).toDouble(),
+                 0.4);
 
         // A newer file version is reported, never read as empty.
-        const auto newer = EditPresetFile::read(R"({"format":"nextcloud-photos-edit-presets","version":2,"presets":[]})");
+        const auto newer =
+            EditPresetFile::read(R"({"format":"nextcloud-photos-edit-presets","version":2,"presets":[]})");
         QVERIFY(newer && newer->newerVersion);
         QVERIFY(!EditPresetFile::decode(R"({"format":"nextcloud-photos-edit-presets","version":2,"presets":[]})"));
 
@@ -242,7 +257,8 @@ private Q_SLOTS:
 
     void neverUploadsOverANewerFile()
     {
-        const QByteArray newer = R"({"format":"nextcloud-photos-edit-presets","version":2,"presets":[{"id":"X","v2":true}]})";
+        const QByteArray newer =
+            R"({"format":"nextcloud-photos-edit-presets","version":2,"presets":[{"id":"X","v2":true}]})";
         PresetServer server(newer);
         QTemporaryDir dir;
         const ncp::net::ServerConnection connection(server.url(), u"alice"_s, u"alice"_s, u"secret"_s);

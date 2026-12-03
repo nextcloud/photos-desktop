@@ -113,7 +113,8 @@ public:
     /// the indexes of one pass; without it they are this index's own.
     using Claims = QHash<FileId, QString>;
 
-    Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals, Claims *claimed = nullptr);
+    Index(const std::vector<RemoteCandidate> &candidates, const std::vector<LocalResource> &locals,
+          Claims *claimed = nullptr);
     std::optional<Match> match(const LocalResource &resource);
     /// How many candidates and local files the lookups looked at (tests: the work grows with the batch).
     qsizetype examined() const { return m_examined; }

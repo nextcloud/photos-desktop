@@ -321,10 +321,11 @@ std::optional<NetworkError> HttpClient::transportError(QNetworkReply *reply)
 {
     if (const auto refused = reply->property("ncpRedirectRefused").toString(); !refused.isEmpty()) {
         const int status = reply->property("ncpRedirectStatus").toInt();
-        NetworkError e(NetworkError::Kind::Http,
-                       QCoreApplication::translate("NetworkError", "The server redirected the request to another address (%1)")
-                           .arg(QUrl(refused).host()),
-                       status > 0 ? status : 302);
+        NetworkError e(
+            NetworkError::Kind::Http,
+            QCoreApplication::translate("NetworkError", "The server redirected the request to another address (%1)")
+                .arg(QUrl(refused).host()),
+            status > 0 ? status : 302);
         e.host = reply->url().host();
         return e;
     }

@@ -229,13 +229,13 @@ private Q_SLOTS:
         // file in the unchanged subfolder "Ab" for one directly in the folder (missing) and the removed subfolder
         // "Gone" for "ne" (its files kept).
         const QString trip = u"/Photos/🇩🇪 Trip"_s;
-        m_store->upsert({item(1, trip + u"/one.jpg"_s), item(2, trip + u"/Ab/x.jpg"_s), item(3, trip + u"/Gone/y.jpg"_s)});
+        m_store->upsert(
+            {item(1, trip + u"/one.jpg"_s), item(2, trip + u"/Ab/x.jpg"_s), item(3, trip + u"/Gone/y.jpg"_s)});
         SyncFolderTree tree(*m_store);
-        tree.storeSnapshot(std::vector<std::pair<QString, QString>>{{u"/Photos"_s, u"r1"_s},
-                                                                    {trip, u"t1"_s},
-                                                                    {trip + u"/Ab"_s, u"ab1"_s},
-                                                                    {trip + u"/Gone"_s, u"g1"_s}},
-                           u"/Photos"_s);
+        tree.storeSnapshot(
+            std::vector<std::pair<QString, QString>>{
+                {u"/Photos"_s, u"r1"_s}, {trip, u"t1"_s}, {trip + u"/Ab"_s, u"ab1"_s}, {trip + u"/Gone"_s, u"g1"_s}},
+            u"/Photos"_s);
         tree.finishFullWalk(u"/Photos"_s, 1000);
         tree.beginTargeted({{u"/Photos"_s, u"r2"_s}}, u"/Photos"_s);
         tree.recordListing(u"/Photos"_s, {u"r2"_s, {folder(trip, u"t2"_s)}});

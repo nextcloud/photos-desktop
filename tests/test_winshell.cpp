@@ -23,8 +23,8 @@
 #include <QImageReader>
 #include <QLocalServer>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QtEndian>
+#include <QTest>
 
 using namespace Qt::StringLiterals;
 using namespace ncp;
@@ -329,7 +329,8 @@ private Q_SLOTS:
         QVERIFY(!fallback.startsWith(QDir(dir.path()).absolutePath()));
         const QFileInfo info(fallback);
         QVERIFY(info.isDir());
-        QCOMPARE(info.permissions() & ~(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ExeUser), privateOnly);
+        QCOMPARE(info.permissions() & ~(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ExeUser),
+                 privateOnly);
         if (hadRuntime)
             qputenv("XDG_RUNTIME_DIR", savedRuntime);
         else

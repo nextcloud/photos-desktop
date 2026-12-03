@@ -77,7 +77,8 @@ private:
 
 QByteArray answer(const QByteArray &status, const QByteArray &headers = {}, const QByteArray &body = {})
 {
-    return "HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n" + headers + "\r\n" + body;
+    return "HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n" + headers + "\r\n" +
+           body;
 }
 
 } // namespace
@@ -119,8 +120,8 @@ private Q_SLOTS:
         QByteArray login = "file:///etc/passwd";
         server.respond = [&](const QByteArray &, const QByteArray &) {
             return answer("200 OK", "Content-Type: application/json\r\n",
-                          R"({"poll":{"token":"t","endpoint":")" + server.url(u"/poll"_s).toEncoded() + R"("},"login":")" +
-                              login + R"("})");
+                          R"({"poll":{"token":"t","endpoint":")" + server.url(u"/poll"_s).toEncoded() +
+                              R"("},"login":")" + login + R"("})");
         };
         QVERIFY_THROWS_EXCEPTION(net::NetworkError, net::Login::startFlow(server.url()));
         login = server.url(u"/login"_s).toEncoded();
@@ -171,7 +172,8 @@ private Q_SLOTS:
             if (line.contains(" /away "))
                 return answer("302 Found", "Location: " + other.url(u"/grab"_s).toEncoded() + "\r\n");
             if (line.contains(" /host "))
-                return answer("307 Temporary Redirect", "Location: " + server.url(u"/target"_s, u"localhost"_s).toEncoded() + "\r\n");
+                return answer("307 Temporary Redirect",
+                              "Location: " + server.url(u"/target"_s, u"localhost"_s).toEncoded() + "\r\n");
             return answer("200 OK", {}, "ok");
         };
         const net::ServerConnection connection(server.url(), u"alice"_s, u"alice"_s, u"secret"_s);
@@ -206,7 +208,8 @@ private Q_SLOTS:
         const net::ServerConnection connection(server.url(), u"alice"_s, u"alice"_s, u"secret"_s);
         const net::DavClient dav(connection);
         QVERIFY_THROWS_EXCEPTION(net::NetworkError, dav.remove(connection.filesUrl(u"/a.jpg"_s)));
-        QVERIFY_THROWS_EXCEPTION(net::NetworkError, dav.move(connection.filesUrl(u"/a.jpg"_s), connection.filesUrl(u"/b.jpg"_s)));
+        QVERIFY_THROWS_EXCEPTION(net::NetworkError,
+                                 dav.move(connection.filesUrl(u"/a.jpg"_s), connection.filesUrl(u"/b.jpg"_s)));
         QVERIFY_THROWS_EXCEPTION(net::NetworkError, dav.mkcol(connection.filesUrl(u"/Folder"_s)));
         QTemporaryDir dir;
         const QString file = dir.filePath(u"x.jpg"_s);
@@ -223,7 +226,8 @@ private Q_SLOTS:
     {
         Server server;
         server.respond = [](const QByteArray &, const QByteArray &) {
-            return answer("200 OK", "Set-Cookie: oc_session=abc; Path=/\r\nSet-Cookie: nc_sameSiteCookielax=true; Path=/\r\n");
+            return answer("200 OK",
+                          "Set-Cookie: oc_session=abc; Path=/\r\nSet-Cookie: nc_sameSiteCookielax=true; Path=/\r\n");
         };
         net::Request request;
         request.url = server.url(u"/one"_s);

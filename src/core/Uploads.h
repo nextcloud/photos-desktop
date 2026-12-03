@@ -128,7 +128,8 @@ public:
     /// Where an upload asked for while another account (or none) was open goes when the open account changes.
     enum class Route { Send, Keep, Drop };
     /// `requestAccount` is empty when no account was open when it was asked for (it goes to the first one signed in).
-    static Route route(const QString &requestAccount, const QString &openAccount, bool signedIn, const QStringList &accounts);
+    static Route route(const QString &requestAccount, const QString &openAccount, bool signedIn,
+                       const QStringList &accounts);
 
 Q_SIGNALS:
     void summaryChanged();

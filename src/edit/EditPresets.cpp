@@ -367,10 +367,11 @@ void EditPresets::persist() const
     if (m_stateFile.isEmpty())
         return;
     QDir().mkpath(QFileInfo(m_stateFile).path());
-    const QJsonObject state{{u"file"_s, QJsonDocument::fromJson(EditPresetFile::encode(m_presets, m_serverRoot)).object()},
-                            {u"serverEtag"_s, m_serverEtag},
-                            {u"serverNewer"_s, m_serverNewer},
-                            {u"pending"_s, m_pending}};
+    const QJsonObject state{
+        {u"file"_s, QJsonDocument::fromJson(EditPresetFile::encode(m_presets, m_serverRoot)).object()},
+        {u"serverEtag"_s, m_serverEtag},
+        {u"serverNewer"_s, m_serverNewer},
+        {u"pending"_s, m_pending}};
     QSaveFile file(m_stateFile);
     if (file.open(QIODevice::WriteOnly)) {
         file.write(QJsonDocument(state).toJson(QJsonDocument::Compact));

@@ -11,8 +11,9 @@
 namespace ncp::domain::LocalFileName {
 
 /// One file name for `serverName`: its last segment (after `/` or `\`), without a drive prefix, control characters,
-/// `\ / : * ? " < > |`, leading spaces or trailing dots and spaces, not a reserved Windows device name (`CON`, `NUL.jpg`,
-/// `COM1`…), at most 200 characters (the extension kept). Nothing usable left (empty, `.`, `..`): `photo-<fileId>`.
+/// `\ / : * ? " < > |`, leading spaces or trailing dots and spaces, not a reserved Windows device name (`CON`,
+/// `NUL.jpg`, `COM1`…), at most 200 characters (the extension kept). Nothing usable left (empty, `.`, `..`):
+/// `photo-<fileId>`.
 QString sanitized(const QString &serverName, qint64 fileId);
 
 /// Whether `path` is `folder` itself or lies below it (after `.`/`..` are resolved; no file system access).

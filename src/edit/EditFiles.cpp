@@ -142,7 +142,8 @@ QByteArray withExif(const QByteArray &jpeg, const QByteArray &segment)
 namespace {
 bool isIcc(const QByteArray &jpeg, const Segment &segment)
 {
-    return segment.marker == 0xE2 && segment.length >= 16 && jpeg.mid(segment.start + 4, 12) == QByteArray("ICC_PROFILE\0", 12);
+    return segment.marker == 0xE2 && segment.length >= 16 &&
+           jpeg.mid(segment.start + 4, 12) == QByteArray("ICC_PROFILE\0", 12);
 }
 
 /// The ICC profile of a JPEG as its APP2 segments (a large profile spans several), in order; empty when none.
@@ -160,7 +161,8 @@ QByteArray iccSegments(const QByteArray &jpeg)
 QByteArray withIcc(const QByteArray &jpeg, const QByteArray &icc)
 {
     const auto list = segments(jpeg);
-    if (icc.isEmpty() || jpeg.size() < 2 || std::any_of(list.begin(), list.end(), [&](const Segment &s) { return isIcc(jpeg, s); }))
+    if (icc.isEmpty() || jpeg.size() < 2 ||
+        std::any_of(list.begin(), list.end(), [&](const Segment &s) { return isIcc(jpeg, s); }))
         return jpeg;
     qsizetype insertAt = 2;
     for (const auto &segment : list) {

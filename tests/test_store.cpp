@@ -6,10 +6,10 @@
 
 #include "ThreadCpuTimer.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QDateTime>
 #include <QTest>
 
 using namespace ncp;

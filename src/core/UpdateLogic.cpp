@@ -237,8 +237,8 @@ FeedTrust feedTrust(bool haveKey, bool signatureValid, bool testingOverride)
     return testingOverride ? FeedTrust::Install : FeedTrust::NotifyOnly;
 }
 
-QString chooseFeedUrl(const QString &policyUrl, const QString &environmentUrl, const QString &builtInUrl, bool testingBuild,
-                      bool *fromEnvironment)
+QString chooseFeedUrl(const QString &policyUrl, const QString &environmentUrl, const QString &builtInUrl,
+                      bool testingBuild, bool *fromEnvironment)
 {
     if (fromEnvironment)
         *fromEnvironment = false;

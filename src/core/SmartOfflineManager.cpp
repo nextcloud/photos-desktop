@@ -66,11 +66,8 @@ SmartOfflineManager *SmartOfflineManager::of(Session *session)
 }
 
 SmartOfflineManager::SmartOfflineManager(Session *session)
-    : QObject(session)
-    , m_session(session)
-    , m_directory(session->dataDirectory() + u"/SmartOffline"_s)
-    , m_kept(std::make_shared<KeptIndex>())
-    , m_cancel(std::make_shared<net::CancelToken>())
+    : QObject(session), m_session(session), m_directory(session->dataDirectory() + u"/SmartOffline"_s),
+      m_kept(std::make_shared<KeptIndex>()), m_cancel(std::make_shared<net::CancelToken>())
 {
     QDir().mkpath(m_directory);
     m_pool.setMaxThreadCount(1);

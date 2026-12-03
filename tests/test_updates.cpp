@@ -8,8 +8,8 @@
 
 #include "core/Policy.h"
 #include "core/UpdateLogic.h"
-#include "core/UpdateSignature.h"
 #include "core/Updates.h"
+#include "core/UpdateSignature.h"
 
 #include <QCryptographicHash>
 #include <QFile>
@@ -186,8 +186,9 @@ private Q_SLOTS:
         // Exact names only; plain HTTP is never taken.
         QVERIFY(githubAssetUrl(release, u"update"_s).isEmpty());
         QVERIFY(githubAssetUrl(release, u"json"_s).isEmpty());
-        const QJsonObject http{{u"assets"_s, QJsonArray{QJsonObject{{u"name"_s, u"update.json"_s},
-                                                                    {u"browser_download_url"_s, u"http://example.com/update.json"_s}}}}};
+        const QJsonObject http{
+            {u"assets"_s, QJsonArray{QJsonObject{{u"name"_s, u"update.json"_s},
+                                                 {u"browser_download_url"_s, u"http://example.com/update.json"_s}}}}};
         QVERIFY(githubAssetUrl(http, u"update.json"_s).isEmpty());
         // The unsigned answer's page must be on GitHub.
         QJsonObject elsewhere = release;
@@ -234,7 +235,8 @@ private Q_SLOTS:
         const QByteArray content = QByteArray(100000, 'm') + "installer";
         file.write(content);
         file.flush();
-        const QString sha256 = QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex());
+        const QString sha256 =
+            QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex());
         QVERIFY(ncp::core::Updates::contentMatches(file, sha256, content.size()));
         QVERIFY(ncp::core::Updates::contentMatches(file, sha256.toUpper(), 0)); // size unknown
         QVERIFY(!ncp::core::Updates::contentMatches(file, sha256, content.size() + 1));

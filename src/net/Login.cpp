@@ -200,8 +200,8 @@ std::optional<Credentials> parseLoginUrl(const QString &text, bool *onetime)
     }
     const QUrl serverUrl(server);
     const auto scheme = serverUrl.scheme().toLower();
-    if (!serverUrl.isValid() || server.isEmpty() || user.isEmpty() || password.isEmpty() || serverUrl.host().isEmpty() ||
-        (scheme != u"https" && scheme != u"http"))
+    if (!serverUrl.isValid() || server.isEmpty() || user.isEmpty() || password.isEmpty() ||
+        serverUrl.host().isEmpty() || (scheme != u"https" && scheme != u"http"))
         return std::nullopt;
     if (onetime)
         *onetime = isOnetime;

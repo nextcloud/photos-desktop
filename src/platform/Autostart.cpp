@@ -99,8 +99,9 @@ Q_LOGGING_CATEGORY(lcAutostart, "ncp.autostart")
 
 bool requestBackground(bool on)
 {
-    QDBusMessage message = QDBusMessage::createMethodCall(u"org.freedesktop.portal.Desktop"_s, u"/org/freedesktop/portal/desktop"_s,
-                                                          u"org.freedesktop.portal.Background"_s, u"RequestBackground"_s);
+    QDBusMessage message =
+        QDBusMessage::createMethodCall(u"org.freedesktop.portal.Desktop"_s, u"/org/freedesktop/portal/desktop"_s,
+                                       u"org.freedesktop.portal.Background"_s, u"RequestBackground"_s);
     const QVariantMap options{
         {u"handle_token"_s, u"ncp_autostart_"_s + QUuid::createUuid().toString(QUuid::Id128)},
         {u"reason"_s, QCoreApplication::translate("Autostart", "Backs up your photos in the background")},

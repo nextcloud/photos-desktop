@@ -5,12 +5,12 @@
 
 #include <QAudioBuffer>
 #include <QAudioDecoder>
-#include <QScopeGuard>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QScopeGuard>
 #include <QTimer>
 #include <QUrl>
 
@@ -78,9 +78,10 @@ Pcm decode(const QString &path, int rate, int channels, double maxSeconds, QStri
     const auto release = qScopeGuard([owned] {
         owned->disconnect();
         owned->moveToThread(QCoreApplication::instance()->thread());
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [owned] {
-            QTimer::singleShot(3000, QCoreApplication::instance(), [owned] { delete owned; });
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [owned] { QTimer::singleShot(3000, QCoreApplication::instance(), [owned] { delete owned; }); },
+            Qt::QueuedConnection);
     });
 #else
     QAudioDecoder decoder;

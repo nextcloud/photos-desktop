@@ -45,10 +45,7 @@ private:
     /// object: it checks `cancelled` and touches nothing else.
     struct Sum
     {
-        explicit Sum(int edge)
-            : maxEdge(edge)
-        {
-        }
+        explicit Sum(int edge) : maxEdge(edge) {}
         void add(const QImage &image);
         const int maxEdge;
         std::vector<float> values;

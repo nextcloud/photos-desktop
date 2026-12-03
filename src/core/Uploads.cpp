@@ -602,8 +602,9 @@ void Uploads::retry(int row)
             job.session = open;
         } else {
             job.state = Failed;
-            job.error = knownAccounts().contains(job.accountId) ? tr("Switch to the account of this upload to retry it.")
-                                                                : tr("The account of this upload was removed.");
+            job.error = knownAccounts().contains(job.accountId)
+                            ? tr("Switch to the account of this upload to retry it.")
+                            : tr("The account of this upload was removed.");
             changed(row);
             return;
         }

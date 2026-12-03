@@ -120,17 +120,30 @@ QColorSpace colorSpaceFromNclx(const heif_color_profile_nclx &nclx)
     QColorSpace::TransferFunction transfer = QColorSpace::TransferFunction::SRgb;
     float gamma = 0;
     switch (int(nclx.transfer_characteristics)) {
-    case 8: transfer = QColorSpace::TransferFunction::Linear; break;
-    case 4: transfer = QColorSpace::TransferFunction::Gamma; gamma = 2.2f; break;
-    case 5: transfer = QColorSpace::TransferFunction::Gamma; gamma = 2.8f; break;
-    default: break; // sRGB (13), and the BT.709-like curves phone pictures use
+    case 8:
+        transfer = QColorSpace::TransferFunction::Linear;
+        break;
+    case 4:
+        transfer = QColorSpace::TransferFunction::Gamma;
+        gamma = 2.2f;
+        break;
+    case 5:
+        transfer = QColorSpace::TransferFunction::Gamma;
+        gamma = 2.8f;
+        break;
+    default:
+        break; // sRGB (13), and the BT.709-like curves phone pictures use
     }
     // The primaries Qt names (so that the profile written later is the standard one), else as libheif decoded them.
     switch (int(nclx.color_primaries)) {
-    case 1: return QColorSpace(QColorSpace::Primaries::SRgb, transfer, gamma);
-    case 9: return QColorSpace(QColorSpace::Primaries::Bt2020, transfer, gamma);
-    case 12: return QColorSpace(QColorSpace::Primaries::DciP3D65, transfer, gamma);
-    default: break;
+    case 1:
+        return QColorSpace(QColorSpace::Primaries::SRgb, transfer, gamma);
+    case 9:
+        return QColorSpace(QColorSpace::Primaries::Bt2020, transfer, gamma);
+    case 12:
+        return QColorSpace(QColorSpace::Primaries::DciP3D65, transfer, gamma);
+    default:
+        break;
     }
     const QColorSpace space(QPointF(nclx.color_primary_white_x, nclx.color_primary_white_y),
                             QPointF(nclx.color_primary_red_x, nclx.color_primary_red_y),
@@ -185,7 +198,8 @@ static QImage decodeHeif(heif_context *context, int maxPixels)
     QImage result;
     if (fitsAllocationLimit(claimed, 4)) {
         heif_image *image = nullptr;
-        const auto error = heif_decode_image(source, &image, heif_colorspace_RGB, heif_chroma_interleaved_RGBA, nullptr);
+        const auto error =
+            heif_decode_image(source, &image, heif_colorspace_RGB, heif_chroma_interleaved_RGBA, nullptr);
         if (error.code == heif_error_Ok && image) {
             int stride = 0;
             const uint8_t *data = heif_image_get_plane_readonly(image, heif_channel_interleaved, &stride);

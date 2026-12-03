@@ -196,7 +196,8 @@ int main(int argc, char *argv[])
             fputs(answer.constData(), stdout);
             return answer.startsWith("ok") ? 0 : 1;
         }
-        // win-shell: one write. `--upload FILES… [--album NAME] [--folder PATH]` (feat/qt-upload), else files and links.
+        // win-shell: one write. `--upload FILES… [--album NAME] [--folder PATH]` (feat/qt-upload), else files and
+        // links.
         HandOver message;
         message.kind = uploading ? HandOver::Kind::Upload : HandOver::Kind::Show;
         message.items = arguments;
@@ -326,7 +327,8 @@ int main(int argc, char *argv[])
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
             const auto handle = [&engine, &uploadBatcher, &tray, socket] {
-                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line end.
+                // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line
+                // end.
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
                 const auto message = ncp::core::ShellInstance::decode(data);
                 if (!message) {
@@ -345,7 +347,8 @@ int main(int argc, char *argv[])
                 QStringList files = message->items;
                 // `--upload FILES… [--album NAME] [--folder PATH]` from a second launch (feat/qt-upload).
                 if (message->kind == HandOver::Kind::Upload) {
-                    uploadBatcher.add(files, message->album, message->folder); // capture: the Upload dialog (win-shell: batched)
+                    uploadBatcher.add(files, message->album,
+                                      message->folder); // capture: the Upload dialog (win-shell: batched)
                     files.clear();
                 }
                 if (message->kind == HandOver::Kind::Automation) {

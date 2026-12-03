@@ -101,8 +101,8 @@ FeedTrust feedTrust(bool haveKey, bool signatureValid, bool testingOverride);
 /// Where the feed comes from: the administrator's policy (`update_url`) first, then — only in development and test
 /// builds (`testingBuild`) — the `NCP_UPDATE_URL` environment variable, then the URL built in at configure time. Empty
 /// means GitHub. `fromEnvironment` tells whether the environment's URL was taken.
-QString chooseFeedUrl(const QString &policyUrl, const QString &environmentUrl, const QString &builtInUrl, bool testingBuild,
-                      bool *fromEnvironment = nullptr);
+QString chooseFeedUrl(const QString &policyUrl, const QString &environmentUrl, const QString &builtInUrl,
+                      bool testingBuild, bool *fromEnvironment = nullptr);
 
 /// Whether a daily check is due: never checked, a day or more ago, or the clock went backwards by more than a day.
 bool isCheckDue(const QDateTime &lastCheck, const QDateTime &now);

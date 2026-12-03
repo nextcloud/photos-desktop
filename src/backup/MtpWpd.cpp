@@ -256,7 +256,8 @@ std::vector<MtpFile> MtpWpd::list(const MtpDevice &device, const std::atomic<boo
     return files;
 }
 
-bool MtpWpd::download(const MtpDevice &device, const MtpFile &file, const QString &localPath, const std::atomic<bool> *cancel)
+bool MtpWpd::download(const MtpDevice &device, const MtpFile &file, const QString &localPath,
+                      const std::atomic<bool> *cancel)
 {
     QMutexLocker lock(&m_mutex);
     ComScope com;

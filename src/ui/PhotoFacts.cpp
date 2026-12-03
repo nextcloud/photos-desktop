@@ -30,11 +30,13 @@ PhotoFacts::PhotoFacts(QObject *parent) : QObject(parent)
     });
     connect(&store::ChangeHub::instance(), &store::ChangeHub::tablesChanged, this,
             [this](const QString &path, const QSet<QString> &tables) {
-                if (!m_session || path != m_session->databasePath()) return;
+                if (!m_session || path != m_session->databasePath())
+                    return;
                 static const QSet<QString> watched{u"album"_s, u"albumItem"_s, u"person"_s,      u"personItem"_s,
                                                    u"tag"_s,   u"tagItem"_s,   u"insightsExif"_s};
                 const bool media = tables.contains(u"media"_s);
-                if (media) m_mediaDirty = true;
+                if (media)
+                    m_mediaDirty = true;
                 // Not restarted while it runs: a long sync would otherwise never let it fire.
                 if ((media || (m_fileId > 0 && tables.intersects(watched))) && !m_coalesce.isActive())
                     m_coalesce.start();
@@ -43,12 +45,14 @@ PhotoFacts::PhotoFacts(QObject *parent) : QObject(parent)
 
 void PhotoFacts::setSession(core::Session *session)
 {
-    if (m_session == session) return;
+    if (m_session == session)
+        return;
     m_session = session;
     disconnect(m_facts);
     if (auto *insights = core::InsightsService::of(session)) {
         m_facts = connect(insights, &core::InsightsService::factsChanged, this, [this](FileId fileId) {
-            if (fileId == m_fileId) reload();
+            if (fileId == m_fileId)
+                reload();
         });
     }
     Q_EMIT sessionChanged();
@@ -57,7 +61,8 @@ void PhotoFacts::setSession(core::Session *session)
 
 void PhotoFacts::setFileId(qint64 fileId)
 {
-    if (m_fileId == fileId) return;
+    if (m_fileId == fileId)
+        return;
     m_fileId = fileId;
     Q_EMIT fileIdChanged();
     reload();
@@ -79,7 +84,8 @@ void PhotoFacts::reload()
                 m_lens = facts->lens.value_or(QString());
             }
             // Formats the line, or reads the photo's EXIF from the server once (factsChanged follows).
-            if (auto *insights = core::InsightsService::of(m_session)) m_exposure = insights->exposureLine(m_fileId);
+            if (auto *insights = core::InsightsService::of(m_session))
+                m_exposure = insights->exposureLine(m_fileId);
             const auto memberships = store::DiscoverStore(store).memberships(m_fileId);
             for (const auto &album : memberships.albums)
                 m_albums.append(QVariantMap{{u"albumId"_s, album.id}, {u"title"_s, album.title}});

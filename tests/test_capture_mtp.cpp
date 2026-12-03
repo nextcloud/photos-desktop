@@ -199,8 +199,8 @@ private Q_SLOTS:
         }
         FakeMtp fake;
         backup::MtpBackend::setInstance(&fake);
-        backup::BackupEngine engine(database, net::ServerConnection(QUrl(u"http://127.0.0.1:1"_s), u"a"_s, u"a"_s, u"x"_s),
-                                    {}, {});
+        backup::BackupEngine engine(
+            database, net::ServerConnection(QUrl(u"http://127.0.0.1:1"_s), u"a"_s, u"a"_s, u"x"_s), {}, {});
         int calls = 0;
         fake.onDownload = [&](const std::atomic<bool> *cancel) {
             QVERIFY(cancel);

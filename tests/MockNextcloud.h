@@ -63,9 +63,9 @@ public:
     };
 
     QString user = u"alice"_s;
-    QMap<QString, Entry> files; // user paths ("/Photos/a.jpg"); "/" exists
+    QMap<QString, Entry> files;          // user paths ("/Photos/a.jpg"); "/" exists
     QMap<QString, QSet<QString>> albums; // album name → child names
-    QMap<QString, QString> config; // the Photos user config written
+    QMap<QString, QString> config;       // the Photos user config written
     QList<Tag> tags;
     QList<Seen> requests;
     std::function<std::optional<int>(const Seen &)> intercept;
@@ -212,7 +212,8 @@ private:
 
     void send(QTcpSocket *socket, int status, const QByteArray &body = {}, const QByteArray &contentType = {})
     {
-        QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
+        QByteArray out = "HTTP/1.1 " + QByteArray::number(status) +
+                         " X\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
         if (!contentType.isEmpty())
             out += "Content-Type: " + contentType + "\r\n";
         out += "\r\n" + body;
@@ -231,7 +232,8 @@ private:
     static QByteArray httpDate(double seconds)
     {
         return QLocale::c()
-            .toString(QDateTime::fromSecsSinceEpoch(qint64(seconds), QTimeZone::UTC), u"ddd, dd MMM yyyy hh:mm:ss 'GMT'"_s)
+            .toString(QDateTime::fromSecsSinceEpoch(qint64(seconds), QTimeZone::UTC),
+                      u"ddd, dd MMM yyyy hh:mm:ss 'GMT'"_s)
             .toLatin1();
     }
 
@@ -369,7 +371,8 @@ private:
         }
         if (!orderBy.isEmpty()) {
             std::stable_sort(found.begin(), found.end(), [&](const QString &a, const QString &b) {
-                return number(valueOf(a, files[a], orderBy)).value_or(0) > number(valueOf(b, files[b], orderBy)).value_or(0);
+                return number(valueOf(a, files[a], orderBy)).value_or(0) >
+                       number(valueOf(b, files[b], orderBy)).value_or(0);
             });
         }
         if (limit >= 0 && found.size() > limit)
@@ -399,8 +402,9 @@ private:
             QByteArray xml;
             for (const auto &tag : tags) {
                 xml += "<d:response><d:href>/remote.php/dav/systemtags-assigned/image/" + QByteArray::number(tag.id) +
-                       "</d:href><d:propstat><d:prop><oc:id>" + QByteArray::number(tag.id) + "</oc:id><oc:display-name>" +
-                       tag.name.toUtf8() + "</oc:display-name><nc:files-assigned>" + QByteArray::number(tag.members.size()) +
+                       "</d:href><d:propstat><d:prop><oc:id>" + QByteArray::number(tag.id) +
+                       "</oc:id><oc:display-name>" + tag.name.toUtf8() + "</oc:display-name><nc:files-assigned>" +
+                       QByteArray::number(tag.members.size()) +
                        "</nc:files-assigned></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
             }
             return sendMultistatus(socket, xml);
@@ -534,10 +538,11 @@ private:
         if (!albums.contains(name))
             return send(socket, 404);
         if (method == "PROPFIND") {
-            return sendMultistatus(socket, "<d:response><d:href>/remote.php/dav/photos/" + user.toUtf8() + "/albums/" +
-                                               QUrl::toPercentEncoding(name) +
-                                               "/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>"
-                                               "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>");
+            return sendMultistatus(socket,
+                                   "<d:response><d:href>/remote.php/dav/photos/" + user.toUtf8() + "/albums/" +
+                                       QUrl::toPercentEncoding(name) +
+                                       "/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>"
+                                       "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>");
         }
         if (method == "DELETE") {
             if (child.isEmpty())

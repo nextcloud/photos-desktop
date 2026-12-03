@@ -17,7 +17,8 @@ private Q_SLOTS:
     void defaultsAreTheSlimSidebar()
     {
         const auto layout = SidebarLayout::defaults();
-        QCOMPARE(layout.pinned, (QStringList{u"library"_s, u"recent"_s, u"favorites"_s, u"memories"_s, u"people"_s, u"places"_s}));
+        QCOMPARE(layout.pinned,
+                 (QStringList{u"library"_s, u"recent"_s, u"favorites"_s, u"memories"_s, u"people"_s, u"places"_s}));
         QVERIFY(layout.utilities.contains(u"folders"_s));
         QCOMPARE(layout.utilities.first(), u"travel"_s); // the other pages lead "More", the utilities follow
         QVERIFY(layout.isDefault());

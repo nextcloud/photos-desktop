@@ -29,11 +29,13 @@ private Q_SLOTS:
         QCOMPARE(Autostart::execLine(u"/home/me/My Apps/Nextcloud_Photos.AppImage"_s, {}),
                  u"\"/home/me/My Apps/Nextcloud_Photos.AppImage\" --minimized"_s);
         // `$` escaped inside the quotes, then the backslash itself escaped for the desktop file; `%` doubled.
-        QCOMPARE(Autostart::execLine(u"/home/a$b/100%.AppImage"_s, {}), u"\"/home/a\\\\$b/100%%.AppImage\" --minimized"_s);
+        QCOMPARE(Autostart::execLine(u"/home/a$b/100%.AppImage"_s, {}),
+                 u"\"/home/a\\\\$b/100%%.AppImage\" --minimized"_s);
         QCOMPARE(Autostart::execLine(u"/usr/bin/nextcloud-photos"_s, u"dev"_s),
                  u"env NCP_PROFILE=dev /usr/bin/nextcloud-photos --minimized"_s);
 #else
-        QCOMPARE(Autostart::execLine(u"C:\\Apps\\nextcloud-photos.exe"_s, {}), u"\"C:\\Apps\\nextcloud-photos.exe\" --minimized"_s);
+        QCOMPARE(Autostart::execLine(u"C:\\Apps\\nextcloud-photos.exe"_s, {}),
+                 u"\"C:\\Apps\\nextcloud-photos.exe\" --minimized"_s);
 #endif
     }
 

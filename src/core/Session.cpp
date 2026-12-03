@@ -10,10 +10,10 @@
 #include "edit/EditLibrary.h"
 #include "net/Login.h"
 #include "net/PhotosApi.h"
+#include "store/CacheImportanceStore.h" // d8-quality
 #include "store/OfflineStore.h"
 #include "store/Outbox.h"
 #include "store/Sqlite.h"
-#include "store/CacheImportanceStore.h" // d8-quality
 #include <QTimer>
 
 #include <QDateTime>
@@ -26,8 +26,8 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QSaveFile>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QThreadStorage>
 
 Q_LOGGING_CATEGORY(lcSession, "ncp.session")
 
@@ -368,8 +368,9 @@ void Session::writeUserConfig(const QString &key, const QString &value)
 void Session::applyPendingUserConfig(PhotosUserConfig &config)
 {
     try {
-        auto statement = m_store->db().prepare(u"SELECT json_extract(payload, '$.key'), json_extract(payload, '$.value') "
-                                               u"FROM operation WHERE kind = 'userConfig' AND state = 'pending' ORDER BY id"_s);
+        auto statement =
+            m_store->db().prepare(u"SELECT json_extract(payload, '$.key'), json_extract(payload, '$.value') "
+                                  u"FROM operation WHERE kind = 'userConfig' AND state = 'pending' ORDER BY id"_s);
         while (statement.step())
             config.apply(statement.text(0), statement.text(1));
     } catch (const store::SqlError &error) {
@@ -407,7 +408,8 @@ void Session::detectFeatures()
             return;
         ServerFeatures detected = *result.first;
         applyPendingUserConfig(detected.userConfig);
-        const bool foldersChanged = detected.userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
+        const bool foldersChanged =
+            detected.userConfig.photosSourceFolders != m_features.userConfig.photosSourceFolders;
         const bool first = m_features.detectedAt <= 0;
         m_features = detected;
         saveFeatures();

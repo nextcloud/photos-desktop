@@ -134,6 +134,7 @@ ApplicationWindow {
                     Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
                     Label {
                         visible: modelData.link.length > 0
+                        textFormat: Text.RichText // the fixed links of the list above
                         text: "<a href=\"" + modelData.link + "\">" + modelData.link + "</a>"
                         linkColor: Theme.accent
                         onLinkActivated: link => Qt.openUrlExternally(link)

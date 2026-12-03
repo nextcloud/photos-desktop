@@ -156,7 +156,7 @@ Item {
         leftPadding: 5
         rightPadding: 5
         textFormat: Text.RichText
-        text: "© <a href=\"https://www.openstreetmap.org/copyright\">" + qsTr("OpenStreetMap contributors") + "</a>"
+        text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
         font.pixelSize: 10
         color: "#333333"
         linkColor: "#1a5fb4"

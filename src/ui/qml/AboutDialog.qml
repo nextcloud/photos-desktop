@@ -39,7 +39,9 @@ Dialog {
         }
         Label {
             Layout.alignment: Qt.AlignHCenter
-            text: "<a href=\"https://github.com/nextcloud/photos-desktop\">" + qsTr("Source code") + "</a> · <a href=\"https://nextcloud.com/privacy\">" + qsTr("Privacy") + "</a>"
+            textFormat: Text.RichText // fixed links
+            text: qsTr("<a href=\"%1\">Source code</a> · <a href=\"%2\">Privacy</a>")
+                  .arg("https://github.com/nextcloud/photos-desktop").arg("https://nextcloud.com/privacy")
             onLinkActivated: link => Qt.openUrlExternally(link)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }

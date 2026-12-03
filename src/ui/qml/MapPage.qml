@@ -383,7 +383,7 @@ Page {
                 leftPadding: 6
                 rightPadding: 6
                 textFormat: Text.RichText
-                text: "© <a href=\"https://www.openstreetmap.org/copyright\">" + qsTr("OpenStreetMap contributors") + "</a>"
+                text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
                 font: Theme.smallFont
                 color: "#333333"
                 linkColor: "#1a5fb4"

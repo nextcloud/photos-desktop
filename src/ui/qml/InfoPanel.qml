@@ -34,12 +34,13 @@ Pane {
     /// "UTC+2", "UTC−3:30", "UTC" for a UTC offset in seconds.
     function utcText(seconds) {
         if (!seconds)
-            return "UTC"
+            return qsTr("UTC")
         const sign = seconds > 0 ? "+" : "−"
         const minutes = Math.round(Math.abs(seconds) / 60)
         const h = Math.floor(minutes / 60)
         const m = minutes % 60
-        return "UTC" + sign + h + (m > 0 ? ":" + (m < 10 ? "0" : "") + m : "")
+        //: A UTC offset: %1 the sign, %2 hours and minutes ("UTC+2", "UTC−3:30").
+        return qsTr("UTC%1%2").arg(sign).arg(h + (m > 0 ? ":" + (m < 10 ? "0" : "") + m : ""))
     }
     /// The capture's own zone, when it is not this computer's at that moment: "11:00 local time (UTC+2)".
     function zoneText() {
@@ -116,6 +117,7 @@ Pane {
                     Layout.fillWidth: true
                     visible: (panel.details.caption || "").length > 0
                     text: panel.details.caption || ""
+                    textFormat: Text.PlainText
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     font.italic: true
                 }
@@ -312,23 +314,38 @@ Pane {
             Layout.fillWidth: true
             spacing: 2
             Label {
+                id: titleLabel
                 Layout.fillWidth: true
                 text: row.title
+                textFormat: Text.PlainText
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 color: row.titleLink ? Theme.accentText : Theme.text
-                font.underline: row.titleLink && titleHover.hovered
+                font.underline: row.titleLink && (titleHover.hovered || activeFocus)
+                // A link reaches the keyboard as LinkLabel does: Tab, then Return or Space.
+                activeFocusOnTab: row.titleLink
+                Keys.onPressed: event => {
+                    if (row.titleLink && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                                          || event.key === Qt.Key_Space)) {
+                        row.titleClicked()
+                        event.accepted = true
+                    }
+                }
                 HoverHandler { id: titleHover; enabled: row.titleLink; cursorShape: Qt.PointingHandCursor }
                 TapHandler { enabled: row.titleLink; onTapped: row.titleClicked() }
-                ToolTip.visible: row.titleLink && titleHover.hovered && row.titleTip.length > 0
+                ToolTip.visible: row.titleLink && (titleHover.hovered || activeFocus) && row.titleTip.length > 0
                 ToolTip.delay: 600
                 ToolTip.text: row.titleTip
                 Accessible.role: row.titleLink ? Accessible.Link : Accessible.StaticText
                 Accessible.name: text
+                Accessible.description: row.titleLink ? row.titleTip : ""
+                Accessible.focusable: row.titleLink
+                Accessible.onPressAction: if (row.titleLink) row.titleClicked()
             }
             Label {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: row.subtitle
+                textFormat: Text.PlainText
                 color: Theme.secondaryText
                 font: Theme.smallFont
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -362,6 +379,7 @@ Pane {
         contentItem: Label {
             id: linkText
             text: link.text
+            textFormat: Text.PlainText
             color: Theme.accentText
             font.pixelSize: Theme.smallFont.pixelSize
             font.underline: link.hovered || link.visualFocus
@@ -452,6 +470,7 @@ Pane {
                             Label {
                                 Layout.fillWidth: true
                                 text: chip.text
+                                textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font: Theme.smallFont
                                 color: chip.hovered ? Theme.accentText : Theme.text

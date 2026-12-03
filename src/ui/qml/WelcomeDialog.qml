@@ -20,6 +20,9 @@ Dialog {
     standardButtons: Dialog.NoButton
 
     readonly property var features: App.session ? App.session.features : ({})
+    /// The server's capabilities were read (before, every optional app would look missing). The version is "0.0.0"
+    /// until then.
+    readonly property bool featuresKnown: !!features.serverVersion && features.serverVersion !== "0.0.0"
     // The optional server apps, and what each adds (README › Requirements).
     readonly property var missingApps: {
         const list = []
@@ -76,7 +79,7 @@ Dialog {
             onTriggered: { dialog.close(); window.openSettingsPage("storage") }
         }
         Step {
-            visible: dialog.missingApps.length > 0 && Object.keys(dialog.features).length > 0
+            visible: dialog.featuresKnown && dialog.missingApps.length > 0
             iconId: "info"
             title: qsTr("More with your server")
             text: qsTr("These apps are not on your Nextcloud yet; your administrator can add them: %1.").arg(dialog.missingApps.join(", "))

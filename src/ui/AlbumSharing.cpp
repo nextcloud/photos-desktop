@@ -6,6 +6,7 @@
 #include "domain/DeepLink.h"
 #include "domain/Sharing.h"
 #include "net/Sharing.h"
+#include "store/IndexQueries.h"
 #include "store/Sqlite.h"
 
 #include <QtConcurrent/QtConcurrentRun>
@@ -60,12 +61,7 @@ void AlbumShareModel::reload()
                 m_title = album->title;
                 m_collaborators = album->collaborators;
             }
-            m_pending = m_session->store()
-                            .db()
-                            .scalar(u"SELECT 1 FROM operation WHERE kind = 'albumCollaborators' AND state = 'pending' "
-                                    u"AND json_extract(payload, '$.albumId') = ? LIMIT 1"_s,
-                                    {m_albumId})
-                            .has_value();
+            m_pending = store::IndexQueries::hasPendingCollaborators(m_session->store().db(), m_albumId);
         } catch (const store::SqlError &) {
         }
     }

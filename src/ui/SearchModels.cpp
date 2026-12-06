@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SearchModels.h"
-#include "domain/CacheImportance.h" // d8-quality
+#include "domain/CacheImportance.h"     // d8-quality
+#include "domain/SmartRule.h"           // organize
 #include "store/CacheImportanceStore.h" // d8-quality
-#include "domain/SmartRule.h" // organize
+#include "store/IndexQueries.h"
 
 #include "domain/FuzzyMatch.h"
 #include "store/Sqlite.h"
@@ -228,12 +229,7 @@ void MemoryModel::reload()
             QList<qint64> covers;
             for (const auto &memory : memories)
                 covers.append(memory.cover);
-            QHash<qint64, QString> etags;
-            if (!covers.isEmpty()) {
-                auto s = db.prepare(u"SELECT fileId, etag FROM media WHERE fileId IN ("_s + store::idList(covers) + u')');
-                while (s.step())
-                    etags.insert(s.int64(0), s.text(1));
-            }
+            const QHash<qint64, QString> etags = store::IndexQueries::etags(db, covers);
             for (auto &memory : memories) {
                 Row row;
                 row.subtitle = domain::Memories::dateLine(memory, calendar).value_or(QString());

@@ -6,15 +6,13 @@
 #include "domain/FilmThroughYears.h"
 #include "domain/FilmYearReview.h"
 #include "domain/Memories.h"
-#include "store/AccountStore.h"
+#include "store/FilmQueries.h"
+#include "store/Readers.h"
 #include "ui/Models.h"
 
 #include <QCoreApplication>
-#include <QJsonArray>
 #include <QRectF>
-#include <QJsonDocument>
 #include <QLoggingCategory>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcFilmYears, "ncp.ui.film.years")
@@ -25,25 +23,6 @@ using namespace ncp::domain;
 namespace ncp::ui {
 
 namespace {
-
-store::AccountStore &yearReader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
-
-struct Preview
-{
-    QString etag;
-    QString mimeType;
-    bool hasPreview = true;
-};
 
 struct Result
 {
@@ -56,39 +35,14 @@ struct Result
 Result compute(const QString &path)
 {
     Result result;
-    auto &db = yearReader(path).db();
-    std::vector<YearReviewItem> items;
-    std::vector<MemoryItem> memoryItems;
-    QHash<qint64, Preview> previews;
-    {
-        auto s = db.prepare(u"SELECT fileId, coalesce(capturedAt, modifiedAt), kind, isFavorite, latitude, longitude, place, "
-                            u"placeCountry, etag, mimeType, hasPreview FROM media WHERE isLivePhotoVideo = 0 AND isArchived = 0"_s);
-        while (s.step()) {
-            YearReviewItem item;
-            item.fileId = s.int64(0);
-            item.date = s.real(1);
-            item.isVideo = s.text(2) == u"video";
-            item.isFavorite = s.boolean(3);
-            item.location = filmGeoPoint(s.optReal(4), s.optReal(5));
-            item.place = s.text(6);
-            item.country = s.text(7);
-            previews.insert(item.fileId, {s.text(8), s.text(9), s.boolean(10)});
-            memoryItems.push_back({item.fileId, item.date, item.isFavorite, item.place});
-            items.push_back(std::move(item));
-        }
-    }
-    // Named people per photo (Recognize's unnamed clusters are named by a number and left out).
-    QHash<qint64, QStringList> peopleOf;
-    {
-        auto s = db.prepare(u"SELECT fileId, person FROM personItem"_s);
-        while (s.step())
-            peopleOf[s.int64(0)].append(s.text(1));
-    }
-    for (auto &item : items)
-        item.people = peopleOf.value(item.fileId);
+    auto &db = store::threadReader(path).db();
+    const auto rows = store::FilmQueries::yearReviewRows(db);
+    const auto &items = rows.items;
+    const auto &memoryItems = rows.memoryItems;
+    const auto &previews = rows.previews;
 
     auto url = [&](qint64 fileId, int bucket = 1024) {
-        const Preview p = previews.value(fileId);
+        const auto p = previews.value(fileId);
         return previewUrl(fileId, p.etag, bucket, p.mimeType, {}, p.hasPreview);
     };
     auto urls = [&](const QList<qint64> &ids) {
@@ -194,19 +148,12 @@ Result compute(const QString &path)
     }
 
     // Through the years: named people with at least six photos, at most 12, most photographed first.
-    auto s = db.prepare(u"SELECT p.name, p.coverFileId, p.coverBox, count(i.fileId) AS n FROM person p "
-                        u"JOIN personItem i ON i.person = p.name GROUP BY p.name HAVING n >= 6 ORDER BY n DESC, p.name"_s);
-    while (s.step() && result.people.size() < 12) {
-        const QString name = s.text(0);
-        bool numeric = false;
-        name.toLongLong(&numeric);
-        if (name.isEmpty() || numeric)
-            continue;
-        const qint64 cover = s.isNull(1) ? 0 : s.int64(1);
-        const auto array = QJsonDocument::fromJson(s.text(2).toUtf8()).array();
-        const QRectF box = array.size() == 4 ? QRectF(array[0].toDouble(), array[1].toDouble(), array[2].toDouble(), array[3].toDouble()) : QRectF();
-        result.people.append(QVariantMap{{u"name"_s, name}, {u"count"_s, s.integer(3)}, {u"fileId"_s, cover},
-                                         {u"etag"_s, previews.value(cover).etag}, {u"box"_s, box}});
+    for (const auto &person : store::FilmQueries::namedPeople(db)) {
+        result.people.append(QVariantMap{{u"name"_s, person.name},
+                                         {u"count"_s, person.count},
+                                         {u"fileId"_s, person.coverFileId},
+                                         {u"etag"_s, previews.value(person.coverFileId).etag},
+                                         {u"box"_s, person.coverBox}});
     }
     return result;
 }

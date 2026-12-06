@@ -5,9 +5,10 @@
 
 #include "CollageImageLoader.h"
 #include "CollageImageStore.h"
-#include "Models.h"
 #include "domain/StickerSubjects.h"
+#include "Models.h"
 #include "store/AccountStore.h"
+#include "store/IndexQueries.h"
 
 #include <QBuffer>
 #include <QClipboard>
@@ -298,20 +299,7 @@ std::vector<StickerBookModel::PackPhoto> StickerBookModel::packPhotos(const QStr
     std::vector<PackPhoto> result;
     try {
         store::AccountStore reader(databasePath, store::Database::Mode::ReadOnly);
-        QHash<qint64, QRectF> faces;
-        auto s = reader.db().prepare(u"SELECT fileId, box FROM personItem WHERE person = ? AND box IS NOT NULL"_s);
-        s.bind(1, person);
-        while (s.step()) {
-            // Recognize's box as the store keeps it: [x, y, width, height] in fractions of the picture.
-            const auto box = QJsonDocument::fromJson(s.text(1).toUtf8()).array();
-            if (box.size() != 4)
-                continue;
-            const QRectF face(box[0].toDouble(), box[1].toDouble(), box[2].toDouble(), box[3].toDouble());
-            const qint64 id = s.int64(0);
-            // A person can be found twice in one photo (mirror, poster): the larger face counts.
-            if (face.isValid() && face.width() > faces.value(id).width())
-                faces.insert(id, face);
-        }
+        const QHash<qint64, QRectF> faces = store::IndexQueries::personFaceBoxes(reader.db(), person);
         std::vector<MediaItem> items;
         for (auto it = faces.cbegin(); it != faces.cend(); ++it) {
             if (const auto item = reader.anyItem(it.key()))

@@ -202,11 +202,7 @@ QVariantList AmbientLook::livingCover(const QString &albumId)
             QList<qint64> ids;
             for (const auto &photo : photos)
                 ids.append(photo.fileId);
-            QSet<qint64> withBlurhash;
-            auto statement = store.db().prepare(u"SELECT fileId FROM media WHERE blurhash IS NOT NULL AND blurhash != '' AND fileId IN ("_s +
-                                                store::idList(ids) + u')');
-            while (statement.step())
-                withBlurhash.insert(statement.int64(0));
+            const QSet<qint64> withBlurhash = store::Ambient::idsWithBlurhash(store.db(), ids);
             std::vector<domain::AmbientKeyPhoto::Traits> traits;
             for (const auto &photo : photos) {
                 domain::AmbientKeyPhoto::Traits t;

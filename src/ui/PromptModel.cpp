@@ -9,6 +9,7 @@
 #include "domain/DateText.h"
 #include "platform/DesktopNotifier.h"
 #include "store/FamilyStore.h"
+#include "store/IndexQueries.h"
 
 #include <QCryptographicHash>
 #include <QSettings>
@@ -166,11 +167,9 @@ void PromptModel::reload()
         m_weekItems = ids.join(u',');
         m_weekCount = int(ids.size());
         if (!albumId.isEmpty()) {
-            auto statement = m_session->store().db().prepare(u"SELECT fileId FROM albumItem WHERE albumId = ?"_s);
-            statement.bind(1, albumId);
-            while (statement.step()) {
-                if (week.contains(statement.int64(0)))
-                    m_addedIds.append(statement.int64(0));
+            for (const qint64 id : store::IndexQueries::albumFileIds(m_session->store().db(), albumId)) {
+                if (week.contains(id))
+                    m_addedIds.append(id);
             }
         }
         const QDateTime since = QSettings().value(key(u"since"_s), now).toDateTime();

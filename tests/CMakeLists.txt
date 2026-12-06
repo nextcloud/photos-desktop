@@ -148,3 +148,4 @@ ncp_add_test(test_film_export ncp_ui)
 # ui-cpp: services and queries moved out of the view models (Rename…, folder rules).
 ncp_add_test(test_organize_services ncp_core)
 ncp_add_test(test_phone_upload ncp_core) # ui-cpp: Add from Phone's arrivals (the service was in the dialog's view model)
+ncp_add_test(test_index_queries ncp_core) # ui-cpp: the queries the view models ask the store for (were SQL in src/ui)

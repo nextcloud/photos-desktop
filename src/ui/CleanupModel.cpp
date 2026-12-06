@@ -3,13 +3,12 @@
 
 #include "CleanupModel.h"
 
+#include "core/CleanupScan.h"
 #include "Models.h"
-#include "domain/Cleanup.h"
-#include "store/AccountStore.h"
+#include "store/Readers.h"
 
 #include <QCoreApplication>
 #include <QLoggingCategory>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcCleanup, "ncp.cleanup")
@@ -19,18 +18,6 @@ using namespace Qt::StringLiterals;
 namespace ncp::ui {
 
 namespace {
-store::AccountStore &reader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
-
 QString reasonText(domain::Duplicates::KeepReason reason)
 {
     switch (reason) {
@@ -84,83 +71,27 @@ void CleanupModel::setSession(core::Session *session)
 CleanupModel::Result CleanupModel::compute(const QString &databasePath)
 {
     Result result;
-    auto &store = reader(databasePath);
-    auto ids = [&](const QString &sql, const QList<store::SqlValue> &args = {}) {
-        QList<FileId> list;
-        auto statement = store.db().prepare(sql);
-        for (int i = 0; i < args.size(); ++i)
-            statement.bind(i + 1, args[i]);
-        while (statement.step())
-            list.append(statement.int64(0));
-        return list;
-    };
-    QList<std::pair<FileId, qint64>> freeable;
-
-    // 1. Duplicates: only items that share size, capture second and pixel size with another (Apple's query).
-    const auto duplicateIds = ids(
-        u"WITH visible AS (SELECT fileId, size, CAST(capturedAt AS INTEGER) AS second, width, height FROM media "
-        u"WHERE isLivePhotoVideo = 0 AND isArchived = 0 AND size > 0 AND capturedAt IS NOT NULL AND width IS NOT NULL "
-        u"AND height IS NOT NULL), keys AS (SELECT size, second, width, height FROM visible GROUP BY size, second, width, "
-        u"height HAVING count(*) >= 2) SELECT visible.fileId FROM visible JOIN keys USING (size, second, width, height)"_s);
-    const auto duplicateItems = store.items(duplicateIds);
-    QHash<FileId, const MediaItem *> byId;
-    for (const auto &item : duplicateItems)
-        byId.insert(item.fileId, &item);
-    for (const auto &group : domain::Duplicates::groups(duplicateItems)) {
-        std::vector<MediaItem> copies;
-        for (const FileId id : group.items) {
-            if (const auto *item = byId.value(id))
-                copies.push_back(*item);
-        }
-        const auto keeper = domain::Duplicates::keeper(copies);
-        if (copies.size() < 2 || !keeper)
-            continue;
+    const auto scan = core::CleanupScan::scan(store::threadReader(databasePath), maxListed);
+    for (const auto &group : scan.duplicates) {
         QVariantList list;
-        bool anyDeletable = false;
-        for (const auto &copy : copies) {
-            QVariantMap map = itemMap(copy);
-            const bool keep = copy.fileId == keeper->fileId;
-            map.insert(u"keep"_s, keep);
-            map.insert(u"reason"_s, keep ? reasonText(keeper->reason) : QString());
-            if (!keep && copy.permissions.canDelete()) {
-                anyDeletable = true;
-                freeable.append({copy.fileId, copy.size});
-                result.duplicateBytes += double(copy.size);
-                ++result.duplicateCopies;
-            }
+        for (const auto &copy : group.copies) {
+            QVariantMap map = itemMap(copy.item);
+            map.insert(u"keep"_s, copy.keep);
+            map.insert(u"reason"_s, copy.keep ? reasonText(copy.reason) : QString());
             list.append(map);
         }
-        if (anyDeletable && result.duplicates.size() < maxListed)
-            result.duplicates.append(QVariantMap{{u"id"_s, group.id}, {u"wasted"_s, double(group.wastedBytes)}, {u"copies"_s, list}});
+        result.duplicates.append(
+            QVariantMap{{u"id"_s, group.id}, {u"wasted"_s, double(group.wastedBytes)}, {u"copies"_s, list}});
     }
-
-    // 2. and 3. Free up space: videos, PNGs and images named like screenshots; the rules decide (Apple's query).
-    QStringList likes;
-    QList<store::SqlValue> args;
-    for (const auto &pattern : domain::Cleanup::screenshotLikePatterns()) {
-        likes.append(u"name LIKE ?"_s);
-        args.append(pattern);
-    }
-    const auto candidateIds = ids(u"SELECT fileId FROM media WHERE isLivePhotoVideo = 0 AND isArchived = 0 AND (kind = 'video' "
-                                  u"OR (kind = 'image' AND (lower(mimeType) = 'image/png' OR "_s +
-                                      likes.join(u" OR "_s) + u")))"_s,
-                                  args);
-    for (const auto &candidates : domain::Cleanup::candidates(store.items(candidateIds))) {
-        const bool videos = candidates.category == domain::Cleanup::Category::LargeVideos;
-        QVariantList &list = videos ? result.largeVideos : result.screenshots;
-        double &bytes = videos ? result.largeVideoBytes : result.screenshotBytes;
-        for (const auto &item : candidates.items) {
-            if (list.size() < maxListed)
-                list.append(itemMap(item));
-            bytes += double(item.size);
-            freeable.append({item.fileId, item.size});
-        }
-    }
-    // Screenshots and recordings together, largest first.
-    std::stable_sort(result.screenshots.begin(), result.screenshots.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value(u"size"_s).toDouble() > b.toMap().value(u"size"_s).toDouble();
-    });
-    result.totalBytes = double(domain::cleanUpBytes(freeable));
+    for (const auto &item : scan.largeVideos)
+        result.largeVideos.append(itemMap(item));
+    for (const auto &item : scan.screenshots)
+        result.screenshots.append(itemMap(item));
+    result.duplicateBytes = scan.duplicateBytes;
+    result.duplicateCopies = scan.duplicateCopies;
+    result.largeVideoBytes = scan.largeVideoBytes;
+    result.screenshotBytes = scan.screenshotBytes;
+    result.totalBytes = scan.totalBytes;
     return result;
 }
 

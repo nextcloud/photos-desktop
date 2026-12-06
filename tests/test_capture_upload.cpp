@@ -984,6 +984,59 @@ private Q_SLOTS:
         QVERIFY2(parsed >= 55 && parsed <= 60, inAMinute.constData());
     }
 
+    void namesWithoutDigitsAreTheSameInEveryPass()
+    {
+        using backup::BackupNaming::stableCounter;
+        QCOMPARE(stableCounter(u"00000000ab"_s), 0);
+        QCOMPARE(stableCounter(u"0000270fab"_s), 9999);
+        QCOMPARE(stableCounter(u"00002710ab"_s), 0);
+        QCOMPARE(stableCounter(u"FFFFFFFFab"_s), 7295); // 4294967295 % 10000
+        QCOMPARE(stableCounter(QString()), 0);
+
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        BackupFolder folder;
+        // Two files of one size without a digit in their names, in the Files app's naming.
+        const QByteArray beach = "a day on the beach", hills = "a day in the hills";
+        const QString beachPath = folder.add(u"beach.jpg"_s, beach, 60);
+        const QString hillsPath = folder.add(u"hills.jpg"_s, hills, 50);
+        auto settings = folder.settings();
+        settings.naming.style = backup::Naming::Style::FilesApp;
+        const auto serverName = [&](const QString &path, const QByteArray &data) {
+            const double time = double(QFileInfo(path).lastModified().toSecsSinceEpoch());
+            return backup::BackupNaming::fileName(QFileInfo(path).fileName(), u"jpg"_s, false, time, settings.naming,
+                                                  stableCounter(hexSha(data)));
+        };
+        {
+            backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+            engine.updateSettings(settings);
+            engine.runPass(false);
+        }
+        QCOMPARE(dav.count("PUT"), 2);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/"_s + serverName(beachPath, beach)));
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/"_s + serverName(hillsPath, hills)));
+        QCOMPARE(folder.row(u"hills.jpg"_s)->serverPath, u"/Photos/"_s + serverName(hillsPath, hills));
+
+        // A pass that does not know of the upload (its answer was lost, the ledger is new) and in which the file has
+        // another place in the list gives it the same name: found there, not uploaded again under another name.
+        QVERIFY(QFile::remove(beachPath));
+        {
+            store::AccountStore store(folder.database);
+            store.db().exec(u"DELETE FROM backupFile"_s);
+        }
+        {
+            backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+            engine.updateSettings(settings);
+            engine.runPass(false);
+        }
+        QCOMPARE(dav.count("PUT"), 2);
+        const auto row = folder.row(u"hills.jpg"_s);
+        QVERIFY(row->state == backup::LedgerState::Matched);
+        QCOMPARE(row->serverPath, u"/Photos/"_s + serverName(hillsPath, hills));
+        QVERIFY(row->matchedBy == backup::MatchReason::ServerHash);
+    }
+
     // MARK: Folder watching (SPEC §7.17.1)
 
     void watchRelevantNames()

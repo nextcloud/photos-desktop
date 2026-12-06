@@ -132,6 +132,9 @@ public:
     /// Runs `body` in an IMMEDIATE transaction; rolls back when it throws.
     void transaction(const std::function<void()> &body);
     bool inTransaction() const { return m_transactionDepth > 0; }
+    /// Counts `table` as changed by the running transaction, for a write SQLite does not report row by row (a
+    /// `DELETE` without `WHERE` of a table without triggers). Observers hear of it after the commit, as usual.
+    void markChanged(const QString &table) { m_pendingTables.insert(table); }
 
     int userVersion();
     void setUserVersion(int version);

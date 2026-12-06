@@ -209,6 +209,53 @@ private Q_SLOTS:
         QVERIFY(!found.empty());
     }
 
+    void deleteIndexDoesNotHoldTheWriteLockForLong()
+    {
+        // Changing the timeline folders empties the index in one write transaction; every other connection's write
+        // waits for it, for 5 s at most (the busy timeout). Row by row through the FTS triggers a 100 000-item library
+        // took longer than that.
+        std::vector<MediaItem> items;
+        items.reserve(100'000);
+        for (int i = 0; i < 100'000; ++i) {
+            auto m = item(i + 1, 1e9 - i * 60, u"/Photos/Trip %1/IMG_%2.jpg"_s.arg(i / 100).arg(i));
+            m.place = u"Place %1"_s.arg(i % 500);
+            items.push_back(m);
+        }
+        m_store->upsert(items);
+        m_store->setSyncValue(u"initialComplete"_s, u"1"_s);
+        m_store->setSyncValue(u"features:kept"_s, u"1"_s);
+        QSignalSpy changes(&ChangeHub::instance(), &ChangeHub::tablesChanged);
+        ThreadCpuTimer timer;
+        timer.start();
+        m_store->deleteIndex();
+        const auto elapsed = timer.elapsed();
+        qInfo() << "deleteIndex of 100k items:" << elapsed << "ms";
+        QVERIFY2(elapsed < 400, qPrintable(QString::number(elapsed)));
+        QCOMPARE(m_store->count(), 0);
+        QVERIFY(!m_store->syncValue(u"initialComplete"_s));
+        QCOMPARE(m_store->syncValue(u"features:kept"_s), std::optional(u"1"_s));
+        // Observers hear that the media table changed.
+        bool mediaChanged = false;
+        for (const auto &change : changes)
+            mediaChanged = mediaChanged || change.at(1).value<QSet<QString>>().contains(u"media"_s);
+        QVERIFY(mediaChanged);
+        // The search index is empty, and filled again by what is indexed afterwards.
+        MediaFilter search;
+        search.source = MediaFilter::Source::Search;
+        search.key = u"trip"_s;
+        QVERIFY(m_store->gridItems(search).empty());
+        m_store->upsert({item(7, 10, u"/Photos/Trip 1/IMG_7.jpg"_s)});
+        QCOMPARE(m_store->gridItems(search).size(), size_t(1));
+        // A changed and a removed row keep the index right after the rebuild.
+        m_store->updatePath(7, u"/Photos/Rome/IMG_7.jpg"_s);
+        QVERIFY(m_store->gridItems(search).empty());
+        search.key = u"rome"_s;
+        QCOMPARE(m_store->gridItems(search).size(), size_t(1));
+        m_store->removeItems({7});
+        QVERIFY(m_store->gridItems(search).empty());
+        QCOMPARE(m_store->db().scalar(u"SELECT count(*) FROM searchIndex"_s).value_or(-1).toInt(), 0);
+    }
+
 private:
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<AccountStore> m_store;

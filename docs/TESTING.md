@@ -11,15 +11,17 @@ scripts\check.ps1                # Windows, from a Developer PowerShell for VS 2
 ```
 
 `check.sh` runs, in this order: clang-format on the changed lines, the build with warnings as errors, clang-tidy on the
-changed `.cpp` files, the qmllint ratchet, the unit tests, REUSE, a well-formedness check of the translation files, and
-the version check. Useful options:
+changed `.cpp` files, the qmllint ratchet, the unit tests, REUSE, a well-formedness check of the translation files, the
+version check, and the layering check (`scripts/check-layering.sh`: no layer of SPEC §4.1 includes a header of one
+above it; the `#include`s of `net/` in `src/ui` are counted against `scripts/layering-baseline` and may only become
+fewer). Useful options:
 
 | Option | Meaning |
 |---|---|
 | `--preset NAME` | A configure preset of `CMakePresets.json` (default `dev-debug`); the build is in `build/<preset>` |
 | `--jobs N` | Parallel build and test jobs. On a shared machine, keep it low |
 | `--base REF` | What "changed" is compared with (default: the merge base with `origin/main`) |
-| `--steps a,b` | Only these steps: `format`, `build`, `tidy`, `qmllint`, `tests`, `reuse`, `translations`, `version` |
+| `--steps a,b` | Only these steps: `format`, `build`, `tidy`, `qmllint`, `tests`, `reuse`, `translations`, `version`, `layering` |
 | `--skip-format`, `--skip-tidy`, `--skip-qmllint`, `--skip-tests`, `--skip-reuse` | Leave a step out |
 | `-- -DNAME=VALUE …` | Extra arguments for the configure step |
 

@@ -407,6 +407,10 @@ FocusScope {
                 onDoubleTapped: viewer.zoom = viewer.zoom > 1 ? 1 : 2.5
                 onTapped: viewer.chromeVisible ? hideTimer.triggered() : viewer.showChrome()
             }
+            TapHandler { // the mouse's Back button, as on the pages
+                acceptedButtons: Qt.BackButton
+                onTapped: viewer.closeRequested()
+            }
             HoverHandler {
                 id: hover
                 onPointChanged: viewer.showChrome()
@@ -673,11 +677,15 @@ FocusScope {
             event.accepted = true
             return
         }
+        // Any key brings the controls back (they hide after a moment), also one that does nothing else here.
+        if (event.key !== Qt.Key_Shift && event.key !== Qt.Key_Control && event.key !== Qt.Key_Alt && event.key !== Qt.Key_Meta)
+            viewer.showChrome()
         switch (event.key) {
         case Qt.Key_Left: viewer.previous(); break
         case Qt.Key_Right: viewer.next(); break
         case Qt.Key_Home: viewer.currentIndex = 0; break
         case Qt.Key_End: if (viewer.model) viewer.currentIndex = viewer.model.count - 1; break
+        case Qt.Key_Back: viewer.closeRequested(); break // the keyboard's or the mouse driver's Back key
         case Qt.Key_Escape:
             if (viewer.zoom > 1) viewer.zoom = 1
             else viewer.closeRequested()

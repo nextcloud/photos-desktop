@@ -133,6 +133,8 @@ target_sources(ncp_store PRIVATE store/SmartAlbumStore.h store/SmartAlbumStore.c
 target_sources(ncp_store PRIVATE store/CacheImportanceStore.h store/CacheImportanceStore.cpp)
 # memory-perf: the targeted sync walk (Apple §22.4.2), smart offline (Apple §15.8.1).
 target_sources(ncp_store PRIVATE store/SyncFolderTree.h store/SyncFolderTree.cpp store/SmartOfflineStore.h store/SmartOfflineStore.cpp)
+# ui-cpp: the reader connections and the index queries the view models and core services ask for (were SQL in src/ui).
+target_sources(ncp_store PRIVATE store/Readers.h store/Readers.cpp store/IndexQueries.h store/IndexQueries.cpp)
 target_link_libraries(ncp_store PUBLIC ncp_net ncp_domain SQLite3::SQLite3 PRIVATE ncp_settings)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/media/CMakeLists.txt)

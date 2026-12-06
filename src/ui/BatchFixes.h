@@ -47,14 +47,6 @@ Q_SIGNALS:
     void changed(const QString &message);
 
 private:
-    struct Planned
-    {
-        MediaItem item;
-        QString newName;
-    };
-    std::vector<Planned> plan(const QVariantList &fileIds, const QString &pattern, int start);
-    void move(const MediaItem &item, const QString &destination);
-
     QPointer<core::Session> m_session;
     /// fileId → previous path.
     QList<std::pair<FileId, QString>> m_undo;

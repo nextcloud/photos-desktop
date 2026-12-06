@@ -93,3 +93,7 @@ target_sources(ncp_core PRIVATE
     LocalViewLibrary.h LocalViewLibrary.cpp
     ShellUploadBatcher.h ShellUploadBatcher.cpp
     ShellInstance.h ShellInstance.cpp)
+# ui-cpp: services that were inside view models (Rename…, folder rules, Add from Phone).
+target_sources(ncp_core PRIVATE BatchRenameService.h BatchRenameService.cpp
+    FolderRuleRunner.h FolderRuleRunner.cpp
+    PhoneUploadService.h PhoneUploadService.cpp)

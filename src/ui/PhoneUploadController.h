@@ -1,20 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// "Add from Phone…" (SPEC-2026-11-27 §8.9, the desktop counterpart of Continuity Camera): creates `<upload folder>/From
-// phone/<date>`, an upload-only public link to it (expires in an hour, download hidden), shows the link as a QR code,
-// looks for arrivals every 5 seconds while the dialog is open, puts them into the index and the album, and deletes the
-// share when the dialog closes (or the app quits).
+// "Add from Phone…" (SPEC-2026-11-27 §8.9, the desktop counterpart of Continuity Camera): the dialog's view model. The
+// link, the polling for arrivals and their way into the index and the album are `core::PhoneUploadService`; this shows
+// its state, the link as a QR code and when it expires, and stops the service when the dialog closes (or the app
+// quits).
 
 #pragma once
 
+#include "core/PhoneUploadService.h"
 #include "core/Session.h"
 
 #include <QObject>
 #include <QPointer>
 #include <QQmlEngine>
-#include <QSet>
-#include <QTimer>
 
 namespace ncp::ui {
 
@@ -54,7 +53,7 @@ public:
     QString folder() const { return m_folder; }
     QString qrSource() const { return m_qrSource; }
     QString expiresText() const { return m_expiresText; }
-    int arrivals() const { return int(m_added.size()); }
+    int arrivals() const { return m_arrivals; }
     QString lastArrival() const { return m_lastArrival; }
     bool available() const;
 
@@ -76,9 +75,11 @@ Q_SIGNALS:
 
 private:
     void setState(const QString &state, const QString &error = {});
-    void poll();
+    void clearLink();
 
     QPointer<core::Session> m_session;
+    /// The link and its arrivals (core); made for the session.
+    core::PhoneUploadService *m_service = nullptr;
     QString m_albumId;
     QString m_state = QStringLiteral("idle");
     QString m_error;
@@ -89,11 +90,7 @@ private:
     QString m_qrSource;
     QString m_expiresText;
     QString m_lastArrival;
-    QSet<qint64> m_known;
-    QSet<qint64> m_added;
-    QTimer m_poll;
-    bool m_polling = false;
-    quint64 m_generation = 0;
+    int m_arrivals = 0;
 };
 
 } // namespace ncp::ui

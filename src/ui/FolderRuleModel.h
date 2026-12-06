@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "core/FolderRuleRunner.h"
 #include "core/Session.h"
 #include "domain/FolderRule.h"
 
@@ -60,10 +61,14 @@ Q_SIGNALS:
 private:
     void reload();
     void run(bool forced);
+    void onFinished(int count, const QString &error);
     QString holderId() const;
     static domain::FolderRule fromMap(const QVariantMap &map);
 
     QPointer<core::Session> m_session;
+    /// The session's runner (its child: it works on the session's store).
+    QPointer<core::FolderRuleRunner> m_runner;
+    bool m_forced = false;
     QVariantList m_rules;
     QVariantList m_log;
     bool m_running = false;

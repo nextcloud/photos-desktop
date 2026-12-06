@@ -57,15 +57,9 @@ Item {
     // on the Folders and Person pages). Stable: with the room the grid only gets taller.
     property bool scrollRoom: false
     function updateScrollRoom() { scrollRoom = !Theme.isMac && !Theme.isGnome && grid.contentHeight > flick.height + 1 }
-    // A grid at its top stays there when it is laid out anew (the window or the sidebar changes width, a scroll bar
-    // appears): PhotoGrid keeps the photo in the middle of the view where it was and asked for a scroll of a few
-    // pixels, which left the first date header cut off under the page header or the memories strip.
-    property bool keepTop: false
     Connections {
         target: grid
         function onLayoutChanged() {
-            view.keepTop = flick.contentY <= 0
-            Qt.callLater(() => view.keepTop = false)
             Qt.callLater(view.updateScrollRoom)
         }
     }
@@ -111,12 +105,7 @@ Item {
             headerFont: Theme.sectionFont
             focus: true
             onZoomLevelChanged: AppWindow.zoomLevel = zoomLevel
-            onScrollRequested: y => {
-                if (view.keepTop)
-                    view.keepTop = false // the scroll that follows a new layout (see keepTop)
-                else
-                    flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
-            }
+            onScrollRequested: y => flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
             onActivated: index => view.activate(index)
             onQuickLookRequested: index => Navigator.openViewer(grid.model, index)
             onDeleteRequested: Commands.all.remove.trigger()

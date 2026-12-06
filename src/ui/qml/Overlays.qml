@@ -405,7 +405,8 @@ Item {
         }
     }
 
-    // Quit while uploads run (Uploads.requestQuit(); also the tray's Quit): they go on at the next start.
+    // Quit while uploads, a backup or an import run (Uploads.requestQuit(); also the tray's Quit): the question
+    // says what is running and that it goes on at the next start.
     Dialog {
         id: quitDialog
         anchors.centerIn: parent
@@ -416,7 +417,7 @@ Item {
         Label {
             width: 380
             wrapMode: Text.Wrap
-            text: qsTr("Uploads are still running. They continue the next time you start Nextcloud Photos.")
+            text: Uploads.quitQuestion
         }
         Component.onCompleted: {
             const ok = standardButton(Dialog.Ok)

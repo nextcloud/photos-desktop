@@ -98,23 +98,7 @@ FocusScope {
     }
     /// viewer: an album, place, person or tag from the info panel: its page, with the viewer closed.
     function openCollection(target, args) {
-        switch (target) {
-        case "album":
-        case "place":
-            window.navigate(target, args)
-            break
-        case "person":
-        case "tag": {
-            // People and tags open from their overview pages (Back returns there).
-            window.navigate(target === "person" ? "people" : "tags")
-            const page = window.mainView ? window.mainView.stack.currentItem : null
-            if (page && target === "person" && page.openPerson)
-                page.openPerson(args.name, args.isNamed)
-            else if (page && target === "tag" && page.openTag)
-                page.openTag(args.tagId, args.name)
-            break
-        }
-        }
+        window.navigate(target, args) // people and tags open from their overview pages (Back returns there)
         window.closeViewer()
     }
 

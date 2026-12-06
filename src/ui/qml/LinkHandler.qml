@@ -67,17 +67,22 @@ Item {
     }
     property var publicWindows: []
 
-    /// Destination names of the Apple app → the pages of this one.
+    /// Destination names of the Apple app and the web app → the routes of this one (MainView.routes).
+    readonly property var destinations: ({ library: "library", photos: "library", albums: "albums", sharedAlbums: "shared",
+                                           favorites: "favorites", places: "places", map: "map", archive: "archive", search: "search",
+                                           memories: "memories", onThisDay: "memories", people: "people", tags: "tags",
+                                           folders: "folders", recent: "recent", trash: "trash", backup: "backup" })
+
+    /// Opens the page of a link's route.
     function openRoute(route) {
         const value = route.value
         switch (route.kind) {
         case "destination": {
-            const map = { library: "library", photos: "library", albums: "albums", sharedAlbums: "shared",
-                          favorites: "favorites", places: "places", archive: "archive", search: "search" }
-            const page = map[value]
-            if (page === undefined) {
-                // Views this version does not have yet open the library.
-                window.navigate(value)
+            const page = destinations[value]
+            if (page === undefined || !window.mainView || !window.mainView.hasRoute(page)) {
+                // A view this version does not have: said, not answered with another page.
+                console.warn("LinkHandler: no page for the destination \"" + value + "\"")
+                window.showMessage(qsTr("This link opens a view that this version of the app does not have."))
                 return
             }
             window.navigate(page, value === "photos" ? { kind: "photos" } : {})
@@ -102,7 +107,7 @@ Item {
             window.navigate("search", { text: value })
             return
         case "memory":
-            window.navigate("memory", { id: value })
+            window.navigate("memory", { memoryId: value })
             return
         case "photo":
         case "library": {

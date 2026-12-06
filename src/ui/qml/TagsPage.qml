@@ -30,6 +30,32 @@ Page {
                                        emptyText: qsTr("No photos with this tag are in your library yet.") })
     }
 
+    /// A tag by its name (a link from outside names it): now, or once the tags are here.
+    property string pendingTagName: ""
+    function openTagNamed(name) {
+        const row = tags.indexOfName(name)
+        if (row >= 0) {
+            pendingTagName = ""
+            openTag(tags.get(row).tagId, tags.get(row).name)
+        } else {
+            pendingTagName = name
+            pendingTimer.restart()
+        }
+    }
+    Connections {
+        target: tags
+        function onCountChanged() { if (page.pendingTagName.length > 0) page.openTagNamed(page.pendingTagName) }
+    }
+    Timer {
+        id: pendingTimer
+        interval: 4000
+        onTriggered: {
+            if (page.pendingTagName.length > 0)
+                window.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
+            page.pendingTagName = ""
+        }
+    }
+
     Component { id: tagPage; CollectionPage {} }
 
     header: PageHeader {

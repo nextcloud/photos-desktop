@@ -21,6 +21,26 @@ Page {
 
     background: Rectangle { color: Theme.contentBackground }
 
+    // A memory opened by its id alone (a link from outside): its title and photos come from the memories.
+    Loader {
+        active: page.memoryId.length > 0 && page.fileIds.length === 0
+        sourceComponent: MemoryModel {
+            session: App.session
+            function fill() {
+                const found = memory(page.memoryId)
+                if (!found.fileIds)
+                    return
+                page.memoryTitle = found.title || ""
+                page.memorySubtitle = found.subtitle || ""
+                page.memoryKind = found.kind || ""
+                page.albumName = albumName(page.memoryId)
+                page.fileIds = found.fileIds
+            }
+            onCountChanged: fill()
+            Component.onCompleted: fill()
+        }
+    }
+
     MediaModel {
         id: media
         session: App.session

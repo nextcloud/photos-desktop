@@ -37,8 +37,8 @@ Rectangle {
         settingText = false
     }
 
+    /// The page of a row; the row shown as current follows from the route (MainView.routes).
     function go(target, args) {
-        highlight = target === "album" ? args.albumId : target
         navigateRequested(target, args || {})
     }
 
@@ -232,15 +232,10 @@ Rectangle {
                         text: name
                         iconId: "search"
                         selected: sidebar.highlight === "smart:" + smartAlbumId
-                        onClicked: {
-                            sidebar.highlight = "smart:" + smartAlbumId
-                            sidebar.navigateRequested("smartAlbum", { smartAlbumId: smartAlbumId })
-                        }
+                        onClicked: sidebar.go("smartAlbum", { smartAlbumId: smartAlbumId })
                         onContextMenuRequested: rowMenu.openFor("smartAlbums", this)
                     }
                 }
-                LayoutRow { rowId: "albums"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("albums") }
-                LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
 
                 SectionCaption {
                     text: qsTr("More")

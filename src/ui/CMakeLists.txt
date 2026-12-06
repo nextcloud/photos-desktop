@@ -35,6 +35,10 @@ set(NCP_QML_FILES
     qml/LoginLinkDialog.qml
     qml/Viewer.qml
     qml/ViewerButton.qml
+    # The photo stage the four viewers share (viewer-stage), its buttons, and its automation command.
+    qml/ViewerStage.qml
+    qml/StageButton.qml
+    qml/ViewerStages.js
     qml/InfoPanel.qml
     qml/MessageBanner.qml
     qml/NewAlbumDialog.qml

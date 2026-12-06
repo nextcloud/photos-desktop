@@ -1,32 +1,34 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import QtMultimedia
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
 /// The local viewer (SPEC-2026-11-27 §8.5): a file opened from a file manager or the command line, its neighbours in the folder
 /// (arrow keys), zoom, info from the file, Delete to the trash, and the photo-specific extras: "On your Nextcloud ✓",
 /// or Upload / Add to Album…. Works without an account. The first picture is decoded at screen size; the full
-/// resolution follows when zoomed in.
+/// resolution follows when zoomed in. The stage itself (zoom, pan, paging, the controls over the photo) is
+/// ViewerStage.qml, shared with the other viewers.
 FocusScope {
     id: viewer
 
     readonly property alias model: localModel
     property bool infoVisible: false
-    property bool chromeVisible: true
-    property real zoom: 1
+    readonly property alias chromeVisible: stage.chromeVisible
+    readonly property alias zoom: stage.zoom
     readonly property var info: localModel.info
     readonly property string trashWord: Theme.isWindows ? qsTr("Recycle Bin") : qsTr("Trash")
     readonly property int screenPixels: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
     // win-shell: Live Photo motion, the view turned before a rotated copy is saved, "Show in Library" (SPEC-2026-11-27 §8.5).
-    // The buttons over the photo take no Tab focus (as in the Library's viewer); their keys:
+    // The buttons over the photo are in the Tab order while they show (StageButton); their keys:
     property string a11yKeyboardAlternative: qsTr("Arrow keys, Home, End, Space, Escape, I, L, R, Shift+R, Delete")
-    property bool playingLive: false
+    readonly property alias playingLive: stage.playingLive
     property int viewTurns: 0
     property bool findingInLibrary: false
     // When the first picture was on screen (ms since the process started) and whether a sync ran then (SPEC-2026-11-27 §8.5).
@@ -36,11 +38,8 @@ FocusScope {
     signal closeRequested()
 
     function playLive() {
-        if (localModel.livePath.length === 0)
-            return
-        playingLive = true
-        livePlayer.position = 0
-        livePlayer.play()
+        if (localModel.livePath.length > 0)
+            stage.playLive()
     }
 
     /// Rotate: a JPEG turns in place (after asking, unless "Don't ask again"); other files turn on screen and are
@@ -108,11 +107,11 @@ FocusScope {
     function automationState() {
         const state = localModel.state()
         state.playingLive = playingLive
-        state.liveStatus = livePlayer.mediaStatus
-        state.livePosition = livePlayer.position
-        state.liveDuration = livePlayer.duration
+        state.liveStatus = stage.livePlayer.mediaStatus
+        state.livePosition = stage.livePlayer.position
+        state.liveDuration = stage.livePlayer.duration
         state.viewTurns = viewTurns
-        state.imageStatus = screenImage.status
+        state.imageStatus = stage.sourceStatus
         state.findingInLibrary = findingInLibrary
         state.firstPictureMs = firstPictureMs
         state.syncingAtFirstPicture = syncingAtFirstPicture
@@ -122,21 +121,15 @@ FocusScope {
 
     focus: true
 
-    function showChrome() {
-        chromeVisible = true
-        hideTimer.restart()
-    }
+    function showChrome() { stage.showChrome() }
 
     LocalViewerModel {
         id: localModel
         session: App.session
         uploads: Uploads
         onPathChanged: {
-            viewer.zoom = 1
-            flick.contentX = 0
-            flick.contentY = 0
-            player.stop()
-            viewer.playingLive = false // win-shell
+            // The stage fits the new file itself (ViewerStage.itemKey).
+            stage.player.stop()
             viewer.viewTurns = 0
             viewer.findingInLibrary = false
             libraryWait.stop()
@@ -173,94 +166,53 @@ FocusScope {
         anchors.fill: parent
         spacing: 0
 
-        Item {
+        ViewerStage {
             id: stage
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
+            automationName: "local"
 
-            Flickable {
-                id: flick
-                anchors.fill: parent
-                visible: !localModel.isVideo
-                contentWidth: Math.max(width, frame.width)
-                contentHeight: Math.max(height, frame.height)
-                interactive: viewer.zoom > 1
-                boundsBehavior: Flickable.StopAtBounds
-
-                Item {
-                    id: frame
-                    readonly property real fileWidth: viewer.info.width || (screenImage.implicitWidth > 0 ? screenImage.implicitWidth : 1600)
-                    readonly property real fileHeight: viewer.info.height || (screenImage.implicitHeight > 0 ? screenImage.implicitHeight : 1200)
-                    // win-shell: turned on screen (a rotated copy not saved yet): width and height swap.
-                    readonly property bool sideways: viewer.viewTurns % 2 === 1
-                    readonly property real naturalWidth: sideways ? fileHeight : fileWidth
-                    readonly property real naturalHeight: sideways ? fileWidth : fileHeight
-                    // Fit the window, but never larger than one logical pixel per pixel of the photo.
-                    readonly property real fitScale: Math.min(stage.width / naturalWidth, stage.height / naturalHeight, 1)
-                    width: naturalWidth * fitScale * viewer.zoom
-                    height: naturalHeight * fitScale * viewer.zoom
-                    x: Math.max(0, (flick.width - width) / 2)
-                    y: Math.max(0, (flick.height - height) / 2)
-
-                    Item {
-                    id: turner // win-shell: the picture as the file has it, turned by viewTurns
-                    anchors.centerIn: parent
-                    width: frame.sideways ? parent.height : parent.width
-                    height: frame.sideways ? parent.width : parent.height
-                    rotation: viewer.viewTurns * 90
-                    // At screen size first (fast), the full resolution once zoomed in.
-                    Image {
-                        id: screenImage
-                        anchors.fill: parent
-                        source: localModel.isVideo || !localModel.path ? "" : "image://local/" + encodeURIComponent(localModel.path) + "?max=" + viewer.screenPixels + viewer.imageQuery
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
-                        visible: fullImage.status !== Image.Ready
-                        onStatusChanged: {
-                            if (status === Image.Ready && viewer.firstPictureMs < 0) {
-                                viewer.firstPictureMs = PerfProbe.uptimeMs()
-                                viewer.syncingAtFirstPicture = !!App.session && App.session.syncing
-                            }
-                        }
-                    }
-                    Image {
-                        id: fullImage
-                        anchors.fill: parent
-                        readonly property bool wanted: viewer.zoom > 1.05 && (frame.width * Screen.devicePixelRatio > viewer.screenPixels * 0.9)
-                        property string loadedFor: ""
-                        source: !localModel.isVideo && localModel.path && (wanted || loadedFor === localModel.path)
-                                ? "image://local/" + encodeURIComponent(localModel.path) + "?max=0" + viewer.imageQuery : ""
-                        onStatusChanged: if (status === Image.Ready) loadedFor = localModel.path
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
-                        visible: status === Image.Ready
-                    }
-                    // win-shell: the motion of a Live Photo, on top of the still (muted, as in the Library's viewer).
-                    VideoOutput {
-                        id: liveOutput
-                        anchors.fill: parent
-                        visible: viewer.playingLive && livePlayer.playbackState === MediaPlayer.PlayingState
-                        fillMode: VideoOutput.PreserveAspectFit
-                    }
-                    MediaPlayer {
-                        id: livePlayer
-                        videoOutput: liveOutput
-                        audioOutput: AudioOutput { muted: true }
-                        source: localModel.livePath.length > 0 ? App.fileUrl(localModel.livePath) : ""
-                        onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState) viewer.playingLive = false
-                    }
-                    }
+            itemKey: localModel.path
+            isVideo: localModel.isVideo
+            naturalSize: Qt.size(viewer.info.width || 0, viewer.info.height || 0)
+            // Fit the window, but never larger than one logical pixel per pixel of the photo.
+            upscale: false
+            // win-shell: turned on screen (a rotated copy not saved yet).
+            quarterTurns: viewer.viewTurns
+            // At screen size first (fast), the full resolution once zoomed in.
+            source: localModel.isVideo || !localModel.path ? ""
+                    : "image://local/" + encodeURIComponent(localModel.path) + "?max=" + viewer.screenPixels + viewer.imageQuery
+            readonly property bool fullWanted: zoom > 1.05 && (photoWidth * Screen.devicePixelRatio > viewer.screenPixels * 0.9)
+            property string fullLoadedFor: ""
+            detailSource: !localModel.isVideo && localModel.path && (fullWanted || fullLoadedFor === localModel.path)
+                          ? "image://local/" + encodeURIComponent(localModel.path) + "?max=0" + viewer.imageQuery : ""
+            onDetailStatusChanged: if (detailStatus === Image.Ready) fullLoadedFor = localModel.path
+            onSourceStatusChanged: {
+                if (sourceStatus === Image.Ready && viewer.firstPictureMs < 0) {
+                    viewer.firstPictureMs = PerfProbe.uptimeMs()
+                    viewer.syncingAtFirstPicture = !!App.session && App.session.syncing
                 }
             }
+            // win-shell: the motion of a Live Photo, on top of the still (muted, as in the Library's viewer).
+            liveSource: localModel.livePath.length > 0 ? App.fileUrl(localModel.livePath) : ""
+            // Videos play straight from the file.
+            videoSource: localModel.isVideo ? App.fileUrl(localModel.path) : ""
+
+            canGoPrevious: localModel.index > 0
+            canGoNext: localModel.index >= 0 && localModel.index < localModel.count - 1
+            onPrevious: localModel.previous()
+            onNext: localModel.next()
+            onBackRequested: viewer.closeRequested()
+            // win-shell: drag the file out (into a file manager, a mail, another app) when not zoomed in (SPEC §6.4).
+            dragEnabled: localModel.path.length > 0
+            onDragStarted: PhotoDrag.startLocal(stage, [localModel.path])
+
+            holdChrome: albumMenu.visible || rotateDialog.visible
+            windowControls: true // linux-polish: in a frameless GNOME window the top bar is the header bar
 
             ColumnLayout {
                 anchors.centerIn: parent
-                visible: !localModel.isVideo && screenImage.status === Image.Error
+                visible: !localModel.isVideo && stage.sourceStatus === Image.Error
                 spacing: 10
                 Icon { Layout.alignment: Qt.AlignHCenter; iconId: "image-missing"; size: 48; color: Qt.rgba(1, 1, 1, 0.6) }
                 Label {
@@ -271,293 +223,154 @@ FocusScope {
             }
             BusyIndicator {
                 anchors.centerIn: parent
-                running: !localModel.isVideo && screenImage.status === Image.Loading
+                running: !localModel.isVideo && stage.sourceStatus === Image.Loading
                 visible: running
             }
 
-            // Videos play straight from the file.
-            Item {
-                anchors.fill: parent
-                visible: localModel.isVideo
-                VideoOutput {
-                    id: localVideo
-                    anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectFit
-                }
-                MediaPlayer {
-                    id: player
-                    videoOutput: localVideo
-                    audioOutput: AudioOutput {}
-                    source: localModel.isVideo ? App.fileUrl(localModel.path) : ""
-                    onSourceChanged: if (source.toString().length > 0) play()
-                }
-                TapHandler {
-                    onTapped: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
-                }
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 28
-                    width: Math.min(parent.width - 48, 640)
-                    height: 48
-                    radius: 24
-                    color: Qt.rgba(0.1, 0.1, 0.1, 0.78)
-                    visible: viewer.chromeVisible
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 16
-                        spacing: 10
-                        ViewerButton {
-                            iconId: player.playbackState === MediaPlayer.PlayingState ? "pause" : "play"
-                            text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
-                            onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
-                        }
-                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.position / 1000); font: Theme.smallFont }
-                        Slider {
-                            Layout.fillWidth: true
-                            from: 0
-                            to: Math.max(1, player.duration)
-                            value: player.position
-                            onMoved: player.position = value
-                        }
-                        Label { textFormat: Text.PlainText; color: "white"; text: App.formatDuration(player.duration / 1000); font: Theme.smallFont }
-                    }
-                }
-            }
-
-            WheelHandler {
-                target: null
-                acceptedModifiers: Qt.ControlModifier
-                onWheel: event => viewer.zoom = Math.max(1, Math.min(16, viewer.zoom * (event.angleDelta.y > 0 ? 1.15 : 1 / 1.15)))
-            }
-            WheelHandler {
-                target: null
-                acceptedModifiers: Qt.NoModifier
-                enabled: viewer.zoom <= 1
-                property real accumulated: 0
-                onWheel: event => {
-                    accumulated += event.angleDelta.y + event.angleDelta.x
-                    if (accumulated <= -120) { accumulated = 0; localModel.next() }
-                    else if (accumulated >= 120) { accumulated = 0; localModel.previous() }
-                }
-            }
-            PinchHandler {
-                target: null
-                property real base: 1
-                onActiveChanged: base = viewer.zoom
-                onActiveScaleChanged: viewer.zoom = Math.max(1, Math.min(16, base * activeScale))
-            }
-            TapHandler {
-                acceptedButtons: Qt.LeftButton
-                enabled: !localModel.isVideo
-                onDoubleTapped: viewer.zoom = viewer.zoom > 1 ? 1 : 2.5
-                onTapped: viewer.chromeVisible ? hideTimer.triggered() : viewer.showChrome()
-            }
-            HoverHandler {
-                onPointChanged: viewer.showChrome()
-            }
-            // win-shell: drag the file out (into a file manager, a mail, another app) when not zoomed in (SPEC §6.4).
-            DragHandler {
-                target: null
-                enabled: viewer.zoom <= 1 && localModel.path.length > 0
-                acceptedButtons: Qt.LeftButton
-                onActiveChanged: if (active) PhotoDrag.startLocal(stage, [localModel.path])
-            }
-
-            ViewerButton {
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                iconId: "back"
-                text: qsTr("Previous")
-                large: true
-                visible: viewer.chromeVisible && localModel.index > 0
-                onClicked: localModel.previous()
-            }
-            ViewerButton {
-                anchors.right: parent.right
-                anchors.rightMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                iconId: "forward"
-                text: qsTr("Next")
-                large: true
-                visible: viewer.chromeVisible && localModel.index >= 0 && localModel.index < localModel.count - 1
-                onClicked: localModel.next()
-            }
-
             // Top bar: back, file name and position, the Nextcloud state, info, delete.
-            Rectangle {
-                id: topBar
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 64
-                opacity: viewer.chromeVisible ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.6) }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                // linux-polish: in a frameless GNOME window the top bar is the header bar (moves, maximises).
-                CsdDragArea { anchors.fill: parent }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 6
-                    CsdWindowControls {
-                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
-                        buttons: Csd.startButtons
-                        color: "white"
-                    }
-                    ViewerButton {
-                        iconId: App.session ? "back" : "close"
-                        text: App.session ? qsTr("Back to Library") : qsTr("Close")
-                        onClicked: viewer.closeRequested()
-                    }
-                    ColumnLayout {
+            topBar: [
+                StageButton {
+                    iconId: App.session ? "back" : "close"
+                    text: App.session ? qsTr("Back to Library") : qsTr("Close")
+                    onClicked: viewer.closeRequested()
+                },
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        spacing: 0
-                        Label {
-                            textFormat: Text.PlainText
-                            Layout.fillWidth: true
-                            text: viewer.info.name || ""
-                            color: "white"
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideMiddle
-                        }
-                        Label {
-                            textFormat: Text.PlainText
-                            Layout.fillWidth: true
-                            text: [viewer.info.date ? App.formatDate(viewer.info.date, true) : "",
-                                   localModel.count > 1 ? qsTr("%1 of %2").arg(localModel.index + 1).arg(localModel.count) : ""]
-                                  .filter(s => s.length > 0).join(" · ")
-                            color: Qt.rgba(1, 1, 1, 0.75)
-                            font: Theme.smallFont
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    // The Nextcloud state of this file.
-                    RowLayout {
-                        spacing: 6
-                        Layout.rightMargin: 6
-                        BusyIndicator {
-                            visible: localModel.presence === LocalViewerModel.Checking || localModel.presence === LocalViewerModel.Uploading
-                            running: visible
-                            implicitWidth: 22
-                            implicitHeight: 22
-                        }
-                        Label {
-                            visible: localModel.presence === LocalViewerModel.Checking || localModel.presence === LocalViewerModel.Uploading
-                            text: localModel.presence === LocalViewerModel.Uploading ? qsTr("Uploading…") : qsTr("Checking your Nextcloud…")
-                            color: Qt.rgba(1, 1, 1, 0.8)
-                            font: Theme.smallFont
-                        }
-                        Rectangle {
-                            id: onServerBadge
-                            visible: localModel.presence === LocalViewerModel.OnServer
-                            implicitWidth: badgeRow.implicitWidth + 20
-                            implicitHeight: 30
-                            radius: 15
-                            color: Qt.rgba(1, 1, 1, 0.14)
-                            RowLayout {
-                                id: badgeRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Icon { iconId: "check"; size: 14; color: "#57e389" }
-                                Label { text: qsTr("On your Nextcloud"); color: "white"; font: Theme.smallFont }
-                            }
-                            ToolTip.visible: badgeHover.hovered
-                            ToolTip.delay: 600
-                            ToolTip.text: qsTr("A file with this name and size is in your Photos.")
-                            HoverHandler { id: badgeHover }
-                        }
-                        IconButton {
-                            visible: localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed
-                            text: qsTr("Upload")
-                            iconId: "upload"
-                            highlighted: true
-                            onClicked: Uploads.upload([localModel.path], "")
-                        }
-                        Button {
-                            id: addToAlbumButton
-                            visible: (localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed)
-                                     && !!App.session && !!App.session.features.photosDAV
-                            text: qsTr("Add to Album…")
-                            onClicked: albumMenu.popup(addToAlbumButton, 0, addToAlbumButton.height)
-                            Menu {
-                                id: albumMenu
-                                MenuItem {
-                                    text: qsTr("New Album…")
-                                    onTriggered: newAlbumDialog.open()
-                                }
-                                MenuSeparator {}
-                                Repeater {
-                                    model: albumMenu.opened && App.session ? App.session.recentAlbums(10) : []
-                                    delegate: MenuItem {
-                                        required property var modelData
-                                        text: modelData.title
-                                        onTriggered: Uploads.upload([localModel.path], modelData.id)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // win-shell: Live Photo, rotate, "Show in Library" (SPEC-2026-11-27 §8.5).
-                    ViewerButton {
-                        visible: localModel.livePath.length > 0 && !localModel.isVideo
-                        iconId: "live"
-                        text: qsTr("Play Live Photo")
-                        checked: viewer.playingLive
-                        onClicked: viewer.playLive()
-                    }
-                    ViewerButton {
-                        visible: !localModel.isVideo
-                        enabled: !localModel.rotating
-                        iconId: "rotate-left"
-                        text: qsTr("Rotate Left")
-                        onClicked: viewer.rotate(false)
-                    }
-                    ViewerButton {
-                        visible: !localModel.isVideo
-                        enabled: !localModel.rotating
-                        iconId: "rotate"
-                        text: qsTr("Rotate Right")
-                        onClicked: viewer.rotate(true)
-                    }
-                    ViewerButton {
-                        visible: localModel.libraryFileId > 0 && !!App.session
-                        enabled: !viewer.findingInLibrary
-                        iconId: "library"
-                        text: viewer.findingInLibrary ? qsTr("Waiting for your library…") : qsTr("Show in Library")
-                        onClicked: viewer.showInLibrary()
-                    }
-                    ViewerButton {
-                        iconId: "info"
-                        text: qsTr("Info")
-                        checked: viewer.infoVisible
-                        onClicked: viewer.infoVisible = !viewer.infoVisible
-                    }
-                    ViewerButton {
-                        iconId: "folder"
-                        text: Theme.isWindows ? qsTr("Show in Explorer") : qsTr("Show in Folder")
-                        onClicked: App.openFolder(viewer.info.folder || "")
-                    }
-                    ViewerButton {
-                        iconId: "trash"
-                        text: qsTr("Move to %1…").arg(viewer.trashWord)
-                        onClicked: trashDialog.open()
-                    }
-                    CsdWindowControls { // linux-polish
-                        visible: Csd.enabled && buttons.length > 0 && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
-                        buttons: Csd.endButtons
+                        text: viewer.info.name || ""
                         color: "white"
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideMiddle
                     }
+                    Label {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        text: [viewer.info.date ? App.formatDate(viewer.info.date, true) : "",
+                               localModel.count > 1 ? qsTr("%1 of %2").arg(localModel.index + 1).arg(localModel.count) : ""]
+                              .filter(s => s.length > 0).join(" · ")
+                        color: Qt.rgba(1, 1, 1, 0.75)
+                        font: Theme.smallFont
+                        elide: Text.ElideRight
+                    }
+                },
+
+                // The Nextcloud state of this file.
+                RowLayout {
+                    spacing: 6
+                    Layout.rightMargin: 6
+                    BusyIndicator {
+                        visible: localModel.presence === LocalViewerModel.Checking || localModel.presence === LocalViewerModel.Uploading
+                        running: visible
+                        implicitWidth: 22
+                        implicitHeight: 22
+                    }
+                    Label {
+                        visible: localModel.presence === LocalViewerModel.Checking || localModel.presence === LocalViewerModel.Uploading
+                        text: localModel.presence === LocalViewerModel.Uploading ? qsTr("Uploading…") : qsTr("Checking your Nextcloud…")
+                        color: Qt.rgba(1, 1, 1, 0.8)
+                        font: Theme.smallFont
+                    }
+                    Rectangle {
+                        id: onServerBadge
+                        visible: localModel.presence === LocalViewerModel.OnServer
+                        implicitWidth: badgeRow.implicitWidth + 20
+                        implicitHeight: 30
+                        radius: 15
+                        color: Qt.rgba(1, 1, 1, 0.14)
+                        RowLayout {
+                            id: badgeRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { iconId: "check"; size: 14; color: "#57e389" }
+                            Label { text: qsTr("On your Nextcloud"); color: "white"; font: Theme.smallFont }
+                        }
+                        ToolTip.visible: badgeHover.hovered
+                        ToolTip.delay: 600
+                        ToolTip.text: qsTr("A file with this name and size is in your Photos.")
+                        HoverHandler { id: badgeHover }
+                    }
+                    IconButton {
+                        visible: localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed
+                        text: qsTr("Upload")
+                        iconId: "upload"
+                        highlighted: true
+                        onClicked: Uploads.upload([localModel.path], "")
+                    }
+                    Button {
+                        id: addToAlbumButton
+                        visible: (localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed)
+                                 && !!App.session && !!App.session.features.photosDAV
+                        text: qsTr("Add to Album…")
+                        onClicked: albumMenu.popup(addToAlbumButton, 0, addToAlbumButton.height)
+                        Menu {
+                            id: albumMenu
+                            MenuItem {
+                                text: qsTr("New Album…")
+                                onTriggered: newAlbumDialog.open()
+                            }
+                            MenuSeparator {}
+                            Repeater {
+                                model: albumMenu.opened && App.session ? App.session.recentAlbums(10) : []
+                                delegate: MenuItem {
+                                    id: albumItem
+                                    required property var modelData
+                                    text: albumItem.modelData.title
+                                    onTriggered: Uploads.upload([localModel.path], albumItem.modelData.id)
+                                }
+                            }
+                        }
+                    }
+                },
+
+                // win-shell: Live Photo, rotate, "Show in Library" (SPEC-2026-11-27 §8.5).
+                StageButton {
+                    visible: localModel.livePath.length > 0 && !localModel.isVideo
+                    iconId: "live"
+                    text: qsTr("Play Live Photo")
+                    checked: viewer.playingLive
+                    onClicked: viewer.playLive()
+                },
+                StageButton {
+                    visible: !localModel.isVideo
+                    enabled: !localModel.rotating
+                    iconId: "rotate-left"
+                    text: qsTr("Rotate Left")
+                    onClicked: viewer.rotate(false)
+                },
+                StageButton {
+                    visible: !localModel.isVideo
+                    enabled: !localModel.rotating
+                    iconId: "rotate"
+                    text: qsTr("Rotate Right")
+                    onClicked: viewer.rotate(true)
+                },
+                StageButton {
+                    visible: localModel.libraryFileId > 0 && !!App.session
+                    enabled: !viewer.findingInLibrary
+                    iconId: "library"
+                    text: viewer.findingInLibrary ? qsTr("Waiting for your library…") : qsTr("Show in Library")
+                    onClicked: viewer.showInLibrary()
+                },
+                StageButton {
+                    iconId: "info"
+                    text: qsTr("Info")
+                    checked: viewer.infoVisible
+                    onClicked: viewer.infoVisible = !viewer.infoVisible
+                },
+                StageButton {
+                    iconId: "folder"
+                    text: Theme.isWindows ? qsTr("Show in Explorer") : qsTr("Show in Folder")
+                    onClicked: App.openFolder(viewer.info.folder || "")
+                },
+                StageButton {
+                    iconId: "trash"
+                    text: qsTr("Move to %1…").arg(viewer.trashWord)
+                    onClicked: trashDialog.open()
                 }
-            }
+            ]
         }
 
         // Info from the file itself.
@@ -797,36 +610,15 @@ FocusScope {
         }
     }
 
-    Timer {
-        id: hideTimer
-        interval: 2500
-        running: true
-        onTriggered: {
-            if (albumMenu.visible || rotateDialog.visible || localModel.isVideo && player.playbackState !== MediaPlayer.PlayingState)
-                return
-            viewer.chromeVisible = false
-        }
-    }
-
     Keys.onPressed: event => {
+        // The stage's keys: ←/→, + − 0 1, Escape when zoomed in, Space on a video; any key brings the controls back.
+        if (stage.handleKey(event))
+            return
         switch (event.key) {
-        case Qt.Key_Left: localModel.previous(); break
-        case Qt.Key_Right: localModel.next(); break
         case Qt.Key_Home: localModel.first(); break
         case Qt.Key_End: localModel.last(); break
-        case Qt.Key_Escape:
-            if (viewer.zoom > 1) viewer.zoom = 1
-            else viewer.closeRequested()
-            break
-        case Qt.Key_Space:
-            if (localModel.isVideo) { player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play() }
-            else localModel.next()
-            break
-        case Qt.Key_Plus:
-        case Qt.Key_Equal: viewer.zoom = Math.min(16, viewer.zoom * 1.25); break
-        case Qt.Key_Minus: viewer.zoom = Math.max(1, viewer.zoom / 1.25); break
-        case Qt.Key_0: viewer.zoom = 1; break
-        case Qt.Key_1: viewer.zoom = Math.max(1, 1 / (frame.fitScale * Screen.devicePixelRatio)); break
+        case Qt.Key_Escape: viewer.closeRequested(); break
+        case Qt.Key_Space: localModel.next(); break
         case Qt.Key_Delete:
         case Qt.Key_Backspace: trashDialog.open(); break
         case Qt.Key_L: // win-shell: L plays a Live Photo's motion
@@ -841,7 +633,6 @@ FocusScope {
         default: return
         }
         event.accepted = true
-        viewer.showChrome()
     }
 
     Component.onCompleted: forceActiveFocus()

@@ -145,3 +145,23 @@ if(WIN32)
     endif()
 endif()
 ncp_add_test(test_film_export ncp_ui)
+
+# Test properties for every test registered above (keep this block at the end of the file).
+# - A time limit for each test, so a hang ends the run with the test's name instead of the CI job's limit
+#   (NCP_TEST_TIMEOUT, seconds; the asan preset raises it).
+# - NCP_DEV_SECRETS=1: no test reads or writes the real keychain of the machine (builds with QtKeychain).
+# - The tests with time budgets or timing windows never run next to another test (`ctest -j`): test_bandwidth measures
+#   transfer rates on the wall clock, the others have budgets (CPU time of the thread, tests/ThreadCpuTimer.h) or wait
+#   for short timers. Their label lets a run choose them (`ctest -L timing`) or leave them out (`-LE timing`).
+set(NCP_TEST_TIMEOUT 600 CACHE STRING "Time limit of each unit test in seconds")
+get_property(_ncp_tests DIRECTORY PROPERTY TESTS)
+foreach(_ncp_test IN LISTS _ncp_tests)
+    set_tests_properties(${_ncp_test} PROPERTIES TIMEOUT ${NCP_TEST_TIMEOUT})
+    set_property(TEST ${_ncp_test} APPEND PROPERTY ENVIRONMENT "NCP_DEV_SECRETS=1")
+endforeach()
+foreach(_ncp_test test_bandwidth test_perf test_store test_timeline test_cache test_cache_store test_discover
+                  test_capture test_winshell)
+    if(TEST ${_ncp_test})
+        set_tests_properties(${_ncp_test} PROPERTIES RUN_SERIAL TRUE LABELS timing)
+    endif()
+endforeach()

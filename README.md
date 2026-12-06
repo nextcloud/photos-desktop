@@ -50,6 +50,9 @@ They are **not signed yet** and meant for testing: use a test account or a libra
 | Linux (x86_64) | `Nextcloud_Photos-<version>-x86_64.AppImage` | glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later). `chmod +x` and run. |
 | Linux (x86_64), Flatpak | `NextcloudPhotos-<version>-x86_64.flatpak` | Needs the KDE 6.10 runtime from Flathub: `flatpak install --user ./NextcloudPhotos-<version>-x86_64.flatpak` |
 
+Each release has a `SHA256SUMS` file, and the files carry a build provenance attestation
+(`gh attestation verify <file> --repo nextcloud/photos-desktop` shows the workflow run and commit that built them).
+
 An MSIX package (Windows 11 context menu, share target) is built too, but Windows only installs it once it is signed.
 Code signing, the Microsoft Store, Flathub and ARM builds are not done yet. The MSI and the AppImage look for new
 versions on GitHub and offer to update; the AppImage also works with AppImageUpdate.
@@ -319,10 +322,14 @@ cmake --build build/dev-debug
 ctest --test-dir build/dev-debug --output-on-failure
 ```
 
-Warnings are errors by default (`NCP_WARNINGS_AS_ERRORS`). The `release-all-deps` preset fails when QtKeychain, libheif,
-LibRaw or Exiv2 is missing (`NCP_REQUIRE_ALL_DEPS`). `scripts/check.sh` (macOS, Linux) and `scripts/check.ps1` (Windows)
-run everything CI runs, plus clang-format on the changed lines and clang-tidy on changed files: the build, the unit
-tests and REUSE.
+Warnings are errors by default (`NCP_WARNINGS_AS_ERRORS`). The `release-all-deps` preset fails when an optional library
+or Qt module of the platform is missing (`NCP_REQUIRE_ALL_DEPS`); the release packages are built that way. A build
+without the development overrides (`NCP_DEV_OVERRIDES=OFF`, the release packages) does not configure without
+QtKeychain: app passwords are only ever kept in the system keychain there. `scripts/check.sh` (macOS, Linux) and
+`scripts/check.ps1` (Windows) run the checks CI runs on a build: clang-format on the changed lines, the build,
+clang-tidy on changed files, the qmllint ratchet, the unit tests, REUSE. Their last lines say which steps ran and which
+were skipped for a missing tool. The `asan` preset builds and tests with AddressSanitizer and
+UndefinedBehaviorSanitizer. See [docs/TESTING.md](docs/TESTING.md).
 
 - **Linux (Ubuntu 26.04):**
   ```sh
@@ -336,16 +343,20 @@ tests and REUSE.
   `qt6-location-plugins` brings the plugin for the map tiles; without it the Places map stays empty.
 - **macOS (development only; Mac users get the [Apple app](https://github.com/nextcloud/photos-apple)):**
   `brew install qtbase qtdeclarative qtmultimedia qtlocation qtpositioning qtimageformats qtshadertools qtsvg qttools
-  qtquick3d libheif libraw exiv2 minizip qtkeychain pkgconf ninja`, then configure with
+  qtquick3d qtwebsockets libheif libraw exiv2 libgphoto2 minizip qtkeychain pkgconf ninja`, then configure with
   `-DCMAKE_PREFIX_PATH=$(brew --prefix)`.
-- **Windows:** Qt for MSVC 2022 and `vcpkg install "sqlite3[fts5]:x64-windows"` (optionally libheif, libraw, exiv2 and
-  minizip); configure with the vcpkg toolchain file. See `.github/workflows/build.yml` and, for the packages,
-  `.github/workflows/release.yml`.
+- **Windows:** Qt for MSVC 2022 and vcpkg; configure with the vcpkg toolchain file. `vcpkg.json` names the libraries
+  and pins their versions: vcpkg installs SQLite while CMake configures, and with
+  `-DVCPKG_MANIFEST_FEATURES=release-libs` also libheif, LibRaw, Exiv2 and minizip. See `.github/workflows/build.yml`
+  and, for the packages, `.github/workflows/release.yml`.
 
-CI builds Linux, macOS and Windows (MSVC) with warnings as errors, runs the unit tests on each — on Windows also on a
-real desktop session, plus an installed-app job that updates itself to a newer MSI — and checks REUSE.
-The release workflow builds the MSI, MSIX, portable zip, AppImage and Flatpak and starts each of them once
-(`--self-test`).
+CI builds Linux, macOS and Windows (MSVC) with warnings as errors, runs the unit tests on each and starts the built app
+once (`--self-test`) — on Windows also on a real desktop session, plus an installed-app job that updates itself to a
+newer MSI. A lint job checks the format and runs clang-tidy, a Linux job runs the tests under the sanitizers, and
+REUSE is checked.
+The release workflow runs the same tests, builds the MSI, MSIX, portable zip, AppImage and Flatpak, starts each of
+them once (`--self-test`), writes `SHA256SUMS`, attests the files' provenance and drafts the GitHub release
+([docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md)).
 
 ### Running without a browser login
 

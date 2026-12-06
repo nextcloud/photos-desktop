@@ -40,11 +40,12 @@
     {
       "name": "asan",
       "displayName": "Sanitizers (Debug, AddressSanitizer and UndefinedBehaviorSanitizer)",
-      "description": "GCC or Clang. Every target is built with -fsanitize=address,undefined; run the tests with the asan test preset (docs/TESTING.md).",
+      "description": "GCC or Clang. Every target is built with -fsanitize=address,undefined; run the tests with the asan test preset (docs/TESTING.md). Warnings are not errors here: the instrumentation changes what GCC warns about.",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "NCP_BUILD_TESTS": "ON",
+        "NCP_WARNINGS_AS_ERRORS": "OFF",
         "NCP_SANITIZE": "address,undefined",
         "NCP_TEST_TIMEOUT": "1800"
       }

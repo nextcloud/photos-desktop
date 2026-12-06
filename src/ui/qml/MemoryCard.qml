@@ -38,6 +38,7 @@ ItemDelegate {
     Menu {
         id: cardMenu
         MenuItem {
+            //: Menu entry, verb: open this memory
             text: qsTr("Open")
             onTriggered: card.opened()
         }
@@ -73,18 +74,23 @@ ItemDelegate {
                 Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
             }
             Rectangle {
+                id: shade
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: parent.height * 0.6
+                // Where the text begins, as a position in this gradient. From there down the shade is dark enough
+                // for the white text (4.5:1 or more) whatever is under it: a white photo, or no cover at all (the
+                // light placeholder while the cover loads, or a memory without one).
+                readonly property real textTop: Math.max(0.05, Math.min(0.9, 1 - (caption.height + caption.anchors.margins + 6) / Math.max(1, height)))
                 gradient: Gradient {
-                    // d8-quality: darker where the text is (white text keeps 4.5:1 even over a white photo).
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.5) }
-                    GradientStop { position: 1; color: Theme.scrimStrong }
+                    GradientStop { position: shade.textTop; color: Theme.scrim }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.8) }
                 }
             }
             Column {
+                id: caption
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom

@@ -320,6 +320,9 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             if (text.isEmpty() || item->property("color").metaType().id() != QMetaType::QColor)
                 continue;
             const QPointF centre = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            // Scrolled out of a clipping view (a card past the edge of a list): not drawn, nothing to read.
+            if (!covers(item, centre))
+                continue;
             QList<QColor> layers;
             bool overPicture = false;
             // A Label's own background (drawn under it, but its child in the item tree).

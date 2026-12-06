@@ -46,6 +46,16 @@ Item {
             const object = createTemporaryObject(component, root, properties || {})
             verify(object, "the component could not be created")
             return object
+    // A white label on white, scrolled out of a clipping view: not drawn, so not a contrast finding.
+    Component {
+        id: clippedText
+        Item {
+            width: 100; height: 40; clip: true
+            Rectangle { anchors.fill: parent; color: "white" }
+            Label { x: 300; y: 10; text: "Out of sight"; color: "white" }
+        }
+    }
+
         }
 
         function test_pageHeader() {
@@ -124,6 +134,30 @@ Item {
             chip.removable = true
             compare(chip.applied, true)
             chip.kindLabel = ""
+        /// The audit's contrast findings in this window (AccessibilityAudit, as `a11y-audit` runs it).
+        function contrastFindings() {
+            return JSON.parse(AccessibilityAudit.run(root.Window.window, "", false)).contrast
+        }
+
+        // The card's white text keeps 4.5:1 without a cover (while it loads, or a memory that has none), at every
+        // size the strip and the Memories page give it.
+        function test_memoryCardTextContrastWithoutCover() {
+            const sizes = [[240, 160], [200, 120], [320, 220], [160, 100]]
+            for (const size of sizes) {
+                const card = make(memoryCard, { width: size[0], height: size[1] })
+                waitForRendering(card)
+                compare(contrastFindings(), 0, "a card of " + size[0] + "×" + size[1])
+                card.destroy()
+                wait(0)
+            }
+        }
+
+        function test_clippedTextIsNotAContrastFinding() {
+            const item = make(clippedText)
+            waitForRendering(item)
+            compare(contrastFindings(), 0)
+        }
+
             compare(chip.Accessible.name, "Lisbon")
         }
 

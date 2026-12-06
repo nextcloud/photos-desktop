@@ -145,3 +145,7 @@ if(WIN32)
     endif()
 endif()
 ncp_add_test(test_film_export ncp_ui)
+# Database errors at the session's entry points, and the last-resort guard for exceptions that reach the event loop
+# (app/GuardedApplication.h).
+ncp_add_test(test_session_errors ncp_core)
+ncp_add_test(test_app_guard ncp_store)

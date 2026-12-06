@@ -349,6 +349,37 @@ private Q_SLOTS:
         QVERIFY(f.server.files.value(u"/Photos/b.jpg"_s).favorite);
     }
 
+    void databaseErrorsDoNotLeaveTheSlots()
+    {
+        // The queue's table cannot be read or written (here: it is gone; in the field a full disk, an I/O error or a
+        // database locked for longer than the busy timeout). No slot may throw: an exception that leaves a slot ends
+        // the app. The error is reported with the counts known before.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(403) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QSignalSpy states(f.outbox.get(), &Outbox::stateChanged);
+        f.store->db().exec(u"ALTER TABLE operation RENAME TO operationGone"_s);
+        f.outbox->run();
+        f.outbox->retryFailed();
+        f.outbox->discardFailed();
+        QCOMPARE(states.count(), 3);
+        for (const auto &state : states) {
+            QCOMPARE(state.at(0).toInt(), 0);
+            QCOMPARE(state.at(1).toInt(), 1); // the failed operation is still counted
+            QVERIFY(state.at(2).toString().contains(u"operation"_s));
+        }
+        // Back: everything works as before.
+        f.store->db().exec(u"ALTER TABLE operationGone RENAME TO operation"_s);
+        f.outbox->discardFailed();
+        QCOMPARE(states.last().at(1).toInt(), 0);
+    }
+
     void userConfigIsWrittenInOrder()
     {
         Fixture f;

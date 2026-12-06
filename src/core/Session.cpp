@@ -531,8 +531,20 @@ void Session::setFavorite(const QVariantList &fileIds, bool favorite)
 
 void Session::toggleFavorite(qint64 fileId)
 {
-    if (const auto found = m_store->item(fileId))
-        setFavorite({fileId}, !found->isFavorite);
+    try {
+        if (const auto found = m_store->item(fileId))
+            setFavorite({fileId}, !found->isFavorite);
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
+    }
+}
+
+void Session::reportDatabaseError(const store::SqlError &error)
+{
+    // A full disk, an I/O error or a database another connection kept locked for longer than the busy timeout: the
+    // change was not stored (writes are one transaction, so nothing is half done) and the user is told.
+    qCWarning(lcSession) << "database error:" << error.message();
+    Q_EMIT message(tr("The change could not be saved: %1").arg(error.message()));
 }
 
 void Session::deleteItems(const QVariantList &fileIds)
@@ -624,9 +636,15 @@ void Session::exportItems(const QVariantList &fileIds, const QString &folderOrUr
 {
     const QString folder = folderOrUrl.startsWith(u"file:"_s) ? QUrl(folderOrUrl).toLocalFile() : folderOrUrl;
     std::vector<MediaItem> items;
-    for (const auto id : ids(fileIds)) {
-        if (auto found = m_store->anyItem(id))
-            items.push_back(*found);
+    try {
+        for (const auto id : ids(fileIds)) {
+            if (auto found = m_store->anyItem(id))
+                items.push_back(*found);
+        }
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "database error:" << error.message();
+        Q_EMIT exportFinished(0, folder, error.message());
+        return;
     }
     const auto connection = m_connection;
     const QString cache = m_cacheDirectory;
@@ -683,16 +701,25 @@ void Session::requestOriginal(qint64 fileId)
         QTimer::singleShot(0, this, [this, fileId, local] { Q_EMIT originalReady(fileId, local); });
         return;
     }
-    if (const auto found = m_store->anyItem(fileId))
-        m_pipeline->fetchOriginal(*found);
+    try {
+        if (const auto found = m_store->anyItem(fileId))
+            m_pipeline->fetchOriginal(*found);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "database error:" << error.message();
+        Q_EMIT originalFailed(fileId, error.message());
+    }
 }
 
 QString Session::cachedOriginal(qint64 fileId)
 {
     if (const QString local = localCopy(fileId); !local.isEmpty())
         return local;
-    if (const auto found = m_store->anyItem(fileId))
-        return m_pipeline->cachedOriginal(found->fileId, found->etag);
+    try {
+        if (const auto found = m_store->anyItem(fileId))
+            return m_pipeline->cachedOriginal(found->fileId, found->etag);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "database error:" << error.message();
+    }
     return {};
 }
 
@@ -724,7 +751,12 @@ void Session::refreshPlace(const QString &place)
 
 QVariantMap Session::album(const QString &albumId)
 {
-    const auto found = m_store->album(albumId);
+    std::optional<Album> found;
+    try {
+        found = m_store->album(albumId);
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "database error:" << error.message();
+    }
     if (!found)
         return {};
     QVariantList collaborators;
@@ -756,7 +788,9 @@ QString Session::createAlbum(const QString &name)
     try {
         enqueue(*m_store, op);
     } catch (const store::SqlError &error) {
-        Q_EMIT message(error.message());
+        // No id for an album that was not created (callers would add photos to it).
+        reportDatabaseError(error);
+        return {};
     }
     Q_EMIT outboxRunRequested();
     return u"own:"_s + clean;
@@ -771,7 +805,12 @@ void Session::renameAlbum(const QString &albumId, const QString &newName)
     op.kind = PendingOperation::Kind::AlbumRename;
     op.payload[u"albumId"_s] = albumId;
     op.payload[u"newName"_s] = clean;
-    enqueue(*m_store, op);
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     m_offline->albumRenamed(albumId, u"own:"_s + clean);
     Q_EMIT outboxRunRequested();
 }
@@ -781,39 +820,53 @@ void Session::deleteAlbum(const QString &albumId)
     PendingOperation op;
     op.kind = PendingOperation::Kind::AlbumDelete;
     op.payload[u"albumId"_s] = albumId;
-    enqueue(*m_store, op);
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     Q_EMIT outboxRunRequested();
 }
 
 void Session::addToAlbum(const QString &albumId, const QVariantList &fileIds)
 {
-    for (const auto &found : m_store->items(ids(fileIds))) {
-        // Only own files can be added (the server copies from the user's files).
-        if (!found.isOwnStorage())
-            continue;
-        PendingOperation op;
-        op.kind = PendingOperation::Kind::AlbumAdd;
-        op.fileId = found.fileId;
-        op.path = found.path;
-        op.payload[u"albumId"_s] = albumId;
-        op.payload[u"userPath"_s] = found.path;
-        enqueue(*m_store, op);
+    // What was queued before a database error stays queued (each operation is one transaction) and is sent.
+    try {
+        for (const auto &found : m_store->items(ids(fileIds))) {
+            // Only own files can be added (the server copies from the user's files).
+            if (!found.isOwnStorage())
+                continue;
+            PendingOperation op;
+            op.kind = PendingOperation::Kind::AlbumAdd;
+            op.fileId = found.fileId;
+            op.path = found.path;
+            op.payload[u"albumId"_s] = albumId;
+            op.payload[u"userPath"_s] = found.path;
+            enqueue(*m_store, op);
+        }
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
     }
     Q_EMIT outboxRunRequested();
 }
 
 void Session::removeFromAlbum(const QString &albumId, const QVariantList &fileIds)
 {
-    for (const auto id : ids(fileIds)) {
-        const QString child = m_store->albumChildName(albumId, id);
-        if (child.isEmpty())
-            continue;
-        PendingOperation op;
-        op.kind = PendingOperation::Kind::AlbumRemove;
-        op.fileId = id;
-        op.payload[u"albumId"_s] = albumId;
-        op.payload[u"childName"_s] = child;
-        enqueue(*m_store, op);
+    try {
+        for (const auto id : ids(fileIds)) {
+            const QString child = m_store->albumChildName(albumId, id);
+            if (child.isEmpty())
+                continue;
+            PendingOperation op;
+            op.kind = PendingOperation::Kind::AlbumRemove;
+            op.fileId = id;
+            op.payload[u"albumId"_s] = albumId;
+            op.payload[u"childName"_s] = child;
+            enqueue(*m_store, op);
+        }
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
     }
     Q_EMIT outboxRunRequested();
 }
@@ -824,17 +877,26 @@ void Session::setAlbumCover(const QString &albumId, qint64 fileId)
     op.kind = PendingOperation::Kind::AlbumUpdate;
     op.payload[u"albumId"_s] = albumId;
     op.payload[u"cover"_s] = fileId;
-    enqueue(*m_store, op);
+    try {
+        enqueue(*m_store, op);
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     Q_EMIT outboxRunRequested();
 }
 
 QVariantList Session::recentAlbums(int count)
 {
     QVariantList result;
-    for (const auto &a : m_store->albums(AlbumKind::Own)) {
-        if (result.size() >= count)
-            break;
-        result.append(QVariantMap{{u"id"_s, a.id()}, {u"title"_s, a.title}});
+    try {
+        for (const auto &a : m_store->albums(AlbumKind::Own)) {
+            if (result.size() >= count)
+                break;
+            result.append(QVariantMap{{u"id"_s, a.id()}, {u"title"_s, a.title}});
+        }
+    } catch (const store::SqlError &error) {
+        qCWarning(lcSession) << "database error:" << error.message();
     }
     return result;
 }
@@ -867,7 +929,13 @@ QString Session::localCopy(qint64 fileId)
 
 void Session::setAlbumCollaborators(const QString &albumId, const QVariantList &collaborators)
 {
-    const auto album = m_store->album(albumId);
+    std::optional<Album> album;
+    try {
+        album = m_store->album(albumId);
+    } catch (const store::SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     if (!album || album->kind != AlbumKind::Own)
         return;
     QList<Collaborator> desired;

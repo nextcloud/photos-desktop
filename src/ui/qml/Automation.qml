@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
+import "ViewerStages.js" as ViewerStages
 
 /// Automation for screenshots and UI smoke tests (see main.cpp; debug builds or NCP_AUTOMATION=1): the commands of
 /// `nextcloud-photos --automation "<command> [argument]"`, as a table command → handler. The main window loads this
@@ -44,6 +45,8 @@ QtObject {
             return "no grid"
         },
         "close-viewer": argument => { Navigator.closeViewer(); return "closed" },
+        // viewer-stage: the photo stage of a viewer (`stage [library|local|public|guest] state|zoom-in|fit|…`, `stage mute`).
+        "stage": argument => ViewerStages.run(argument),
         "info": argument => { AppWindow.infoVisible = !AppWindow.infoVisible; return String(AppWindow.infoVisible) },
         "select": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.selectIndex(parseInt(argument) || 0); return String(AppWindow.selection.count) },
         "select-all": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.selectAll(); return String(AppWindow.selection.count) },

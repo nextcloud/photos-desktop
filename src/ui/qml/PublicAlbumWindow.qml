@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtMultimedia
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -75,7 +76,7 @@ ApplicationWindow {
     GridView {
         id: grid
         anchors.fill: parent
-        anchors.margins: 2
+        anchors.margins: Theme.gridSpacing
         visible: album.state === PublicAlbumModel.Ready
         clip: true
         model: album
@@ -103,7 +104,7 @@ ApplicationWindow {
             height: grid.cellHeight
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: 1
+                anchors.margins: Theme.gridSpacing / 2
                 color: Theme.placeholder
                 Image {
                     anchors.fill: parent
@@ -114,7 +115,7 @@ ApplicationWindow {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     opacity: status === Image.Ready ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
                 }
                 Icon {
                     visible: tile.isVideo
@@ -145,8 +146,8 @@ ApplicationWindow {
                 onDoubleClicked: publicWindow.openViewer(tile.index)
             }
         }
-        Keys.onReturnPressed: openViewer(currentIndex)
-        Keys.onSpacePressed: openViewer(currentIndex)
+        Keys.onReturnPressed: publicWindow.openViewer(currentIndex)
+        Keys.onSpacePressed: publicWindow.openViewer(currentIndex)
     }
 
     Menu {
@@ -219,100 +220,73 @@ ApplicationWindow {
         grid.forceActiveFocus()
     }
 
-    // The viewer: the 4096 preview (as the web app's public viewer), videos from their downloaded original.
+    // The viewer: the 4096 preview (as the web app's public viewer), videos from their downloaded original; on the
+    // stage every viewer shares (zoom, pan, paging, controls that step aside).
     Rectangle {
         id: viewerLayer
         property string videoPath: ""
         readonly property var current: publicWindow.viewerIndex >= 0 ? album.get(publicWindow.viewerIndex) : ({})
+        readonly property bool isVideo: current.isVideo === true
         anchors.fill: parent
         visible: publicWindow.viewerIndex >= 0
         color: "black"
         z: 10
         focus: visible
-        Keys.onEscapePressed: publicWindow.closeViewer()
-        Keys.onLeftPressed: publicWindow.step(-1)
-        Keys.onRightPressed: publicWindow.step(1)
-        Keys.onSpacePressed: if (viewerLayer.current.isVideo) player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
+        Keys.onPressed: event => {
+            if (stage.handleKey(event))
+                return
+            if (event.key === Qt.Key_Escape) {
+                publicWindow.closeViewer()
+                event.accepted = true
+            }
+        }
 
-        Image {
-            id: small
+        ViewerStage {
+            id: stage
             anchors.fill: parent
-            visible: !viewerLayer.current.isVideo || viewerLayer.videoPath.length === 0
-            source: publicWindow.viewerIndex >= 0 ? album.previewSource(publicWindow.viewerIndex, 1024) : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-        }
-        Image {
-            anchors.fill: parent
-            visible: !viewerLayer.current.isVideo && status === Image.Ready
-            source: publicWindow.viewerIndex >= 0 && !viewerLayer.current.isVideo
-                    ? album.previewSource(publicWindow.viewerIndex, 4096) : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-        }
-        VideoOutput {
-            id: videoOutput
-            anchors.fill: parent
-            visible: viewerLayer.current.isVideo === true && viewerLayer.videoPath.length > 0
-        }
-        MediaPlayer {
-            id: player
-            videoOutput: videoOutput
-            audioOutput: AudioOutput {}
-            source: viewerLayer.visible && viewerLayer.current.isVideo && viewerLayer.videoPath.length > 0
-                    ? App.fileUrl(viewerLayer.videoPath) : ""
-            onSourceChanged: if (source.toString().length > 0) play()
-        }
-        BusyIndicator {
-            anchors.centerIn: parent
-            running: viewerLayer.visible && viewerLayer.current.isVideo === true && viewerLayer.videoPath.length === 0
-            visible: running
-        }
-        MouseArea {
-            anchors.fill: parent
-            onDoubleClicked: publicWindow.closeViewer()
-        }
-        RowLayout {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 12
-            ViewerButton {
-                iconId: "back"
-                text: qsTr("Back to Album")
-                onClicked: publicWindow.closeViewer()
+            automationName: "public"
+
+            itemKey: publicWindow.viewerIndex
+            isVideo: viewerLayer.isVideo
+            source: publicWindow.viewerIndex >= 0 && !viewerLayer.isVideo ? album.previewSource(publicWindow.viewerIndex, 1024) : ""
+            detailSource: publicWindow.viewerIndex >= 0 && !viewerLayer.isVideo ? album.previewSource(publicWindow.viewerIndex, 4096) : ""
+            posterSource: publicWindow.viewerIndex >= 0 ? album.previewSource(publicWindow.viewerIndex, 1024) : ""
+            videoSource: viewerLayer.visible && viewerLayer.isVideo && viewerLayer.videoPath.length > 0
+                         ? App.fileUrl(viewerLayer.videoPath) : ""
+            videoReady: viewerLayer.videoPath.length > 0
+
+            canGoPrevious: publicWindow.viewerIndex > 0
+            canGoNext: publicWindow.viewerIndex >= 0 && publicWindow.viewerIndex < album.count - 1
+            onPrevious: publicWindow.step(-1)
+            onNext: publicWindow.step(1)
+            onBackRequested: publicWindow.closeViewer()
+
+            BusyIndicator {
+                anchors.centerIn: parent
+                running: viewerLayer.visible && viewerLayer.isVideo && viewerLayer.videoPath.length === 0
+                visible: running
             }
-            Label {
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                color: "white"
-                elide: Text.ElideMiddle
-                text: viewerLayer.current.name || ""
-            }
-            ViewerButton {
-                iconId: "download"
-                text: qsTr("Export…")
-                onClicked: { exportDialog.indices = [publicWindow.viewerIndex]; exportDialog.open() }
-            }
-        }
-        ViewerButton {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 12
-            visible: publicWindow.viewerIndex > 0
-            iconId: "back"
-            text: qsTr("Previous")
-            onClicked: publicWindow.step(-1)
-        }
-        ViewerButton {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.rightMargin: 12
-            visible: publicWindow.viewerIndex >= 0 && publicWindow.viewerIndex < album.count - 1
-            iconId: "forward"
-            text: qsTr("Next")
-            onClicked: publicWindow.step(1)
+
+            topBar: [
+                StageButton {
+                    iconId: "back"
+                    text: qsTr("Back to Album")
+                    onClicked: publicWindow.closeViewer()
+                },
+                Label {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    color: "white"
+                    elide: Text.ElideMiddle
+                    text: viewerLayer.current.name || ""
+                },
+                StageButton {
+                    iconId: "download"
+                    text: qsTr("Export…")
+                    onClicked: { exportDialog.indices = [publicWindow.viewerIndex]; exportDialog.open() }
+                }
+            ]
         }
     }
 

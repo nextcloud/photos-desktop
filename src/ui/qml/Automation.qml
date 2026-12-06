@@ -338,8 +338,13 @@ QtObject {
             if (!column) return "no sidebar"
             for (let i = 0; i < column.children.length; ++i) {
                 const child = column.children[i]
-                if (child.rowId === parts[0] && child.dragger)
-                    return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(AppWindow.mainView.sidebar.layout.toJson()) })
+                if (child.rowId !== parts[0] || !child.dragger)
+                    continue
+                if (!child.visible)
+                    return "error: the row \"" + parts[0] + "\" is not shown (open More first: d8-sidebar utilities on)"
+                if (isNaN(parseInt(parts[1])))
+                    return "error: sidebar-drag <row> <places>"
+                return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(AppWindow.mainView.sidebar.layout.toJson()) })
             }
             return "no such row"
         },

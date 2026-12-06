@@ -90,6 +90,8 @@ private:
     bool targetedReconcile(const QList<Root> &roots);
     void applyRemovals(const QList<FileId> &missing, bool complete);
     void upsertFromServer(const std::vector<MediaItem> &items);
+    /// Reads an album's content from the server into the store; throws `SqlError`.
+    void fetchAlbumContent(const Album &album);
     QSet<FileId> pendingFileIds();
     void storeRootETags(const QList<Root> &roots);
     void publish(SyncStatus::State state, int count = 0, const QString &message = {});

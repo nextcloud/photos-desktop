@@ -82,7 +82,13 @@ void SyncEngine::publish(SyncStatus::State state, int count, const QString &mess
     m_status.state = state;
     m_status.itemsFetched = count;
     m_status.message = message;
-    m_status.lastSync = store().syncDouble(Key::lastDeltaSync).value_or(0);
+    // Also called from the handlers of database errors: reading the time of the last sync must not throw there (the
+    // exception would leave the slot and end the app); the value known before stays.
+    try {
+        m_status.lastSync = store().syncDouble(Key::lastDeltaSync).value_or(0);
+    } catch (const SqlError &error) {
+        qCWarning(lcSync) << "database error:" << error.message();
+    }
     Q_EMIT statusChanged(m_status);
 }
 
@@ -703,10 +709,10 @@ void SyncEngine::refreshAlbums(bool force)
 {
     if (!m_features.has(ServerFeature::PhotosDAV))
         return;
-    const auto fetched = store().syncDouble(Key::albumsFetched);
-    if (!force && fetched && now() - *fetched < 600)
-        return;
     try {
+        const auto fetched = store().syncDouble(Key::albumsFetched);
+        if (!force && fetched && now() - *fetched < 600)
+            return;
         const bool extended = m_features.has(ServerFeature::AlbumCover) || m_features.has(ServerFeature::AlbumDescription);
         const auto photos = api();
         store().replaceAlbums(AlbumKind::Own, photos->listAlbums(AlbumKind::Own, extended));
@@ -729,15 +735,25 @@ void SyncEngine::refreshAlbums(bool force)
 
 void SyncEngine::refreshAlbumContent(const QString &albumId, bool force)
 {
-    const auto album = store().album(albumId);
-    if (!album)
-        return;
-    const auto fetched = store().albumContentFetchedAt(albumId);
-    if (!force && fetched && *fetched > 0 && now() - *fetched < 300)
-        return;
+    try {
+        const auto album = store().album(albumId);
+        if (!album)
+            return;
+        const auto fetched = store().albumContentFetchedAt(albumId);
+        if (!force && fetched && *fetched > 0 && now() - *fetched < 300)
+            return;
+        fetchAlbumContent(*album);
+    } catch (const SqlError &error) {
+        Q_EMIT collectionError(error.message());
+    }
+}
+
+void SyncEngine::fetchAlbumContent(const Album &album)
+{
+    const QString albumId = album.id();
     try {
         std::vector<AccountStore::AlbumChild> children;
-        for (auto &child : api()->albumContent(*album))
+        for (auto &child : api()->albumContent(album))
             children.push_back({child.item, child.childName, child.origin, child.ownerPath});
         // Album operations still queued are applied on top by the outbox when it runs; do not overwrite while pending.
         const bool pending = store()
@@ -749,14 +765,14 @@ void SyncEngine::refreshAlbumContent(const QString &albumId, bool force)
         if (!pending)
             store().replaceAlbumContent(albumId, children);
     } catch (const NetworkError &error) {
+        // `removeAlbum` writes: a database error here is caught by the caller (a handler's own exception is not caught
+        // by the handlers next to it).
         if (error.kind() == NetworkError::Kind::NotFound)
             store().removeAlbum(albumId);
         else if (error.kind() == NetworkError::Kind::Unauthorized)
             Q_EMIT unauthorized();
         else if (error.kind() != NetworkError::Kind::Cancelled)
             Q_EMIT collectionError(error.description());
-    } catch (const SqlError &error) {
-        Q_EMIT collectionError(error.message());
     }
 }
 
@@ -764,10 +780,10 @@ void SyncEngine::refreshPlaces(bool force)
 {
     if (!m_features.has(ServerFeature::Places))
         return;
-    const auto fetched = store().syncDouble(Key::placesFetched);
-    if (!force && fetched && now() - *fetched < 1800)
-        return;
     try {
+        const auto fetched = store().syncDouble(Key::placesFetched);
+        if (!force && fetched && now() - *fetched < 1800)
+            return;
         store().replacePlaces(api()->listPlaces(m_features.has(ServerFeature::PlaceCountry)));
         store().setSyncValue(Key::placesFetched, QString::number(now(), 'f', 0));
     } catch (const NetworkError &error) {

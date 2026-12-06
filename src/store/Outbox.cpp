@@ -28,6 +28,9 @@ static double now()
     return double(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
 }
 
+/// Seconds the queue waits after the outcome of an operation could not be written to the database.
+static constexpr double databaseErrorPause = 30;
+
 QString PendingOperation::kindName(Kind kind)
 {
     switch (kind) {
@@ -231,15 +234,30 @@ void Outbox::schedule(double seconds)
 
 void Outbox::report()
 {
-    const int pending =
-        store().db().scalar(u"SELECT count(*) FROM operation WHERE state = 'pending'"_s).value_or(0).toInt();
-    const int failed = OutboxQueue::failedCount(store());
-    const QString lastError = store()
-                                  .db()
-                                  .scalar(u"SELECT lastError FROM operation WHERE state = 'failed' ORDER BY id DESC LIMIT 1"_s)
-                                  .value_or(QVariant())
-                                  .toString();
-    Q_EMIT stateChanged(pending, failed, lastError);
+    // Called at the end of every slot: a database that cannot be read (full disk, I/O error, locked for longer than
+    // the busy timeout) must not end the thread with an exception.
+    try {
+        const int pending =
+            store().db().scalar(u"SELECT count(*) FROM operation WHERE state = 'pending'"_s).value_or(0).toInt();
+        const int failed = OutboxQueue::failedCount(store());
+        const QString lastError =
+            store()
+                .db()
+                .scalar(u"SELECT lastError FROM operation WHERE state = 'failed' ORDER BY id DESC LIMIT 1"_s)
+                .value_or(QVariant())
+                .toString();
+        m_reportedPending = pending;
+        m_reportedFailed = failed;
+        Q_EMIT stateChanged(pending, failed, lastError);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+    }
+}
+
+void Outbox::reportDatabaseError(const SqlError &error)
+{
+    qCWarning(lcOutbox) << "database error:" << error.message();
+    Q_EMIT stateChanged(m_reportedPending, m_reportedFailed, error.message());
 }
 
 void Outbox::run()
@@ -398,7 +416,10 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
             }
         }
     } catch (const SqlError &sqlError) {
+        // The outcome could not be recorded (full disk, I/O error): the operation is still queued and would be sent
+        // again at once, over and over. Wait a little before the queue goes on.
         qCWarning(lcOutbox) << "database error:" << sqlError.message();
+        m_backoffUntil = std::max(m_backoffUntil, now() + databaseErrorPause);
     }
     run();
 }
@@ -701,7 +722,13 @@ void Outbox::undo(const PendingOperation &op)
 
 void Outbox::retryFailed()
 {
-    store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0 WHERE state = 'failed'"_s);
+    try {
+        store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0, "
+                         u"serverErrors = 0, serverErrorSince = NULL WHERE state = 'failed'"_s);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     m_backoffUntil = 0;
     m_cancel->reset();
     run();
@@ -709,7 +736,12 @@ void Outbox::retryFailed()
 
 void Outbox::discardFailed()
 {
-    store().db().run(u"DELETE FROM operation WHERE state = 'failed'"_s);
+    try {
+        store().db().run(u"DELETE FROM operation WHERE state = 'failed'"_s);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     report();
     Q_EMIT filesChanged();
     Q_EMIT albumsChanged();

@@ -3,6 +3,8 @@
 //
 // Entry point: single instance, native style per platform (SPEC §6.3), QML engine, image providers.
 
+#include "GuardedApplication.h"
+
 #include "core/AppModel.h"
 #include "core/ShellIntegration.h"
 #include "core/Uploads.h"
@@ -134,7 +136,8 @@ int main(int argc, char *argv[])
     const QString profile = qEnvironmentVariable("NCP_PROFILE");
     if (!profile.isEmpty())
         QApplication::setApplicationName(QApplication::applicationName() + u'-' + profile);
-    QApplication app(argc, argv);
+    // An exception that escapes a slot or an invokable is logged; the app stays up (GuardedApplication.h).
+    ncp::app::GuardedApplication<QApplication> app(argc, argv);
     OpenEventFilter openEvents; // share-offline
     app.installEventFilter(&openEvents);
     QApplication::setWindowIcon(QIcon(u":/qt/qml/Nextcloud/Photos/icons/app-icon.svg"_s));

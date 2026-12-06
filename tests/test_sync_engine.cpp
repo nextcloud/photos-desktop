@@ -215,6 +215,56 @@ private Q_SLOTS:
         QVERIFY(queued);
         QCOMPARE(f.pathOf(1), std::optional(u"/Photos/Moved/a.jpg"_s));
     }
+
+    void databaseErrorsDoNotLeaveTheSlots()
+    {
+        // The database cannot be read or written (here: tables are gone; in the field a full disk, an I/O error or a
+        // database locked for longer than the busy timeout). An exception that leaves a slot ends the app: every slot
+        // reports the error instead.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 1, 1000);
+        QVERIFY(f.sync(R::IfDue));
+        ServerFeatures features;
+        features.imageMimeTypes = {u"image/jpeg"_s};
+        features.userConfig.photosSourceFolders = {u"/Photos"_s};
+        features.enabled = {ServerFeature::PhotosDAV, ServerFeature::Places};
+        f.engine->updateFeatures(features);
+        f.store->db().run(u"INSERT INTO album(id, kind, name, title, location, itemCount, lastModified) "
+                          u"VALUES ('own:Trip', 'own', 'Trip', 'Trip', '', 0, 0)"_s);
+        QStringList errors;
+        QObject::connect(f.engine.get(), &SyncEngine::collectionError, f.engine.get(),
+                         [&](const QString &message) { errors.append(message); });
+
+        // The sync state is gone: the sync fails and says so (publishing the failure reads the sync state too).
+        f.store->db().exec(u"ALTER TABLE syncState RENAME TO syncStateGone"_s);
+        QVERIFY(!f.sync(R::Now));
+        QCOMPARE(f.last.state, SyncStatus::State::Failed);
+        QVERIFY(f.last.message.contains(u"syncState"_s));
+        QVERIFY(f.last.lastSync > 0); // the time known before stays
+        f.engine->refreshAlbums(false);
+        f.engine->refreshPlaces(false);
+        QCOMPARE(errors.size(), 2);
+        f.store->db().exec(u"ALTER TABLE syncStateGone RENAME TO syncState"_s);
+
+        // The album table is gone: reading the album before the request, and removing it after a 404.
+        errors.clear();
+        f.store->db().exec(u"ALTER TABLE album RENAME TO albumGone"_s);
+        f.engine->refreshAlbumContent(u"own:Trip"_s, true);
+        QCOMPARE(errors.size(), 1);
+        f.store->db().exec(u"ALTER TABLE albumGone RENAME TO album"_s);
+        f.server.before = [&](const MockNextcloud::Seen &seen) {
+            if (seen.path.startsWith(u"/photos/"_s) &&
+                f.store->db().scalar(u"SELECT 1 FROM sqlite_master WHERE name = 'album'"_s))
+                f.store->db().exec(u"ALTER TABLE album RENAME TO albumGone"_s);
+        };
+        f.engine->refreshAlbumContent(u"own:Trip"_s, true); // the server has no such album: 404
+        QCOMPARE(errors.size(), 2);
+        f.server.before = {};
+        f.store->db().exec(u"ALTER TABLE albumGone RENAME TO album"_s);
+
+        // Everything is back: the engine works as before.
+        QVERIFY(f.sync(R::Now));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestSyncEngine)

@@ -408,7 +408,9 @@ void PhotoGrid::relayout(bool keepAnchor)
 {
     FileId anchor = 0;
     double anchorOffset = 0;
-    if (keepAnchor && m_items && !m_items->empty()) {
+    // A grid at its top (nothing of it scrolled out of view yet) stays there: anchoring the photo in the middle of
+    // the view would ask for a scroll of a few pixels and cut off the first date header.
+    if (keepAnchor && m_items && !m_items->empty() && m_contentY > m_topMargin) {
         const auto range = m_layout.itemsIn(viewportTop() + height() / 2, viewportTop() + height() / 2 + 1);
         if (range.count() > 0) {
             anchor = (*m_items)[size_t(range.lower)].fileId;

@@ -341,6 +341,41 @@ private Q_SLOTS:
         delete grid;
     }
 
+    void photoGridAtItsTopStaysThereOnAWidthChange()
+    {
+        // A new width lays the grid out anew and keeps the photo in the middle of the view where it was. At the very
+        // top that asked for a scroll of a few pixels, which cut off the first date header.
+        std::vector<MediaItem> many;
+        for (int i = 0; i < 400; ++i)
+            many.push_back(item(100 + i, u"/Photos/m%1.jpg"_s.arg(i), 10'000 + i * 86'400.0));
+        m_session->store().upsert(many);
+        ui::MediaModel model;
+        model.setSession(m_session.get());
+        QTRY_COMPARE(model.count(), 403);
+        ui::PhotoGrid grid;
+        grid.setSize(QSizeF(640, 480));
+        grid.setSectionHeaders(true);
+        grid.setTopMargin(120);
+        grid.setModel(&model);
+        QVERIFY(grid.contentHeight() > 2000);
+        QSignalSpy scrolls(&grid, &ui::PhotoGrid::scrollRequested);
+        QSignalSpy layouts(&grid, &ui::PhotoGrid::layoutChanged);
+        // At the top, and with only the room above the grid (the memories strip) scrolled: no scroll is asked for.
+        for (const double y : {0.0, 60.0, 120.0}) {
+            grid.setContentY(y);
+            for (const double width : {655.0, 801.0, 640.0}) {
+                grid.setWidth(width);
+                QCOMPARE(scrolls.count(), 0);
+            }
+        }
+        QVERIFY(layouts.count() >= 9);
+        // Scrolled into the grid: the photo in the middle is kept where it was.
+        grid.setContentY(1500);
+        grid.setWidth(801);
+        QCOMPARE(scrolls.count(), 1);
+        QVERIFY(scrolls.first().first().toDouble() > 120);
+    }
+
     void previewUrls()
     {
         const QUrl plain(ui::previewUrl(7, u"abc"_s, 512));

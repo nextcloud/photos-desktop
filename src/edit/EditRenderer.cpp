@@ -1532,6 +1532,9 @@ FloatImage EditRenderer::applyGeometry(const FloatImage &input, const PhotoEdits
         if (const auto area = cropArea(edits, QSizeF(image.width, image.height))) {
             int l, t, r, b;
             area->pixelRect(image.width, image.height, &l, &t, &r, &b);
+            // An empty or inverted rectangle crops nothing (and tells the compiler the row length is not negative).
+            if (r <= l || b <= t)
+                return image;
             FloatImage out(r - l, b - t);
             const bool hasAlpha = !image.alpha.empty();
             if (hasAlpha)

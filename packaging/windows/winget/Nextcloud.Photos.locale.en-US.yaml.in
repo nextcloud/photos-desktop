@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# winget default locale manifest.
+# TEMPLATE of the winget default locale manifest; the release workflow fills in @VERSION@ (scripts/winget-manifests.sh).
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 PackageIdentifier: Nextcloud.Photos
-PackageVersion: 0.1.0
+PackageVersion: "@VERSION@"
 PackageLocale: en-US
 Publisher: Nextcloud GmbH
 PublisherUrl: https://nextcloud.com

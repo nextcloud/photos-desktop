@@ -10,6 +10,30 @@ function(ncp_add_test name)
     set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
 endfunction()
 
+# Properties of every test registered in this file, applied when the file has been read (deferred, so new tests are
+# simply added below and get them too).
+# - A time limit for each test, so a hang ends the run with the test's name instead of the CI job's limit
+#   (NCP_TEST_TIMEOUT, seconds; the asan preset raises it).
+# - NCP_DEV_SECRETS=1: no test reads or writes the real keychain of the machine (builds with QtKeychain).
+# - The tests with time budgets or timing windows never run next to another test (`ctest -j`): test_bandwidth measures
+#   transfer rates on the wall clock, the others have budgets (CPU time of the thread, tests/ThreadCpuTimer.h) or wait
+#   for short timers. Their label lets a run choose them (`ctest -L timing`) or leave them out (`-LE timing`).
+set(NCP_TEST_TIMEOUT 600 CACHE STRING "Time limit of each unit test in seconds")
+function(ncp_apply_test_properties)
+    get_property(tests DIRECTORY PROPERTY TESTS)
+    foreach(test IN LISTS tests)
+        set_tests_properties(${test} PROPERTIES TIMEOUT ${NCP_TEST_TIMEOUT})
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "NCP_DEV_SECRETS=1")
+    endforeach()
+    foreach(test test_bandwidth test_perf test_store test_timeline test_cache test_cache_store test_discover
+                 test_capture test_winshell)
+        if(TEST ${test})
+            set_tests_properties(${test} PROPERTIES RUN_SERIAL TRUE LABELS timing)
+        endif()
+    endforeach()
+endfunction()
+cmake_language(DEFER CALL ncp_apply_test_properties)
+
 ncp_add_test(test_model ncp_net)
 ncp_add_test(test_dav ncp_net)
 ncp_add_test(test_timeline ncp_domain)

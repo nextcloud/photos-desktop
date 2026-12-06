@@ -16,24 +16,33 @@
 #include <qt6keychain/keychain.h>
 #endif
 
+// A build without the development overrides is a release package: it keeps app passwords in the system keychain and
+// never in the file store below. CMake refuses that configuration too (src/core/CMakeLists.txt).
+#if !defined(NCP_HAVE_QTKEYCHAIN) && !defined(NCP_DEV_OVERRIDES)
+#error "A build without NCP_DEV_OVERRIDES (a release package) needs QtKeychain: app passwords must not go to a file."
+#endif
+
 namespace ncp::core::Secrets {
 
 static const QString service = QStringLiteral("Nextcloud Photos");
 
 bool usesDevelopmentStore()
 {
+#ifndef NCP_DEV_OVERRIDES
+    // A release package: never the file store (the #error above makes sure the keychain is there).
+    return false;
+#else
 #ifndef NCP_HAVE_QTKEYCHAIN
     return true;
 #else
-#ifdef NCP_DEV_OVERRIDES
     // Debug and test builds only: a release build never moves app passwords out of the keychain into a file.
     if (qEnvironmentVariableIsSet("NCP_DEV_SECRETS"))
         return qEnvironmentVariableIntValue("NCP_DEV_SECRETS") != 0;
-#endif
 #if defined(Q_OS_MACOS) && !defined(NDEBUG)
     return true;
 #else
     return false;
+#endif
 #endif
 #endif
 }

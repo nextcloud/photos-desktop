@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The actions in .github/workflows are pinned to commit SHAs with the version in a comment; Dependabot moves both.
+# One pull request a week for all of them. Not covered by Dependabot: the Flatpak build container's digest and the
+# tool versions and hashes in release.yml (QtKeychain, linuxdeploy, WiX), the Flatpak modules and the vcpkg baseline
+# in vcpkg.json (docs/RELEASE-CHECKLIST.md lists them).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+    open-pull-requests-limit: 5

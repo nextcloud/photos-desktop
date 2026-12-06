@@ -33,7 +33,12 @@ endif()
 # build), Windows Portable Devices on Windows.
 target_sources(ncp_backup PRIVATE MtpBackend.h MtpBackend.cpp MtpGphoto.h MtpGphoto.cpp MtpWpd.h MtpWpd.cpp)
 if(PkgConfig_FOUND AND NOT WIN32)
-    pkg_check_modules(GPHOTO2 IMPORTED_TARGET libgphoto2)
+    # NCP_REQUIRE_ALL_DEPS: required on Linux; the Mac development build takes it when it is there.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        pkg_check_modules(GPHOTO2 ${NCP_OPTIONAL_PC} IMPORTED_TARGET libgphoto2)
+    else()
+        pkg_check_modules(GPHOTO2 IMPORTED_TARGET libgphoto2)
+    endif()
 endif()
 if(GPHOTO2_FOUND)
     target_link_libraries(ncp_backup PRIVATE PkgConfig::GPHOTO2)
@@ -65,7 +70,7 @@ target_sources(ncp_backup PRIVATE
     LibraryImportICloud.h LibraryImportICloud.cpp
     LibraryImportJob.h LibraryImportJob.cpp)
 if(PkgConfig_FOUND)
-    pkg_check_modules(MINIZIP IMPORTED_TARGET minizip)
+    pkg_check_modules(MINIZIP ${NCP_OPTIONAL_PC} IMPORTED_TARGET minizip) # required with NCP_REQUIRE_ALL_DEPS
 endif()
 message(STATUS "minizip (ZIP parts of library imports): ${MINIZIP_FOUND}")
 if(MINIZIP_FOUND)

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# TEMPLATE of the winget version manifest (SPEC §13.7 D6). The release workflow fills in the @…@ placeholders from the
+# built MSI (scripts/winget-manifests.sh: version, URL, SHA-256) and uploads the three files as the artifact
+# winget-manifests-<version>; they go to microsoft/winget-pkgs as manifests/n/Nextcloud/Photos/<version>/.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+PackageIdentifier: Nextcloud.Photos
+PackageVersion: "@VERSION@"
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0

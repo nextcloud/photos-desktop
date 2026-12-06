@@ -24,13 +24,24 @@ finish-args:
   # Flathub; switch to `--device=usb` once every supported distribution has Flatpak 1.15.11 or newer. Justified in the
   # Flathub listing.
   - --device=all
+  # Sound of videos, Live Photos and memory films (Qt Multimedia's FFmpeg backend plays through PulseAudio or
+  # PipeWire's PulseAudio server); without it they are silent in the sandbox.
+  - --socket=pulseaudio
   - --filesystem=xdg-pictures
+  # Memory cards and USB drives where the desktop mounts them (SPEC §7.18): device import looks for a DCIM folder on
+  # the volumes under /run/media and /media (DeviceImport.cpp). Read only: importing copies from the card; "delete
+  # after import" on a card needs these two without `:ro`.
+  - --filesystem=/run/media:ro
+  - --filesystem=/media:ro
   # The Nextcloud desktop client's accounts and sync folders, read only (SPEC §5.6).
   - --filesystem=xdg-config/Nextcloud:ro
   - --talk-name=org.freedesktop.secrets
   - --talk-name=org.kde.kwalletd6
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher
+  # A card or drive being plugged in or removed (SPEC §7.18): UDisks2's signals on the system bus (WatchUdisks2.cpp).
+  # Without it the app only notices devices by polling the mounted volumes.
+  - --system-talk-name=org.freedesktop.UDisks2
   - --own-name=com.nextcloud.photos.*
   - --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal
 cleanup:
@@ -114,7 +125,9 @@ modules:
         sha256: 8fc7bf40f979459509b87dd4ff1aae9b6c1c2b4724d37db576081eec15406ace
   - name: nextcloud-photos
     buildsystem: cmake-ninja
-    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF, -DNCP_DEV_OVERRIDES=OFF]
+    # NCP_REQUIRE_ALL_DEPS: a module above that fails to provide its library stops the build here instead of
+    # switching a part of the app off. (release.yml appends the version after NCP_DEV_OVERRIDES=OFF; keep it last.)
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DNCP_BUILD_TESTS=OFF, -DNCP_REQUIRE_ALL_DEPS=ON, -DNCP_DEV_OVERRIDES=OFF]
     sources:
       # Local builds and CI: the working tree.
       - type: dir

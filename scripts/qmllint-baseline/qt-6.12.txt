@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# qmllint warnings per category with Qt 6.12 (scripts/qmllint-ratchet.sh). A count may only go down;
+# after fixing warnings: scripts/qmllint-ratchet.sh --update
+Quick.layout-positioning 14
+comma 33
+confusing-expression-statement 1
+id-shadows-member 52
+import 2
+missing-property 142
+unqualified 2107
+unused-imports 21

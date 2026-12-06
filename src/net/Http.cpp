@@ -79,6 +79,9 @@ QString NetworkError::description() const
         return QCoreApplication::translate("NetworkError", "The server sent an unexpected response: %1").arg(m_message);
     case Kind::UnsupportedServer:
         return m_message;
+    case Kind::LocalFile:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "The file could not be read.")
+                                   : m_message;
     }
     return m_message;
 }

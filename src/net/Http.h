@@ -87,7 +87,9 @@ public:
         Http,
         Ocs,
         InvalidResponse,
-        UnsupportedServer
+        UnsupportedServer,
+        /// A file on this computer could not be read (an upload's source): not the server's or the network's fault.
+        LocalFile
     };
 
     NetworkError(Kind kind, QString message = {}, int status = 0);

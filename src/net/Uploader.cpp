@@ -147,7 +147,8 @@ Uploader::Target Uploader::makeTarget(const QString &localFile, const Options &o
 {
     const QFileInfo info(localFile);
     if (!info.isFile() || !info.isReadable())
-        throw NetworkError(NetworkError::Kind::Transport, QCoreApplication::translate("Uploader", "The file cannot be read."));
+        throw NetworkError(NetworkError::Kind::LocalFile,
+                           QCoreApplication::translate("Uploader", "The file cannot be read."));
     Target target;
     target.size = info.size();
     target.headers.append(std::pair<QByteArray, QByteArray>("X-NC-WebDAV-Auto-Mkcol", "1"));
@@ -252,7 +253,7 @@ Response Uploader::putWhole(const QString &localFile, const Target &target, cons
 {
     QFile file(localFile);
     if (!file.open(QIODevice::ReadOnly))
-        throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+        throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
     Request request;
     request.method = "PUT";
     request.url = m_dav.connection().filesUrl(target.path);
@@ -301,10 +302,10 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
 
         QFile file(localFile);
         if (!file.open(QIODevice::ReadOnly))
-            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+            throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
         qint64 done = qint64(index - 1) * chunk;
         if (!file.seek(done))
-            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+            throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
         if (progress && done > 0)
             progress(done, size);
         try {
@@ -314,8 +315,9 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
                 const qint64 expected = length(index);
                 QByteArray bytes = file.read(expected);
                 if (bytes.size() != expected)
-                    throw NetworkError(NetworkError::Kind::Transport,
-                                       QCoreApplication::translate("Uploader", "The file changed while it was uploaded."));
+                    throw NetworkError(
+                        NetworkError::Kind::LocalFile,
+                        QCoreApplication::translate("Uploader", "The file changed while it was uploaded."));
                 QBuffer body(&bytes);
                 body.open(QIODevice::ReadOnly);
                 Request put;
@@ -353,8 +355,10 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
             if (error.kind() == NetworkError::Kind::NotFound && !restarted)
                 continue;
             // Cancelled by the user, or given up for good (not a lost connection or a login problem): the chunks are of
-            // no use any more. After a transient failure they stay, and the next attempt continues them.
-            if (!error.isTransient() && error.kind() != NetworkError::Kind::Unauthorized)
+            // no use any more. After a transient failure they stay, and the next attempt continues them; so do they
+            // when the local file could not be read (it may be readable again).
+            if (!error.isTransient() && error.kind() != NetworkError::Kind::Unauthorized &&
+                error.kind() != NetworkError::Kind::LocalFile)
                 abandonChunks(name);
             throw;
         }

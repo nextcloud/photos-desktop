@@ -6,7 +6,10 @@
 // backup's destination check (SPEC §7.17.4 layer 5) on top of it.
 
 #include "backup/BackupEngine.h"
+#include "backup/BackupLedger.h"
+#include "backup/BackupNaming.h"
 #include "backup/CaptureFreeUp.h"
+#include "backup/FolderWatcher.h"
 #include "backup/LocalFiles.h"
 #include "backup/WatchBackend.h"
 #include "net/Uploader.h"
@@ -16,7 +19,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QLocale>
 #include <QMap>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -54,6 +59,16 @@ public:
     qint64 nextId = 100;
     /// Paths the next PROPFIND does not list (a file that appears right after a name was found free).
     QSet<QString> hiddenOnce;
+    /// SEARCH lists the user's files (as far as `propResponse` describes them) instead of nothing.
+    bool searchListsFiles = false;
+    /// Called before a request is answered: on the client's thread, inside its wait for the answer (where calls
+    /// queued to the client arrive too).
+    std::function<void(const Seen &)> before;
+    /// Answers a request with this status and `interceptHeaders` instead; the request is not carried out.
+    std::function<std::optional<int>(const Seen &)> intercept;
+    QList<std::pair<QByteArray, QByteArray>> interceptHeaders;
+    /// Requests that are carried out but not answered: the connection closes instead (a lost answer).
+    std::function<bool(const Seen &)> loseAnswer;
 
     MockDav()
     {
@@ -140,6 +155,10 @@ private:
 
     void send(QTcpSocket *socket, int status, const QByteArray &body = {}, const QList<std::pair<QByteArray, QByteArray>> &headers = {})
     {
+        if (std::exchange(m_lose, false)) {
+            socket->abort();
+            return;
+        }
         QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
         for (const auto &[name, value] : headers)
             out += name + ": " + value + "\r\n";
@@ -153,6 +172,14 @@ private:
     {
         const QString path = davPath(target);
         requests.append({method, path, headers});
+        const Seen seen = requests.last();
+        if (before)
+            before(seen);
+        if (intercept) {
+            if (const auto status = intercept(seen))
+                return send(socket, *status, {}, interceptHeaders);
+        }
+        m_lose = loseAnswer && loseAnswer(seen);
         if (method == "PROPFIND") {
             const auto it = entries.constFind(path);
             if (it == entries.constEnd() || hiddenOnce.remove(path))
@@ -168,6 +195,16 @@ private:
             }
             xml += "</d:multistatus>";
             return send(socket, 207, xml, {{"Content-Type", "application/xml; charset=utf-8"}});
+        }
+        if (method == "SEARCH" && searchListsFiles) {
+            QByteArray xml =
+                "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\" "
+                "xmlns:nc=\"http://nextcloud.org/ns\">";
+            for (auto it = entries.constBegin(); it != entries.constEnd(); ++it) {
+                if (!it->folder && it.key().startsWith(u"files/"_s))
+                    xml += propResponse(it.key(), *it);
+            }
+            return send(socket, 207, xml + "</d:multistatus>", {{"Content-Type", "application/xml; charset=utf-8"}});
         }
         if (method == "SEARCH" || method == "REPORT") // reconciliation and indexing: nothing on this server
             return send(socket, 207, "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"></d:multistatus>",
@@ -224,6 +261,7 @@ private:
 
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
+    bool m_lose = false;
 };
 
 QString writeFile(const QTemporaryDir &dir, const QString &name, const QByteArray &data)
@@ -277,6 +315,51 @@ struct CardImport
         r.relativePaths = relativePaths;
         r.folder = u"/Photos"_s;
         return r;
+    }
+};
+
+/// A watched folder with photos that are old enough to be taken, and the settings of a backup of it to `/Photos`.
+struct BackupFolder : CardImport
+{
+    static inline const QString sourceId = u"folder:test"_s;
+    static inline const QString prefix = u"DCIM/100CANON/"_s;
+
+    /// A file whose time is `minutesAgo` (the oldest goes first in a pass).
+    QString add(const QString &name, const QByteArray &data, int minutesAgo) const
+    {
+        const QString path = put(prefix + name, data);
+        QFile file(path);
+        if (!file.open(QIODevice::ReadWrite) ||
+            !file.setFileTime(QDateTime::currentDateTimeUtc().addSecs(-60 * minutesAgo),
+                              QFileDevice::FileModificationTime))
+            qFatal("could not set a file time");
+        return path;
+    }
+    backup::BackupSettings settings() const
+    {
+        backup::BackupSettings s;
+        s.enabled = true;
+        s.firstRunConfirmed = true;
+        s.folder = u"/Photos"_s;
+        s.subfolders = backup::Subfolders::None;
+        backup::BackupSource source;
+        source.id = sourceId;
+        source.path = card;
+        s.sources = {source};
+        return s;
+    }
+    std::optional<backup::LedgerEntry> row(const QString &name) const
+    {
+        store::AccountStore store(database);
+        return backup::BackupLedger(store.db()).entry(sourceId, prefix + name);
+    }
+    /// Makes every write of the given kind to the ledger fail, as a full disk does.
+    void breakLedger(const QString &operation) const
+    {
+        store::AccountStore store(database);
+        store.db().exec(
+            u"CREATE TRIGGER broken_%1 BEFORE %1 ON backupFile BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END"_s
+                .arg(operation));
     }
 };
 
@@ -618,6 +701,89 @@ private Q_SLOTS:
             retries += last.retryIn > 0 ? 1 : 0;
         }
         QCOMPARE(retries, backup::BackupEngine::maxUnstableRetries);
+    }
+
+    // MARK: Backup passes and their errors (SPEC §7.17.4–5)
+
+    void unreadableFileDoesNotStallThePass()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("File permissions that forbid reading are not set this way on Windows.");
+#else
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        BackupFolder folder;
+        const QString first = folder.add(u"IMG_0001.JPG"_s, "the oldest photo", 60);
+        folder.add(u"IMG_0002.JPG"_s, "the second photo!", 50);
+        const QString never = folder.add(u"IMG_0003.JPG"_s, "never readable", 40);
+        QVERIFY(QFile::setPermissions(never, {}));
+        if (QFile(never).open(QIODevice::ReadOnly))
+            QSKIP("This user reads files without permission (root).");
+        const auto restore = qScopeGuard([&] {
+            QFile::setPermissions(first, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+            QFile::setPermissions(never, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        });
+        backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+        auto settings = folder.settings();
+        settings.firstRunConfirmed = false;
+        engine.updateSettings(settings);
+        backup::BackupStatus last;
+        connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                [&last](const backup::BackupStatus &s) { last = s; });
+
+        // The first run hashes and waits for the user: two files to upload, one that could not be read.
+        engine.runPass(false);
+        QCOMPARE(last.phase, backup::BackupStatus::Phase::AwaitingConfirmation);
+        QVERIFY(!folder.row(u"IMG_0001.JPG"_s)->sha256.isEmpty());
+        QVERIFY(folder.row(u"IMG_0003.JPG"_s)->state == backup::LedgerState::Failed);
+        QCOMPARE(folder.row(u"IMG_0003.JPG"_s)->attempts, 1);
+
+        // The oldest file cannot be read any more when its upload comes: that file fails, the pass goes on.
+        QVERIFY(QFile::setPermissions(first, {}));
+        settings.firstRunConfirmed = true;
+        engine.updateSettings(settings);
+        engine.runPass(false);
+        QCOMPARE(last.phase, backup::BackupStatus::Phase::Incomplete);
+        QCOMPARE(last.retryIn, 0);
+        QCOMPARE(last.uploadedThisPass, 1);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0002.jpg"_s));
+        const auto row = folder.row(u"IMG_0001.JPG"_s);
+        QVERIFY(row->state == backup::LedgerState::Failed);
+        QCOMPARE(row->attempts, 1);
+        QVERIFY(!row->lastError.isEmpty());
+        // The file that could not be hashed waits for its back-off: not read again in every pass.
+        QCOMPARE(folder.row(u"IMG_0003.JPG"_s)->attempts, 1);
+        // "Try again" reads both again at once.
+        engine.runPass(true);
+        QCOMPARE(last.phase, backup::BackupStatus::Phase::Incomplete);
+        QCOMPARE(folder.row(u"IMG_0001.JPG"_s)->attempts, 2);
+        QCOMPARE(folder.row(u"IMG_0003.JPG"_s)->attempts, 2);
+        // Readable again: uploaded by the next forced pass.
+        QVERIFY(QFile::setPermissions(first, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        QVERIFY(QFile::setPermissions(never, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        engine.runPass(true);
+        QCOMPARE(last.phase, backup::BackupStatus::Phase::UpToDate);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0001.jpg"_s));
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0003.jpg"_s));
+#endif
+    }
+
+    void localFileErrorsHaveTheirOwnKind()
+    {
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        net::Uploader uploader(connectionTo(dav));
+        try {
+            uploader.uploadTo(dir.filePath(u"missing.jpg"_s), u"/Photos/missing.jpg"_s, {});
+            QFAIL("no error for a missing file");
+        } catch (const net::NetworkError &error) {
+            QCOMPARE(error.kind(), net::NetworkError::Kind::LocalFile);
+            QVERIFY(!error.isTransient()); // not "the server cannot be reached"
+            QVERIFY(!error.description().isEmpty());
+        }
+        QCOMPARE(dav.count("PUT"), 0);
     }
 
     // MARK: Folder watching (SPEC §7.17.1)

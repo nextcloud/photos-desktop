@@ -209,6 +209,8 @@ private:
     bool m_passPending = false;
     bool m_passForce = false;
     std::vector<std::function<void()>> m_deferred;
+    /// Failed files are tried again without waiting for their back-off (a forced pass, an import).
+    bool m_retryAll = false;
     /// "Back Up Now" on a selection (Apple §21.1.1): `sourceId\nrelativePath` of files that go first.
     QSet<QString> m_prioritized;
     net::CancelTokenPtr m_cancel;

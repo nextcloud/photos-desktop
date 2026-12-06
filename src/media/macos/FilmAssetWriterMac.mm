@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include "ui/FilmAssetWriter.h"
+#include "media/FilmAssetWriter.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
@@ -12,7 +12,7 @@
 
 #include <cstring>
 
-namespace ncp::ui {
+namespace ncp::media {
 
 struct FilmAssetWriter::Private
 {
@@ -27,13 +27,9 @@ struct FilmAssetWriter::Private
     QSize size;
     bool videoFinished = false;
     bool audioFinished = false;
-
 };
 
-FilmAssetWriter::FilmAssetWriter()
-    : d(new Private)
-{
-}
+FilmAssetWriter::FilmAssetWriter() : d(new Private) {}
 
 FilmAssetWriter::~FilmAssetWriter()
 {
@@ -51,7 +47,8 @@ bool FilmAssetWriter::open(const QString &path, QSize size, int frameRate, bool 
         d->audioRate = audioRate;
         QFile::remove(path);
         NSError *failure = nil;
-        d->writer = [[AVAssetWriter alloc] initWithURL:[NSURL fileURLWithPath:path.toNSString()] fileType:AVFileTypeMPEG4
+        d->writer = [[AVAssetWriter alloc] initWithURL:[NSURL fileURLWithPath:path.toNSString()]
+                                              fileType:AVFileTypeMPEG4
                                                  error:&failure];
         if (!d->writer) {
             if (error)
@@ -60,19 +57,19 @@ bool FilmAssetWriter::open(const QString &path, QSize size, int frameRate, bool 
         }
         const double pixels = double(size.width()) * size.height();
         NSDictionary *compression = @{
-            AVVideoAverageBitRateKey: @(int(pixels * frameRate * (hevc ? 0.09 : 0.14))),
-            AVVideoExpectedSourceFrameRateKey: @(frameRate),
-            AVVideoMaxKeyFrameIntervalKey: @(frameRate * 2),
+            AVVideoAverageBitRateKey : @(int(pixels * frameRate * (hevc ? 0.09 : 0.14))),
+            AVVideoExpectedSourceFrameRateKey : @(frameRate),
+            AVVideoMaxKeyFrameIntervalKey : @(frameRate * 2),
         };
         NSDictionary *settings = @{
-            AVVideoCodecKey: hevc ? AVVideoCodecTypeHEVC : AVVideoCodecTypeH264,
-            AVVideoWidthKey: @(size.width()),
-            AVVideoHeightKey: @(size.height()),
-            AVVideoCompressionPropertiesKey: compression,
-            AVVideoColorPropertiesKey: @{
-                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            AVVideoCodecKey : hevc ? AVVideoCodecTypeHEVC : AVVideoCodecTypeH264,
+            AVVideoWidthKey : @(size.width()),
+            AVVideoHeightKey : @(size.height()),
+            AVVideoCompressionPropertiesKey : compression,
+            AVVideoColorPropertiesKey : @{
+                AVVideoColorPrimariesKey : AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey : AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey : AVVideoYCbCrMatrix_ITU_R_709_2,
             },
         };
         d->video = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:settings];
@@ -80,9 +77,9 @@ bool FilmAssetWriter::open(const QString &path, QSize size, int frameRate, bool 
         d->adaptor = [AVAssetWriterInputPixelBufferAdaptor
             assetWriterInputPixelBufferAdaptorWithAssetWriterInput:d->video
                                        sourcePixelBufferAttributes:@{
-                                           (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
-                                           (id)kCVPixelBufferWidthKey: @(size.width()),
-                                           (id)kCVPixelBufferHeightKey: @(size.height()),
+                                           (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
+                                           (id)kCVPixelBufferWidthKey : @(size.width()),
+                                           (id)kCVPixelBufferHeightKey : @(size.height()),
                                        }];
         if (![d->writer canAddInput:d->video]) {
             if (error)
@@ -96,11 +93,11 @@ bool FilmAssetWriter::open(const QString &path, QSize size, int frameRate, bool 
             d->audio = [AVAssetWriterInput
                 assetWriterInputWithMediaType:AVMediaTypeAudio
                                outputSettings:@{
-                                   AVFormatIDKey: @(kAudioFormatMPEG4AAC),
-                                   AVSampleRateKey: @(audioRate),
-                                   AVNumberOfChannelsKey: @2,
-                                   AVEncoderBitRateKey: @192000,
-                                   AVChannelLayoutKey: [NSData dataWithBytes:&layout length:sizeof(layout)],
+                                   AVFormatIDKey : @(kAudioFormatMPEG4AAC),
+                                   AVSampleRateKey : @(audioRate),
+                                   AVNumberOfChannelsKey : @2,
+                                   AVEncoderBitRateKey : @192000,
+                                   AVChannelLayoutKey : [NSData dataWithBytes:&layout length:sizeof(layout)],
                                }];
             d->audio.expectsMediaDataInRealTime = NO;
             if ([d->writer canAddInput:d->audio])
@@ -116,7 +113,8 @@ bool FilmAssetWriter::open(const QString &path, QSize size, int frameRate, bool 
             pcm.mBytesPerFrame = 4;
             pcm.mChannelsPerFrame = 2;
             pcm.mBitsPerChannel = 16;
-            CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &pcm, sizeof(layout), &layout, 0, nullptr, nullptr, &d->audioFormat);
+            CMAudioFormatDescriptionCreate(kCFAllocatorDefault, &pcm, sizeof(layout), &layout, 0, nullptr, nullptr,
+                                           &d->audioFormat);
         }
         if (![d->writer startWriting]) {
             if (error)
@@ -155,7 +153,9 @@ bool FilmAssetWriter::appendFrame(const QImage &source, qint64 index)
                                  ? source
                                  : source.convertToFormat(QImage::Format_RGB32);
         CVPixelBufferRef buffer = nullptr;
-        if (CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, d->adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess || !buffer)
+        if (CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, d->adaptor.pixelBufferPool, &buffer) !=
+                kCVReturnSuccess ||
+            !buffer)
             return false;
         CVPixelBufferLockBaseAddress(buffer, 0);
         auto *target = static_cast<uchar *>(CVPixelBufferGetBaseAddress(buffer));
@@ -166,7 +166,8 @@ bool FilmAssetWriter::appendFrame(const QImage &source, qint64 index)
         for (int y = 0; y < rows; ++y)
             std::memcpy(target + size_t(y) * stride, image.constScanLine(y), bytes);
         CVPixelBufferUnlockBaseAddress(buffer, 0);
-        const BOOL appended = [d->adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMake(index, d->frameRate)];
+        const BOOL appended = [d->adaptor appendPixelBuffer:buffer
+                                       withPresentationTime:CMTimeMake(index, d->frameRate)];
         CVPixelBufferRelease(buffer);
         return appended;
     }
@@ -178,8 +179,9 @@ bool FilmAssetWriter::appendAudio(const QByteArray &samples, qint64 start)
         return true;
     @autoreleasepool {
         CMBlockBufferRef block = nullptr;
-        if (CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, size_t(samples.size()), kCFAllocatorDefault, nullptr, 0,
-                                               size_t(samples.size()), 0, &block) != kCMBlockBufferNoErr)
+        if (CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, size_t(samples.size()),
+                                               kCFAllocatorDefault, nullptr, 0, size_t(samples.size()), 0,
+                                               &block) != kCMBlockBufferNoErr)
             return false;
         CMBlockBufferReplaceDataBytes(samples.constData(), block, 0, size_t(samples.size()));
         CMSampleBufferRef buffer = nullptr;
@@ -220,7 +222,7 @@ bool FilmAssetWriter::finish(QString *error)
         finishAudio();
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
         [d->writer finishWritingWithCompletionHandler:^{
-            dispatch_semaphore_signal(done);
+          dispatch_semaphore_signal(done);
         }];
         dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
         if (d->writer.status != AVAssetWriterStatusCompleted) {
@@ -241,4 +243,4 @@ void FilmAssetWriter::cancel()
     }
 }
 
-} // namespace ncp::ui
+} // namespace ncp::media

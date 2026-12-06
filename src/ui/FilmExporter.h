@@ -23,10 +23,13 @@
 #include <functional>
 #include <memory>
 
+namespace ncp::media {
+struct FilmExportJob;
+}
+
 namespace ncp::ui {
 
 class FilmController;
-struct FilmExportJob;
 
 class FilmExporter : public QObject
 {
@@ -100,15 +103,16 @@ Q_SIGNALS:
     void progressChanged();
 
 private:
-    friend struct FilmExportJob;
-    void begin(std::unique_ptr<FilmExportJob> job, const QString &path, const QString &title);
+    /// A job that reports to this exporter.
+    std::unique_ptr<media::FilmExportJob> newJob();
+    void begin(std::unique_ptr<media::FilmExportJob> job, const QString &path, const QString &title);
     void setProgress(double progress, const QString &phase);
     void finish(const QString &error);
 
     QPointer<FilmController> m_controller;
     int m_resolution = 1080;
     QString m_codec = QStringLiteral("h264");
-    std::unique_ptr<FilmExportJob> m_job;
+    std::unique_ptr<media::FilmExportJob> m_job;
     bool m_finished = false;
     double m_progress = 0;
     QString m_phase;

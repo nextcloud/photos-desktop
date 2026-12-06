@@ -3,7 +3,7 @@
 
 #include "EditLiveFrames.h"
 #ifdef Q_OS_MACOS
-#include "FilmClipReader.h"
+#include "media/FilmClipReader.h"
 
 #include <QtConcurrent/QtConcurrentRun>
 #endif
@@ -67,17 +67,17 @@ void EditLiveFrames::start()
     // as context does not run after it is gone.
     QtConcurrent::run([sum = m_sum, path = m_path] {
         std::vector<double> times;
-        if (!FilmClipReader::read(path, 0, QSize(64, 64),
-                                  [&](double time, const QImage &) {
-                                      times.push_back(time * 1000);
-                                      return !sum->cancelled;
-                                  }) ||
+        if (!media::FilmClipReader::read(path, 0, QSize(64, 64),
+                                         [&](double time, const QImage &) {
+                                             times.push_back(time * 1000);
+                                             return !sum->cancelled;
+                                         }) ||
             times.empty() || sum->cancelled)
             return;
         const double step = times.size() > 1 ? (times.back() - times.front()) / double(times.size() - 1) : 33.3;
         const auto weights = sampleWeights(times, times.back() + step);
         size_t index = 0;
-        FilmClipReader::read(path, 0, QSize(), [&](double, const QImage &image) {
+        media::FilmClipReader::read(path, 0, QSize(), [&](double, const QImage &image) {
             if (sum->cancelled)
                 return false;
             if (index < weights.size()) {

@@ -13,7 +13,7 @@
 #include <QSize>
 #include <QString>
 
-namespace ncp::ui {
+namespace ncp::media {
 
 class FilmAssetWriter
 {
@@ -49,4 +49,4 @@ private:
     Private *d;
 };
 
-} // namespace ncp::ui
+} // namespace ncp::media

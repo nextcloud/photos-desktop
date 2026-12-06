@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include "ui/FilmClipReader.h"
+#include "media/FilmClipReader.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
@@ -11,7 +11,7 @@
 
 #include <cmath>
 
-namespace ncp::ui::FilmClipReader {
+namespace ncp::media::FilmClipReader {
 
 namespace {
 
@@ -55,13 +55,14 @@ bool read(const QString &path, double seconds, QSize limit, const std::function<
         dispatch_semaphore_t loaded = dispatch_semaphore_create(0);
         [asset loadTracksWithMediaType:AVMediaTypeVideo
                      completionHandler:^(NSArray<AVAssetTrack *> *result, NSError *failure) {
-                         tracks = result;
-                         loadError = failure;
-                         dispatch_semaphore_signal(loaded);
+                       tracks = result;
+                       loadError = failure;
+                       dispatch_semaphore_signal(loaded);
                      }];
         dispatch_semaphore_wait(loaded, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC));
         if (tracks.count == 0) {
-            setError(error, loadError ? QString::fromNSString(loadError.localizedDescription) : QStringLiteral("No video track"));
+            setError(error, loadError ? QString::fromNSString(loadError.localizedDescription)
+                                      : QStringLiteral("No video track"));
             return false;
         }
         AVAssetTrack *track = tracks.firstObject;
@@ -74,7 +75,8 @@ bool read(const QString &path, double seconds, QSize limit, const std::function<
         if (seconds > 0)
             reader.timeRange = CMTimeRangeMake(kCMTimeZero, CMTimeMakeWithSeconds(seconds, 600));
         NSDictionary *settings = @{(id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA)};
-        AVAssetReaderTrackOutput *output = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:track outputSettings:settings];
+        AVAssetReaderTrackOutput *output = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:track
+                                                                                      outputSettings:settings];
         output.alwaysCopiesSampleData = NO;
         if (![reader canAddOutput:output]) {
             setError(error, QStringLiteral("The video cannot be decoded"));
@@ -82,7 +84,8 @@ bool read(const QString &path, double seconds, QSize limit, const std::function<
         }
         [reader addOutput:output];
         if (![reader startReading]) {
-            setError(error, reader.error ? QString::fromNSString(reader.error.localizedDescription) : QStringLiteral("The video cannot be read"));
+            setError(error, reader.error ? QString::fromNSString(reader.error.localizedDescription)
+                                         : QStringLiteral("The video cannot be read"));
             return false;
         }
         const int rotation = rotationOf(track.preferredTransform);
@@ -101,7 +104,8 @@ bool read(const QString &path, double seconds, QSize limit, const std::function<
                     continue;
                 if (rotation != 0)
                     image = image.transformed(QTransform().rotate(rotation));
-                if (limit.isValid() && !limit.isEmpty() && (image.width() > limit.width() || image.height() > limit.height()))
+                if (limit.isValid() && !limit.isEmpty() &&
+                    (image.width() > limit.width() || image.height() > limit.height()))
                     image = image.scaled(limit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
                 any = true;
                 if (!frame(std::isfinite(time) ? std::max(0.0, time) : 0.0, image)) {
@@ -120,4 +124,4 @@ bool read(const QString &path, double seconds, QSize limit, const std::function<
     }
 }
 
-} // namespace ncp::ui::FilmClipReader
+} // namespace ncp::media::FilmClipReader

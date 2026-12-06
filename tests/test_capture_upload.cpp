@@ -901,6 +901,89 @@ private Q_SLOTS:
         }
     }
 
+    void aBrokenServerStopsThePassInsteadOfFailingEveryFile()
+    {
+        using Phase = backup::BackupStatus::Phase;
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        BackupFolder folder;
+        folder.add(u"IMG_0001.JPG"_s, "the oldest photo", 60);
+        folder.add(u"IMG_0002.JPG"_s, "the second photo!", 50);
+        folder.add(u"IMG_0003.JPG"_s, "the third photo!!!", 40);
+        backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+        engine.updateSettings(folder.settings());
+        backup::BackupStatus last;
+        connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                [&last](const backup::BackupStatus &s) { last = s; });
+
+        // The reconciliation's search fails: the pass ends and waits; it does not go on saying that it is checking.
+        int status = 500;
+        dav.intercept = [&](const MockDav::Seen &seen) {
+            return seen.method == "SEARCH" ? std::optional(status) : std::nullopt;
+        };
+        engine.runPass(false);
+        QCOMPARE(last.phase, Phase::Paused);
+        QVERIFY(!last.isRunning());
+        QCOMPARE(last.retryIn, 120);
+        // A search the server refuses for good: failed, with the reason.
+        status = 400;
+        engine.runPass(false);
+        QCOMPARE(last.phase, Phase::Failed);
+        QVERIFY(!last.message.isEmpty());
+        QCOMPARE(dav.count("PUT"), 0);
+
+        // Every upload fails with a server error: one file is tried, not all of them.
+        dav.intercept = [](const MockDav::Seen &seen) {
+            return seen.method == "PUT" ? std::optional(500) : std::nullopt;
+        };
+        engine.runPass(false);
+        QCOMPARE(dav.count("PUT"), 1);
+        QCOMPARE(last.phase, Phase::Paused);
+        QCOMPARE(last.retryIn, 120);
+        QCOMPARE(last.counts.failed, 1);
+        QCOMPARE(last.counts.pending, 2);
+        QCOMPARE(folder.row(u"IMG_0001.JPG"_s)->attempts, 1);
+        // That file waits for its back-off now, so one the server fails on every time does not hold up the others.
+        dav.requests.clear();
+        dav.intercept = [](const MockDav::Seen &seen) {
+            return seen.method == "PUT" && seen.path.contains(u"IMG_0001") ? std::optional(500) : std::nullopt;
+        };
+        engine.runPass(false);
+        QCOMPARE(dav.count("PUT"), 2);
+        QCOMPARE(last.phase, Phase::Incomplete);
+        QCOMPARE(last.counts.failed, 1);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0002.jpg"_s));
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0003.jpg"_s));
+
+        // "Too many requests" with a time: the pass waits that long and no file is marked.
+        folder.add(u"IMG_0004.JPG"_s, "the fourth photo!!!!", 30);
+        folder.add(u"IMG_0005.JPG"_s, "the fifth photo!!!!!!", 20);
+        dav.requests.clear();
+        dav.intercept = [](const MockDav::Seen &seen) {
+            return seen.method == "PUT" ? std::optional(429) : std::nullopt;
+        };
+        dav.interceptHeaders = {{"Retry-After", "45"}};
+        engine.runPass(false);
+        QCOMPARE(dav.count("PUT"), 1);
+        QCOMPARE(last.phase, Phase::Paused);
+        QCOMPARE(last.retryIn, 45);
+        QCOMPARE(last.counts.failed, 1); // IMG_0001 from before only
+        QVERIFY(folder.row(u"IMG_0004.JPG"_s)->state == backup::LedgerState::Pending);
+
+        QCOMPARE(net::NetworkError::parseRetryAfter("120"), 120);
+        QCOMPARE(net::NetworkError::parseRetryAfter(""), 0);
+        QCOMPARE(net::NetworkError::parseRetryAfter("soon"), 0);
+        QCOMPARE(net::NetworkError::parseRetryAfter("-5"), 0);
+        QCOMPARE(net::NetworkError::parseRetryAfter("Wed, 21 Oct 2015 07:28:00 GMT"), 0); // in the past
+        const QByteArray inAMinute =
+            QLocale::c()
+                .toString(QDateTime::currentDateTimeUtc().addSecs(60), u"ddd, dd MMM yyyy HH:mm:ss 'GMT'"_s)
+                .toLatin1();
+        const int parsed = net::NetworkError::parseRetryAfter(inAMinute);
+        QVERIFY2(parsed >= 55 && parsed <= 60, inAMinute.constData());
+    }
+
     // MARK: Folder watching (SPEC §7.17.1)
 
     void watchRelevantNames()

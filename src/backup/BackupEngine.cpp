@@ -92,14 +92,39 @@ void BackupEngine::open()
 
 void BackupEngine::updateSettings(const BackupSettings &settings)
 {
+    // A pass or import reads `m_settings` all the way, also across its waits for the server — and those waits deliver
+    // this call. The new settings are taken once the work stopped (`takeWaiting`), before anything else that waits: a
+    // backup pass stops before its next file and starts again with them, an import the user started runs to its end.
+    if (m_busy) {
+        if (m_nextSettings || settings != m_settings)
+            m_nextSettings = settings;
+        return;
+    }
     m_settings = settings;
 }
 
 void BackupEngine::updateFeatures(const ServerFeatures &features)
 {
+    // `m_remote` may be in the middle of a request, whose wait delivers this call: replaced once the work is done
+    // (`takeWaiting`).
+    if (m_busy) {
+        m_nextFeatures = features;
+        return;
+    }
     m_features = features;
     if (m_remote)
         m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
+}
+
+bool BackupEngine::takeWaiting()
+{
+    // Only between two pieces of work (`m_busy` is off): nothing reads the settings or uses `m_remote` now.
+    if (m_nextFeatures)
+        updateFeatures(*std::exchange(m_nextFeatures, std::nullopt));
+    if (!m_nextSettings)
+        return false;
+    m_settings = *std::exchange(m_nextSettings, std::nullopt);
+    return true;
 }
 
 void BackupEngine::prioritize(const QStringList &keys)
@@ -344,26 +369,42 @@ bool BackupEngine::deferWhileBusy(std::function<void()> work)
 
 void BackupEngine::runDeferred()
 {
-    if (m_deferred.empty())
+    if (m_deferred.empty() || m_drainQueued)
         return;
-    auto next = std::move(m_deferred.front());
-    m_deferred.erase(m_deferred.begin());
-    QMetaObject::invokeMethod(this, std::move(next), Qt::QueuedConnection);
+    m_drainQueued = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            // Everything that waited, in the order it was asked. A pass or import among it is busy again while it runs
+            // (what arrives then waits for the next round, which it asks for itself when it is done).
+            m_drainQueued = false;
+            while (!m_busy && !m_deferred.empty()) {
+                auto next = std::move(m_deferred.front());
+                m_deferred.erase(m_deferred.begin());
+                next();
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void BackupEngine::queuePass(bool force)
+{
+    // Folded into one pass after the current work (forced if any request was).
+    m_passForce = m_passForce || force;
+    if (m_passPending)
+        return;
+    m_passPending = true;
+    m_deferred.push_back([this] {
+        const bool forced = std::exchange(m_passForce, false);
+        m_passPending = false;
+        runPass(forced);
+    });
 }
 
 void BackupEngine::runPass(bool force)
 {
     if (m_busy) {
-        // Folded into one pass after the current work (forced if any request was).
-        m_passForce = m_passForce || force;
-        if (!m_passPending) {
-            m_passPending = true;
-            m_deferred.push_back([this] {
-                const bool forced = std::exchange(m_passForce, false);
-                m_passPending = false;
-                runPass(forced);
-            });
-        }
+        queuePass(force);
         return;
     }
     m_busy = true;
@@ -379,6 +420,9 @@ void BackupEngine::runPass(bool force)
         publish(true);
     }
     m_busy = false;
+    // Settings that arrived meanwhile: the pass runs again with them.
+    if (takeWaiting())
+        queuePass(force);
     runDeferred();
 }
 
@@ -467,7 +511,7 @@ void BackupEngine::runPassNow(bool force)
             m_status.done = int(from);
             publish(true);
             reconcile(batch, force);
-            if (cancelled())
+            if (cancelled() || m_nextSettings)
                 return;
             refreshCounts();
             Q_EMIT ledgerChanged();
@@ -477,6 +521,12 @@ void BackupEngine::runPassNow(bool force)
                 if (w->entry.isDone()) {
                     ++m_status.done;
                     continue;
+                }
+                if (m_nextSettings) {
+                    // New settings (another folder or naming, backup turned off): not one more file with the old ones.
+                    refreshCounts();
+                    Q_EMIT ledgerChanged();
+                    return;
                 }
                 if (upload(*w, m_settings.folder) == Outcome::Stop) {
                     refreshCounts();
@@ -741,6 +791,7 @@ void BackupEngine::importFiles(const ImportRequest &request)
     Q_EMIT ledgerChanged();
     Q_EMIT importFinished(result);
     m_busy = false;
+    takeWaiting();
     runDeferred();
 }
 

@@ -179,6 +179,10 @@ private:
     void importNow(const ImportRequest &request, ImportResult &result);
     bool deferWhileBusy(std::function<void()> work);
     void runDeferred();
+    /// A pass after the current work; several requests make one pass.
+    void queuePass(bool force);
+    /// Takes the settings and features that waited for the work to end; true when there were new settings.
+    bool takeWaiting();
     /// The account database failed (`store::SqlError`): the pass ends as failed with the "localStorage" blocker.
     void storageFailed(const QString &detail);
     std::optional<Work> evaluate(const LocalFile &file, const LedgerEntry *row, const BackupSource &source,
@@ -212,6 +216,12 @@ private:
     bool m_passPending = false;
     bool m_passForce = false;
     std::vector<std::function<void()>> m_deferred;
+    /// A queued call that runs `m_deferred` is on its way.
+    bool m_drainQueued = false;
+    /// Settings and server features that arrived while a pass or import ran (the last ones count); taken when it is
+    /// done. A running pass stops before its next file when settings wait.
+    std::optional<BackupSettings> m_nextSettings;
+    std::optional<ServerFeatures> m_nextFeatures;
     /// Failed files are tried again without waiting for their back-off (a forced pass, an import).
     bool m_retryAll = false;
     /// "Back Up Now" on a selection (Apple §21.1.1): `sourceId\nrelativePath` of files that go first.

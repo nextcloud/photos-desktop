@@ -202,3 +202,11 @@ if(TARGET nextcloud-photos)
         NCP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     set_tests_properties(test_app_routes PROPERTIES RUN_SERIAL TRUE LABELS ui)
 endif()
+# leftovers: the notifications list and the notify_push socket (core, were in the UI layer) against local servers.
+ncp_add_test(test_notification_watcher ncp_core)
+if(TARGET Qt6::WebSockets)
+    target_link_libraries(test_notification_watcher PRIVATE Qt6::WebSockets)
+    target_compile_definitions(test_notification_watcher PRIVATE NCP_TEST_WEBSOCKETS)
+endif()
+# leftovers: the travel globe's map tiles and country lookup (core, were in ui/GlobeModel) against a local server.
+ncp_add_test(test_map_services ncp_core)

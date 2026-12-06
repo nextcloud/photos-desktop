@@ -16,6 +16,8 @@ ncp_add_test(test_timeline ncp_domain)
 ncp_add_test(test_store ncp_store)
 # Manual upload, local files, file-manager integration (feat/qt-upload)
 ncp_add_test(test_upload ncp_core)
+# The upload queue that survives a restart, folders read off the GUI thread.
+ncp_add_test(test_upload_queue ncp_core)
 # Discover (map, people, tags, folders)
 ncp_add_test(test_discover ncp_store)
 # Backup (D3)
@@ -145,3 +147,7 @@ if(WIN32)
     endif()
 endif()
 ncp_add_test(test_film_export ncp_ui)
+# Database errors at the session's entry points, and the last-resort guard for exceptions that reach the event loop
+# (app/GuardedApplication.h).
+ncp_add_test(test_session_errors ncp_core)
+ncp_add_test(test_app_guard ncp_store)

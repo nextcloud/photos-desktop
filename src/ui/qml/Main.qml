@@ -190,7 +190,7 @@ ApplicationWindow {
         readonly property Action quit: Action {
             text: Theme.isWindows ? qsTr("Exit") : qsTr("Quit")
             shortcut: StandardKey.Quit
-            onTriggered: Qt.quit()
+            onTriggered: Uploads.requestQuit() // asks first while uploads run (quitDialog)
         }
         readonly property Action goLibrary: Action {
             text: qsTr("Library"); shortcut: "Ctrl+1"; enabled: !!App.session
@@ -879,6 +879,36 @@ ApplicationWindow {
             if (pendingFileIds.length > 0)
                 App.session.addToAlbum(id, pendingFileIds)
             window.navigate("album", { albumId: id, title: albumName })
+        }
+    }
+
+    // Quit while uploads run (Uploads.requestQuit(); also the tray's Quit): they go on at the next start.
+    Dialog {
+        id: quitDialog
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Quit Nextcloud Photos?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        contentWidth: 380
+        Label {
+            width: 380
+            wrapMode: Text.Wrap
+            text: qsTr("Uploads are still running. They continue the next time you start Nextcloud Photos.")
+        }
+        Component.onCompleted: {
+            const ok = standardButton(Dialog.Ok)
+            if (ok)
+                ok.text = Theme.isWindows ? qsTr("Exit") : qsTr("Quit")
+        }
+        onAccepted: Qt.quit()
+        Connections {
+            target: Uploads
+            function onQuitConfirmationRequested() {
+                window.show()
+                window.raise()
+                window.requestActivate()
+                quitDialog.open()
+            }
         }
     }
 

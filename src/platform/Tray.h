@@ -40,6 +40,8 @@ public:
     // adds "Next Wallpaper"; Guest Mode leaves only Open and Quit in the menu.
     void setWallpaperShuffle(bool on, std::function<void()> next);
     void setRestricted(bool restricted);
+    /// What "Quit" does instead of quitting at once (asking first while uploads run).
+    void setQuitHandler(std::function<void()> quit) { m_quit = std::move(quit); }
 
 private:
     void update();
@@ -47,6 +49,7 @@ private:
 
     core::BackupModel *m_backup;
     std::function<void()> m_showWindow;
+    std::function<void()> m_quit;
     QSystemTrayIcon *m_icon = nullptr;
     QMenu *m_menu = nullptr;
     QAction *m_state = nullptr;

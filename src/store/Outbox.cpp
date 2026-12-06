@@ -28,6 +28,9 @@ static double now()
     return double(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
 }
 
+/// Seconds the queue waits after the outcome of an operation could not be written to the database.
+static constexpr double databaseErrorPause = 30;
+
 QString PendingOperation::kindName(Kind kind)
 {
     switch (kind) {
@@ -231,15 +234,30 @@ void Outbox::schedule(double seconds)
 
 void Outbox::report()
 {
-    const int pending =
-        store().db().scalar(u"SELECT count(*) FROM operation WHERE state = 'pending'"_s).value_or(0).toInt();
-    const int failed = OutboxQueue::failedCount(store());
-    const QString lastError = store()
-                                  .db()
-                                  .scalar(u"SELECT lastError FROM operation WHERE state = 'failed' ORDER BY id DESC LIMIT 1"_s)
-                                  .value_or(QVariant())
-                                  .toString();
-    Q_EMIT stateChanged(pending, failed, lastError);
+    // Called at the end of every slot: a database that cannot be read (full disk, I/O error, locked for longer than
+    // the busy timeout) must not end the thread with an exception.
+    try {
+        const int pending =
+            store().db().scalar(u"SELECT count(*) FROM operation WHERE state = 'pending'"_s).value_or(0).toInt();
+        const int failed = OutboxQueue::failedCount(store());
+        const QString lastError =
+            store()
+                .db()
+                .scalar(u"SELECT lastError FROM operation WHERE state = 'failed' ORDER BY id DESC LIMIT 1"_s)
+                .value_or(QVariant())
+                .toString();
+        m_reportedPending = pending;
+        m_reportedFailed = failed;
+        Q_EMIT stateChanged(pending, failed, lastError);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+    }
+}
+
+void Outbox::reportDatabaseError(const SqlError &error)
+{
+    qCWarning(lcOutbox) << "database error:" << error.message();
+    Q_EMIT stateChanged(m_reportedPending, m_reportedFailed, error.message());
 }
 
 void Outbox::run()
@@ -261,8 +279,8 @@ void Outbox::run()
         // writes fail with "database is locked" once another connection has committed (WAL snapshot).
         {
             auto statement = store().db().prepare(
-                u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt FROM operation "
-                u"WHERE state = 'pending' ORDER BY id"_s);
+                u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt, serverErrors, "
+                u"serverErrorSince FROM operation WHERE state = 'pending' ORDER BY id"_s);
             while (statement.step()) {
                 Row row;
                 row.id = statement.int64(0);
@@ -279,6 +297,8 @@ void Outbox::run()
                 row.attempts = statement.integer(5);
                 row.lockedAttempts = statement.integer(6);
                 const auto nextAttempt = statement.optReal(7);
+                row.serverErrors = statement.integer(8);
+                row.serverErrorSince = statement.optReal(9);
                 OutboxScheduler::Entry entry;
                 entry.id = row.id;
                 entry.fileId = row.operation.fileId;
@@ -372,7 +392,7 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
             if (error->kind() == EK::Locked) {
                 // Holds back only this file; given up after 8 answers of 423.
                 const int locked = row.lockedAttempts + 1;
-                if (locked >= 8) {
+                if (locked >= OutboxScheduler::maxLockedAttempts) {
                     store().db().run(u"UPDATE operation SET state = 'failed', lastError = ? WHERE id = ?"_s,
                                      {error->description(), row.id});
                     undo(row.operation);
@@ -386,8 +406,30 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
                     m_backoffStep = std::min(m_backoffStep + 1, 12);
                     m_backoffUntil = now() + std::min(3600.0, std::pow(2.0, m_backoffStep));
                 }
-                store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
-                                 {error->description(), row.id});
+                // The server's own errors (5xx) are counted per operation: one that never gets through is given up and
+                // undone like a refusal, so its optimistic change does not stay for ever. Offline, timeouts and
+                // maintenance mode are not counted; those wait for as long as it takes.
+                const bool serverError = error->kind() == EK::Http && error->status() >= 500;
+                const int serverErrors = row.serverErrors + 1;
+                const double since = row.serverErrorSince.value_or(now());
+                if (serverError && OutboxScheduler::givesUpAfterServerErrors(serverErrors, since, now())) {
+                    qCWarning(lcOutbox) << "operation given up after" << serverErrors
+                                        << "server errors:" << PendingOperation::kindName(row.operation.kind)
+                                        << error->description();
+                    store().db().run(
+                        u"UPDATE operation SET state = 'failed', attempts = attempts + 1, serverErrors = ?, "
+                        u"lastError = ? WHERE id = ?"_s,
+                        {serverErrors, error->description(), row.id});
+                    undo(row.operation);
+                } else if (serverError) {
+                    store().db().run(
+                        u"UPDATE operation SET attempts = attempts + 1, serverErrors = ?, serverErrorSince = ?, "
+                        u"lastError = ? WHERE id = ?"_s,
+                        {serverErrors, since, error->description(), row.id});
+                } else {
+                    store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
+                                     {error->description(), row.id});
+                }
             } else {
                 // Refused for good: 403/404/409… The optimistic change is undone.
                 qCWarning(lcOutbox) << "operation failed:" << PendingOperation::kindName(row.operation.kind)
@@ -398,7 +440,10 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
             }
         }
     } catch (const SqlError &sqlError) {
+        // The outcome could not be recorded (full disk, I/O error): the operation is still queued and would be sent
+        // again at once, over and over. Wait a little before the queue goes on.
         qCWarning(lcOutbox) << "database error:" << sqlError.message();
+        m_backoffUntil = std::max(m_backoffUntil, now() + databaseErrorPause);
     }
     run();
 }
@@ -701,7 +746,13 @@ void Outbox::undo(const PendingOperation &op)
 
 void Outbox::retryFailed()
 {
-    store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0 WHERE state = 'failed'"_s);
+    try {
+        store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0, "
+                         u"serverErrors = 0, serverErrorSince = NULL WHERE state = 'failed'"_s);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     m_backoffUntil = 0;
     m_cancel->reset();
     run();
@@ -709,7 +760,12 @@ void Outbox::retryFailed()
 
 void Outbox::discardFailed()
 {
-    store().db().run(u"DELETE FROM operation WHERE state = 'failed'"_s);
+    try {
+        store().db().run(u"DELETE FROM operation WHERE state = 'failed'"_s);
+    } catch (const SqlError &error) {
+        reportDatabaseError(error);
+        return;
+    }
     report();
     Q_EMIT filesChanged();
     Q_EMIT albumsChanged();

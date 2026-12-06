@@ -465,6 +465,9 @@ Port Apple §5.4.5 exactly:
 - At most 5 parallel operations, and never two for the same file.
 - Deletes and moves carry `If-Match`, with a fallback to lookup by file id.
 - 423 is retried, then the operation is given up.
+- An operation the server keeps answering with an error of its own (HTTP 5xx other than 503 maintenance) is given up
+  after 20 such answers, or after 24 hours of them (at least 3): it moves to the failed list and its optimistic change
+  is undone, as for a refusal. Being offline, timeouts and maintenance mode never give an operation up.
 - 409 on "add to album" counts as success.
 
 ### 5.5 Previews, originals, video
@@ -983,7 +986,9 @@ them. Restore, delete permanently, empty (confirmed). Authentication is required
 - Where `metadataEdit` is available and the server extracted no capture time or GPS, PROPPATCH them from the local
   EXIF.
 - **Chunked upload v2** above 10 MB (`X-NC-WebDAV-Auto-Mkcol: 1`, parallel chunks up to
-  `files.chunked_upload.max_parallel_count`). Uploads resume after a restart.
+  `files.chunked_upload.max_parallel_count`). Uploads resume after a restart: the queue is kept per account (table
+  `uploadJob`), unfinished uploads go on when the account opens again, failed ones stay listed for Retry, and a file
+  that is gone by then is a failed upload. Quitting while uploads run asks first.
 - **Name collisions:** " (2)", " (3)" … Never overwrite.
 - **Progress:** in the toolbar and in a Transfers panel (pause, cancel, retry per item). Transfers continue when the
   window is closed to the tray.

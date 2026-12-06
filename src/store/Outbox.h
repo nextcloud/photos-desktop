@@ -95,6 +95,9 @@ private:
         PendingOperation operation;
         int attempts;
         int lockedAttempts;
+        /// Answers of HTTP 5xx so far, and when the first of them came.
+        int serverErrors = 0;
+        std::optional<double> serverErrorSince;
     };
     AccountStore &store();
     /// Sends one operation (on a thread of `m_pool`); throws `NetworkError`.
@@ -105,6 +108,7 @@ private:
     void undo(const PendingOperation &operation);
     void finish(qint64 id);
     void report();
+    void reportDatabaseError(const SqlError &error);
     void schedule(double seconds);
 
     QString m_databasePath;
@@ -117,6 +121,9 @@ private:
     QSet<qint64> m_inFlight;
     double m_backoffUntil = 0;
     int m_backoffStep = 0;
+    /// What was reported last (repeated with the error when the database cannot be read).
+    int m_reportedPending = 0;
+    int m_reportedFailed = 0;
 };
 
 } // namespace ncp::store

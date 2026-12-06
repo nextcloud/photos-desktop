@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -86,6 +87,17 @@ struct Fixture
             state = {statement.text(0), statement.integer(1), statement.integer(2), statement.optReal(3),
                      statement.text(4)};
         return state;
+    }
+    int serverErrors()
+    {
+        return store->db().scalar(u"SELECT serverErrors FROM operation ORDER BY id LIMIT 1"_s).value_or(-1).toInt();
+    }
+    double serverErrorSince()
+    {
+        return store->db()
+            .scalar(u"SELECT serverErrorSince FROM operation ORDER BY id LIMIT 1"_s)
+            .value_or(0)
+            .toDouble();
     }
     bool sent() { return first().state.isEmpty(); }
     bool failed() { return first().state == u"failed"; }
@@ -347,6 +359,133 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(f.sent(), 6000);
         QVERIFY(f.server.files.value(u"/Photos/a.jpg"_s).favorite);
         QVERIFY(f.server.files.value(u"/Photos/b.jpg"_s).favorite);
+    }
+
+    void serverErrorsAreGivenUpAfterManyAnswersOrALongTime()
+    {
+        using namespace OutboxScheduler;
+        const double t = 1'000'000;
+        QVERIFY(!givesUpAfterServerErrors(1, t, t));
+        QVERIFY(!givesUpAfterServerErrors(maxServerErrorAttempts - 1, t - 3600, t));
+        QVERIFY(givesUpAfterServerErrors(maxServerErrorAttempts, t - 60, t)); // many answers, however fast
+        // A long time, but only with a few answers (two answers a week apart are no reason).
+        QVERIFY(givesUpAfterServerErrors(minServerErrorAttempts, t - maxServerErrorSeconds, t));
+        QVERIFY(!givesUpAfterServerErrors(minServerErrorAttempts - 1, t - 30 * maxServerErrorSeconds, t));
+        QVERIFY(!givesUpAfterServerErrors(minServerErrorAttempts, t - maxServerErrorSeconds + 60, t));
+    }
+
+    void operationTheServerAlwaysFailsIsGivenUpAndUndone()
+    {
+        // The server answers 500 for this delete every time: it must not stay pending for ever with the photo hidden.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "DELETE" ? std::optional(500) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, f.server.files.value(u"/Photos/a.jpg"_s).etag);
+        f.queue(PendingOperation::Kind::Delete, 7, u"/Photos/a.jpg"_s, f.server.files.value(u"/Photos/a.jpg"_s).etag);
+        QVERIFY(!f.store->item(7)); // hidden at once
+        const double started = now();
+        f.outbox->run();
+        QTRY_COMPARE(f.serverErrors(), 1);
+        QCOMPARE(f.first().state, u"pending"_s); // tried again later
+        QVERIFY(f.serverErrorSince() >= started - 1);
+        QVERIFY(!f.store->syncValue(u"reconcileOwed"_s));
+        // The last answer the limit allows: failed, and undone (the next sync owes a reconciliation, which brings
+        // the photo back; a failed operation no longer keeps the sync from restoring it).
+        f.store->db().run(u"UPDATE operation SET serverErrors = ?"_s, {OutboxScheduler::maxServerErrorAttempts - 1});
+        QTRY_VERIFY_WITH_TIMEOUT(f.failed(), 8000); // after the queue's first back-off step (2 s)
+        QCOMPARE(f.serverErrors(), OutboxScheduler::maxServerErrorAttempts);
+        QCOMPARE(f.server.count("DELETE"), 2);
+        QCOMPARE(f.store->syncValue(u"reconcileOwed"_s), std::optional(u"1"_s));
+        QVERIFY(f.server.files.contains(u"/Photos/a.jpg"_s));
+        // Retry starts counting again.
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "DELETE" ? std::optional(502) : std::nullopt;
+        };
+        f.outbox->retryFailed();
+        QTRY_COMPARE_WITH_TIMEOUT(f.serverErrors(), 1, 15000); // 502 is sent four times by the HTTP client first
+        QCOMPARE(f.first().state, u"pending"_s);
+    }
+
+    void serverErrorsForADayAreGivenUp()
+    {
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(500) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        // Two answers so far, the first more than a day ago: the third one gives up.
+        f.store->db().run(u"UPDATE operation SET serverErrors = 2, serverErrorSince = ?"_s,
+                          {now() - OutboxScheduler::maxServerErrorSeconds - 60});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QCOMPARE(f.server.count("PROPPATCH"), 1);
+    }
+
+    void beingOfflineOrInMaintenanceNeverGivesUp()
+    {
+        // No server at all (the connection is refused), then a server in maintenance mode (503): both wait for as long
+        // as it takes, also for an operation that was close to the limit.
+        Fixture f;
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.store->db().run(u"UPDATE operation SET serverErrors = ?, serverErrorSince = ?"_s,
+                          {OutboxScheduler::maxServerErrorAttempts - 1, now() - 30 * 24 * 3600.0});
+        {
+            QTcpServer closed;
+            QVERIFY(closed.listen(QHostAddress::LocalHost));
+            const QUrl url(u"http://127.0.0.1:%1"_s.arg(closed.serverPort()));
+            closed.close();
+            Outbox offline(f.dir.filePath(u"library.sqlite"_s),
+                           net::ServerConnection(url, u"alice"_s, u"alice"_s, u"secret"_s));
+            offline.run();
+            QTRY_COMPARE_WITH_TIMEOUT(f.first().attempts, 1, 30000);
+            QCOMPARE(f.first().state, u"pending"_s);
+            QCOMPARE(f.serverErrors(), OutboxScheduler::maxServerErrorAttempts - 1);
+        }
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(503) : std::nullopt;
+        };
+        f.outbox->run();
+        QTRY_COMPARE_WITH_TIMEOUT(f.first().attempts, 2, 30000);
+        QCOMPARE(f.first().state, u"pending"_s);
+        QCOMPARE(f.serverErrors(), OutboxScheduler::maxServerErrorAttempts - 1);
+        QVERIFY(f.store->item(7)->isFavorite); // the optimistic change stays
+    }
+
+    void databaseErrorsDoNotLeaveTheSlots()
+    {
+        // The queue's table cannot be read or written (here: it is gone; in the field a full disk, an I/O error or a
+        // database locked for longer than the busy timeout). No slot may throw: an exception that leaves a slot ends
+        // the app. The error is reported with the counts known before.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.intercept = [](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return seen.method == "PROPPATCH" ? std::optional(403) : std::nullopt;
+        };
+        f.index(7, u"/Photos/a.jpg"_s, u"e"_s);
+        f.queue(PendingOperation::Kind::Favorite, 7, u"/Photos/a.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.outbox->run();
+        QTRY_VERIFY(f.failed());
+        QSignalSpy states(f.outbox.get(), &Outbox::stateChanged);
+        f.store->db().exec(u"ALTER TABLE operation RENAME TO operationGone"_s);
+        f.outbox->run();
+        f.outbox->retryFailed();
+        f.outbox->discardFailed();
+        QCOMPARE(states.count(), 3);
+        for (const auto &state : states) {
+            QCOMPARE(state.at(0).toInt(), 0);
+            QCOMPARE(state.at(1).toInt(), 1); // the failed operation is still counted
+            QVERIFY(state.at(2).toString().contains(u"operation"_s));
+        }
+        // Back: everything works as before.
+        f.store->db().exec(u"ALTER TABLE operationGone RENAME TO operation"_s);
+        f.outbox->discardFailed();
+        QCOMPARE(states.last().at(1).toInt(), 0);
     }
 
     void userConfigIsWrittenInOrder()

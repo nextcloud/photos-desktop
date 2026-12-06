@@ -183,6 +183,8 @@ private:
     void applyPendingUserConfig(PhotosUserConfig &config);
     void onStatus(const store::SyncStatus &status);
     void updateSummary();
+    /// Tells the user that a change was not stored (and logs why).
+    void reportDatabaseError(const store::SqlError &error);
     QList<FileId> ids(const QVariantList &list) const;
 
     Account m_account;

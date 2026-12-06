@@ -54,6 +54,10 @@ public:
     qint64 chunkSize = 10 * 1024 * 1024;
     /// Sends `OC-Checksum` (reads the file once more before the upload).
     bool checksum = true;
+    /// Transfer timeout of one PUT (a file or a chunk): this long without any data moving ends it.
+    int timeoutMs = 120'000;
+    /// The stall watchdog ends a PUT this long after the transfer timeout should have (see `send`).
+    int stallGraceMs = 15'000;
 
     /// Per-upload facts the caller already knows.
     struct Options
@@ -65,8 +69,10 @@ public:
     };
 
     /// Uploads `localFile` to `<folder>/<fileName>` (the folder is created when missing). A taken name is never
-    /// overwritten: the file gets the next free name. `modifiedAt` (Unix seconds) goes out as `X-OC-MTime`.
-    /// Throws `NetworkError` (Cancelled after `cancel()`), or a Transport error when the file cannot be read.
+    /// overwritten: the file gets the next free name — unless a taken name holds this very file (same size and the
+    /// checksum this upload sends: an earlier attempt whose answer got lost), which is returned as `alreadyThere`.
+    /// `modifiedAt` (Unix seconds) goes out as `X-OC-MTime`.
+    /// Throws `NetworkError` (Cancelled after `cancel()`; `LocalFile` when the file cannot be read).
     UploadedFile upload(const QString &localFile, const QString &folder, const QString &fileName,
                         std::optional<qint64> modifiedAt, const Progress &progress = {}) const;
 
@@ -122,7 +128,10 @@ private:
     Target makeTarget(const QString &localFile, const Options &options) const;
     /// PUT or chunked, then the file's id.
     UploadedFile transfer(const QString &localFile, const Target &target, const Progress &progress) const;
-    QString freePath(const QString &fileName, const QString &folder) const;
+    /// The first name that is free. A taken name that holds the target's content (size and checksum) ends the search
+    /// too: `mine` is that file then.
+    QString freePath(const QString &fileName, const QString &folder, const Target &target,
+                     std::optional<UploadedFile> *mine) const;
     Response putWhole(const QString &localFile, const Target &target, const Progress &progress) const;
     Response putChunked(const QString &localFile, const Target &target, const QString &fingerprint,
                         const Progress &progress) const;

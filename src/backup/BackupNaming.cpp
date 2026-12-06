@@ -101,6 +101,13 @@ QString applyMask(const QString &mask, const QDateTime &date)
     return result;
 }
 
+int stableCounter(const QString &sha256)
+{
+    bool ok = false;
+    const quint32 head = sha256.left(8).toUInt(&ok, 16);
+    return ok ? int(head % 10'000) : 0;
+}
+
 QString fileName(const QString &originalName, const QString &fileExtension, bool isVideo, double captureTime,
                  const Naming &naming, int counter, const QTimeZone &zone)
 {

@@ -5,12 +5,14 @@
 #include "Bandwidth.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QNetworkCookie>
@@ -21,6 +23,7 @@
 #include <QThread>
 #include <QThreadStorage>
 #include <QTimer>
+#include <QTimeZone>
 
 #include <algorithm>
 #include <cmath>
@@ -79,6 +82,9 @@ QString NetworkError::description() const
         return QCoreApplication::translate("NetworkError", "The server sent an unexpected response: %1").arg(m_message);
     case Kind::UnsupportedServer:
         return m_message;
+    case Kind::LocalFile:
+        return m_message.isEmpty() ? QCoreApplication::translate("NetworkError", "The file could not be read.")
+                                   : m_message;
     }
     return m_message;
 }
@@ -148,6 +154,25 @@ std::optional<NetworkError> NetworkError::fromStatus(int status, const QByteArra
     default:
         return NetworkError(Kind::Http, message, status);
     }
+}
+
+int NetworkError::parseRetryAfter(const QByteArray &header)
+{
+    const QByteArray value = header.trimmed();
+    if (value.isEmpty())
+        return 0;
+    constexpr qint64 day = 24 * 3600;
+    bool ok = false;
+    const qint64 seconds = value.toLongLong(&ok);
+    if (ok)
+        return int(std::clamp<qint64>(seconds, 0, day));
+    // An HTTP date (always GMT): "Wed, 21 Oct 2026 07:28:00 GMT".
+    QDateTime date =
+        QLocale::c().toDateTime(QString::fromLatin1(value), QStringLiteral("ddd, dd MMM yyyy hh:mm:ss 'GMT'"));
+    if (!date.isValid())
+        return 0;
+    date.setTimeZone(QTimeZone::UTC);
+    return int(std::clamp<qint64>(QDateTime::currentDateTimeUtc().secsTo(date), 0, day));
 }
 
 // MARK: - TrustStore
@@ -375,8 +400,10 @@ Response HttpClient::responseFrom(QNetworkReply *reply)
 
 void HttpClient::throwIfError(const Response &response)
 {
-    if (auto error = NetworkError::fromStatus(response.status, response.data))
+    if (auto error = NetworkError::fromStatus(response.status, response.data)) {
+        error->retryAfter = NetworkError::parseRetryAfter(response.header("retry-after"));
         throw *error;
+    }
 }
 
 Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)

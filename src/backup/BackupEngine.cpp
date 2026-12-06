@@ -92,14 +92,39 @@ void BackupEngine::open()
 
 void BackupEngine::updateSettings(const BackupSettings &settings)
 {
+    // A pass or import reads `m_settings` all the way, also across its waits for the server — and those waits deliver
+    // this call. The new settings are taken once the work stopped (`takeWaiting`), before anything else that waits: a
+    // backup pass stops before its next file and starts again with them, an import the user started runs to its end.
+    if (m_busy) {
+        if (m_nextSettings || settings != m_settings)
+            m_nextSettings = settings;
+        return;
+    }
     m_settings = settings;
 }
 
 void BackupEngine::updateFeatures(const ServerFeatures &features)
 {
+    // `m_remote` may be in the middle of a request, whose wait delivers this call: replaced once the work is done
+    // (`takeWaiting`).
+    if (m_busy) {
+        m_nextFeatures = features;
+        return;
+    }
     m_features = features;
     if (m_remote)
         m_remote = std::make_unique<BackupRemote>(m_connection, m_features, m_cancel);
+}
+
+bool BackupEngine::takeWaiting()
+{
+    // Only between two pieces of work (`m_busy` is off): nothing reads the settings or uses `m_remote` now.
+    if (m_nextFeatures)
+        updateFeatures(*std::exchange(m_nextFeatures, std::nullopt));
+    if (!m_nextSettings)
+        return false;
+    m_settings = *std::exchange(m_nextSettings, std::nullopt);
+    return true;
 }
 
 void BackupEngine::prioritize(const QStringList &keys)
@@ -112,9 +137,14 @@ void BackupEngine::forgetSource(const QString &sourceId)
 {
     if (deferWhileBusy([this, sourceId] { forgetSource(sourceId); }))
         return;
-    open();
-    m_ledger->removeSource(sourceId);
-    refreshCounts();
+    try {
+        open();
+        m_ledger->removeSource(sourceId);
+        refreshCounts();
+    } catch (const store::SqlError &error) {
+        storageFailed(error.message());
+        return;
+    }
     publish(true);
     Q_EMIT ledgerChanged();
 }
@@ -125,6 +155,20 @@ void BackupEngine::refreshCounts()
     for (const auto &source : m_settings.sources)
         ids.append(source.id);
     m_status.counts = ids.isEmpty() ? BackupLedger::Counts{} : m_ledger->counts(ids);
+}
+
+void BackupEngine::storageFailed(const QString &detail)
+{
+    // The app's own database on this computer (a full disk, a locked or damaged file): nothing the server has to do
+    // with and nothing that is different a moment later. No retry is asked for; the model's periodic pass looks again.
+    qCWarning(lcBackup) << "backup database error:" << detail;
+    m_status.phase = BackupStatus::Phase::Failed;
+    m_status.blocker = u"localStorage"_s;
+    m_status.message = tr("The backup could not save its progress on this computer. Check that the disk is not full.");
+    m_status.retryIn = 0;
+    m_status.currentName.clear();
+    m_status.currentPath.clear();
+    publish(true);
 }
 
 void BackupEngine::publish(bool force)
@@ -156,7 +200,13 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
                 m_ledger->upsert(skipped);
                 return std::nullopt;
             }
-            return Work{*row, file.absolutePath, file.sidecars};
+            if (!row->sha256.isEmpty())
+                return Work{*row, file.absolutePath, file.sidecars};
+            // Never hashed (the file could not be read): read again below — after its back-off, not in every pass.
+            if (row->state == LedgerState::Failed && !m_retryAll &&
+                !m_prioritized.contains(file.sourceId + u'\n' + file.relativePath) &&
+                now() - row->updatedAt < retryDelay(row->attempts))
+                return std::nullopt;
         }
         if (dateSkip && !row->sha256.isEmpty()) {
             LedgerEntry pending = *row;
@@ -319,31 +369,60 @@ bool BackupEngine::deferWhileBusy(std::function<void()> work)
 
 void BackupEngine::runDeferred()
 {
-    if (m_deferred.empty())
+    if (m_deferred.empty() || m_drainQueued)
         return;
-    auto next = std::move(m_deferred.front());
-    m_deferred.erase(m_deferred.begin());
-    QMetaObject::invokeMethod(this, std::move(next), Qt::QueuedConnection);
+    m_drainQueued = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            // Everything that waited, in the order it was asked. A pass or import among it is busy again while it runs
+            // (what arrives then waits for the next round, which it asks for itself when it is done).
+            m_drainQueued = false;
+            while (!m_busy && !m_deferred.empty()) {
+                auto next = std::move(m_deferred.front());
+                m_deferred.erase(m_deferred.begin());
+                next();
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void BackupEngine::queuePass(bool force)
+{
+    // Folded into one pass after the current work (forced if any request was).
+    m_passForce = m_passForce || force;
+    if (m_passPending)
+        return;
+    m_passPending = true;
+    m_deferred.push_back([this] {
+        const bool forced = std::exchange(m_passForce, false);
+        m_passPending = false;
+        runPass(forced);
+    });
 }
 
 void BackupEngine::runPass(bool force)
 {
     if (m_busy) {
-        // Folded into one pass after the current work (forced if any request was).
-        m_passForce = m_passForce || force;
-        if (!m_passPending) {
-            m_passPending = true;
-            m_deferred.push_back([this] {
-                const bool forced = std::exchange(m_passForce, false);
-                m_passPending = false;
-                runPass(forced);
-            });
-        }
+        queuePass(force);
         return;
     }
     m_busy = true;
-    runPassNow(force);
+    try {
+        runPassNow(force);
+    } catch (const store::SqlError &error) {
+        storageFailed(error.message());
+    }
+    // However the pass ended (an error, new settings), it does not go on saying that it runs. A cancelled engine is on
+    // its way out and says nothing more.
+    if (m_status.isRunning() && !cancelled()) {
+        m_status.phase = BackupStatus::Phase::Idle;
+        publish(true);
+    }
     m_busy = false;
+    // Settings that arrived meanwhile: the pass runs again with them.
+    if (takeWaiting())
+        queuePass(force);
     runDeferred();
 }
 
@@ -352,6 +431,7 @@ void BackupEngine::runPassNow(bool force)
     if (cancelled())
         return;
     open();
+    m_retryAll = force;
     m_status.uploadedThisPass = 0;
     m_status.retryIn = 0;
     m_status.blocker.clear();
@@ -431,7 +511,7 @@ void BackupEngine::runPassNow(bool force)
             m_status.done = int(from);
             publish(true);
             reconcile(batch, force);
-            if (cancelled())
+            if (cancelled() || m_nextSettings)
                 return;
             refreshCounts();
             Q_EMIT ledgerChanged();
@@ -441,6 +521,12 @@ void BackupEngine::runPassNow(bool force)
                 if (w->entry.isDone()) {
                     ++m_status.done;
                     continue;
+                }
+                if (m_nextSettings) {
+                    // New settings (another folder or naming, backup turned off): not one more file with the old ones.
+                    refreshCounts();
+                    Q_EMIT ledgerChanged();
+                    return;
                 }
                 if (upload(*w, m_settings.folder) == Outcome::Stop) {
                     refreshCounts();
@@ -468,12 +554,6 @@ void BackupEngine::runPassNow(bool force)
         Work none;
         handleError(none, error);
         refreshCounts();
-        publish(true);
-        return;
-    } catch (const store::SqlError &error) {
-        qCWarning(lcBackup) << "ledger error:" << error.message();
-        m_status.phase = BackupStatus::Phase::Failed;
-        m_status.message = tr("The backup database could not be written.");
         publish(true);
         return;
     }
@@ -524,8 +604,9 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     const double captured = entry.captureTime.value_or(entry.mtime);
     const QString folder = BackupNaming::folder(folderBase, m_settings.subfolders, captured);
     const QString ext = BackupMatcher::extension(entry.name());
-    const QString name = BackupNaming::fileName(entry.name(), ext.isEmpty() ? u"bin"_s : ext, entry.kind == MediaKind::Video,
-                                                captured, m_settings.naming, m_status.done);
+    const QString name =
+        BackupNaming::fileName(entry.name(), ext.isEmpty() ? u"bin"_s : ext, entry.kind == MediaKind::Video, captured,
+                               m_settings.naming, BackupNaming::stableCounter(entry.sha256));
     m_status.phase = BackupStatus::Phase::Uploading;
     m_status.currentName = entry.name();
     m_status.currentPath = work.absolutePath;
@@ -638,6 +719,24 @@ BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception
         m_status.message = description;
         return Outcome::Stop;
     };
+    auto failFile = [&] {
+        if (work.entry.relativePath.isEmpty())
+            return;
+        work.entry.state = LedgerState::Failed;
+        ++work.entry.attempts;
+        work.entry.lastError = description;
+        work.entry.updatedAt = now();
+        m_ledger->upsert(work.entry);
+    };
+    auto waitForServer = [&] {
+        // The whole pass waits; the model starts the next one on a network change or after `retryIn` — as long as the
+        // server asked for (Retry-After), within reason.
+        m_status.phase = BackupStatus::Phase::Paused;
+        m_status.message = tr("Waiting for the server: %1").arg(description);
+        const int asked = error ? error->retryAfter : 0;
+        m_status.retryIn = asked > 0 ? std::clamp(asked, 5, 3600) : 120;
+        return Outcome::Stop;
+    };
     switch (kind) {
     case NetworkError::Kind::Cancelled:
         m_status.phase = BackupStatus::Phase::Idle;
@@ -653,22 +752,29 @@ BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception
     case NetworkError::Kind::TimedOut:
     case NetworkError::Kind::Transport:
     case NetworkError::Kind::Maintenance:
-        // The whole pass waits; the model starts the next one on a network change or after a while.
-        m_status.phase = BackupStatus::Phase::Paused;
-        m_status.message = tr("Waiting for the server: %1").arg(description);
-        m_status.retryIn = 120;
-        return Outcome::Stop;
+        return waitForServer();
     default:
         break;
     }
-    // A problem with this file: try it again after its back-off.
-    if (!work.entry.relativePath.isEmpty()) {
-        work.entry.state = LedgerState::Failed;
-        ++work.entry.attempts;
-        work.entry.lastError = description;
-        work.entry.updatedAt = now();
-        m_ledger->upsert(work.entry);
+    if (error && (error->isTransient() || kind == NetworkError::Kind::InvalidResponse)) {
+        // 429, 423, 5xx, an answer that makes no sense: the server is not well, and the next file would fail the same
+        // way. The pass waits instead of marking the whole list failed. This file is marked, so that a file the server
+        // fails on every time is passed by (its back-off) and does not hold up the others for good; being asked to
+        // slow down (429) is not about the file.
+        if (kind != NetworkError::Kind::RateLimited)
+            failFile();
+        return waitForServer();
     }
+    if (work.entry.relativePath.isEmpty()) {
+        // Not about one file (the reconciliation's search): this pass cannot go on, and says so.
+        qCInfo(lcBackup) << "pass failed:" << description;
+        m_status.phase = BackupStatus::Phase::Failed;
+        m_status.message = description;
+        return Outcome::Stop;
+    }
+    // A problem with this file (also one that cannot be read on this computer): try it again after its back-off, and
+    // go on with the next.
+    failFile();
     qCInfo(lcBackup) << "upload failed:" << description;
     return Outcome::Continue;
 }
@@ -698,16 +804,26 @@ void BackupEngine::importFiles(const ImportRequest &request)
     if (deferWhileBusy([this, request] { importFiles(request); }))
         return;
     m_busy = true;
-    importNow(request);
+    ImportResult result;
+    result.deviceId = request.deviceId;
+    try {
+        importNow(request, result);
+        refreshCounts();
+    } catch (const store::SqlError &error) {
+        // The app's own database (a full disk, a locked file): the import ends here and says so.
+        qCWarning(lcBackup) << "backup database error during an import:" << error.message();
+        result.error = tr("The import could not save its progress on this computer. Check that the disk is not full.");
+    }
+    Q_EMIT ledgerChanged();
+    Q_EMIT importFinished(result);
     m_busy = false;
+    takeWaiting();
     runDeferred();
 }
 
-void BackupEngine::importNow(const ImportRequest &request)
+void BackupEngine::importNow(const ImportRequest &request, ImportResult &result)
 {
     open();
-    ImportResult result;
-    result.deviceId = request.deviceId;
     if (request.mtpFiles.empty()) {
         importBatch(request, result);
     } else {
@@ -718,6 +834,8 @@ void BackupEngine::importNow(const ImportRequest &request)
         // The names come from the device: each one is made safe, and the result must lie below the staging folder
         // before anything is created, written or removed (no `..`, separators or links out of it).
         QDir().mkpath(request.root);
+        // Also when the import ends on an error.
+        const auto removeStaging = qScopeGuard([&request] { QDir(request.root).removeRecursively(); });
         for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
             ImportRequest part = request;
             part.relativePaths.clear();
@@ -756,17 +874,14 @@ void BackupEngine::importNow(const ImportRequest &request)
                 part.relativePaths.append(file.path);
                 part.localPaths.insert(file.path, local);
             }
-            const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
-            for (const auto &local : staged)
-                QFile::remove(local);
-            if (!go)
+            const auto removeStaged = qScopeGuard([&staged] {
+                for (const auto &local : staged)
+                    QFile::remove(local);
+            });
+            if (!part.relativePaths.isEmpty() && !importBatch(part, result))
                 break;
         }
-        QDir(request.root).removeRecursively();
     }
-    refreshCounts();
-    Q_EMIT ledgerChanged();
-    Q_EMIT importFinished(result);
 }
 
 bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &result)
@@ -798,11 +913,20 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
         file.kind = *kind;
         const auto it = rows.constFind(relative);
         bool unstable = false;
-        const BackupSettings saved = m_settings;
-        m_settings.since.reset();
-        // Cards are written once (and camera clocks put times in the future): no stability wait.
-        auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
-        m_settings = saved;
+        std::optional<Work> w;
+        {
+            // No date limit for an import, and what failed before is tried again at once (the user asked). Put back
+            // also when the ledger throws.
+            const BackupSettings saved = m_settings;
+            m_settings.since.reset();
+            m_retryAll = true;
+            const auto restore = qScopeGuard([this, &saved] {
+                m_settings = saved;
+                m_retryAll = false;
+            });
+            // Cards are written once (and camera clocks put times in the future): no stability wait.
+            w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
+        }
         if (w)
             work.push_back(std::move(*w));
         else if (auto row = m_ledger->entry(sourceId, relative); row && row->isDone())

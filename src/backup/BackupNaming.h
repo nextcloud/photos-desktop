@@ -43,7 +43,13 @@ std::optional<QString> number(const QString &originalName);
 
 bool isAppleEditedName(const QString &originalName);
 
-/// Name of the uploaded file. `counter` gives the number when the original name has none.
+/// A number (0…9999) that is always the same for a file's content, from its SHA-256: the `counter` of a file whose
+/// name has no digits. The Files app counts up there; a number that depends on the pass would give the same file
+/// another name in the next pass (uploaded twice after an interruption).
+int stableCounter(const QString &sha256);
+
+/// Name of the uploaded file. `counter` gives the number when the original name has none; it must be the same every
+/// time the file is named (`stableCounter`).
 QString fileName(const QString &originalName, const QString &fileExtension, bool isVideo, double captureTime,
                  const Naming &naming, int counter = 0, const QTimeZone &zone = QTimeZone::systemTimeZone());
 

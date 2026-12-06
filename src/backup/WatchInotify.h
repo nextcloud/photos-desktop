@@ -4,6 +4,9 @@
 // Recursive folder watching with inotify (Linux, SPEC §7.17.1): one watch per folder, added for new subfolders as they
 // appear. `fs.inotify.max_user_watches` running out (ENOSPC) → `limitReached` and FolderWatcher rescans instead;
 // `IN_Q_OVERFLOW` → `overflowed` (a full pass).
+//
+// Lives on one thread (the GUI's): the inotify descriptor and the watch list are used there only. The folders below a
+// root or a new folder are listed on a worker thread and watched when that is done.
 
 #pragma once
 
@@ -30,8 +33,10 @@ public:
     int watchCount() const override { return int(m_paths.size()); }
 
 private:
-    /// Adds watches for `folder` and the folders below it; false when the watch limit was hit.
-    bool addTree(const QString &folder);
+    /// Lists the folders below `folder` on a worker thread and watches them when that is done (`limitReached` when
+    /// the watch limit is hit then). `folder` itself is watched by the caller (`addOne`).
+    void addTreeLater(const QString &folder);
+    /// Watches one folder; false when the watch limit was hit.
     bool addOne(const QString &folder);
     void readEvents();
 
@@ -40,6 +45,8 @@ private:
     QHash<int, QString> m_paths; // watch descriptor → folder
     QStringList m_excluded;
     bool m_limitHit = false;
+    /// Counts `stop()`: a walk that was started before the last one is dropped.
+    quint64 m_generation = 0;
 };
 
 } // namespace ncp::backup

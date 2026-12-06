@@ -147,7 +147,8 @@ Uploader::Target Uploader::makeTarget(const QString &localFile, const Options &o
 {
     const QFileInfo info(localFile);
     if (!info.isFile() || !info.isReadable())
-        throw NetworkError(NetworkError::Kind::Transport, QCoreApplication::translate("Uploader", "The file cannot be read."));
+        throw NetworkError(NetworkError::Kind::LocalFile,
+                           QCoreApplication::translate("Uploader", "The file cannot be read."));
     Target target;
     target.size = info.size();
     target.headers.append(std::pair<QByteArray, QByteArray>("X-NC-WebDAV-Auto-Mkcol", "1"));
@@ -186,7 +187,12 @@ UploadedFile Uploader::upload(const QString &localFile, const QString &folder, c
     Target target = makeTarget(localFile, Options{modifiedAt, {}});
     ensureFolder(folder);
     for (int attempt = 1;; ++attempt) {
-        target.path = freePath(fileName, folder);
+        // A taken name that holds this very file (size and checksum) is this upload from an earlier attempt whose
+        // answer got lost: done, not uploaded again as "name (2)".
+        std::optional<UploadedFile> mine;
+        target.path = freePath(fileName, folder, target, &mine);
+        if (mine)
+            return *mine;
         try {
             return transfer(localFile, target, progress);
         } catch (const NetworkError &error) {
@@ -233,16 +239,20 @@ void Uploader::ensureFolder(const QString &folder) const
     }
 }
 
-QString Uploader::freePath(const QString &fileName, const QString &folder) const
+QString Uploader::freePath(const QString &fileName, const QString &folder, const Target &target,
+                           std::optional<UploadedFile> *mine) const
 {
     for (int number = 1; number <= 1000; ++number) {
         const QString path = joinPath(folder, numberedName(fileName, number));
-        try {
-            m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId});
-        } catch (const NetworkError &error) {
-            if (error.kind() == NetworkError::Kind::NotFound)
-                return path;
-            throw;
+        auto existing = stat(path);
+        if (!existing)
+            return path;
+        // Only by content: a file of the same size alone is another file.
+        if (mine && !target.digest.isEmpty() && existing->size == target.size && existing->fileId > 0 &&
+            existing->hasSha256(target.digest)) {
+            existing->alreadyThere = true;
+            *mine = std::move(existing);
+            return path;
         }
     }
     throw NetworkError(NetworkError::Kind::Conflict, QCoreApplication::translate("Uploader", "No free file name was found."), 409);
@@ -252,7 +262,7 @@ Response Uploader::putWhole(const QString &localFile, const Target &target, cons
 {
     QFile file(localFile);
     if (!file.open(QIODevice::ReadOnly))
-        throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+        throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
     Request request;
     request.method = "PUT";
     request.url = m_dav.connection().filesUrl(target.path);
@@ -262,7 +272,7 @@ Response Uploader::putWhole(const QString &localFile, const Target &target, cons
     request.header("Content-Type", "application/octet-stream");
     request.header("Content-Length", QByteArray::number(target.size));
     request.bodyDevice = &file;
-    request.timeoutMs = 120'000;
+    request.timeoutMs = timeoutMs;
     const qint64 total = target.size;
     return send(request, [&progress, total](qint64 sent) {
         if (progress)
@@ -301,10 +311,10 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
 
         QFile file(localFile);
         if (!file.open(QIODevice::ReadOnly))
-            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+            throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
         qint64 done = qint64(index - 1) * chunk;
         if (!file.seek(done))
-            throw NetworkError(NetworkError::Kind::Transport, file.errorString());
+            throw NetworkError(NetworkError::Kind::LocalFile, file.errorString());
         if (progress && done > 0)
             progress(done, size);
         try {
@@ -314,8 +324,9 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
                 const qint64 expected = length(index);
                 QByteArray bytes = file.read(expected);
                 if (bytes.size() != expected)
-                    throw NetworkError(NetworkError::Kind::Transport,
-                                       QCoreApplication::translate("Uploader", "The file changed while it was uploaded."));
+                    throw NetworkError(
+                        NetworkError::Kind::LocalFile,
+                        QCoreApplication::translate("Uploader", "The file changed while it was uploaded."));
                 QBuffer body(&bytes);
                 body.open(QIODevice::ReadOnly);
                 Request put;
@@ -325,7 +336,7 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
                 put.header("Content-Type", "application/octet-stream");
                 put.header("Content-Length", QByteArray::number(expected));
                 put.bodyDevice = &body;
-                put.timeoutMs = 120'000;
+                put.timeoutMs = timeoutMs;
                 // One retry of a chunk after a transient failure; the next attempt of the upload continues from here.
                 for (int tries = 1;; ++tries) {
                     try {
@@ -353,8 +364,10 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
             if (error.kind() == NetworkError::Kind::NotFound && !restarted)
                 continue;
             // Cancelled by the user, or given up for good (not a lost connection or a login problem): the chunks are of
-            // no use any more. After a transient failure they stay, and the next attempt continues them.
-            if (!error.isTransient() && error.kind() != NetworkError::Kind::Unauthorized)
+            // no use any more. After a transient failure they stay, and the next attempt continues them; so do they
+            // when the local file could not be read (it may be readable again).
+            if (!error.isTransient() && error.kind() != NetworkError::Kind::Unauthorized &&
+                error.kind() != NetworkError::Kind::LocalFile)
                 abandonChunks(name);
             throw;
         }
@@ -502,11 +515,33 @@ Response Uploader::send(Request request, const std::function<void(qint64)> &sent
         });
         poll.start(100);
     }
+    // The same watchdog as HttpClient::sendOnce: Qt's transfer timeout has been seen not to fire when a tunnel died
+    // mid-request. Nothing sent and nothing received for the timeout plus 15 s ends the request, so the caller's thread
+    // does not wait in this loop for ever.
+    bool stalled = false;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    if (request.timeoutMs > 0) {
+        watchdog.setInterval(request.timeoutMs + stallGraceMs);
+        const auto alive = [&watchdog] { watchdog.start(); };
+        QObject::connect(reply.get(), &QNetworkReply::readyRead, &watchdog, alive);
+        QObject::connect(reply.get(), &QNetworkReply::uploadProgress, &watchdog, alive);
+        QObject::connect(&watchdog, &QTimer::timeout, &loop, [&] {
+            stalled = true;
+            reply->abort();
+            loop.quit();
+        });
+        watchdog.start();
+    }
     if (!reply->isFinished())
         loop.exec();
-    data += reply->readAll();
+    watchdog.stop();
+    if (reply->isOpen()) // closed after an abort
+        data += reply->readAll();
     if (m_cancel && m_cancel->isCancelled())
         throw NetworkError(NetworkError::Kind::Cancelled);
+    if (stalled)
+        throw NetworkError(NetworkError::Kind::TimedOut);
     if (auto error = HttpClient::transportError(reply.get()))
         throw *error;
     Response response = HttpClient::responseFrom(reply.get());

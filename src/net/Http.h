@@ -87,7 +87,9 @@ public:
         Http,
         Ocs,
         InvalidResponse,
-        UnsupportedServer
+        UnsupportedServer,
+        /// A file on this computer could not be read (an upload's source): not the server's or the network's fault.
+        LocalFile
     };
 
     NetworkError(Kind kind, QString message = {}, int status = 0);
@@ -98,6 +100,8 @@ public:
     /// The certificate the server presented (untrusted certificate).
     QSslCertificate certificate;
     QString host;
+    /// Seconds the server asked to wait (`Retry-After` of a 429 or 503); 0 when it did not say.
+    int retryAfter = 0;
 
     /// A sentence for the user.
     QString description() const;
@@ -105,6 +109,8 @@ public:
     const char *what() const noexcept override;
 
     static std::optional<NetworkError> fromStatus(int status, const QByteArray &body);
+    /// `Retry-After` in seconds (a number of seconds or an HTTP date), at most a day; 0 when absent or not understood.
+    static int parseRetryAfter(const QByteArray &header);
     static QString serverMessage(const QByteArray &body);
 
 private:

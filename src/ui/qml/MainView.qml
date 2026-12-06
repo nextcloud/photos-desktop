@@ -244,13 +244,70 @@ Item {
             color: Theme.separator
         }
 
-        Sidebar {
-            id: sidebar
-            visible: window.sidebarVisible
+        Item {
+            id: sidebarSlot
+            visible: window.sidebarVisible && (!root.sidebarCollapsed || Theme.isWindows)
             SplitView.preferredWidth: Theme.sidebarWidth
-            SplitView.minimumWidth: 190
-            SplitView.maximumWidth: 380
-            onNavigateRequested: (target, args) => root.navigate(target, args)
+            SplitView.minimumWidth: root.railShown ? rail.implicitWidth : 190
+            SplitView.maximumWidth: root.railShown ? rail.implicitWidth : 380
+
+            // One sidebar: in the row, or in the drawer over the page while the window is narrow.
+            Sidebar {
+                id: sidebar
+                parent: root.sidebarCollapsed ? drawerHost : sidebarSlot
+                anchors.fill: parent
+                onNavigateRequested: (target, args) => {
+                    root.navigate(target, args)
+                    if (target !== "search" || args.submit) // typing in the search field keeps it open
+                        sidebarDrawer.close()
+                }
+            }
+
+            // Windows: the icons of the sidebar's first rows; the button at the top opens the whole sidebar.
+            Rectangle {
+                id: rail
+                anchors.fill: parent
+                visible: root.railShown
+                implicitWidth: 48
+                color: Theme.sidebarBackground
+                clip: true
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Navigation")
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    spacing: 2
+                    RailButton {
+                        text: qsTr("Open Navigation")
+                        iconId: "menu"
+                        onClicked: root.toggleSidebarOverlay()
+                    }
+                    RailButton {
+                        text: qsTr("Search")
+                        iconId: "search"
+                        selected: sidebar.highlight === "search"
+                        onClicked: root.focusSearch()
+                    }
+                    Repeater {
+                        model: root.railShown ? sidebar.layout.pinnedRows.concat(["albums"]) : []
+                        delegate: RailButton {
+                            required property string modelData
+                            visible: sidebar.rowAvailable(modelData) && !(modelData === "albums" && sidebar.layout.isHidden("albums"))
+                            text: sidebar.rowSpecs[modelData].text
+                            iconId: sidebar.rowSpecs[modelData].icon
+                            selected: sidebar.highlight === modelData
+                            onClicked: root.navigate(modelData, {})
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                    RailButton {
+                        text: App.session ? qsTr("Account: %1 on %2").arg(App.session.displayName).arg(App.session.host) : qsTr("Account")
+                        iconId: "people"
+                        onClicked: root.toggleSidebarOverlay()
+                    }
+                }
+            }
         }
 
         StackView {
@@ -286,6 +343,67 @@ Item {
                 if (page && page.Accessible && !page.Accessible.name)
                     page.Accessible.name = page.title || (sidebar.rowSpecs[root.destination] || {}).text || ""
             }
+        }
+    }
+
+    Drawer {
+        id: sidebarDrawer
+        edge: Qt.application.layoutDirection === Qt.RightToLeft ? Qt.RightEdge : Qt.LeftEdge
+        width: Math.min(Theme.sidebarWidth + 20, root.width - 64)
+        height: root.height
+        padding: 0
+        modal: true
+        dragMargin: 0 // opened by its button, not by a drag from the window's edge (the grid selects by dragging)
+        interactive: root.sidebarCollapsed
+        onAboutToShow: y = root.mapToItem(null, 0, 0).y // below a menu bar
+        enter: Transition { NumberAnimation { property: "position"; to: 1; duration: Motion.normal; easing.type: Motion.enterEasing } }
+        exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.normal; easing.type: Motion.exitEasing } }
+        background: Rectangle { color: Theme.sidebarBackground }
+        Item {
+            id: drawerHost
+            anchors.fill: parent
+        }
+    }
+
+    /// One icon of the Windows rail: named by its tooltip (hover and keyboard focus) and to screen readers.
+    component RailButton: AbstractButton {
+        id: railButton
+        property string iconId
+        property bool selected: false
+        Layout.fillWidth: true
+        implicitHeight: Theme.sidebarRowHeight + 4
+        focusPolicy: Qt.TabFocus
+        hoverEnabled: true
+        Accessible.role: Accessible.ListItem
+        Accessible.name: text
+        Accessible.selected: selected
+        Accessible.onPressAction: clicked()
+        ToolTip.visible: (hovered || visualFocus) && text.length > 0
+        ToolTip.delay: 600
+        ToolTip.text: text
+        background: Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                radius: Theme.radius
+                color: railButton.selected ? Theme.selectionFill
+                       : railButton.hovered || railButton.visualFocus ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.04) : "transparent"
+                border.width: railButton.visualFocus ? 2 : 0
+                border.color: Theme.accent
+            }
+            Rectangle {
+                visible: railButton.selected
+                width: 3
+                height: 16
+                radius: 1.5
+                x: 4
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.accent
+            }
+        }
+        contentItem: Item {
+            Icon { anchors.centerIn: parent; iconId: railButton.iconId; size: 17; color: Theme.text }
         }
     }
 

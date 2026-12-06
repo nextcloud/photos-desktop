@@ -36,6 +36,20 @@ Item {
         window.openViewer(grid.model, index)
     }
 
+    /// The selection's menus for the page header's selection bar: all commands, and "Add to Album".
+    function openSelectionMenu(item) {
+        contextMenu.index = -1
+        contextMenu.popup(item, 0, item.height)
+    }
+    function openAlbumMenu(item) {
+        albumPicker.popup(item, 0, item.height)
+    }
+    /// The web link of the one selected item, on the clipboard.
+    function copySelectionLink() {
+        if (grid.selectionCount === 1 && App.session)
+            App.copyText(App.session.webUrl(grid.selectedFileIds()[0]))
+    }
+
     // d8-quality: the room for a classic scroll bar (Windows, KDE) is decided after the layout, not in the grid's width
     // binding: the width changes the layout, the layout the scroll bar, the scroll bar the width (the binding loop seen
     // on the Folders and Person pages). Stable: with the room the grid only gets taller.
@@ -77,6 +91,8 @@ Item {
             // d8-quality: exposed as a list whose tiles are its items (PhotoGridAccessible).
             Accessible.role: Accessible.List
             Accessible.name: qsTr("Photos")
+            /// The view around this grid: the page header's selection bar opens its menus (PageHeader.qml).
+            readonly property Item gridView: view
             y: flick.contentY
             width: flick.width - (view.scrollRoom ? scrollBar.width : 0)
             height: flick.height
@@ -287,30 +303,7 @@ Item {
         }
         MenuSeparator { visible: contextMenu.index >= 0 }
         MenuItem { action: window.commands.favorite }
-        Menu {
-            id: addToAlbumMenu
-            title: qsTr("Add to Album")
-            enabled: contextMenu.selected > 0 && !!App.session && !!App.session.features.photosDAV
-            MenuItem {
-                text: qsTr("New Album…")
-                onTriggered: {
-                    newAlbumDialog.pendingFileIds = grid.selectedFileIds()
-                    newAlbumDialog.open()
-                }
-            }
-            MenuSeparator {}
-            Repeater {
-                model: addToAlbumMenu.opened && App.session ? App.session.recentAlbums(10) : []
-                delegate: MenuItem {
-                    required property var modelData
-                    text: modelData.title
-                    onTriggered: {
-                        App.session.addToAlbum(modelData.id, grid.selectedFileIds())
-                        window.showMessage(qsTr("Added %n item(s) to “%1”.", "", contextMenu.selected).arg(modelData.title))
-                    }
-                }
-            }
-        }
+        AddToAlbumMenu {}
         // photographer: ratings and flags, culling view, compare, similar photos, external editors (Apple §15.2, §15.5).
         CullRatingMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
         CullFlagMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
@@ -403,7 +396,7 @@ Item {
             text: qsTr("Copy Link")
             visible: contextMenu.selected === 1
             height: visible ? implicitHeight : 0
-            onTriggered: App.copyText(App.session.webUrl(grid.selectedFileIds()[0]))
+            onTriggered: view.copySelectionLink()
         }
         MenuSeparator {}
         MenuItem {
@@ -412,5 +405,34 @@ Item {
             onTriggered: App.session.archiveItems(grid.selectedFileIds(), !(grid.model && grid.model.source === "archive"))
         }
         MenuItem { action: window.commands.remove }
+    }
+
+    AddToAlbumMenu { id: albumPicker }
+
+    /// "Add to Album": a new album or one of the albums used last. In the context menu and behind the header's button.
+    component AddToAlbumMenu: Menu {
+        id: albumMenu
+        title: qsTr("Add to Album")
+        enabled: grid.selectionCount > 0 && !!App.session && !!App.session.features.photosDAV
+        MenuItem {
+            text: qsTr("New Album…")
+            onTriggered: {
+                newAlbumDialog.pendingFileIds = grid.selectedFileIds()
+                newAlbumDialog.open()
+            }
+        }
+        MenuSeparator {}
+        Repeater {
+            model: albumMenu.opened && App.session ? App.session.recentAlbums(10) : []
+            delegate: MenuItem {
+                required property var modelData
+                text: modelData.title
+                onTriggered: {
+                    const count = grid.selectionCount
+                    App.session.addToAlbum(modelData.id, grid.selectedFileIds())
+                    window.showMessage(qsTr("Added %n item(s) to “%1”.", "", count).arg(modelData.title))
+                }
+            }
+        }
     }
 }

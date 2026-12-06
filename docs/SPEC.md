@@ -605,8 +605,8 @@ left alone.
   - a Settings page with a navigation list on Windows;
   - `KCM`-like pages on KDE;
   - a preferences dialog on GNOME.
-- **Narrow windows** (below 900 px wide) collapse the sidebar into a hamburger button. The minimum window size is
-  640 × 480.
+- **Narrow windows** (below 900 px wide) collapse the sidebar: a button in the page header opens it over the page; on
+  Windows a rail of icons stays (NavigationView's compact pane). The minimum window size is 720 × 480.
 - **Window and app state are restored** at the next start: size, position, maximised state, sidebar width, the last
   screen.
 

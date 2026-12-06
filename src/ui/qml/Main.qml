@@ -143,7 +143,9 @@ ApplicationWindow {
             icon.name: Theme.iconName("sidebar")
             icon.source: Theme.iconSource("sidebar")
             shortcut: Theme.isMac ? "Meta+Ctrl+S" : "F9"
-            onTriggered: window.sidebarVisible = !window.sidebarVisible
+            // A narrow window: the sidebar opens over the page (MainView).
+            onTriggered: window.mainView && window.mainView.sidebarCollapsed
+                         ? window.mainView.toggleSidebarOverlay() : window.sidebarVisible = !window.sidebarVisible
         }
         readonly property Action syncNow: Action {
             text: qsTr("Sync Now")

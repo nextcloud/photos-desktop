@@ -173,8 +173,9 @@ bool AppModel::takeWelcome(const QString &accountId)
 
 void AppModel::restore()
 {
-#ifndef NDEBUG
-    // Debug builds sign in without a browser (screenshots, UI tests; SPEC §8).
+#if !defined(NDEBUG) || defined(NCP_DEV_OVERRIDES)
+    // Debug builds, and release builds with the development overrides (CI's test builds; never a release package,
+    // those are built with NCP_DEV_OVERRIDES=OFF), sign in without a browser (screenshots, UI tests; SPEC §8).
     const auto debugLogin = qEnvironmentVariable("PHOTOS_DEBUG_LOGIN");
     if (!debugLogin.isEmpty()) {
         qCInfo(lcApp) << "debug login";

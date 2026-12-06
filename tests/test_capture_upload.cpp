@@ -786,6 +786,53 @@ private Q_SLOTS:
         QCOMPARE(dav.count("PUT"), 0);
     }
 
+    void settingsAndFeaturesWaitForTheRunningPass()
+    {
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        BackupFolder folder;
+        folder.add(u"IMG_0001.JPG"_s, "the oldest photo", 60);
+        folder.add(u"IMG_0002.JPG"_s, "the second photo!", 50);
+        backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+        engine.updateSettings(folder.settings());
+        backup::BackupStatus last;
+        connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                [&last](const backup::BackupStatus &s) { last = s; });
+        // What the model sends while a pass waits for the server arrives inside that wait: new server features during
+        // the reconciliation's search (the object that runs the search must stay: it reads the answer, which lists a
+        // file here, with its own members), and "backup off" during the first upload (the pass must not upload the
+        // next file with settings that are gone).
+        dav.addFile(u"files/alice/Documents.jpg"_s, "something else on the server");
+        dav.searchListsFiles = true;
+        int searches = 0;
+        dav.before = [&](const MockDav::Seen &seen) {
+            if (seen.method == "SEARCH" && searches++ == 0)
+                engine.updateFeatures(ServerFeatures{});
+            if (seen.method == "PUT" && dav.count("PUT") == 1) {
+                // A pass that was asked for before the settings came runs after them, not with the old ones.
+                engine.runPass(false);
+                auto off = folder.settings();
+                off.enabled = false;
+                engine.updateSettings(off);
+            }
+        };
+        engine.runPass(false);
+        QVERIFY(searches >= 1);
+        QCOMPARE(dav.count("PUT"), 1);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0001.jpg"_s));
+        QVERIFY(!last.isRunning());
+        // The settings are taken after the pass, which runs again with them: off.
+        QTRY_COMPARE(last.phase, backup::BackupStatus::Phase::Off);
+        QCOMPARE(dav.count("PUT"), 1);
+        // On again: the rest goes up.
+        dav.before = {};
+        engine.updateSettings(folder.settings());
+        engine.runPass(false);
+        QCOMPARE(last.phase, backup::BackupStatus::Phase::UpToDate);
+        QVERIFY(dav.entries.contains(u"files/alice/Photos/IMG_0002.jpg"_s));
+    }
+
     void aBrokenLedgerEndsThePassWithAMessage()
     {
         qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");

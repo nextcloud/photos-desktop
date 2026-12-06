@@ -146,6 +146,21 @@ Page {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Turns the card over")
+                Accessible.onPressAction: flipper.flipped = !flipper.flipped
+                // The keyboard turns it too: a Tab stop, Space or Return.
+                activeFocusOnTab: true
+                Keys.onSpacePressed: flipper.flipped = !flipper.flipped
+                Keys.onReturnPressed: flipper.flipped = !flipper.flipped
+                Keys.onEnterPressed: flipper.flipped = !flipper.flipped
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    z: -1
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.width: flipper.activeFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
             }
 
             BusyIndicator {
@@ -181,6 +196,7 @@ Page {
                 spacing: Theme.spacing
 
                 Item { implicitHeight: 4 }
+                //: Caption, noun: the picture side of a postcard
                 Caption { text: qsTr("Front") }
                 GridLayout {
                     Layout.leftMargin: Theme.spacingXxl
@@ -196,7 +212,6 @@ Page {
                             Layout.fillWidth: true
                             text: page.postcard.styleTitle(modelData)
                             checkable: true
-                //: Caption, noun: the picture side of a postcard
                             checked: page.postcard.style === modelData
                             highlighted: checked
                             onClicked: { page.postcard.style = modelData; flipper.flipped = false }
@@ -208,10 +223,12 @@ Page {
                     Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("Lettering, e.g. Greetings from Lisbon")
+                    Accessible.name: placeholderText
                     text: page.postcard.greeting
                     onTextEdited: { page.postcard.greeting = text; flipper.flipped = false }
                 }
 
+                //: Caption: the text written on the postcard's back
                 Caption { text: qsTr("Message") }
                 ScrollView {
                     Layout.leftMargin: Theme.spacingXxl
@@ -221,6 +238,7 @@ Page {
                     TextArea {
                         id: messageArea
                         placeholderText: qsTr("Write something nice…")
+                        Accessible.name: placeholderText
                         wrapMode: TextEdit.Wrap
                         text: page.postcard.message
                         onTextChanged: if (text !== page.postcard.message) { page.postcard.message = text; flipper.flipped = true }
@@ -228,7 +246,6 @@ Page {
                 }
                 Label {
                     textFormat: Text.PlainText
-                //: Caption: the text written on the postcard's back
                     Layout.leftMargin: Theme.spacingXxl
                     Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
@@ -242,10 +259,12 @@ Page {
                     Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("To (a name)")
+                    Accessible.name: placeholderText
                     text: page.postcard.recipient
                     onTextEdited: { page.postcard.recipient = text; flipper.flipped = true }
                 }
 
+                //: Caption, noun: the postage stamp drawn on the postcard
                 Caption { text: qsTr("Stamp") }
                 Flow {
                     Layout.leftMargin: Theme.spacingXxl
@@ -264,7 +283,6 @@ Page {
                             onClicked: { page.postcard.stamp = modelData; flipper.flipped = true }
                         }
                     }
-                //: Caption, noun: the postage stamp drawn on the postcard
                 }
 
                 Caption { text: qsTr("Sharing"); visible: page.postcard.sent }

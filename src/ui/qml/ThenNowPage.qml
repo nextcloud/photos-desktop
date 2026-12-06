@@ -530,6 +530,10 @@ Page {
             color: "#c0ffffff"
             font: Theme.smallFont
         }
+        // The whole stage pauses and plays: a button for screen readers; the keyboard has Space (and Escape to close).
+        Accessible.role: Accessible.Button
+        Accessible.name: player.paused ? qsTr("Play Then and Now") : qsTr("Pause Then and Now")
+        Accessible.onPressAction: player.paused = !player.paused
         MouseArea {
             anchors.fill: parent
             onClicked: player.paused = !player.paused

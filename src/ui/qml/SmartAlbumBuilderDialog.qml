@@ -61,6 +61,7 @@ Dialog {
                 id: nameField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Smart album name")
+                Accessible.name: placeholderText
                 text: builder.name
                 onTextEdited: builder.name = text
             }
@@ -145,6 +146,7 @@ Dialog {
                     visible: ["folder", "name", "text"].indexOf(row.modelData.type) >= 0
                     Layout.fillWidth: true
                     placeholderText: row.modelData.type === "folder" ? "/Photos/Camera" : ""
+                    Accessible.name: row.modelData.type === "folder" ? qsTr("Folder") : qsTr("Value")
                     text: row.modelData.value
                     onEditingFinished: if (text !== row.modelData.value) builder.setConditionField(row.index, "value", text)
                 }
@@ -160,6 +162,7 @@ Dialog {
                     visible: row.modelData.type === "dateRange"
                     Layout.preferredWidth: 110
                     placeholderText: "2024-01-01"
+                    Accessible.name: qsTr("Date")
                     text: row.modelData.date
                     inputMask: "9999-99-99"
                     onEditingFinished: builder.setConditionField(row.index, "date", text)
@@ -169,6 +172,7 @@ Dialog {
                     visible: row.modelData.type === "dateRange"
                     Layout.preferredWidth: 110
                     placeholderText: "2024-12-31"
+                    Accessible.name: qsTr("End date")
                     text: row.modelData.dateTo
                     inputMask: "9999-99-99"
                     onEditingFinished: builder.setConditionField(row.index, "dateTo", text)

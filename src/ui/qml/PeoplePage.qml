@@ -231,6 +231,7 @@ Page {
             id: nameField
             width: 320
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: renameDialog.accept()
         }
         onAccepted: actions.renamePerson(personName, nameField.text)

@@ -233,6 +233,7 @@ Dialog {
                 visible: albumBox.currentIndex === albumBox.newIndex
                 Layout.fillWidth: true
                 placeholderText: qsTr("Album name")
+                Accessible.name: placeholderText
             }
         }
 

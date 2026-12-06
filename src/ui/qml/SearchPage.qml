@@ -16,6 +16,8 @@ Page {
     id: page
 
     readonly property bool isSearchPage: true
+    // The page's name for screen readers (MainView names a page by its `title`; this one has none of its own).
+    Accessible.name: qsTr("Search")
     property string text
     property alias grid: gridView.grid
     property alias search: searchModel
@@ -101,9 +103,9 @@ Page {
             Button {
                 flat: true
                 height: 28
+                //: Button: removes all search filters
                 text: qsTr("Clear")
                 onClicked: {
-                //: Button: removes all search filters
                     searchModel.clear()
                     if (AppWindow.mainView)
                         AppWindow.mainView.setSearchText("")
@@ -140,9 +142,9 @@ Page {
                 }
             }
             Button {
+                //: Button: applies the chosen date range to the search
                 text: qsTr("Apply")
                 highlighted: true
-                //: Button: applies the chosen date range to the search
                 onClicked: searchModel.applyUnderstood()
             }
         }

@@ -135,6 +135,7 @@ Dialog {
             Layout.fillWidth: true
             echoMode: TextInput.Password
             placeholderText: dialog.mode === "set" ? qsTr("New PIN") : qsTr("App PIN")
+            Accessible.name: placeholderText
             enabled: AppLock.lockoutRemaining === 0
             onAccepted: dialog.mode === "set" ? second.forceActiveFocus() : dialog.submit()
         }
@@ -144,6 +145,7 @@ Dialog {
             visible: dialog.mode === "set"
             echoMode: TextInput.Password
             placeholderText: qsTr("Repeat the PIN")
+            Accessible.name: placeholderText
             onAccepted: dialog.submit()
         }
         Label {

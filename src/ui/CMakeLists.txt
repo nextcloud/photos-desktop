@@ -89,6 +89,7 @@ list(APPEND NCP_QML_FILES
     qml/MemoryPage.qml
     qml/SearchPage.qml
     qml/SearchChip.qml
+    qml/TextLineButton.qml
     qml/SmartAlbumPage.qml
     qml/CommandPalette.qml
     qml/LockScreen.qml

@@ -165,6 +165,7 @@ ColumnLayout {
                 visible: actionBox.currentIndex === 1
                 Layout.fillWidth: true
                 placeholderText: qsTr("Created when missing")
+                Accessible.name: placeholderText
             }
             Item { implicitWidth: 1; visible: actionBox.currentIndex === 1 }
             CheckBox { id: subfolders; visible: actionBox.currentIndex === 1; text: qsTr("Also from folders below it") }

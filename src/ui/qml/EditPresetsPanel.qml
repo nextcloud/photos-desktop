@@ -126,6 +126,7 @@ ColumnLayout {
             id: nameField
             implicitWidth: 300
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: nameDialog.accept()
         }
         onAccepted: {

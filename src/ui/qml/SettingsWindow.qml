@@ -276,6 +276,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: MapSettings.tileUrl
                         placeholderText: MapSettings.defaultTileUrl
+                        Accessible.name: qsTr("Address of the map tiles")
                         selectByMouse: true
                         readOnly: MapSettings.tileUrlManaged // server-verify: policy map_tile_url
                         onAccepted: if (MapSettings.isValidTileUrl(text)) MapSettings.tileUrl = text
@@ -298,8 +299,8 @@ ApplicationWindow {
                         visible: !MapSettings.tileUrlManaged
                         spacing: Theme.spacingM
                         Button {
-                            text: qsTr("Apply")
                             //: Button: uses the address typed for the map tiles
+                            text: qsTr("Apply")
                             enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
                             onClicked: MapSettings.tileUrl = tileField.text
                         }

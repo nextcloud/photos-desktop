@@ -43,6 +43,7 @@ Dialog {
             id: searchField
             Layout.fillWidth: true
             placeholderText: qsTr("Add people or groups…")
+            Accessible.name: placeholderText
             onTextChanged: share.search(text)
             Keys.onDownPressed: if (results.count > 0) { results.currentIndex = 0; results.forceActiveFocus() }
             onAccepted: if (share.results.length > 0 && !share.results[0].added) dialog.addSharee(share.results[0])
@@ -75,8 +76,8 @@ Dialog {
                             Label {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
-                                text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
                                 //: Noun: a group of users an album is shared with (not "to group")
+                                text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
                                 elide: Text.ElideRight
@@ -85,8 +86,8 @@ Dialog {
                         }
                         Label {
                             visible: rowDelegate.modelData.added
-                            text: qsTr("Added")
                             //: Beside a person or group: already one of the people the album is shared with
+                            text: qsTr("Added")
                             color: Theme.tertiaryText
                             font: Theme.smallFont
                         }
@@ -121,8 +122,8 @@ Dialog {
                     elide: Text.ElideRight
                 }
                 Label {
-                    text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
                     //: Noun: a group of users an album is shared with (not "to group")
+                    text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
                     color: Theme.secondaryText
                     font: Theme.smallFont
                 }

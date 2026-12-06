@@ -93,13 +93,14 @@ ScrollView {
                     spacing: Theme.spacingXs
                     RowLayout {
                         Layout.fillWidth: true
-                        Label {
-                            textFormat: Text.PlainText
+                        TextLineButton {
                             Layout.fillWidth: true
                             text: panel.title(card.modelData)
+                            color: Theme.text
+                            font.pixelSize: Application.font.pixelSize
                             font.bold: true
-                            elide: Text.ElideRight
-                            TapHandler { onTapped: panel.selected = card.index }
+                            Accessible.description: panel.selected === card.index ? qsTr("Selected") : qsTr("Selects this mask")
+                            onClicked: panel.selected = card.index
                         }
                         CheckBox {
                             text: qsTr("Invert")

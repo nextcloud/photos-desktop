@@ -111,12 +111,14 @@ Item {
                 TextField {
                     id: dateField
                     placeholderText: qsTr("YYYY-MM-DD")
+                    Accessible.name: qsTr("Date (year-month-day)")
                     inputMask: "9999-99-99;_"
                     implicitWidth: 120
                 }
                 TextField {
                     id: timeField
                     placeholderText: qsTr("HH:MM")
+                    Accessible.name: qsTr("Time (hours:minutes)")
                     inputMask: "99:99;_"
                     implicitWidth: 70
                 }
@@ -182,6 +184,7 @@ Item {
                 Layout.leftMargin: 28
                 enabled: setPlace.checked
                 placeholderText: qsTr("Latitude, longitude – for example 48.8584, 2.2945")
+                Accessible.name: placeholderText
                 onAccepted: if (locationDialog.position) locationDialog.accept()
                 // A typed or pasted position moves the map there.
                 onTextEdited: if (locationDialog.position) pickerLoader.centerOnPosition()

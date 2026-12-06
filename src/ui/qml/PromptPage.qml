@@ -158,9 +158,29 @@ Page {
                               ? qsTr("%n photo(s) added", "", prompts.current.added) : qsTr("No photos added yet"))
                     }
                 }
+                // The card opens this week's album once photos are in it: a button for the keyboard and screen
+                // readers too (a Tab stop, Return or Space, a focus ring).
+                id: themeCard
+                readonly property bool opensAlbum: prompts.current.added > 0
+                activeFocusOnTab: opensAlbum
+                Accessible.role: opensAlbum ? Accessible.Button : Accessible.Grouping
+                Accessible.name: opensAlbum ? qsTr("Open the album of “%1”").arg(prompts.current.title || "")
+                                            : qsTr("This week: %1").arg(prompts.current.title || "")
+                Accessible.onPressAction: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onReturnPressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onEnterPressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onSpacePressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    radius: parent.radius + 3
+                    color: "transparent"
+                    border.width: themeCard.activeFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
                 MouseArea {
                     anchors.fill: parent
-                    enabled: prompts.current.added > 0
+                    enabled: themeCard.opensAlbum
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: page.openAlbum(prompts.current)
                 }
@@ -225,6 +245,22 @@ Page {
                         border.color: "white"
                         border.width: 2
                         Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: Theme.textOnAccent }
+                    }
+                    // A photo to choose: a check box for the keyboard (Tab, Space) and screen readers.
+                    activeFocusOnTab: !tile.added
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: tile.added ? qsTr("Photo %1, already added").arg(tile.index + 1) : qsTr("Photo %1").arg(tile.index + 1)
+                    Accessible.checkable: !tile.added
+                    Accessible.checked: tile.picked || tile.added
+                    Accessible.onToggleAction: if (!tile.added) page.toggle(tile.fileId)
+                    Accessible.onPressAction: if (!tile.added) page.toggle(tile.fileId)
+                    Keys.onSpacePressed: if (!tile.added) page.toggle(tile.fileId)
+                    Keys.onReturnPressed: if (!tile.added) page.toggle(tile.fileId)
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "transparent"
+                        border.width: tile.activeFocus ? 2 : 0
+                        border.color: Theme.accent
                     }
                     MouseArea {
                         anchors.fill: parent

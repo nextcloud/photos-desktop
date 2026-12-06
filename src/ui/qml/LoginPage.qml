@@ -72,6 +72,7 @@ Pane {
                 id: address
                 Layout.fillWidth: true
                 placeholderText: qsTr("cloud.example.com")
+                Accessible.name: qsTr("Server address")
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                 // core-finish: the organisation's server is fixed (policy serverUrl).
                 text: App.policy.serverUrl || ""
@@ -227,8 +228,8 @@ Pane {
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Issued by"); color: Theme.secondaryText }
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
-                Label { text: qsTr("Expires"); color: Theme.secondaryText }
                 //: Label before a certificate's expiry date
+                Label { text: qsTr("Expires"); color: Theme.secondaryText }
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.expires || "" }
                 Label {
                     text: App.pendingCertificate.changed ? qsTr("New SHA-256") : qsTr("SHA-256")

@@ -268,6 +268,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 //: Placeholder: no album chosen
                 placeholderText: qsTr("None")
+                Accessible.name: placeholderText
                 selectByMouse: true
             }
             CheckBox {

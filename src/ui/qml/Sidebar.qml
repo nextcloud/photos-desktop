@@ -310,22 +310,15 @@ Rectangle {
         spacing: 0
 
         // Backup summary (D3, Apple §21.1.2): only while backup is on.
-        Label {
-            textFormat: Text.PlainText
+        TextLineButton {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacingXxl
             Layout.rightMargin: Theme.spacingXl
             Layout.bottomMargin: Theme.spacingXs
             visible: Backup.enabled && text.length > 0
             text: Backup.summaryText
-            color: Theme.secondaryText
-            font: Theme.smallFont
-            elide: Text.ElideRight
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: sidebar.go("backup", {})
-            }
+            Accessible.description: qsTr("Opens Backup")
+            onClicked: sidebar.go("backup", {})
         }
 
         // Uploads while they run or when some failed (SPEC §7.16; feat/qt-upload).
@@ -388,7 +381,7 @@ Rectangle {
             font: Theme.smallFont
             elide: Text.ElideRight
         }
-        Label {
+        TextLineButton {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacingXxl
             Layout.rightMargin: Theme.spacingXl
@@ -396,13 +389,8 @@ Rectangle {
             visible: !!App.session && App.session.failedOperations > 0
             text: App.session ? qsTr("%n change(s) couldn't be saved", "", App.session.failedOperations) : ""
             color: Theme.danger
-            font: Theme.smallFont
-            elide: Text.ElideRight
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: failedMenu.popup()
-            }
+            Accessible.description: qsTr("Opens a menu: try again or discard the changes")
+            onClicked: failedMenu.popup(this, 0, height)
             Menu {
                 id: failedMenu
                 MenuItem { text: qsTr("Try Again"); onTriggered: App.session.retryFailedOperations() }

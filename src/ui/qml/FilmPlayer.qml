@@ -721,6 +721,7 @@ FocusScope {
                 id: birthdayField
                 Layout.fillWidth: true
                 placeholderText: qsTr("YYYY-MM-DD")
+                Accessible.name: qsTr("Birthday (year-month-day)")
                 onAccepted: birthdayDialog.accept()
             }
         }

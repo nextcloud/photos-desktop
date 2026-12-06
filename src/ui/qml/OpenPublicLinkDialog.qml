@@ -46,6 +46,7 @@ Dialog {
             id: field
             Layout.fillWidth: true
             placeholderText: "https://cloud.example.com/index.php/apps/photos/public/…"
+            Accessible.name: qsTr("Link of the shared album")
             selectByMouse: true
             onAccepted: if (dialog.parsed.valid) dialog.accept()
         }
@@ -63,8 +64,8 @@ Dialog {
                 font.weight: Font.DemiBold
                 elide: Text.ElideMiddle
             }
-            Label { text: qsTr("Opens"); color: Theme.secondaryText }
             //: Label before the name of the server a link opens ("Opens: cloud.example.com")
+            Label { text: qsTr("Opens"); color: Theme.secondaryText }
             Label {
                 Layout.fillWidth: true
                 text: qsTr("A public album, in a window of its own")

@@ -56,6 +56,7 @@ void deleteShare(const net::ServerConnection &connection, const QString &shareId
 {
     // Blocking with a bound (used while quitting): cancel the request when the server does not answer in time.
     auto cancel = std::make_shared<net::CancelToken>();
+    cancel->setOutlivesShutdown(true); // sent while the app quits, when every other request is ended
     auto future = QtConcurrent::run([connection, shareId, cancel] {
         try {
             net::PhoneUploadShare::remove(net::OcsClient(connection, cancel), shareId);

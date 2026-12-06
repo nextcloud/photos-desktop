@@ -263,6 +263,16 @@ public:
     bool updateCookie(const QNetworkCookie &) override { return false; }
 };
 
+std::atomic<bool> shuttingDown{false};
+
+/// Whether the work a token stands for should stop: its caller cancelled it, or the app is quitting.
+bool stopped(const CancelTokenPtr &cancel)
+{
+    if (cancel && cancel->isCancelled())
+        return true;
+    return shuttingDown.load(std::memory_order_relaxed) && !(cancel && cancel->outlivesShutdown());
+}
+
 int defaultPort(const QUrl &url)
 {
     const auto scheme = url.scheme().toLower();
@@ -274,6 +284,21 @@ bool HttpClient::isSameOrigin(const QUrl &a, const QUrl &b)
 {
     return !a.host().isEmpty() && a.scheme().compare(b.scheme(), Qt::CaseInsensitive) == 0 &&
            a.host().compare(b.host(), Qt::CaseInsensitive) == 0 && defaultPort(a) == defaultPort(b);
+}
+
+void HttpClient::beginShutdown()
+{
+    shuttingDown.store(true);
+}
+
+bool HttpClient::isShuttingDown()
+{
+    return shuttingDown.load();
+}
+
+void HttpClient::resetShutdown()
+{
+    shuttingDown.store(false);
 }
 
 HttpClient &HttpClient::forCurrentThread()
@@ -411,11 +436,18 @@ Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)
     int attempt = 1;
     constexpr int maxAttempts = 4;
     while (true) {
+        // Seconds the server asked to wait before the next attempt (`Retry-After` of a 429 or 503, SPEC §4.2).
+        int asked = 0;
         try {
             Response response = sendOnce(request, cancel);
             const bool retryable = response.status == 408 || response.status == 429 || response.status == 502 ||
                                    response.status == 503 || response.status == 504;
             if (!request.retry || !retryable || attempt >= maxAttempts || request.bodyDevice)
+                return response;
+            asked = NetworkError::parseRetryAfter(response.header("retry-after"));
+            // Longer than a caller should be kept waiting here: no attempt before the server's time either. The
+            // caller gets the answer (and with `throwIfError` the error with `retryAfter`) and comes back later.
+            if (asked > maxRetryAfterWait)
                 return response;
         } catch (const NetworkError &error) {
             const bool retryable = error.kind() == NetworkError::Kind::TimedOut ||
@@ -424,20 +456,18 @@ Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)
             if (!request.retry || !retryable || attempt >= maxAttempts || request.bodyDevice)
                 throw;
         }
-        // Back off 1, 2, 4 s; stays cancellable.
-        const int delayMs = int(1000 * std::pow(2, attempt - 1));
+        // Back off 1, 2, 4 s, or as long as the server asked for when that is longer; stays cancellable.
+        const int delayMs = std::max(int(1000 * std::pow(2, attempt - 1)), asked * 1000);
         QEventLoop loop;
         QTimer::singleShot(delayMs, &loop, &QEventLoop::quit);
         QTimer poll;
-        if (cancel) {
-            connect(&poll, &QTimer::timeout, &loop, [&] {
-                if (cancel->isCancelled())
-                    loop.quit();
-            });
-            poll.start(100);
-        }
+        connect(&poll, &QTimer::timeout, &loop, [&] {
+            if (stopped(cancel))
+                loop.quit();
+        });
+        poll.start(100);
         loop.exec();
-        if (cancel && cancel->isCancelled())
+        if (stopped(cancel))
             throw NetworkError(NetworkError::Kind::Cancelled);
         ++attempt;
     }
@@ -445,7 +475,7 @@ Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)
 
 Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &cancel)
 {
-    if (cancel && cancel->isCancelled())
+    if (stopped(cancel))
         throw NetworkError(NetworkError::Kind::Cancelled);
     std::unique_ptr<QNetworkReply> reply(start(request));
     std::unique_ptr<QSaveFile> file;
@@ -494,14 +524,16 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
         }
     });
     connect(reply.get(), &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    // The caller's cancel, or the app quitting (also for callers without a token). The loop is left at once: an
+    // aborted reply reports `finished` through the event loop, which is one more thing that could fail to come.
     QTimer poll;
-    if (cancel) {
-        connect(&poll, &QTimer::timeout, &loop, [&] {
-            if (cancel->isCancelled())
-                reply->abort();
-        });
-        poll.start(100);
-    }
+    connect(&poll, &QTimer::timeout, &loop, [&] {
+        if (stopped(cancel)) {
+            reply->abort();
+            loop.quit();
+        }
+    });
+    poll.start(100);
     // Watchdog: Qt's transfer timeout has been seen not to fire when a tunnel died mid-request (the HTTP thread spun
     // and the request never finished). No data and no progress for the timeout plus 15 s ends the request here.
     bool stalled = false;
@@ -531,7 +563,7 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
         file->write(rest);
     else
         data += rest;
-    if (cancel && cancel->isCancelled())
+    if (stopped(cancel))
         throw NetworkError(NetworkError::Kind::Cancelled);
     if (truncated) {
         // Stopped here (an abort, not a transport failure): what came so far, marked as incomplete.

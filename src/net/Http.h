@@ -127,9 +127,14 @@ public:
     void cancel() { m_cancelled.store(true); }
     bool isCancelled() const { return m_cancelled.load(); }
     void reset() { m_cancelled.store(false); }
+    /// For the few requests that are part of quitting (the "Add from Phone" link is taken back): not ended by
+    /// `HttpClient::beginShutdown()`. Whoever sets it bounds the request itself (a time limit, then `cancel()`).
+    void setOutlivesShutdown(bool value) { m_outlivesShutdown.store(value); }
+    bool outlivesShutdown() const { return m_outlivesShutdown.load(); }
 
 private:
     std::atomic<bool> m_cancelled{false};
+    std::atomic<bool> m_outlivesShutdown{false};
 };
 using CancelTokenPtr = std::shared_ptr<CancelToken>;
 
@@ -175,6 +180,19 @@ public:
     static void throwIfError(const Response &response);
     /// Same scheme, host (case-insensitive) and port (default ports filled in): where redirects may lead.
     static bool isSameOrigin(const QUrl &a, const QUrl &b);
+
+    /// The app is quitting: every blocking `send()` on any thread (running, waiting to retry, or started later) ends
+    /// as `Cancelled` within a poll interval, with or without a cancel token, so no worker thread that waits for a
+    /// server keeps the process from ending. Called once (the application's `aboutToQuit`); `resetShutdown` is for
+    /// tests.
+    static void beginShutdown();
+    static bool isShuttingDown();
+    static void resetShutdown();
+
+    /// The longest `send()` waits between its own retries because the server asked for it (`Retry-After`). A server
+    /// that asks for more gets no further attempt from `send()`: the answer goes to the caller, who reads
+    /// `NetworkError::retryAfter` and comes back later.
+    static constexpr int maxRetryAfterWait = 20;
 
     QNetworkAccessManager *manager() const { return m_manager; }
 

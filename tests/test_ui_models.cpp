@@ -8,6 +8,7 @@
 #include "core/Session.h"
 #include "ui/AlbumModel.h"
 #include "ui/MediaModel.h"
+#include "ui/PhotoGrid.h"
 #include "ui/PhotoGridBadges.h"
 #include "ui/PlaceModel.h"
 #include "ui/PreviewUrl.h"
@@ -15,6 +16,7 @@
 #include "ui/SessionBound.h"
 #include "ui/SmartAlbumModel.h"
 
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -308,6 +310,35 @@ private Q_SLOTS:
         QVERIFY(again.chips().isEmpty());
         smart.remove(id);
         QTRY_COMPARE(smart.rowCount(), 0);
+    }
+
+    void photoGridDrawsWithTheSoftwareRenderer()
+    {
+        // The software scene graph (the offscreen platform this test runs on, a PC without a GPU) reads a node the
+        // moment it is added: the grid's image nodes were added before they had their texture, and the first frame
+        // with a section header crashed (the app's --self-test with an account, too).
+        QQuickWindow window;
+        if (window.rendererInterface()->graphicsApi() != QSGRendererInterface::Software)
+            QSKIP("not the software renderer");
+        window.resize(640, 480);
+        ui::MediaModel model;
+        model.setSession(m_session.get());
+        QTRY_VERIFY(model.loaded());
+        auto *grid = new ui::PhotoGrid(window.contentItem());
+        grid->setSize(QSizeF(640, 480));
+        grid->setSectionHeaders(true);
+        grid->setModel(&model);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        // Headers (text pictures) and placeholders are drawn; a frame is rendered.
+        const QImage frame = window.grabWindow();
+        QVERIFY(!frame.isNull());
+        QVERIFY(grid->contentHeight() > 0);
+        // And again after the rows changed (nodes are reused or dropped).
+        m_session->store().removeItems({3});
+        QTRY_COMPARE(model.count(), 2);
+        QVERIFY(!window.grabWindow().isNull());
+        delete grid;
     }
 
     void previewUrls()

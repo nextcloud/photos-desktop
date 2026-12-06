@@ -93,38 +93,49 @@ public:
         cursor = firstChild();
         index = 0;
     }
-    QSGNode *slot(Kind kind)
+    /// The node for the next child: the one that is there when it is of this kind, else a new one. A new node
+    /// (`*fresh`) is not a child yet: the caller appends it once it is set up. The software renderer (the offscreen
+    /// platform, a PC without a GPU) reads a node the moment it is added, and an image node without its texture
+    /// crashed it there.
+    QSGNode *slot(Kind kind, bool *fresh)
     {
         if (cursor && index < kinds.size() && kinds[index] == kind) {
             QSGNode *node = cursor;
             cursor = cursor->nextSibling();
             ++index;
+            *fresh = false;
             return node;
         }
         dropFrom(); // another kind here: what follows is made again
         QSGNode *node = kind == Kind::Image ? static_cast<QSGNode *>(window->createImageNode())
                                             : static_cast<QSGNode *>(window->createRectangleNode());
-        appendChildNode(node);
         kinds.push_back(kind);
         ++index;
+        *fresh = true;
         return node;
     }
     QSGImageNode *image(QSGTexture *texture, const QRectF &rect, const QRectF &source = {})
     {
-        auto *node = static_cast<QSGImageNode *>(slot(Kind::Image));
+        bool fresh = false;
+        auto *node = static_cast<QSGImageNode *>(slot(Kind::Image, &fresh));
         node->setOwnsTexture(false);
         if (node->texture() != texture)
             node->setTexture(texture);
         node->setFiltering(QSGTexture::Linear);
         node->setSourceRect(source.isNull() ? QRectF(QPointF(), texture->textureSize()) : source);
         node->setRect(rect);
+        if (fresh)
+            appendChildNode(node);
         return node;
     }
     QSGRectangleNode *rectangle(const QRectF &rect, const QColor &color)
     {
-        auto *node = static_cast<QSGRectangleNode *>(slot(Kind::Rectangle));
+        bool fresh = false;
+        auto *node = static_cast<QSGRectangleNode *>(slot(Kind::Rectangle, &fresh));
         node->setRect(rect);
         node->setColor(color);
+        if (fresh)
+            appendChildNode(node);
         return node;
     }
     /// Deletes the children from the cursor on (the end of a frame, or where the kinds stop matching).

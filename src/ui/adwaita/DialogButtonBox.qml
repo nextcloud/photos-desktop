@@ -31,7 +31,7 @@ T.DialogButtonBox {
             radius: height / 2
             opacity: response.enabled ? 1 : 0.5
             color: response.highlighted
-                   ? (response.down ? AdwTokens.accentPressed : response.hovered ? Qt.lighter(AdwTokens.accent, 1.08) : AdwTokens.accent)
+                   ? (response.down ? AdwTokens.accentPressed : response.hovered ? AdwTokens.accentFillHovered : AdwTokens.accentFill)
                    : AdwTokens.fg(response.down ? 0.28 : response.hovered ? 0.15 : 0.1)
             border.width: response.visualFocus ? 2 : 0
             border.color: AdwTokens.tint(AdwTokens.accent, 0.5)

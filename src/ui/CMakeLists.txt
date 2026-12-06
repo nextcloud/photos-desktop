@@ -282,6 +282,7 @@ qt_add_qml_module(ncp_ui
         ${NCP_D8_SOURCES} # d8-quality
         ${NCP_VIEWER_SOURCES} # viewer: the info panel's facts
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
+    DEPENDENCIES Nextcloud.Photos.Core
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
@@ -301,6 +302,9 @@ endif()
 
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
 add_subdirectory(adwaita)
+# The QML module Nextcloud.Photos.Core (App, Uploads, Backup, …), which the QML files of this module import.
+add_subdirectory(coreqml)
+target_link_libraries(ncp_ui PUBLIC ncp_coreqml)
 # Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with
 # AVFoundation there (Qt's Darwin backend takes no frames from the app).
 if(APPLE)

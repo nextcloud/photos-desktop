@@ -104,3 +104,6 @@ target_sources(ncp_core PRIVATE BatchRenameService.h BatchRenameService.cpp
     FolderRuleRunner.h FolderRuleRunner.cpp
     PhoneUploadService.h PhoneUploadService.cpp
     CleanupScan.h CleanupScan.cpp)
+# The QML module Nextcloud.Photos.Core (ui/coreqml) registers classes of this library as foreign types: the QML type
+# registrar reads them from the metatypes.
+qt_extract_metatypes(ncp_core)

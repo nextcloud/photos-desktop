@@ -18,6 +18,7 @@
 #include "platform/DesktopNotifier.h"
 #include "platform/Tray.h"
 #include "ui/MtpImageProvider.h" // capture
+#include "ui/coreqml/CoreTypes.h"
 #include "ui/CsdController.h"
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
@@ -317,13 +318,14 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
     engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §7.18)
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
-    qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "UploadRouter", &uploadRouter); // capture
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Backup", &backup); // D3
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Updates", &updates); // packaging
+    // Nextcloud.Photos.Core (ui/coreqml): QML's App, Uploads, UploadRouter, ShellIntegration, Backup and Updates are
+    // these objects.
+    ncp::ui::setCoreObjects({.app = &model,
+                             .uploads = &uploads,
+                             .uploadRouter = &uploadRouter,
+                             .shellIntegration = &shellIntegration,
+                             .backup = &backup,
+                             .updates = &updates});
     engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
     engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
 

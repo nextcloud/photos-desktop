@@ -45,7 +45,7 @@ Page {
     function openPending() {
         if (!pendingFileId || singleModel.count === 0)
             return
-        window.openViewer(singleModel, Math.max(0, singleModel.indexOf(pendingFileId)))
+        Navigator.openViewer(singleModel, Math.max(0, singleModel.indexOf(pendingFileId)))
         pendingFileId = 0
     }
 
@@ -53,7 +53,7 @@ Page {
         if (!regionKey)
             return
         if (singleModel.key === regionKey && singleModel.loaded) {
-            window.openViewer(singleModel, Math.max(0, singleModel.indexOf(fileId)))
+            Navigator.openViewer(singleModel, Math.max(0, singleModel.indexOf(fileId)))
             return
         }
         pendingFileId = fileId

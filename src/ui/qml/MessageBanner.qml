@@ -9,6 +9,8 @@ import QtQuick.Layouts
 Rectangle {
     id: banner
     property var actionHandler: null
+    /// The window this banner is in (Notifier sends a window's messages to its banner).
+    readonly property Window hostWindow: Window.window
 
     function show(text, actionText, handler) {
         label.text = text

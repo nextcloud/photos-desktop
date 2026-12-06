@@ -23,7 +23,7 @@ Page {
         id: trash
         session: AppLock.archiveUnlocked ? App.session : null
         onCountChanged: page.selection = ({})
-        onFinished: message => window.showMessage(message)
+        onFinished: message => Notifier.showMessage(message)
     }
 
     function select(row, modifiers) {

@@ -30,7 +30,7 @@ Page {
             source: "archive"
             emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.")
         }
-        onLoaded: window.activeGrid = item.grid
+        onLoaded: AppWindow.activeGrid = item.grid
     }
 
     ProtectedGate {

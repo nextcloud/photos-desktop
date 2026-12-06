@@ -12,15 +12,15 @@ Menu {
     /// Returns the file ids to rate.
     property var targets: function() { return [] }
     title: qsTr("Rating")
-    enabled: !!window.cull && !!App.session
+    enabled: !!AppWindow.cull && !!App.session
     Repeater {
         model: 5
         delegate: MenuItem {
             required property int index
             text: "★".repeat(index + 1)
-            onTriggered: window.cull.rate(menu.targets(), index + 1)
+            onTriggered: AppWindow.cull.rate(menu.targets(), index + 1)
         }
     }
     MenuSeparator {}
-    MenuItem { text: qsTr("No Rating"); onTriggered: window.cull.rate(menu.targets(), 0) }
+    MenuItem { text: qsTr("No Rating"); onTriggered: AppWindow.cull.rate(menu.targets(), 0) }
 }

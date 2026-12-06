@@ -59,7 +59,7 @@ Rectangle {
             id: thumb
             required property int index
             required property var fileId
-            readonly property var mark: strip.showMarks && window.cull ? (window.cull.actions.revision, window.cull.actions.mark(fileId)) : ({})
+            readonly property var mark: strip.showMarks && AppWindow.cull ? (AppWindow.cull.actions.revision, AppWindow.cull.actions.mark(fileId)) : ({})
             width: strip.thumbSize
             height: strip.thumbSize
             Image {

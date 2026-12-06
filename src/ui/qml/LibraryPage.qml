@@ -91,11 +91,11 @@ Page {
                     }
                     MenuItem { text: qsTr("Unrated"); checkable: true; checked: page.cullFilter === "unrated"; onTriggered: page.cullFilter = "unrated" }
                     MenuSeparator {}
-                    MenuItem { action: window.commands.autoAdvance }
-                    MenuItem { action: window.commands.deleteRejected }
+                    MenuItem { action: Commands.all.autoAdvance }
+                    MenuItem { action: Commands.all.deleteRejected }
                 }
                 MenuSeparator {}
-                MenuItem { action: window.commands.squareTiles }
+                MenuItem { action: Commands.all.squareTiles }
             }
         }
         // Uploads while they run (feat/qt-upload)

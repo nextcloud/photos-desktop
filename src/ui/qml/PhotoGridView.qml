@@ -30,10 +30,10 @@ Item {
         if (fileId < 0) {
             const path = Backup.library.pathFor(fileId)
             if (path.length > 0)
-                window.uploadController.openLocal([path])
+                AppWindow.uploadController.openLocal([path])
             return
         }
-        window.openViewer(grid.model, index)
+        Navigator.openViewer(grid.model, index)
     }
 
     /// The selection's menus for the page header's selection bar: all commands, and "Add to Album".
@@ -98,8 +98,8 @@ Item {
             height: flick.height
             contentY: flick.contentY
             topMargin: 4
-            zoomLevel: appSettings.zoomLevel
-            squareTiles: appSettings.squareTiles
+            zoomLevel: AppWindow.zoomLevel
+            squareTiles: AppWindow.squareTiles
             spacing: Theme.gridSpacing
             headerHeight: Theme.gridHeaderHeight
             textColor: Theme.text
@@ -108,7 +108,7 @@ Item {
             accentColor: Theme.accentFill // d8-quality: the white tick keeps 5:1 on it
             headerFont: Theme.sectionFont
             focus: true
-            onZoomLevelChanged: appSettings.zoomLevel = zoomLevel
+            onZoomLevelChanged: AppWindow.zoomLevel = zoomLevel
             onScrollRequested: y => {
                 if (view.keepTop)
                     view.keepTop = false // the scroll that follows a new layout (see keepTop)
@@ -116,8 +116,8 @@ Item {
                     flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
             }
             onActivated: index => view.activate(index)
-            onQuickLookRequested: index => window.openViewer(grid.model, index)
-            onDeleteRequested: window.commands.remove.trigger()
+            onQuickLookRequested: index => Navigator.openViewer(grid.model, index)
+            onDeleteRequested: Commands.all.remove.trigger()
             // Drag the selection out as files (SPEC §6.4; feat/qt-upload).
             onDragRequested: if (App.session) PhotoDrag.start(grid, App.session, grid.selectedFileIds())
             onContextMenuRequested: (index, x, y) => {
@@ -125,7 +125,7 @@ Item {
                 contextMenu.popup(grid, x, y)
             }
             // photographer: P X U 0–5 rate the selection, C compares (Apple §15.2); before the grid's own keys.
-            Keys.onPressed: event => { if (window.cull && window.cull.gridKey(event, grid)) event.accepted = true }
+            Keys.onPressed: event => { if (AppWindow.cull && AppWindow.cull.gridKey(event, grid)) event.accepted = true }
         }
     }
 
@@ -275,7 +275,7 @@ Item {
     }
     Connections {
         target: PhotoDrag
-        function onMessage(text) { window.showMessage(text) }
+        function onMessage(text) { Notifier.showMessage(text) }
     }
 
     Menu {
@@ -298,27 +298,27 @@ Item {
             enabled: Backup.enabled
             onTriggered: {
                 const n = Backup.backUpSelection(grid.selectedFileIds())
-                window.showMessage(qsTr("Backing up %n photo(s) first.", "", n))
+                Notifier.showMessage(qsTr("Backing up %n photo(s) first.", "", n))
             }
         }
         MenuSeparator { visible: contextMenu.index >= 0 }
-        MenuItem { action: window.commands.favorite }
+        MenuItem { action: Commands.all.favorite }
         AddToAlbumMenu {}
         // photographer: ratings and flags, culling view, compare, similar photos, external editors (Apple §15.2, §15.5).
         CullRatingMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
         CullFlagMenu { targets: () => grid.selectedFileIds(); enabled: contextMenu.selected > 0 }
-        MenuItem { action: window.commands.cullingView }
+        MenuItem { action: Commands.all.cullingView }
         MenuItem {
-            action: window.commands.compare
+            action: Commands.all.compare
             visible: contextMenu.selected >= 2
             height: visible ? implicitHeight : 0
         }
         MenuItem {
-            action: window.commands.showSimilar
+            action: Commands.all.showSimilar
             visible: contextMenu.selected === 1
             height: visible ? implicitHeight : 0
         }
-        CullEditMenu { target: () => window.cull ? window.cull.photoTarget() : 0; enabled: contextMenu.selected === 1 }
+        CullEditMenu { target: () => AppWindow.cull ? AppWindow.cull.photoTarget() : 0; enabled: contextMenu.selected === 1 }
         MenuSeparator {}
         // Discover: tags on the selection.
         MenuItem {
@@ -326,7 +326,7 @@ Item {
             visible: !!App.session && !!App.session.features.systemtags
             height: visible ? implicitHeight : 0
             enabled: contextMenu.selected > 0
-            onTriggered: window.openTags(grid.selectedFileIds())
+            onTriggered: Navigator.openTags(grid.selectedFileIds())
         }
         MenuItem {
             text: qsTr("Remove from Album")
@@ -348,7 +348,7 @@ Item {
             enabled: contextMenu.selected > 0 && !!App.session
             onTriggered: {
                 App.session.offline.pinSelection(grid.selectedFileIds())
-                window.showMessage(qsTr("%n item(s) will be kept on this computer.", "", contextMenu.selected))
+                Notifier.showMessage(qsTr("%n item(s) will be kept on this computer.", "", contextMenu.selected))
             }
         }
         // core-finish: date and location
@@ -356,36 +356,36 @@ Item {
         MenuItem {
             text: qsTr("Adjust Date & Time…")
             enabled: contextMenu.selected > 0
-            onTriggered: window.adjustDate(grid.selectedFileIds())
+            onTriggered: Navigator.adjustDate(grid.selectedFileIds())
         }
         MenuItem {
             text: qsTr("Adjust Location…")
             enabled: contextMenu.selected > 0
-            onTriggered: window.adjustLocation(grid.selectedFileIds())
+            onTriggered: Navigator.adjustLocation(grid.selectedFileIds())
         }
         // organize: batch fixes, GPX geotagging (Apple §16.4.2, §16.4.3)
         MenuItem {
             text: qsTr("Set Location from Photo…")
             enabled: contextMenu.selected > 0
-            onTriggered: window.organize.placeFromPhoto(grid.selectedFileIds())
+            onTriggered: AppWindow.organize.placeFromPhoto(grid.selectedFileIds())
         }
         MenuItem {
             text: qsTr("Geotag from GPS Track…")
             enabled: contextMenu.selected > 0
-            onTriggered: window.organize.geotag(grid.selectedFileIds())
+            onTriggered: AppWindow.organize.geotag(grid.selectedFileIds())
         }
         MenuItem {
             text: qsTr("Rename…")
             enabled: contextMenu.selected > 0
-            onTriggered: window.organize.rename(grid.selectedFileIds())
+            onTriggered: AppWindow.organize.rename(grid.selectedFileIds())
         }
         // delight-b: collage, postcard, sticker (Apple §15.8.3, §16.7.1, §15.8.2)
         MenuSeparator {}
-        MenuItem { action: window.commands.createCollage }
-        MenuItem { action: window.commands.sendPostcard; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
-        MenuItem { action: window.commands.makeSticker; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
+        MenuItem { action: Commands.all.createCollage }
+        MenuItem { action: Commands.all.sendPostcard; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
+        MenuItem { action: Commands.all.makeSticker; visible: contextMenu.selected === 1; height: visible ? implicitHeight : 0 }
         MenuSeparator {}
-        MenuItem { action: window.commands.exportSelection }
+        MenuItem { action: Commands.all.exportSelection }
         MenuItem {
             text: qsTr("Open in Browser")
             visible: contextMenu.selected === 1
@@ -404,7 +404,7 @@ Item {
             enabled: contextMenu.selected > 0
             onTriggered: App.session.archiveItems(grid.selectedFileIds(), !(grid.model && grid.model.source === "archive"))
         }
-        MenuItem { action: window.commands.remove }
+        MenuItem { action: Commands.all.remove }
     }
 
     AddToAlbumMenu { id: albumPicker }
@@ -416,10 +416,7 @@ Item {
         enabled: grid.selectionCount > 0 && !!App.session && !!App.session.features.photosDAV
         MenuItem {
             text: qsTr("New Album…")
-            onTriggered: {
-                newAlbumDialog.pendingFileIds = grid.selectedFileIds()
-                newAlbumDialog.open()
-            }
+            onTriggered: Navigator.newAlbum(grid.selectedFileIds())
         }
         MenuSeparator {}
         Repeater {
@@ -430,7 +427,7 @@ Item {
                 onTriggered: {
                     const count = grid.selectionCount
                     App.session.addToAlbum(modelData.id, grid.selectedFileIds())
-                    window.showMessage(qsTr("Added %n item(s) to “%1”.", "", count).arg(modelData.title))
+                    Notifier.showMessage(qsTr("Added %n item(s) to “%1”.", "", count).arg(modelData.title))
                 }
             }
         }

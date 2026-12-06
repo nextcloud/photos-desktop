@@ -39,7 +39,7 @@ Page {
             iconId: "film"
             primary: true
             enabled: !!review.recap.fileIds
-            onClicked: window.playFilm(review.recap)
+            onClicked: Navigator.playFilm(review.recap)
         }
         HeaderButton {
             id: shareButton
@@ -168,7 +168,7 @@ Page {
                 cardExporter.startCards(qsTr("Year in Review %1").arg(page.year))
                 exportPanel.open()
             } else {
-                window.showMessage(qsTr("Saved %n card(s).", "", review.cards.length))
+                Notifier.showMessage(qsTr("Saved %n card(s).", "", review.cards.length))
             }
         }
     }
@@ -207,7 +207,7 @@ Page {
                     onClicked: {
                         const copy = cardExporter.uploadCopy()
                         if (copy.length > 0 && Uploads.upload([copy]) > 0)
-                            window.showMessage(qsTr("Uploading the video to your Nextcloud."))
+                            Notifier.showMessage(qsTr("Uploading the video to your Nextcloud."))
                         exportPanel.close()
                     }
                 }

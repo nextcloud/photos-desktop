@@ -23,9 +23,9 @@ Page {
         id: card
         session: App.session
         fileId: page.fileId
-        onInfo: text => window.showMessage(text)
-        onFailed: message => window.showMessage(message)
-        onSavedTo: folder => window.showMessage(qsTr("Saved the postcard in “%1”.").arg(folder.split("/").pop()), qsTr("Show in Folder"),
+        onInfo: text => Notifier.showMessage(text)
+        onFailed: message => Notifier.showMessage(message)
+        onSavedTo: folder => Notifier.showMessage(qsTr("Saved the postcard in “%1”.").arg(folder.split("/").pop()), qsTr("Show in Folder"),
                                                () => Qt.openUrlExternally(App.fileUrl(folder)))
         onStateChanged: if (sent) flipper.flipped = true
     }
@@ -281,14 +281,14 @@ Page {
                         text: qsTr("Copy Link")
                         icon.name: Theme.iconName("copy")
                         icon.source: Theme.iconSource("copy")
-                        onClicked: { App.copyText(postcard.link); window.showMessage(qsTr("Copied the postcard's link.")) }
+                        onClicked: { App.copyText(postcard.link); Notifier.showMessage(qsTr("Copied the postcard's link.")) }
                     }
                     Button {
                         text: qsTr("Open Link")
                         // Only a web link of the account's server (the link comes from the server).
                         enabled: !!App.session
                         onClicked: if (!Links.openServerLink(postcard.link, App.session.serverUrl))
-                                       window.showMessage(qsTr("The link can't be opened."))
+                                       Notifier.showMessage(qsTr("The link can't be opened."))
                     }
                 }
                 Label {

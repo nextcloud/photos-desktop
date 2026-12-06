@@ -44,7 +44,7 @@ Item {
     MetadataEditor {
         id: editor
         session: App.session
-        onChanged: message => banner.show(message, editor.canUndo ? qsTr("Undo") : "", editor.canUndo ? () => editor.undo() : null)
+        onChanged: message => Notifier.showMessage(message, editor.canUndo ? qsTr("Undo") : "", editor.canUndo ? () => editor.undo() : null)
     }
 
     Dialog {

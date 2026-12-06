@@ -109,8 +109,8 @@ FocusScope {
                 onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
                 Menu {
                     id: moreMenu
-                    MenuItem { action: window.commands.copyEdits }
-                    MenuItem { action: window.commands.pasteEdits }
+                    MenuItem { action: Commands.all.copyEdits }
+                    MenuItem { action: Commands.all.pasteEdits }
                     MenuSeparator {}
                     MenuItem {
                         text: qsTr("Save as Copy")

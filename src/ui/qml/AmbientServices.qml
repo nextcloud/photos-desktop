@@ -16,13 +16,16 @@ Item {
     readonly property bool frameOpen: frameLoader.active
     readonly property var frameWindow: frameLoader.item
     readonly property var guestWindow: guestLoader.item
+    /// Guest Mode's window is there: the main window hides until it is gone again.
+    signal guestWindowOpened()
+    signal guestWindowClosed()
 
     Binding { target: AmbientWallpaper; property: "session"; value: App.session }
     Binding { target: AmbientLook; property: "session"; value: App.session }
 
     Connections {
         target: AmbientWallpaper
-        function onMessage(text) { window.showMessage(text) }
+        function onMessage(text) { Notifier.showMessage(text) }
     }
 
     /// Full screen slideshow (F5 / View › Photo Frame) of the page shown: an album, a memory, else the favourites.
@@ -88,11 +91,11 @@ Item {
         active: GuestMode.active && !!App.session
         sourceComponent: GuestWindow {}
         onLoaded: {
-            window.hideForGuest()
+            services.guestWindowOpened()
             item.showFullScreen()
             item.raise()
             item.requestActivate()
         }
-        onActiveChanged: if (!active) window.showAfterGuest()
+        onActiveChanged: if (!active) services.guestWindowClosed()
     }
 }

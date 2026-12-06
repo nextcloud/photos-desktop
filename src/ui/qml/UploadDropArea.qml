@@ -42,7 +42,7 @@ DropArea {
         if (urls.length === 0)
             return
         drop.accept(Qt.CopyAction)
-        window.uploadController.requestUpload(urls, area.albumId) // capture: the Upload dialog (SPEC-2026-11-27 §8.4)
+        AppWindow.uploadController.requestUpload(urls, area.albumId) // capture: the Upload dialog (SPEC-2026-11-27 §8.4)
     }
 
     Rectangle {

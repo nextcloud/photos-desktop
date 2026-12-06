@@ -194,7 +194,7 @@ Dialog {
                 enabled: share.linkUrl.length > 0
                 onClicked: {
                     App.copyText(share.linkUrl)
-                    window.showMessage(qsTr("The link was copied."))
+                    Notifier.showMessage(qsTr("The link was copied."))
                 }
             }
         }

@@ -23,9 +23,9 @@ Page {
     FamilyModel {
         id: family
         session: App.session
-        onShared: (count, moved, folder) => window.showMessage(moved ? qsTr("Moved %n photo(s) to “%1”.", "", count).arg(folder.split("/").pop())
+        onShared: (count, moved, folder) => Notifier.showMessage(moved ? qsTr("Moved %n photo(s) to “%1”.", "", count).arg(folder.split("/").pop())
                                                                      : qsTr("Copied %n photo(s) to “%1”.", "", count).arg(folder.split("/").pop()))
-        onFailed: message => window.showMessage(message)
+        onFailed: message => Notifier.showMessage(message)
     }
     Component.onCompleted: if (settingUp) family.findFolders()
 

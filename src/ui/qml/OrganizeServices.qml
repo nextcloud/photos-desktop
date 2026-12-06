@@ -112,27 +112,27 @@ Item {
     BatchFixes {
         id: fixes
         session: App.session
-        onChanged: message => window.showMessage(message, fixes.canUndoRename ? qsTr("Undo") : "",
-                                                 fixes.canUndoRename ? () => fixes.undoRename() : null)
+        onChanged: message => Notifier.showMessage(message, fixes.canUndoRename ? qsTr("Undo") : "",
+                                                   fixes.canUndoRename ? () => fixes.undoRename() : null)
     }
     MetadataEditor {
         id: placeEditor
         session: App.session
-        onChanged: message => window.showMessage(message, placeEditor.canUndo ? qsTr("Undo") : "",
-                                                 placeEditor.canUndo ? () => placeEditor.undo() : null)
+        onChanged: message => Notifier.showMessage(message, placeEditor.canUndo ? qsTr("Undo") : "",
+                                                   placeEditor.canUndo ? () => placeEditor.undo() : null)
     }
     // Runs the rules after each sync on this device.
     FolderRuleModel {
         id: folderRules
         session: App.session
-        onMessage: text => window.showMessage(text)
+        onMessage: text => Notifier.showMessage(text)
     }
 
     SmartAlbumBuilderDialog {
         id: builderDialog
         onSaved: (albumId, name) => {
-            window.showMessage(qsTr("Saved “%1”.").arg(name))
-            window.navigate("smartAlbum", { smartAlbumId: albumId })
+            Notifier.showMessage(qsTr("Saved “%1”.").arg(name))
+            Navigator.navigate("smartAlbum", { smartAlbumId: albumId })
         }
     }
     BatchRenameDialog {
@@ -146,8 +146,8 @@ Item {
     }
     GpxGeotagDialog {
         id: gpxDialog
-        onChangedMessage: (message, canUndo) => window.showMessage(message, canUndo ? qsTr("Undo") : "",
-                                                                   canUndo ? () => gpxDialog.model.undo() : null)
+        onChangedMessage: (message, canUndo) => Notifier.showMessage(message, canUndo ? qsTr("Undo") : "",
+                                                                     canUndo ? () => gpxDialog.model.undo() : null)
     }
 
     Loader {

@@ -131,7 +131,7 @@ Pane {
                 text: qsTr("Open a Public Album Link…")
                 icon.name: Theme.iconName("link")
                 icon.source: Theme.iconSource("link")
-                onClicked: window.commands.openPublicLink.trigger()
+                onClicked: Commands.all.openPublicLink.trigger()
             }
         }
 

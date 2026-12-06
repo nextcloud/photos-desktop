@@ -51,7 +51,7 @@ Page {
         interval: 4000
         onTriggered: {
             if (page.pendingTagName.length > 0)
-                window.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
+                Notifier.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
             page.pendingTagName = ""
         }
     }

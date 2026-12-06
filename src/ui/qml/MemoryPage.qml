@@ -59,7 +59,7 @@ Page {
             iconId: "film"
             primary: true
             enabled: media.count > 0
-            onClicked: window.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
+            onClicked: Navigator.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
                                          kind: page.memoryKind, fileIds: page.fileIds })
         }
         // create-finish: a card of the memory (Apple §15.8.3): its best photos with its title and dates.
@@ -100,7 +100,7 @@ Page {
 
     // create-finish: "Create Card…", also for the automation hook ("page card").
     function createCard() {
-        return window.openDelightPage("CollagePage.qml", { fileIds: page.fileIds.split(",").map(s => Number(s)),
+        return Navigator.openDelightPage("CollagePage.qml", { fileIds: page.fileIds.split(",").map(s => Number(s)),
                                                           cardTitle: page.memoryTitle, cardSubtitle: page.memorySubtitle })
     }
     function automation(argument) {
@@ -136,7 +136,7 @@ Page {
             const id = App.session.createAlbum(name)
             const ids = page.fileIds.split(",").map(s => Number(s))
             App.session.addToAlbum(id, ids)
-            window.showMessage(qsTr("Saved “%1” as an album.").arg(name))
+            Notifier.showMessage(qsTr("Saved “%1” as an album.").arg(name))
         }
     }
 }

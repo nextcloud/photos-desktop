@@ -3,6 +3,15 @@
 
 set(NCP_QML_FILES
     qml/Main.qml
+    # The main window's parts and the singletons through which other files reach them (qml-structure).
+    qml/AppCommands.qml
+    qml/SelectionState.qml
+    qml/Overlays.qml
+    qml/AppWindowParts.qml
+    qml/Commands.qml
+    qml/AppWindow.qml
+    qml/Navigator.qml
+    qml/Notifier.qml
     qml/Theme.qml
     qml/Icon.qml
     qml/AppMenuBar.qml
@@ -194,6 +203,8 @@ set(NCP_D8_SOURCES
     PerfProbe.h PerfProbe.cpp
     SmartOfflineModel.h SmartOfflineModel.cpp) # memory-perf: smart offline (Apple §15.8.1)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Commands.qml qml/AppWindow.qml qml/Navigator.qml qml/Notifier.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
     set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})

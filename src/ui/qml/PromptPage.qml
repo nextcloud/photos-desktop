@@ -21,7 +21,7 @@ Page {
     PromptModel {
         id: prompts
         session: App.session
-        onAdded: (count, albumName) => { page.chosen = ({}); window.showMessage(qsTr("Added %n photo(s) to “%1”.", "", count).arg(albumName)) }
+        onAdded: (count, albumName) => { page.chosen = ({}); Notifier.showMessage(qsTr("Added %n photo(s) to “%1”.", "", count).arg(albumName)) }
     }
     MediaModel {
         id: weekPhotos
@@ -38,7 +38,7 @@ Page {
     }
     function openAlbum(entry) {
         if (entry.albumId.length > 0)
-            window.navigate("album", { albumId: entry.albumId, title: entry.albumName })
+            Navigator.navigate("album", { albumId: entry.albumId, title: entry.albumName })
     }
 
     function automation(argument) {

@@ -24,7 +24,7 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    /// Commands of the app (window.commands) and the places it goes to, by id.
+    /// Commands of the app (Commands.all) and the places it goes to, by id.
     readonly property var commandIds: ["newAlbum", "exportSelection", "selectAll", "deselectAll", "favorite", "remove", "info",
                                        "zoomIn", "zoomOut", "squareTiles", "toggleSidebar", "syncNow", "search", "fullScreen",
                                        "about", "quit", "lockNow"]
@@ -33,7 +33,7 @@ Popup {
     function buildCommands() {
         const list = []
         for (const id of commandIds) {
-            const action = window.commands[id]
+            const action = Commands.all[id]
             if (!action || action.text.length === 0)
                 continue
             list.push({ id: id, title: action.text.replace("&", ""), kind: "command", icon: "",
@@ -69,26 +69,26 @@ Popup {
         close()
         switch (action.type) {
         case "command": {
-            const command = window.commands[action.id]
+            const command = Commands.all[action.id]
             if (command && command.enabled)
                 command.trigger()
             break
         }
         case "destination":
             if (action.id === "search")
-                window.commands.search.trigger()
+                Commands.all.search.trigger()
             else
-                window.navigate(action.id)
+                Navigator.navigate(action.id)
             break
-        case "settings": window.openSettingsPage(action.id); break
-        case "album": window.navigate("album", { albumId: action.albumId, title: action.title }); break
-        case "smartAlbum": window.navigate("smartAlbum", { smartAlbumId: action.id }); break
-        case "place": window.navigate("place", { name: action.name }); break
-        case "search": window.navigate("search", { filtersJson: action.filtersJson }); break
+        case "settings": Navigator.openSettingsPage(action.id); break
+        case "album": Navigator.navigate("album", { albumId: action.albumId, title: action.title }); break
+        case "smartAlbum": Navigator.navigate("smartAlbum", { smartAlbumId: action.id }); break
+        case "place": Navigator.navigate("place", { name: action.name }); break
+        case "search": Navigator.navigate("search", { filtersJson: action.filtersJson }); break
         case "addToAlbum":
-            if (window.activeGrid && window.selectionCount > 0) {
-                App.session.addToAlbum(action.albumId, window.activeGrid.selectedFileIds())
-                window.showMessage(qsTr("Added %n item(s) to “%1”.", "", window.selectionCount).arg(action.title))
+            if (AppWindow.activeGrid && AppWindow.selection.count > 0) {
+                App.session.addToAlbum(action.albumId, AppWindow.activeGrid.selectedFileIds())
+                Notifier.showMessage(qsTr("Added %n item(s) to “%1”.", "", AppWindow.selection.count).arg(action.title))
             }
             break
         }
@@ -103,7 +103,7 @@ Popup {
         id: entries
         session: App.session
         query: field.text
-        hasSelection: window.selectionCount > 0
+        hasSelection: AppWindow.selection.count > 0
     }
 
     onAboutToShow: {

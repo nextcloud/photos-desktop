@@ -15,11 +15,6 @@ Item {
     readonly property alias notifications: notifications
     readonly property alias desktopSearch: desktopSearch
 
-    function bringToFront() {
-        window.show()
-        window.raise()
-        window.requestActivate()
-    }
 
     CommandPalette {
         id: palette
@@ -31,11 +26,11 @@ Item {
         id: notifications
         session: App.session
         onActivated: (objectType, objectId) => {
-            services.bringToFront()
+            Navigator.bringToFront()
             if (objectType === "onthisday")
-                window.navigate("memories")
+                Navigator.navigate("memories")
             else if (objectType.indexOf("album") >= 0)
-                window.navigate("albums")
+                Navigator.navigate("albums")
         }
     }
 
@@ -43,17 +38,17 @@ Item {
         id: desktopSearch
         session: App.session
         onActivated: (kind, key, query) => {
-            services.bringToFront()
+            Navigator.bringToFront()
             if (AppLock.locked)
                 return
             if (kind === "album")
-                window.navigate("album", { albumId: key })
+                Navigator.navigate("album", { albumId: key })
             else if (kind === "place")
-                window.navigate("place", { name: key })
+                Navigator.navigate("place", { name: key })
             else if (kind === "smartAlbum")
-                window.navigate("smartAlbum", { smartAlbumId: key })
+                Navigator.navigate("smartAlbum", { smartAlbumId: key })
             else
-                window.navigate("search", { text: query.length > 0 ? query : key })
+                Navigator.navigate("search", { text: query.length > 0 ? query : key })
         }
     }
 }

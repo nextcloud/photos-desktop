@@ -54,7 +54,7 @@ Rectangle {
                     if (modelData.mode === control.mode)
                         return
                     MapSettings.placesMode = modelData.mode
-                    window.navigate("places")
+                    Navigator.navigate("places")
                 }
             }
         }

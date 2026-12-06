@@ -42,12 +42,12 @@ Page {
         session: App.session
         source: "ids"
         property bool pending: false
-        onItemsReplaced: if (pending && count > 0) { pending = false; window.openViewer(yearPhotos, 0) }
+        onItemsReplaced: if (pending && count > 0) { pending = false; Navigator.openViewer(yearPhotos, 0) }
     }
     function openYear(index) {
         const items = page.years[index].items
         if (yearPhotos.key === items && yearPhotos.loaded && yearPhotos.count > 0) {
-            window.openViewer(yearPhotos, 0)
+            Navigator.openViewer(yearPhotos, 0)
             return
         }
         yearPhotos.pending = true
@@ -187,7 +187,7 @@ Page {
                     onClicked: {
                         const copy = videoExporter.uploadCopy()
                         if (copy.length > 0 && Uploads.upload([copy]) > 0)
-                            window.showMessage(qsTr("Uploading the video to your Nextcloud."))
+                            Notifier.showMessage(qsTr("Uploading the video to your Nextcloud."))
                         exportPanel.close()
                     }
                 }

@@ -100,7 +100,7 @@ Dialog {
                 text: qsTr("Copy Link")
                 onClicked: {
                     App.copyText(controller.url)
-                    window.showMessage(qsTr("Link copied"))
+                    Notifier.showMessage(qsTr("Link copied"))
                 }
             }
         }

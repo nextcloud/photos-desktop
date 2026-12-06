@@ -49,7 +49,7 @@ FocusScope {
     readonly property var entry: model && currentIndex >= 0 && currentIndex < model.count ? model.get(currentIndex) : ({})
     readonly property var currentFileId: entry.fileId || 0
     readonly property var details: currentFileId && App.session ? App.session.item(currentFileId) : ({})
-    readonly property var mark: (window.cull.actions.revision, currentFileId ? window.cull.actions.mark(currentFileId) : ({}))
+    readonly property var mark: (AppWindow.cull.actions.revision, currentFileId ? AppWindow.cull.actions.mark(currentFileId) : ({}))
     property real zoom: 1
     property real centerX: 0.5
     property real centerY: 0.5
@@ -68,9 +68,9 @@ FocusScope {
         currentIndex = Math.max(0, Math.min(model.count - 1, index))
     }
     function cullKey(text) {
-        if (!currentFileId || !window.cull.actions.key([currentFileId], text))
+        if (!currentFileId || !AppWindow.cull.actions.key([currentFileId], text))
             return false
-        if (window.cull.actions.autoAdvance)
+        if (AppWindow.cull.actions.autoAdvance)
             advanceTimer.restart()
         return true
     }
@@ -313,7 +313,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (window.cull.actions.isCullingKey(event.text, event.modifiers) && view.cullKey(event.text)) {
+        if (AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && view.cullKey(event.text)) {
             event.accepted = true
             return
         }

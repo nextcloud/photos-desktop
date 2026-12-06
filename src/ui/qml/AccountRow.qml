@@ -101,7 +101,7 @@ ItemDelegate {
             height: visible ? implicitHeight : 0
             onTriggered: addAccountDialog.open()
         }
-        MenuItem { action: window.commands.settings }
+        MenuItem { action: Commands.all.settings }
         MenuSeparator {}
         MenuItem {
             text: qsTr("Remove Account…")
@@ -134,8 +134,8 @@ ItemDelegate {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        width: Math.min(560, window.width - 80)
-        height: Math.min(640, window.height - 80)
+        width: Math.min(560, parent.width - 80)
+        height: Math.min(640, parent.height - 80)
         padding: 0
         LoginPage {
             anchors.fill: parent

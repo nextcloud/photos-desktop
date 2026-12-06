@@ -80,9 +80,9 @@ ApplicationWindow {
     // P and 1–5 select it, X deselects it; the marks are given to the files once they are on the server.
     property string cullPath: ""
     function cullKey(text) {
-        if (cullPath.length === 0 || !window.cull)
+        if (cullPath.length === 0 || !AppWindow.cull)
             return false
-        const mark = window.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
+        const mark = AppWindow.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
         const key = text.toLowerCase()
         if (key === "x")
             Backup.setImportSelected(cullPath, false)
@@ -99,7 +99,7 @@ ApplicationWindow {
         clip: true
         focus: true
         Keys.onPressed: event => {
-            if (window.cull && window.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
+            if (AppWindow.cull && AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
                 event.accepted = true
         }
         spacing: 16
@@ -172,8 +172,8 @@ ApplicationWindow {
                         // photographer: the culling mark given here.
                         Label {
                             textFormat: Text.PlainText
-                            readonly property string markText: window.cull
-                                ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
+                            readonly property string markText: AppWindow.cull
+                                ? (AppWindow.cull.actions.revision, AppWindow.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
                             visible: markText.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
@@ -310,8 +310,8 @@ ApplicationWindow {
 
     onClosing: {
         Backup.closeImport()
-        if (window.cull)
-            window.cull.actions.applyPendingMarks() // photographer
+        if (AppWindow.cull)
+            AppWindow.cull.actions.applyPendingMarks() // photographer
     }
 
     CaptureFolderPicker {
@@ -321,6 +321,17 @@ ApplicationWindow {
         acceptText: qsTr("Import Here")
         timelineFolders: Backup.timelineFolders
         onChosen: path => destination.text = path
+    }
+
+    // Messages about this window show in it (Notifier.qml).
+    MessageBanner {
+        id: windowBanner
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        Component.onCompleted: Notifier.add(windowBanner)
+        Component.onDestruction: Notifier.remove(windowBanner)
     }
 
     // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §8).

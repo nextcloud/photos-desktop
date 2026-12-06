@@ -51,8 +51,8 @@ Dialog {
                             ? albums.get(albumBox.currentIndex - 1).id : ""
         const count = UploadRouter.send(request.paths, folder, albumId, newAlbum)
         if (count > 0)
-            window.showMessage(qsTr("Uploading %n item(s)…", "", count), qsTr("Show"),
-                               () => window.uploadController.showTransfers(null))
+            Notifier.showMessage(qsTr("Uploading %n item(s)…", "", count), qsTr("Show"),
+                                 () => AppWindow.uploadController.showTransfers(null))
     }
     onClosed: {
         folderPicker.close() // linux-pass: the picker stayed on screen when the dialog was closed under it

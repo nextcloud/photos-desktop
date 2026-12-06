@@ -31,7 +31,7 @@ Item {
             openPublicLink(result.link)
             break
         case "unknown":
-            window.showMessage(qsTr("This link is for %1, which is not signed in here.").arg(result.account))
+            Notifier.showMessage(qsTr("This link is for %1, which is not signed in here.").arg(result.account))
             break
         case "switch":
             switchDialog.route = result.route
@@ -40,7 +40,7 @@ Item {
             break
         case "open":
             if (!App.session)
-                window.showMessage(qsTr("Sign in to open this link."))
+                Notifier.showMessage(qsTr("Sign in to open this link."))
             else
                 openRoute(result.route)
             break
@@ -79,46 +79,46 @@ Item {
         switch (route.kind) {
         case "destination": {
             const page = destinations[value]
-            if (page === undefined || !window.mainView || !window.mainView.hasRoute(page)) {
+            if (page === undefined || !AppWindow.mainView || !AppWindow.mainView.hasRoute(page)) {
                 // A view this version does not have: said, not answered with another page.
                 console.warn("LinkHandler: no page for the destination \"" + value + "\"")
-                window.showMessage(qsTr("This link opens a view that this version of the app does not have."))
+                Notifier.showMessage(qsTr("This link opens a view that this version of the app does not have."))
                 return
             }
-            window.navigate(page, value === "photos" ? { kind: "photos" } : {})
+            Navigator.navigate(page, value === "photos" ? { kind: "photos" } : {})
             return
         }
         case "album":
-            window.navigate("album", { albumId: value, title: value.substring(value.indexOf(":") + 1) })
+            Navigator.navigate("album", { albumId: value, title: value.substring(value.indexOf(":") + 1) })
             return
         case "place":
-            window.navigate("place", { name: value })
+            Navigator.navigate("place", { name: value })
             return
         case "person":
-            window.navigate("person", { name: value })
+            Navigator.navigate("person", { name: value })
             return
         case "tag":
-            window.navigate("tag", { name: value })
+            Navigator.navigate("tag", { name: value })
             return
         case "folder":
-            window.navigate("folder", { path: value })
+            Navigator.navigate("folder", { path: value })
             return
         case "search":
-            window.navigate("search", { text: value })
+            Navigator.navigate("search", { text: value })
             return
         case "memory":
-            window.navigate("memory", { memoryId: value })
+            Navigator.navigate("memory", { memoryId: value })
             return
         case "photo":
         case "library": {
             const item = App.session.item(route.fileId)
             // Only what the library shows anyway (Apple DeepLink.mayOpen).
             if (!item.fileId || item.isArchived) {
-                window.showMessage(qsTr("This photo is not in your library."))
-                window.navigate("library")
+                Notifier.showMessage(qsTr("This photo is not in your library."))
+                Navigator.navigate("library")
                 return
             }
-            window.navigate("library")
+            Navigator.navigate("library")
             pendingPhoto = route.fileId
             photoAttempts = 0
             photoTimer.start()
@@ -132,20 +132,20 @@ Item {
         interval: 200
         repeat: true
         onTriggered: {
-            const grid = window.activeGrid
+            const grid = AppWindow.activeGrid
             handler.photoAttempts++
             if (grid && grid.model && grid.model.loaded) {
                 const index = grid.model.indexOf(handler.pendingPhoto)
                 if (index >= 0) {
                     stop()
                     grid.ensureVisible(index)
-                    window.openViewer(grid.model, index)
+                    Navigator.openViewer(grid.model, index)
                     return
                 }
             }
             if (handler.photoAttempts > 40) {
                 stop()
-                window.showMessage(qsTr("This photo is not in your library."))
+                Notifier.showMessage(qsTr("This photo is not in your library."))
             }
         }
     }
@@ -219,7 +219,7 @@ Item {
     // A link pasted into the window (not into a text field) opens like one handed over.
     Shortcut {
         sequences: [StandardKey.Paste]
-        enabled: !window.viewerActive
+        enabled: !AppWindow.viewerActive
         onActivated: {
             const text = Links.clipboardText()
             if (!handler.open(text) && (text.startsWith("nc://login") || text.startsWith("nc://onetime-login")))

@@ -243,7 +243,7 @@ Page {
     // Back to the folder above with Alt+Left / ⌘[, as file managers do.
     Shortcut {
         sequences: [StandardKey.Back]
-        enabled: page.crumbs.length > 1 && !window.viewerActive
+        enabled: page.crumbs.length > 1 && !AppWindow.viewerActive
         onActivated: page.goUp()
     }
 }

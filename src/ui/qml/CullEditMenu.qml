@@ -12,20 +12,20 @@ Menu {
     /// Returns the photo to edit (a file id, 0 for none).
     property var target: function() { return 0 }
     title: Theme.isMac ? qsTr("Edit With") : qsTr("Edit in")
-    enabled: !!window.cull && !!App.session
+    enabled: !!AppWindow.cull && !!App.session
     Repeater {
-        model: menu.opened && window.cull ? window.cull.editors.editors : []
+        model: menu.opened && AppWindow.cull ? AppWindow.cull.editors.editors : []
         delegate: MenuItem {
             required property var modelData
             text: modelData.name
-            onTriggered: window.cull.editIn(menu.target(), modelData.id)
+            onTriggered: AppWindow.cull.editIn(menu.target(), modelData.id)
         }
     }
     MenuSeparator {}
     MenuItem {
         text: qsTr("Save Edits as a Copy")
         checkable: true
-        checked: !!window.cull && window.cull.editors.saveAsCopy
-        onTriggered: window.cull.editors.saveAsCopy = checked
+        checked: !!AppWindow.cull && AppWindow.cull.editors.saveAsCopy
+        onTriggered: AppWindow.cull.editors.saveAsCopy = checked
     }
 }

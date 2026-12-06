@@ -49,12 +49,12 @@ Page {
             iconId: "free-up"
             visible: Backup.enabled && Backup.canFreeUp
             enabled: !Backup.freeUpBusy
-            onClicked: window.uploadController.showFreeUp()
+            onClicked: AppWindow.uploadController.showFreeUp()
         }
         HeaderButton {
             text: qsTr("Backup Settings")
             iconId: "settings"
-            onClicked: window.openSettingsPage("backup")
+            onClicked: Navigator.openSettingsPage("backup")
         }
         HeaderButton {
             visible: Theme.isWindows // linux-polish: GNOME's primary menu is in the sidebar's header bar
@@ -109,7 +109,7 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     text: qsTr("Set Up Backup…")
                     highlighted: true
-                    onClicked: window.openSettingsPage("backup")
+                    onClicked: Navigator.openSettingsPage("backup")
                 }
             }
 

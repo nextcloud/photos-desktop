@@ -38,10 +38,10 @@ Page {
         onAdded: stickerId => {
             if (book.packActive)
                 return
-            window.showMessage(qsTr("Added the sticker to the sticker book."))
+            Notifier.showMessage(qsTr("Added the sticker to the sticker book."))
             page.closeCut()
         }
-        onFailed: message => window.showMessage(message)
+        onFailed: message => Notifier.showMessage(message)
         // create-finish: each photo of a pack starts from the outline around the face.
         onPackChanged: {
             if (!book.packActive || book.packFileId <= 0 || page.cutFileId === book.packFileId)
@@ -51,7 +51,7 @@ Page {
             page.updatePreview()
         }
         onPackFinished: (person, count) => {
-            window.showMessage(count > 0 ? qsTr("Added %n sticker(s) of %1 to the sticker book.", "", count).arg(person)
+            Notifier.showMessage(count > 0 ? qsTr("Added %n sticker(s) of %1 to the sticker book.", "", count).arg(person)
                                          : qsTr("No stickers of %1 were added.").arg(person))
             page.packPerson = ""
             page.closeCut()
@@ -142,7 +142,7 @@ Page {
             text: qsTr("Copy")
             iconId: "copy"
             enabled: book.cutPreview.length > 0
-            onClicked: if (book.copyCut()) window.showMessage(qsTr("Copied the sticker."))
+            onClicked: if (book.copyCut()) Notifier.showMessage(qsTr("Copied the sticker."))
         }
         HeaderButton {
             visible: page.cutting
@@ -162,7 +162,7 @@ Page {
         nameFilters: [qsTr("Stickers (*.png)")]
         onAccepted: {
             const count = book.importUrls(selectedFiles)
-            window.showMessage(qsTr("Imported %n sticker(s).", "", count))
+            Notifier.showMessage(qsTr("Imported %n sticker(s).", "", count))
         }
     }
     FolderDialog {
@@ -170,14 +170,14 @@ Page {
         title: qsTr("Import Sticker Book Folder")
         onAccepted: {
             const count = book.importUrls([selectedFolder])
-            window.showMessage(qsTr("Imported %n sticker(s).", "", count))
+            Notifier.showMessage(qsTr("Imported %n sticker(s).", "", count))
         }
     }
     FolderDialog {
         id: saveFolder
         property string stickerId
         title: qsTr("Save Sticker")
-        onAccepted: if (!book.saveTo(stickerId, selectedFolder)) window.showMessage(qsTr("The sticker couldn't be saved."))
+        onAccepted: if (!book.saveTo(stickerId, selectedFolder)) Notifier.showMessage(qsTr("The sticker couldn't be saved."))
     }
 
     // create-finish: while the pack's photos are chosen.
@@ -244,13 +244,13 @@ Page {
                 onTapped: tileMenu.popup()
             }
             TapHandler {
-                onDoubleTapped: if (book.copy(tile.modelData.id)) window.showMessage(qsTr("Copied the sticker."))
+                onDoubleTapped: if (book.copy(tile.modelData.id)) Notifier.showMessage(qsTr("Copied the sticker."))
             }
             Menu {
                 id: tileMenu
                 MenuItem {
                     text: qsTr("Copy")
-                    onTriggered: if (book.copy(tile.modelData.id)) window.showMessage(qsTr("Copied the sticker."))
+                    onTriggered: if (book.copy(tile.modelData.id)) Notifier.showMessage(qsTr("Copied the sticker."))
                 }
                 MenuItem {
                     text: qsTr("Save As…")

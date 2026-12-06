@@ -29,7 +29,7 @@ Page {
             text: qsTr("New Album")
             iconId: "add"
             primary: true
-            onClicked: { newAlbumDialog.pendingFileIds = []; newAlbumDialog.open() }
+            onClicked: Navigator.newAlbum([])
         }
         // Uploads while they run (feat/qt-upload)
         TransfersButton {}
@@ -71,7 +71,7 @@ Page {
             livingAlbumId: albumId // delight-a: living covers
             placeholderIcon: isShared ? "shared" : "album"
             offline: !!App.session && App.session.offline.pinned.indexOf("album:" + albumId) >= 0 // share-offline
-            onOpened: window.navigate("album", { albumId: albumId, title: title })
+            onOpened: Navigator.navigate("album", { albumId: albumId, title: title })
         }
     }
 
@@ -107,7 +107,7 @@ Page {
             visible: page.kind === "own"
             text: qsTr("New Album")
             highlighted: true
-            onClicked: { newAlbumDialog.pendingFileIds = []; newAlbumDialog.open() }
+            onClicked: Navigator.newAlbum([])
         }
     }
 

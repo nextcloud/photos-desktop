@@ -189,7 +189,7 @@ Item {
     /// header (GNOME's overlay sidebar, also on KDE and the Mac), on Windows from the rail of icons that stays
     /// (NavigationView's compact pane).
     readonly property bool sidebarCollapsed: width < 900
-    readonly property bool railShown: sidebarCollapsed && Theme.isWindows && window.sidebarVisible
+    readonly property bool railShown: sidebarCollapsed && Theme.isWindows && AppWindow.sidebarVisible
     function toggleSidebarOverlay() {
         if (sidebarDrawer.visible)
             sidebarDrawer.close()
@@ -246,7 +246,7 @@ Item {
 
         Item {
             id: sidebarSlot
-            visible: window.sidebarVisible && (!root.sidebarCollapsed || Theme.isWindows)
+            visible: AppWindow.sidebarVisible && (!root.sidebarCollapsed || Theme.isWindows)
             SplitView.preferredWidth: Theme.sidebarWidth
             SplitView.minimumWidth: root.railShown ? rail.implicitWidth : 190
             SplitView.maximumWidth: root.railShown ? rail.implicitWidth : 380
@@ -333,7 +333,7 @@ Item {
             }
             replaceExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 } }
             onCurrentItemChanged: {
-                window.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
+                AppWindow.activeGrid = currentItem && currentItem.grid ? currentItem.grid : null
                 // Back at the first page of the stack: its row is the current one again (a memory opened from the
                 // Library had left "Memories" marked).
                 if (depth === 1 && root.hasRoute(root.destination))
@@ -415,7 +415,7 @@ Item {
         id: insightsIdle
         interval: 20000
         running: !!App.session && !App.session.syncing && !App.session.signedOut && !TransferLimits.metered
-                 && !window.viewerActive && !insightsStarted
+                 && !AppWindow.viewerActive && !insightsStarted
         onTriggered: {
             root.insightsStarted = true
             insightsReader.active = true
@@ -451,7 +451,7 @@ Item {
     // Back with Alt+Left / the mouse's back button, as browsers and file managers do.
     Shortcut {
         sequences: [StandardKey.Back]
-        enabled: pages.depth > 1 && !window.viewerActive
+        enabled: pages.depth > 1 && !AppWindow.viewerActive
         onActivated: pages.pop()
     }
     MouseArea {

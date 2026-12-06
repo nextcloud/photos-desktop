@@ -46,7 +46,7 @@ ColumnLayout {
             padding: 0
             hoverEnabled: true
             Accessible.name: qsTr("Year in Review %1").arg(modelData.year)
-            onClicked: window.navigate("yearReview", { year: modelData.year })
+            onClicked: Navigator.navigate("yearReview", { year: modelData.year })
             background: Rectangle {
                 radius: Theme.cardRadius
                 color: Theme.placeholder
@@ -130,7 +130,7 @@ ColumnLayout {
                 height: 130
                 padding: 0
                 Accessible.name: qsTr("Through the years: %1").arg(modelData.name)
-                onClicked: window.playThroughTheYears(modelData.name)
+                onClicked: Navigator.playThroughTheYears(modelData.name)
                 background: Item {}
                 contentItem: Column {
                     spacing: 6

@@ -16,7 +16,7 @@ HeaderButton {
     iconId: Uploads.running || Uploads.failedCount > 0 || !recentlyFinished ? "transfers" : "check"
     primary: Uploads.running
     visible: Uploads.running || Uploads.failedCount > 0 || recentlyFinished
-    onClicked: window.uploadController.showTransfers(button)
+    onClicked: AppWindow.uploadController.showTransfers(button)
 
     Connections {
         target: Uploads

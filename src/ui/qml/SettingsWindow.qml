@@ -145,8 +145,8 @@ ApplicationWindow {
                     }
                     CheckBox {
                         text: qsTr("Square tiles")
-                        checked: window.commands.squareTiles.checked
-                        onToggled: window.commands.squareTiles.trigger()
+                        checked: Commands.all.squareTiles.checked
+                        onToggled: Commands.all.squareTiles.trigger()
                     }
                     // Discover: the memories strip at the top of the Library.
                     CheckBox {
@@ -406,6 +406,17 @@ ApplicationWindow {
                 Item { implicitHeight: 16 }
             }
         }
+    }
+
+    // Messages about this window show in it (Notifier.qml).
+    MessageBanner {
+        id: windowBanner
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        Component.onCompleted: Notifier.add(windowBanner)
+        Component.onDestruction: Notifier.remove(windowBanner)
     }
 
     // Discover: the lock screen covers this window too (SPEC §8).

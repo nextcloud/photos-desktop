@@ -27,10 +27,10 @@ Page {
     CollageModel {
         id: collageModel
         session: App.session
-        onExported: path => window.showMessage(qsTr("Saved “%1”.").arg(path.split("/").pop()), qsTr("Show in Folder"),
-                                               () => Qt.openUrlExternally(App.fileUrl(path.substring(0, path.lastIndexOf("/")))))
-        onUploaded: path => window.showMessage(qsTr("Saved to Nextcloud as “%1”.").arg(path.split("/").pop()))
-        onFailed: message => window.showMessage(message)
+        onExported: path => Notifier.showMessage(qsTr("Saved “%1”.").arg(path.split("/").pop()), qsTr("Show in Folder"),
+                                                 () => Qt.openUrlExternally(App.fileUrl(path.substring(0, path.lastIndexOf("/")))))
+        onUploaded: path => Notifier.showMessage(qsTr("Saved to Nextcloud as “%1”.").arg(path.split("/").pop()))
+        onFailed: message => Notifier.showMessage(message)
     }
     Component.onCompleted: {
         if (cardTitle.length > 0)

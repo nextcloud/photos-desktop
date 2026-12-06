@@ -28,7 +28,7 @@ Pane {
     readonly property var fileId: details.fileId || 0
     readonly property bool hasLocation: details.latitude !== undefined && details.longitude !== undefined
     readonly property bool canEdit: !!details.isOwn
-    readonly property var cullActions: window.cull ? window.cull.actions : null
+    readonly property var cullActions: AppWindow.cull ? AppWindow.cull.actions : null
     readonly property var mark: cullActions && fileId ? (cullActions.revision, cullActions.mark(fileId)) : ({})
 
     /// "UTC+2", "UTC−3:30", "UTC" for a UTC offset in seconds.

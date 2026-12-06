@@ -55,7 +55,7 @@ Item {
             Button {
                 flat: true
                 text: qsTr("Show All")
-                onClicked: window.navigate("memories")
+                onClicked: Navigator.navigate("memories")
             }
         }
 
@@ -97,9 +97,9 @@ Item {
                     coverFileId: cover
                     coverEtagValue: coverEtag
                     required property string kind
-                    onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
+                    onOpened: Navigator.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
                                                           albumName: memories.albumName(memoryId), kind: kind })
-                    onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
+                    onPlayFilmRequested: Navigator.playFilm(memories.memory(memoryId)) // Films
                 }
             }
 

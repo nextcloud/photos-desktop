@@ -28,17 +28,17 @@ ToolBar {
     // linux-polish: the header bar's parts that belong to the window, not to the page.
     readonly property var hostWindow: Window.window
     readonly property bool csd: Csd.enabled && !!hostWindow && (hostWindow.flags & Qt.FramelessWindowHint) !== 0
-    readonly property bool inMainWindow: typeof window !== "undefined" && hostWindow === window
+    readonly property bool inMainWindow: !!hostWindow && hostWindow === AppWindow.window
     /// The sidebar left the window's row for a narrow window (MainView): it opens over the page.
-    readonly property bool sidebarCollapsed: inMainWindow && !!window.mainView && window.mainView.sidebarCollapsed
+    readonly property bool sidebarCollapsed: inMainWindow && !!AppWindow.mainView && AppWindow.mainView.sidebarCollapsed
     /// The main window's sidebar is hidden: its header's parts (primary menu, start buttons) move here.
-    readonly property bool sidebarHidden: inMainWindow && (!window.sidebarVisible || (sidebarCollapsed && !Theme.isWindows))
+    readonly property bool sidebarHidden: inMainWindow && (!AppWindow.sidebarVisible || (sidebarCollapsed && !Theme.isWindows))
 
     /// The grid of the page this is the header of, while it is the page in front.
-    readonly property var pageGrid: inMainWindow && parent && parent.grid && parent.grid === window.activeGrid ? parent.grid : null
+    readonly property var pageGrid: inMainWindow && parent && parent.grid && parent.grid === AppWindow.activeGrid ? parent.grid : null
     /// Photos are selected on the page: the header says how many and carries the commands for them.
-    readonly property bool selecting: !!pageGrid && window.selectionCount > 0
-    readonly property string shownTitle: selecting ? qsTr("%n selected", "", window.selectionCount) : title
+    readonly property bool selecting: !!pageGrid && AppWindow.selection.count > 0
+    readonly property string shownTitle: selecting ? qsTr("%n selected", "", AppWindow.selection.count) : title
     readonly property string shownSubtitle: selecting ? "" : subtitle
 
     /// Windows and KDE label the buttons of a header (text beside the icon) — all of them while they fit beside the
@@ -64,7 +64,7 @@ ToolBar {
     // Escape while the keyboard is in the header ends the selection, as it does in the grid.
     Keys.onEscapePressed: event => {
         if (selecting) {
-            window.commands.deselectAll.trigger()
+            Commands.all.deselectAll.trigger()
             pageGrid.forceActiveFocus()
         } else {
             event.accepted = false
@@ -72,7 +72,7 @@ ToolBar {
     }
     /// GNOME while the sidebar is hidden, KDE while the menu bar is hidden (as KDE apps show a hamburger menu then).
     readonly property bool showPrimaryMenu: !!App.session && ((Theme.isGnome && sidebarHidden)
-                                                              || (Theme.isKde && inMainWindow && !window.menuBarShown))
+                                                              || (Theme.isKde && inMainWindow && !AppWindow.menuBarShown))
 
     implicitHeight: Theme.headerHeight
     leftPadding: Theme.isWindows ? Theme.margin : Theme.isGnome ? 6 : 10
@@ -122,8 +122,8 @@ ToolBar {
             visible: header.sidebarCollapsed && !Theme.isWindows
             text: qsTr("Show Sidebar")
             iconId: "sidebar"
-            shortcut: header.inMainWindow ? window.commands.toggleSidebar.shortcut : undefined
-            onClicked: window.commands.toggleSidebar.trigger()
+            shortcut: header.inMainWindow ? Commands.all.toggleSidebar.shortcut : undefined
+            onClicked: Commands.all.toggleSidebar.trigger()
         }
 
         HeaderButton {
@@ -140,7 +140,7 @@ ToolBar {
             text: qsTr("Clear Selection")
             iconId: "close"
             shortcut: "Esc"
-            onClicked: window.commands.deselectAll.trigger()
+            onClicked: Commands.all.deselectAll.trigger()
         }
 
         Row {
@@ -205,11 +205,11 @@ ToolBar {
                     Accessible.role: Accessible.ToolBar
                     Accessible.name: qsTr("Selection")
                     HeaderButton {
-                        text: window.commands.favorite.text
-                        iconId: window.selectionAllFavorite ? "favorite-filled" : "favorite"
-                        shortcut: window.commands.favorite.shortcut
-                        enabled: window.commands.favorite.enabled
-                        onClicked: window.commands.favorite.trigger()
+                        text: Commands.all.favorite.text
+                        iconId: AppWindow.selection.allFavorite ? "favorite-filled" : "favorite"
+                        shortcut: Commands.all.favorite.shortcut
+                        enabled: Commands.all.favorite.enabled
+                        onClicked: Commands.all.favorite.trigger()
                     }
                     HeaderButton {
                         id: albumButton
@@ -222,24 +222,24 @@ ToolBar {
                         // Sharing a photo is its link (albums are shared from their page).
                         text: qsTr("Copy Link")
                         iconId: "link"
-                        enabled: window.selectionCount === 1
+                        enabled: AppWindow.selection.count === 1
                         onClicked: {
                             selectionRow.view.copySelectionLink()
-                            window.showMessage(qsTr("The link is on the clipboard."))
+                            Notifier.showMessage(qsTr("The link is on the clipboard."))
                         }
                     }
                     HeaderButton {
-                        text: window.commands.exportSelection.text
+                        text: Commands.all.exportSelection.text
                         iconId: "download"
-                        shortcut: window.commands.exportSelection.shortcut
-                        enabled: window.commands.exportSelection.enabled
-                        onClicked: window.commands.exportSelection.trigger()
+                        shortcut: Commands.all.exportSelection.shortcut
+                        enabled: Commands.all.exportSelection.enabled
+                        onClicked: Commands.all.exportSelection.trigger()
                     }
                     HeaderButton {
-                        text: window.commands.remove.text
+                        text: Commands.all.remove.text
                         iconId: "trash"
-                        enabled: window.commands.remove.enabled
-                        onClicked: window.commands.remove.trigger()
+                        enabled: Commands.all.remove.enabled
+                        onClicked: Commands.all.remove.trigger()
                     }
                     HeaderButton {
                         id: moreButton

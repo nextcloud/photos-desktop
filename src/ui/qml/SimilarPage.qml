@@ -68,7 +68,7 @@ Page {
             text: qsTr("Compare")
             iconId: "compare"
             enabled: gridView.grid.selectionCount >= 2 && gridView.grid.selectionCount <= 4
-            onClicked: window.cull.openCompare(gridView.grid.selectedFileIds())
+            onClicked: AppWindow.cull.openCompare(gridView.grid.selectedFileIds())
         }
     }
 
@@ -99,7 +99,7 @@ Page {
         Component.onCompleted: { const ok = standardButton(Dialog.Ok); if (ok) ok.text = qsTr("Delete Others") }
         onAccepted: {
             App.session.deleteItems(search.others)
-            window.showMessage(qsTr("Deleted %n item(s).", "", search.others.length))
+            Notifier.showMessage(qsTr("Deleted %n item(s).", "", search.others.length))
         }
     }
 

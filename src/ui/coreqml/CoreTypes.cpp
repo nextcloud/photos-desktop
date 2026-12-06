@@ -10,8 +10,7 @@ namespace {
 CoreObjects s_objects;
 
 /// The object stays with main.cpp: the engine must not delete it.
-template<typename T>
-T *shared(T *object)
+template <typename T> T *shared(T *object)
 {
     if (object)
         QJSEngine::setObjectOwnership(object, QJSEngine::CppOwnership);

@@ -7,8 +7,8 @@
 #include "CollageImageStore.h"
 #include "domain/StickerSubjects.h"
 #include "PreviewUrl.h"
-#include "store/AccountStore.h"
 #include "store/IndexQueries.h"
+#include "store/Readers.h"
 
 #include <QBuffer>
 #include <QClipboard>
@@ -298,7 +298,7 @@ std::vector<StickerBookModel::PackPhoto> StickerBookModel::packPhotos(const QStr
 {
     std::vector<PackPhoto> result;
     try {
-        store::AccountStore reader(databasePath, store::Database::Mode::ReadOnly);
+        store::AccountStore &reader = store::threadReader(databasePath);
         const QHash<qint64, QRectF> faces = store::IndexQueries::personFaceBoxes(reader.db(), person);
         std::vector<MediaItem> items;
         for (auto it = faces.cbegin(); it != faces.cend(); ++it) {

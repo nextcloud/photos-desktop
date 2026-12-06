@@ -5,6 +5,7 @@
 
 #include "PreviewUrl.h"
 #include "store/DiscoverStore.h"
+#include "store/Readers.h"
 #include "store/Sqlite.h"
 
 #include <cmath>
@@ -69,7 +70,7 @@ void MapClusterModel::reload()
     const QString path = m_session->databasePath();
     auto future = QtConcurrent::run([path]() -> Loaded {
         try {
-            store::AccountStore db(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &db = store::threadReader(path);
             auto points = store::DiscoverStore(db).mapPoints();
             // The store keeps only valid coordinates, as the clusterer does, so the lists stay parallel.
             Loaded loaded;

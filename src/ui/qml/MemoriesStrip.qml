@@ -74,7 +74,15 @@ Item {
                 model: memories
                 boundsBehavior: Flickable.StopAtBounds
                 keyNavigationEnabled: true
-                ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+                // The arrows page through the strip; the scroll bar only shows while the pointer is over the strip or
+                // the strip moves (the styles of Windows, KDE and the Mac's "always" setting kept it there for good).
+                ScrollBar.horizontal: ScrollBar {
+                    id: stripBar
+                    policy: ScrollBar.AsNeeded
+                    opacity: stripHover.hovered || list.moving || pressed || pageScroll.running ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
+                }
                 delegate: MemoryCard {
                     required property string memoryId
                     required property string title
@@ -94,6 +102,8 @@ Item {
                     onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
                 }
             }
+
+            HoverHandler { id: stripHover }
 
             // More memories to the side: the cut edge fades, and a button scrolls a page (mouse users have no
             // horizontal wheel; the thin scroll bar only shows on hover).
@@ -132,6 +142,7 @@ Item {
         visible: shown
         hoverEnabled: true
         focusPolicy: Qt.NoFocus // the list itself takes the arrow keys
+        property string a11yKeyboardAlternative: qsTr("Left and Right arrow keys in the list of memories")
         Accessible.name: text
         ToolTip.visible: hovered
         ToolTip.text: text

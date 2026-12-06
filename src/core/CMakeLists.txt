@@ -32,6 +32,12 @@ endif()
 option(NCP_DEV_OVERRIDES "Honour NCP_POLICY_FILE, NCP_DEV_SECRETS and NCP_UPDATE_URL (development, tests, CI)" ${_ncp_dev_overrides_default})
 if(NCP_DEV_OVERRIDES)
     target_compile_definitions(ncp_core PRIVATE NCP_DEV_OVERRIDES)
+elseif(NOT Qt6Keychain_FOUND)
+    # Without QtKeychain, Secrets.cpp keeps app passwords in a plain file (dev-secrets.json). That is for development
+    # only: a build without the development overrides is a release package and must never have the file store.
+    message(FATAL_ERROR "QtKeychain was not found. A build with NCP_DEV_OVERRIDES=OFF (a release package) needs it: "
+        "app passwords must be kept in the system keychain. Install QtKeychain (Qt 6 build), or configure a "
+        "development build with -DNCP_DEV_OVERRIDES=ON.")
 endif()
 if(Qt6Keychain_FOUND)
     target_link_libraries(ncp_core PRIVATE Qt6Keychain::Qt6Keychain)

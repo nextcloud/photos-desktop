@@ -32,9 +32,27 @@
       }
     },
     {
+      "name": "ci",
+      "displayName": "CI (Release, tests, warnings as errors)",
+      "description": "What .github/workflows/build.yml builds on Linux and Windows; the build goes to build/ci.",
+      "inherits": "release"
+    },
+    {
+      "name": "asan",
+      "displayName": "Sanitizers (Debug, AddressSanitizer and UndefinedBehaviorSanitizer)",
+      "description": "GCC or Clang. Every target is built with -fsanitize=address,undefined; run the tests with the asan test preset (docs/TESTING.md).",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NCP_BUILD_TESTS": "ON",
+        "NCP_SANITIZE": "address,undefined",
+        "NCP_TEST_TIMEOUT": "1800"
+      }
+    },
+    {
       "name": "release-all-deps",
       "displayName": "Release with every optional library required",
-      "description": "Fails to configure when QtKeychain, libheif, LibRaw or Exiv2 is missing (NCP_REQUIRE_ALL_DEPS).",
+      "description": "Fails to configure when an optional library or Qt module of the platform is missing (NCP_REQUIRE_ALL_DEPS): QtKeychain, libheif, LibRaw, Exiv2, minizip, Shader Tools, Quick 3D, WebSockets, Print Support; libgphoto2 and D-Bus on Linux.",
       "inherits": "release",
       "cacheVariables": {
         "NCP_REQUIRE_ALL_DEPS": "ON"
@@ -43,15 +61,20 @@
     {
       "name": "windows-release-all-deps",
       "displayName": "Windows release (vcpkg, every optional library required)",
-      "description": "MSVC from a Developer PowerShell; dependencies from vcpkg ($env:VCPKG_ROOT).",
+      "description": "MSVC from a Developer PowerShell; dependencies from vcpkg ($env:VCPKG_ROOT) in manifest mode (vcpkg.json with its release-libs feature).",
       "inherits": "release-all-deps",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "release-libs"
+      },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     }
   ],
   "buildPresets": [
     { "name": "dev-debug", "configurePreset": "dev-debug" },
     { "name": "release", "configurePreset": "release" },
+    { "name": "ci", "configurePreset": "ci" },
+    { "name": "asan", "configurePreset": "asan" },
     { "name": "release-all-deps", "configurePreset": "release-all-deps" },
     { "name": "windows-release-all-deps", "configurePreset": "windows-release-all-deps" }
   ],
@@ -65,6 +88,20 @@
       "name": "release",
       "configurePreset": "release",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "ci",
+      "configurePreset": "ci",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "asan",
+      "configurePreset": "asan",
+      "output": { "outputOnFailure": true },
+      "environment": {
+        "ASAN_OPTIONS": "detect_stack_use_after_return=1:strict_string_checks=1:detect_leaks=0",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
     },
     {
       "name": "release-all-deps",

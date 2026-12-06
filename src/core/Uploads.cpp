@@ -7,17 +7,26 @@
 #include "backup/LocalFiles.h"
 #include "net/PhotosApi.h"
 #include "net/Uploader.h"
+#include "QuitGuard.h"
 #include "Session.h"
 #include "store/AccountStore.h"
 #include "store/Outbox.h"
 #include "store/UploadQueueStore.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLoggingCategory>
+#include <QSaveFile>
 #include <QSemaphore>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QTimer>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -111,12 +120,18 @@ Uploads::Uploads(AppModel *app, QObject *parent)
     connect(m_worker, &UploadWorker::finished, this, &Uploads::onFinished);
     m_thread.setObjectName(u"Uploads"_s);
     m_thread.start();
+    QuitGuard::add(this, [this] {
+        return running() ? tr("Uploads are still running. They continue the next time you start Nextcloud Photos.")
+                         : QString();
+    });
     if (m_app) {
         connect(m_app, &AppModel::sessionChanged, this, &Uploads::sessionChanged);
         connect(m_app, &AppModel::accountsChanged, this, &Uploads::flushPending);
         connect(m_app, &AppModel::accountRemoving, this, &Uploads::accountRemoving);
         // An account that is open already: what its queue holds from the last run goes on.
         restore(m_app->session());
+        // What was asked for while nobody was signed in, the last time the app ran.
+        setPendingStorage(AppModel::dataRoot() + u"/pending-uploads.json"_s);
     }
 }
 
@@ -382,6 +397,7 @@ int Uploads::upload(const QVariantList &pathsOrUrls, const QString &albumId, con
     Session *session = openSession();
     if (!session || session->signedOut()) {
         m_pending.push_back({paths, albumId, {}, folder, session ? session->accountId() : QString()});
+        savePending();
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
         return 0;
     }
@@ -393,6 +409,7 @@ int Uploads::uploadToAlbumNamed(const QStringList &paths, const QString &albumNa
     Session *session = openSession();
     if (!session || session->signedOut()) {
         m_pending.push_back({paths, {}, albumName, folder, session ? session->accountId() : QString()});
+        savePending();
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
         return 0;
     }
@@ -468,6 +485,8 @@ void Uploads::flushPending()
         }
     }
     m_pending = std::move(kept);
+    // Before they are handed on: what is sent from here on is in its account's queue (or asked for again below).
+    savePending();
     if (dropped > 0)
         Q_EMIT message(tr("%n upload(s) for a removed account were dropped.", nullptr, dropped));
     for (const auto &request : ready) {
@@ -476,6 +495,79 @@ void Uploads::flushPending()
         else
             enqueue(session, request.paths, request.albumId, request.folder);
     }
+}
+
+void Uploads::setPendingStorage(const QString &path)
+{
+    m_pendingPath = path;
+    loadPending();
+}
+
+void Uploads::loadPending()
+{
+    QFile file(m_pendingPath);
+    if (m_pendingPath.isEmpty() || !file.open(QIODevice::ReadOnly))
+        return;
+    int gone = 0;
+    for (const auto &value : QJsonDocument::fromJson(file.readAll()).array()) {
+        const auto json = value.toObject();
+        Request request;
+        for (const auto &entry : json.value(u"paths"_s).toArray()) {
+            // As they were asked for: paths or `file:` URLs.
+            const QString path = entry.toString();
+            const QUrl url(path);
+            if (QFileInfo::exists(url.isLocalFile() ? url.toLocalFile() : path))
+                request.paths.append(path);
+            else
+                ++gone;
+        }
+        if (request.paths.isEmpty())
+            continue;
+        request.albumId = json.value(u"albumId"_s).toString();
+        request.albumName = json.value(u"albumName"_s).toString();
+        request.folder = json.value(u"folder"_s).toString();
+        request.accountId = json.value(u"accountId"_s).toString();
+        m_pending.push_back(std::move(request));
+    }
+    file.close();
+    if (gone > 0)
+        savePending();
+    // Once the window listens (this runs while the app starts): what was dropped, and on to an account that is open.
+    QTimer::singleShot(0, this, [this, gone] {
+        if (gone > 0)
+            Q_EMIT message(tr("%n file(s) that waited for an upload are no longer on this computer and were left out.",
+                              nullptr, gone));
+        flushPending();
+    });
+}
+
+void Uploads::savePending() const
+{
+    if (m_pendingPath.isEmpty())
+        return;
+    if (m_pending.empty()) {
+        QFile::remove(m_pendingPath);
+        return;
+    }
+    QJsonArray list;
+    for (const auto &request : m_pending) {
+        list.append(QJsonObject{{u"paths"_s, QJsonArray::fromStringList(request.paths)},
+                                {u"albumId"_s, request.albumId},
+                                {u"albumName"_s, request.albumName},
+                                {u"folder"_s, request.folder},
+                                {u"accountId"_s, request.accountId}});
+    }
+    QDir().mkpath(QFileInfo(m_pendingPath).absolutePath());
+    QSaveFile file(m_pendingPath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        qCWarning(lcUploads) << "could not keep the uploads that wait for a sign-in:" << file.errorString();
+        return;
+    }
+    // The user's own: local paths and album names.
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    file.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
+    if (!file.commit())
+        qCWarning(lcUploads) << "could not keep the uploads that wait for a sign-in:" << file.errorString();
 }
 
 void Uploads::accountRemoving(const QString &accountId)
@@ -495,6 +587,7 @@ void Uploads::accountRemoving(const QString &accountId)
         job.rowId = 0; // its queue goes with the account's database (a new one would count from 1 again)
     }
     std::erase_if(m_pending, [&](const Request &request) { return request.accountId == accountId; });
+    savePending();
     // Its database is deleted next: the worker closes its connections first (Windows cannot delete an open file; on
     // Linux a re-added account would get the deleted file). After the running upload, which was just cancelled; not
     // waited for longer than a few seconds.
@@ -538,6 +631,7 @@ int Uploads::enqueue(Session *session, const QStringList &paths, const QString &
         if (!open || open->signedOut()) {
             // Its account was closed meanwhile: asked again when that account is open (never into another one).
             m_pending.push_back({paths, albumId, {}, folder, accountId});
+            savePending();
             Q_EMIT summaryChanged();
             flushPending();
             return;
@@ -799,12 +893,20 @@ void Uploads::cancel(int row)
     }
 }
 
+QString Uploads::quitQuestion() const
+{
+    return QuitGuard::question();
+}
+
 void Uploads::requestQuit()
 {
-    if (running())
-        Q_EMIT quitConfirmationRequested();
-    else
+    const QString question = QuitGuard::question();
+    if (question.isEmpty()) {
         QCoreApplication::quit();
+        return;
+    }
+    Q_EMIT quitQuestionChanged();
+    Q_EMIT quitConfirmationRequested(question);
 }
 
 void Uploads::retry(int row)

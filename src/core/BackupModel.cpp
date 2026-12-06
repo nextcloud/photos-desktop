@@ -4,14 +4,15 @@
 #include "BackupModel.h"
 
 #include "AppModel.h"
-#include "CaptureLocalLayer.h"
-#include "Policy.h"
-#include "Session.h"
 #include "backup/BackupLedger.h"
 #include "backup/CaptureFreeUp.h"
 #include "backup/FolderWatcher.h"
 #include "backup/LocalFiles.h"
 #include "backup/SystemConditions.h"
+#include "CaptureLocalLayer.h"
+#include "Policy.h"
+#include "QuitGuard.h"
+#include "Session.h"
 #include "store/AccountStore.h"
 
 #include <QDateTime>
@@ -58,6 +59,16 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
 
     m_layer = new CaptureLocalLayer(this); // capture: photos not backed up yet in the Library
 
+    // Quit asks first while a pass or an import from a device runs (the question in the main window).
+    QuitGuard::add(this, [this] {
+        QStringList running;
+        if (m_status.isRunning())
+            running << tr("A backup is still running. It continues the next time you start Nextcloud Photos.");
+        if (m_importRunning)
+            running << tr("An import from a device is still running. It stops when you quit; what is not imported yet "
+                          "stays on the device.");
+        return running.join(u' ');
+    });
     m_conditions = new backup::SystemConditions(this);
     connect(m_conditions, &backup::SystemConditions::changed, this, &BackupModel::updatePause);
 

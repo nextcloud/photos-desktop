@@ -5,6 +5,7 @@
 // the account's database and goes on after a restart (SPEC §7.16), failed and missing files stay visible, dropped
 // folders are read off the GUI thread.
 
+#include "core/QuitGuard.h"
 #include "core/Session.h"
 #include "core/Uploads.h"
 #include "MockNextcloud.h"
@@ -247,6 +248,25 @@ private Q_SLOTS:
         // Quitting now asks first.
         uploads.requestQuit();
         QCOMPARE(quit.count(), 1);
+        // The question names what runs; other services add theirs (the backup, an import), and one that is gone or
+        // idle adds nothing.
+        const QString uploadsText = quit.first().first().toString();
+        QVERIFY(uploadsText.startsWith(u"Uploads are still running."_s));
+        QCOMPARE(uploads.quitQuestion(), uploadsText);
+        {
+            QObject backup;
+            bool backupRunning = true;
+            core::QuitGuard::add(
+                &backup, [&backupRunning] { return backupRunning ? u"A backup is still running."_s : QString(); });
+            QCOMPARE(uploads.quitQuestion(), uploadsText + u" A backup is still running."_s);
+            uploads.requestQuit();
+            QCOMPARE(quit.count(), 2);
+            QCOMPARE(quit.last().first().toString(), uploadsText + u" A backup is still running."_s);
+            backupRunning = false;
+            QCOMPARE(core::QuitGuard::reasons(), QStringList{uploadsText});
+            backupRunning = true;
+        }
+        QCOMPARE(uploads.quitQuestion(), uploadsText);
         QTRY_VERIFY_WITH_TIMEOUT(!uploads.preparing(), 20000);
         // Each file once (a.jpg was named twice), folders in name order, below the folder's name.
         QCOMPARE(uploads.count(), 3);
@@ -287,6 +307,51 @@ private Q_SLOTS:
         QCOMPARE(stateOf(uploads, 0), int(Uploads::Done));
         QVERIFY(f.server.files.contains(u"/Photos/a.jpg"_s));
         QVERIFY(f.rows().empty());
+    }
+
+    void uploadsAskedForWhileSignedOutSurviveARestart()
+    {
+        // Nobody is signed in: what is dropped on the window waits for an account. It waited in memory only, so a
+        // restart before the sign-in lost it.
+        Fixture f;
+        const QString a = f.file(u"a.jpg"_s);
+        const QString b = f.file(u"b.jpg"_s);
+        const QString c = f.file(u"c.jpg"_s);
+        const QString storage = f.dir.filePath(u"app/pending-uploads.json"_s);
+        {
+            Uploads uploads(nullptr);
+            uploads.setPendingStorage(storage);
+            QCOMPARE(uploads.pendingRequestCount(), 0);
+            QVERIFY(!QFile::exists(storage));
+            QCOMPARE(uploads.upload({a, QUrl::fromLocalFile(b)}), 0);
+            QCOMPARE(uploads.uploadToAlbumNamed({c}, u"Trip"_s), 0);
+            QCOMPARE(uploads.pendingRequestCount(), 2);
+            QVERIFY(QFile::exists(storage));
+            QCOMPARE(uploads.count(), 0);
+        }
+        // The next start: one of the files is gone meanwhile.
+        QVERIFY(QFile::remove(b));
+        {
+            Uploads uploads(nullptr);
+            QStringList messages;
+            connect(&uploads, &Uploads::message, this, [&](const QString &text) { messages.append(text); });
+            uploads.setPendingStorage(storage);
+            QCOMPARE(uploads.pendingRequestCount(), 2);
+            QTRY_COMPARE(messages.size(), 1);
+            QVERIFY2(messages.first().contains(u"no longer on this computer"_s), qPrintable(messages.first()));
+        }
+        // A request whose files are all gone is not kept.
+        QVERIFY(QFile::remove(c));
+        Uploads uploads(nullptr);
+        uploads.setPendingStorage(storage);
+        QCOMPARE(uploads.pendingRequestCount(), 1);
+        // Signed in: it is sent, and nothing waits any more.
+        uploads.setSession(f.session.get());
+        QTRY_COMPARE(uploads.count(), 1);
+        QCOMPARE(textOf(uploads, 0, Uploads::NameRole), u"a.jpg"_s);
+        QCOMPARE(uploads.pendingRequestCount(), 0);
+        QVERIFY(!QFile::exists(storage));
+        QTRY_VERIFY_WITH_TIMEOUT(f.server.files.contains(u"/Photos/a.jpg"_s), 20000);
     }
 };
 

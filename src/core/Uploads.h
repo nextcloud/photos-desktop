@@ -80,6 +80,9 @@ class Uploads : public QAbstractListModel
     Q_PROPERTY(int batchDone READ batchDone NOTIFY summaryChanged)
     Q_PROPERTY(double fraction READ fraction NOTIFY summaryChanged)
     Q_PROPERTY(QString summary READ summary NOTIFY summaryChanged)
+    /// What a quit would interrupt now, as the text of the question (uploads, a backup, an import; `QuitGuard`); empty
+    /// when nothing runs.
+    Q_PROPERTY(QString quitQuestion READ quitQuestion NOTIFY quitQuestionChanged)
 
 public:
     enum State { Waiting, Uploading, Done, Failed, Cancelled };
@@ -131,10 +134,17 @@ public:
     Q_INVOKABLE void clearFinished();
     /// Whether a local file is waiting or being uploaded.
     Q_INVOKABLE bool isQueued(const QString &localPath) const;
-    /// Quits the app, after asking (`quitConfirmationRequested`) while uploads run: they go on at the next start.
+    /// Quits the app, after asking (`quitConfirmationRequested`) while uploads, a backup or an import run
+    /// (`QuitGuard`): the question says which, and what happens to them.
     Q_INVOKABLE void requestQuit();
+    QString quitQuestion() const;
 
     void shutdown();
+    /// Where uploads asked for while no account was open (or the open one was signed out) are kept until they can
+    /// be sent: a file of the app, next to the account list (they belong to no account's database yet). Read at once;
+    /// entries whose files are gone are dropped with a `message`. The app's `Uploads` sets it itself; tests name one.
+    void setPendingStorage(const QString &path);
+    int pendingRequestCount() const { return int(m_pending.size()); }
     /// Without an `AppModel` (tests): the session uploads go through, as when the app opens an account.
     void setSession(Session *session);
 
@@ -151,8 +161,9 @@ Q_SIGNALS:
     /// Every file of a batch is through; `failed` of them did not make it.
     void batchFinished(int done, int failed);
     void message(const QString &text);
-    /// Uploads are running and the user asked to quit: ask "Uploads are still running…" (Quit / Cancel).
-    void quitConfirmationRequested();
+    /// Something is running and the user asked to quit: ask `question` (Quit / Cancel).
+    void quitConfirmationRequested(const QString &question);
+    void quitQuestionChanged();
     // To the worker
     void runRequested();
 
@@ -219,6 +230,8 @@ private:
     void addToAlbum(Session *session, const QString &albumId, FileId fileId, const QString &remotePath);
     void addToAlbumLater(const Job &job, FileId fileId, const QString &remotePath);
     void flushPending();
+    void loadPending();
+    void savePending() const;
     /// An account is removed (before its files are deleted): its uploads stop, its database is closed.
     void accountRemoving(const QString &accountId);
     QStringList knownAccounts() const;
@@ -231,6 +244,7 @@ private:
     bool m_shuttingDown = false;
     std::vector<Job> m_jobs;
     std::vector<Request> m_pending;
+    QString m_pendingPath;
     QThread m_thread;
     UploadWorker *m_worker = nullptr;
     int m_nextId = 1;

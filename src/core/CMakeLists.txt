@@ -17,6 +17,8 @@ target_sources(ncp_core PRIVATE OfflineFiles.h OfflineFiles.cpp)
 target_sources(ncp_core PRIVATE Diagnostics.h Diagnostics.cpp Policy.h Policy.cpp)
 # Discover: the app PIN hash (SPEC §8).
 target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
+# leftovers: what a quit would interrupt (uploads, backup, imports), asked before quitting.
+target_sources(ncp_core PRIVATE QuitGuard.h QuitGuard.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)

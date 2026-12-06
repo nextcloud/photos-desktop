@@ -407,6 +407,32 @@ Item {
         }
     }
 
+    // Insights reads the camera data of the library from the server; it used to start only when its page was opened
+    // ("Reading camera data: 51 of 482"). Now it starts by itself once the library is synced and the app has been
+    // quiet for a while, on a connection that is not metered — so the page is usually ready. An InsightsModel starts
+    // the reading; it goes on for the session without the model.
+    Timer {
+        id: insightsIdle
+        interval: 20000
+        running: !!App.session && !App.session.syncing && !App.session.signedOut && !TransferLimits.metered
+                 && !window.viewerActive && !insightsStarted
+        onTriggered: {
+            root.insightsStarted = true
+            insightsReader.active = true
+        }
+    }
+    property bool insightsStarted: false
+    Loader {
+        id: insightsReader
+        active: false
+        sourceComponent: InsightsModel { session: App.session }
+        onLoaded: Qt.callLater(() => insightsReader.active = false) // the reading goes on without the model
+    }
+    Connections {
+        target: App
+        function onSessionChanged() { root.insightsStarted = false } // another account: after its sync
+    }
+
     Component.onCompleted: {
         navigate("library", {})
         Qt.callLater(welcome.showIfNew) // a new account: what the app does, and the few choices worth making now

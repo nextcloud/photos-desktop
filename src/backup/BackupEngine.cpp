@@ -604,8 +604,9 @@ BackupEngine::Outcome BackupEngine::upload(Work &work, const QString &folderBase
     const double captured = entry.captureTime.value_or(entry.mtime);
     const QString folder = BackupNaming::folder(folderBase, m_settings.subfolders, captured);
     const QString ext = BackupMatcher::extension(entry.name());
-    const QString name = BackupNaming::fileName(entry.name(), ext.isEmpty() ? u"bin"_s : ext, entry.kind == MediaKind::Video,
-                                                captured, m_settings.naming, m_status.done);
+    const QString name =
+        BackupNaming::fileName(entry.name(), ext.isEmpty() ? u"bin"_s : ext, entry.kind == MediaKind::Video, captured,
+                               m_settings.naming, BackupNaming::stableCounter(entry.sha256));
     m_status.phase = BackupStatus::Phase::Uploading;
     m_status.currentName = entry.name();
     m_status.currentPath = work.absolutePath;

@@ -583,7 +583,7 @@ FocusScope {
                         display: AbstractButton.IconOnly
                         text: qsTr("Close")
                         onClicked: viewer.infoVisible = false
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: text
                     }
                 }

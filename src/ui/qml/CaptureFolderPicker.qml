@@ -68,7 +68,7 @@ Dialog {
                 icon.name: Theme.iconName("back")
                 enabled: folders.path !== "/"
                 onClicked: folders.up()
-                ToolTip.visible: hovered
+                ToolTip.visible: hovered || visualFocus
                 ToolTip.text: qsTr("Enclosing Folder")
                 Accessible.name: qsTr("Enclosing Folder")
             }

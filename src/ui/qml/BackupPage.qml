@@ -409,6 +409,9 @@ Page {
                 rotation: section.collapsed ? 0 : 90
                 onClicked: section.collapsed = !section.collapsed
                 Accessible.name: section.collapsed ? qsTr("Show") : qsTr("Hide")
+                ToolTip.visible: hovered || visualFocus
+                ToolTip.delay: 600
+                ToolTip.text: Accessible.name
             }
         }
         Label {
@@ -463,7 +466,8 @@ Page {
             icon.height: 16
             visible: entry && entry.path.length > 0
             onClicked: Backup.openLocalFolder(entry.path)
-            ToolTip.visible: hovered
+            ToolTip.visible: hovered || visualFocus
+            Accessible.name: ToolTip.text
             ToolTip.delay: 600
             ToolTip.text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
         }

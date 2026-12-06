@@ -126,7 +126,7 @@ Dialog {
                     icon.height: 16
                     display: AbstractButton.IconOnly
                     text: qsTr("Remove %1").arg(modelData.label)
-                    ToolTip.visible: hovered
+                    ToolTip.visible: hovered || visualFocus
                     ToolTip.delay: 600
                     ToolTip.text: text
                     onClicked: {

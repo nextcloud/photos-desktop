@@ -121,7 +121,7 @@ Dialog {
                         rotation: 90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 up").arg(rowDelegate.text)
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Move Up")
                         onClicked: dialog.layout.move(rowDelegate.rowId, -1)
                     }
@@ -133,7 +133,7 @@ Dialog {
                         rotation: -90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 down").arg(rowDelegate.text)
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Move Down")
                         onClicked: dialog.layout.move(rowDelegate.rowId, 1)
                     }

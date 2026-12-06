@@ -597,9 +597,10 @@ left alone.
   - the sync state.
 - **Sidebar sections:**
   - **Library** (the timeline), **Favorites**, **Memories**, **People**, **Places**;
-  - **Albums** (the five most recently changed, then "All albums"), **Shared** (shared albums and Shared with you),
-    **Smart albums**;
-  - **Utilities**, collapsed: Folders, Tags, Archive, Recently deleted, Duplicates and Clean up, Backup and import;
+  - **Albums**: "All albums" and **Shared** (shared albums and Shared with you) first, then pinned albums and the five
+    most recently changed, **Smart albums**;
+  - **More** (the utilities), collapsed: Folders, Tags, Archive, Recently deleted, Clean up, Backup first, then the pages
+    to create and explore (Insights, Travel, Then and now, Weekly prompt, Stickers, Family library);
   - **the account**, at the bottom: avatar, name, the backup state; a click opens the account menu.
 - **The viewer** opens in the same window over the content, with Escape to go back. "Open in new window" is available
   for a photo, an album, a person or a place.
@@ -607,8 +608,8 @@ left alone.
   - a Settings page with a navigation list on Windows;
   - `KCM`-like pages on KDE;
   - a preferences dialog on GNOME.
-- **Narrow windows** (below 900 px wide) collapse the sidebar into a hamburger button. The minimum window size is
-  640 × 480.
+- **Narrow windows** (below 900 px wide) collapse the sidebar: a button in the page header opens it over the page; on
+  Windows a rail of icons stays (NavigationView's compact pane). The minimum window size is 720 × 480.
 - **Window and app state are restored** at the next start: size, position, maximised state, sidebar width, the last
   screen.
 

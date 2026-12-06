@@ -20,7 +20,11 @@ private Q_SLOTS:
         QCOMPARE(layout.pinned,
                  (QStringList{u"library"_s, u"recent"_s, u"favorites"_s, u"memories"_s, u"people"_s, u"places"_s}));
         QVERIFY(layout.utilities.contains(u"folders"_s));
-        QCOMPARE(layout.utilities.first(), u"travel"_s); // the other pages lead "More", the utilities follow
+        // The library's tools lead "More"; the pages to create and explore follow.
+        QCOMPARE(layout.utilities.mid(0, 6),
+                 (QStringList{u"folders"_s, u"tags"_s, u"archive"_s, u"trash"_s, u"cleanup"_s, u"backup"_s}));
+        QCOMPARE(layout.utilities.mid(6),
+                 (QStringList{u"insights"_s, u"travel"_s, u"thenNow"_s, u"prompts"_s, u"stickers"_s, u"family"_s}));
         QVERIFY(layout.isDefault());
         QCOMPARE(SidebarLayout::fromJson({}), layout);
         QCOMPARE(SidebarLayout::fromJson(layout.toJson()), layout);
@@ -47,9 +51,9 @@ private Q_SLOTS:
         QCOMPARE(layout.pinned.mid(0, 3), (QStringList{u"library"_s, u"favorites"_s, u"recent"_s}));
         QVERIFY(!layout.move(u"favorites"_s, -1)); // never above Library
         QVERIFY(!layout.move(u"library"_s, 1));
-        QVERIFY(!layout.move(u"backup"_s, 1)); // last of More
+        QVERIFY(!layout.move(u"family"_s, 1)); // last of More
         QVERIFY(layout.move(u"folders"_s, 1));
-        QCOMPARE(layout.utilities.mid(5, 2), (QStringList{u"tags"_s, u"folders"_s}));
+        QCOMPARE(layout.utilities.mid(0, 2), (QStringList{u"tags"_s, u"folders"_s}));
         QVERIFY(layout.moveBefore(u"people"_s, u"favorites"_s));
         QCOMPARE(layout.pinned.indexOf(u"people"_s) + 1, layout.pinned.indexOf(u"favorites"_s));
         QVERIFY(!layout.moveBefore(u"people"_s, u"library"_s));
@@ -126,7 +130,7 @@ private Q_SLOTS:
         QVERIFY(layout.utilities.contains(u"memories"_s));
         QVERIFY(!layout.pinned.contains(u"memories"_s));
         // Rows the stored layout lacks go after their default predecessor: Recently Added after Library, Family
-        // Library after Stickers in More (Stickers is missing too: after Weekly Prompt's default place, at the top).
+        // Library after Stickers in More (Stickers is missing too: it goes after its own default predecessors).
         QCOMPARE(layout.pinned.at(1), u"recent"_s);
         QVERIFY(layout.pinned.contains(u"prompts"_s)); // kept where the user had it
         QCOMPARE(layout.utilities.at(layout.utilities.indexOf(u"stickers"_s) + 1), u"family"_s);
@@ -134,6 +138,21 @@ private Q_SLOTS:
         QVERIFY(layout.hidden.contains(u"tags"_s));
         QVERIFY(!layout.hidden.contains(u"library"_s));
         QCOMPARE(layout.pinned.size() + layout.utilities.size(), 18);
+    }
+
+    void aStoredOrderOutlivesANewDefaultOrder()
+    {
+        // A layout customised while "More" still began with Travel: its rows stay exactly where the user had them.
+        const QStringList pinned{u"library"_s, u"favorites"_s, u"recent"_s, u"memories"_s, u"people"_s, u"places"_s};
+        const QStringList utilities{u"travel"_s, u"thenNow"_s, u"prompts"_s, u"stickers"_s, u"family"_s, u"folders"_s,
+                                    u"tags"_s,   u"archive"_s, u"cleanup"_s, u"insights"_s, u"trash"_s,  u"backup"_s};
+        const QJsonObject json = QJsonObject::fromVariantMap(
+            {{u"pinned"_s, pinned}, {u"utilities"_s, utilities}, {u"hidden"_s, QStringList{u"stickers"_s}}});
+        const auto layout = SidebarLayout::fromJson(json);
+        QCOMPARE(layout.pinned, pinned);
+        QCOMPARE(layout.utilities, utilities);
+        QVERIFY(layout.isHidden(u"stickers"_s));
+        QVERIFY(!layout.isDefault());
     }
 };
 

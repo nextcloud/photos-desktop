@@ -177,6 +177,8 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: media
+            // One grid of the results, newest first: day sections made a section of every hit (smart albums keep them).
+            sectionHeaders: false
             emptyTitle: searchModel.hasQuery ? qsTr("No results for “%1”").arg(searchModel.summary) : qsTr("Search your photos")
             emptyText: qsTr("Type places, people, months or years (“March 2024”), “favourites”, “videos” or file types, and pick a suggestion to narrow the search.")
         }

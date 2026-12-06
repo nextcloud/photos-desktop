@@ -20,13 +20,13 @@ QtObject {
     function run(name, argument) {
         switch (name) {
         case "navigate": {
+            // "<route> [text]": the text fills the route's first argument (MainView.routes).
             const parts = argument.split(" ")
+            const route = app.mainView ? app.mainView.routes[parts[0]] : undefined
             const args = {}
-            if (parts.length > 1)
-                args[parts[0] === "album" ? "albumId" : parts[0] === "place" ? "name" : parts[0] === "smartAlbum" ? "smartAlbumId"
-                     : parts[0] === "search" ? "text" : "kind"] = parts.slice(1).join(" ")
-            app.navigate(parts[0], args)
-            return "navigated"
+            if (parts.length > 1 && route && route.args && route.args.length > 0)
+                args[route.args[0]] = parts.slice(1).join(" ")
+            return app.mainView && app.mainView.navigate(parts[0], args) ? "navigated" : "no such page"
         }
         case "viewer":
             if (app.activeGrid && app.activeGrid.model) {
@@ -344,22 +344,10 @@ QtObject {
                                     count: app.activeGrid && app.activeGrid.model ? app.activeGrid.model.count : -1,
                                     summary: App.session ? App.session.summary : {} })
         // Discover: open a tag, person or folder; what the map shows.
-        case "open-tag":
-        case "open-person":
-        case "open-folder": {
-            const target = name === "open-tag" ? "tags" : name === "open-person" ? "people" : "folders"
-            app.navigate(target)
-            const page = app.mainView ? app.mainView.stack.currentItem : null
-            if (!page)
-                return "no page"
-            if (name === "open-tag")
-                page.openTag(parseInt(argument.split(" ")[0]), argument.split(" ").slice(1).join(" "))
-            else if (name === "open-person")
-                page.openPerson(argument, true)
-            else
-                page.open(argument)
-            return "opened"
-        }
+        case "open-tag": // "<tag id> <name>"
+            return app.mainView.navigate("tag", { tagId: parseInt(argument.split(" ")[0]), name: argument.split(" ").slice(1).join(" ") }) ? "opened" : "no page"
+        case "open-person": return app.mainView.navigate("person", { name: argument }) ? "opened" : "no page"
+        case "open-folder": return app.mainView.navigate("folder", { path: argument }) ? "opened" : "no page"
         case "tags-dialog":
             if (!app.activeGrid || app.activeGrid.selectionCount === 0)
                 return "no selection"
@@ -486,8 +474,7 @@ QtObject {
                 return app.openDelightPage("PostcardPage.qml", { fileId: ids[0] }) ? "opened" : "failed"
             if (parts[0] === "sticker")
                 return app.openDelightPage("StickerBookPage.qml", { cutFileId: ids[0] }) ? "opened" : "failed"
-            app.navigate(parts[0], {})
-            return "navigated"
+            return app.mainView.navigate(parts[0], {}) ? "navigated" : "no such page"
         }
         case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
         case "places-mode": MapSettings.placesMode = argument; app.navigate("places"); return MapSettings.placesMode

@@ -13,7 +13,8 @@ add_library(ncp_edit STATIC
     EditMaskProviders.h EditMaskProviders.cpp
     RecipeSync.h RecipeSync.cpp
     EditFiles.h EditFiles.cpp
-    EditLibrary.h EditLibrary.cpp)
+    EditLibrary.h EditLibrary.cpp
+    EditHistory.h EditHistory.cpp) # ui-cpp: the editor's undo history (was inside ui/EditorModel)
 target_include_directories(ncp_edit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(ncp_edit PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 

@@ -221,7 +221,7 @@ qt_add_qml_module(ncp_ui
     SOURCES
         MediaModel.h MediaModel.cpp AlbumModel.h AlbumModel.cpp PlaceModel.h PlaceModel.cpp
         PreviewUrl.h PreviewUrl.cpp
-        PhotoGrid.h PhotoGrid.cpp
+        PhotoGrid.h PhotoGrid.cpp PhotoGridBadges.h PhotoGridBadges.cpp
         PreviewProvider.h PreviewProvider.cpp
         # Manual upload, drag and drop, local viewer (feat/qt-upload)
         PhotoDrag.h PhotoDrag.cpp
@@ -233,7 +233,7 @@ qt_add_qml_module(ncp_ui
         AlbumSharing.h AlbumSharing.cpp
         PublicAlbum.h PublicAlbum.cpp GuardedImageResponse.h
         LinkRouter.h LinkRouter.cpp
-        EditorModel.h EditorModel.cpp
+        EditorModel.h EditorModel.cpp EditorCanvas.h EditorCanvas.cpp
         # edit2: the long exposure of Live Photos, presets' thumbnails
         EditLiveFrames.h EditLiveFrames.cpp
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing

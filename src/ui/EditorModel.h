@@ -9,15 +9,15 @@
 #pragma once
 
 #include "core/Session.h"
+#include "edit/EditGpuPlan.h"
+#include "edit/EditHistory.h"
 #include "edit/EditRecipe.h"
 #include "edit/EditRenderer.h"
-#include "edit/EditGpuPlan.h"
 
 #include <QImage>
 #include <QObject>
 #include <QPointer>
 #include <QQmlEngine>
-#include <QQuickItem>
 #include <QRectF>
 #include <QTimer>
 
@@ -82,10 +82,10 @@ public:
     bool ready() const { return m_full != nullptr; }
     bool rendering() const { return m_running; }
     int revision() const { return m_revision; }
-    bool canUndo() const { return m_index > 0; }
-    bool canRedo() const { return m_index + 1 < int(m_states.size()); }
+    bool canUndo() const { return m_history.canUndo(); }
+    bool canRedo() const { return m_history.canRedo(); }
     QStringList history() const;
-    int historyIndex() const { return m_index; }
+    int historyIndex() const { return m_history.index(); }
     bool modified() const;
     bool isOriginal() const { return m_current.isIdentity(); }
     bool newerFormat() const { return m_newerFormat; }
@@ -262,9 +262,7 @@ private:
     edit::EditRecipe m_opened;
     edit::EditRecipe m_current;
     edit::EditRecipe m_atBegin;
-    std::vector<edit::EditRecipe> m_states;
-    QStringList m_labels;
-    int m_index = 0;
+    edit::EditHistory m_history;
     int m_revision = 0;
     bool m_dragging = false;
     bool m_showOriginal = false;
@@ -297,52 +295,6 @@ private:
     QPointer<QObject> m_liveFrames;
     QMetaObject::Connection m_originalConnection;
     QHash<QString, QImage> m_presetThumbnails;
-};
-
-/// Shows the editor's picture (or a filter thumbnail when `variant` is set), fitted into the item.
-class EditorCanvas : public QQuickItem
-{
-    Q_OBJECT
-    QML_ELEMENT
-    Q_PROPERTY(ncp::ui::EditorModel *model READ model WRITE setModel NOTIFY modelChanged)
-    Q_PROPERTY(QString variant READ variant WRITE setVariant NOTIFY variantChanged)
-    /// Where the picture is drawn, in item coordinates.
-    Q_PROPERTY(QRectF paintedRect READ paintedRect NOTIFY paintedRectChanged)
-    /// Fill the item (cropped to it) instead of fitting into it (thumbnails).
-    Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY variantChanged)
-
-public:
-    explicit EditorCanvas(QQuickItem *parent = nullptr);
-    EditorModel *model() const { return m_model; }
-    void setModel(EditorModel *model);
-    QString variant() const { return m_variant; }
-    void setVariant(const QString &variant);
-    bool fill() const { return m_fill; }
-    void setFill(bool fill);
-    QRectF paintedRect() const { return m_painted; }
-
-Q_SIGNALS:
-    void modelChanged();
-    void variantChanged();
-    void paintedRectChanged();
-
-protected:
-    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
-    void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
-
-private:
-    void refresh();
-    void updatePainted();
-    QPointer<EditorModel> m_model;
-    QString m_variant;
-    bool m_fill = false;
-    QImage m_image;
-    bool m_dirty = true;
-    QRectF m_painted;
-    // edit2: GPU preview.
-    bool m_gpu = false;
-    quint64 m_gpuSourceVersion = 0;
-    std::shared_ptr<const edit::EditGpuPlan> m_gpuPlanShown;
 };
 
 } // namespace ncp::ui

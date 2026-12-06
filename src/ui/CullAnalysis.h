@@ -11,6 +11,7 @@
 
 #include "core/Session.h"
 #include "domain/CullLoupe.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QPointer>
@@ -19,7 +20,7 @@
 
 namespace ncp::ui {
 
-class CullAnalysis : public QObject
+class CullAnalysis : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -40,8 +41,6 @@ class CullAnalysis : public QObject
 
 public:
     explicit CullAnalysis(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     bool ready() const { return m_ready; }
@@ -68,7 +67,9 @@ private:
     void compute(const QImage &image);
     void updateExposureLine();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     qint64 m_fileId = 0;
     QString m_cacheKey;
     quint64 m_generation = 0;

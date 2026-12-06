@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -16,7 +17,7 @@
 
 namespace ncp::ui {
 
-class CacheSettingsModel : public QObject
+class CacheSettingsModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -33,8 +34,6 @@ class CacheSettingsModel : public QObject
 public:
     explicit CacheSettingsModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 usageBytes() const { return m_usage; }
     qint64 limitBytes() const;
     qint64 memoryBytes() const;
@@ -51,7 +50,8 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     qint64 m_usage = 0;
     bool m_measuring = false;
     int m_generation = 0;

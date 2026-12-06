@@ -22,11 +22,18 @@ target_sources(ncp_media PRIVATE VideoPoster.h VideoPoster.cpp)
 # media-finish: own music and the videos' sound of memory films (Qt Multimedia's audio decoder on every platform).
 target_sources(ncp_media PRIVATE FilmAudio.h FilmAudio.cpp)
 target_sources(ncp_media PRIVATE MemoryTrim.h MemoryTrim.cpp) # memory-perf: allocator memory back after scrolling
-target_link_libraries(ncp_media PRIVATE Qt6::Multimedia)
+# ui-cpp: the video export of films (was inside ui/FilmExporter.cpp); its header names Qt Multimedia's recorder.
+target_sources(ncp_media PRIVATE FilmExportJob.h FilmExportJob.cpp)
+target_link_libraries(ncp_media PUBLIC Qt6::Multimedia)
 if(APPLE)
     enable_language(OBJCXX)
     target_sources(ncp_media PRIVATE macos/VideoPosterMac.mm)
     set_source_files_properties(macos/VideoPosterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    # Films: the video export writes with AVFoundation on the Mac (Qt's Darwin backend takes no frames from the app),
+    # and reads the clips' frames with it (Darwin gives a QVideoSink no frames).
+    target_sources(ncp_media PRIVATE FilmAssetWriter.h macos/FilmAssetWriterMac.mm FilmClipReader.h macos/FilmClipReaderMac.mm)
+    set_source_files_properties(macos/FilmAssetWriterMac.mm macos/FilmClipReaderMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(ncp_media PRIVATE "-framework CoreVideo")
     target_link_libraries(ncp_media PRIVATE "-framework Foundation" "-framework AVFoundation" "-framework CoreMedia"
         "-framework CoreGraphics" "-framework UniformTypeIdentifiers")
 endif()

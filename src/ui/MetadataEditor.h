@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -15,7 +16,7 @@
 
 namespace ncp::ui {
 
-class MetadataEditor : public QObject
+class MetadataEditor : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -25,8 +26,6 @@ class MetadataEditor : public QObject
 
 public:
     explicit MetadataEditor(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     /// The server can edit metadata (Nextcloud 35+).
     bool available() const;
     bool canUndo() const { return !m_undo.isEmpty(); }
@@ -60,7 +59,10 @@ private:
     std::vector<MediaItem> editable(const QVariantList &fileIds);
     void enqueue(const MediaItem &item, const QJsonObject &payload);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QList<Previous> m_undo;
 };
 

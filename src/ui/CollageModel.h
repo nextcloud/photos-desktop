@@ -11,6 +11,7 @@
 
 #include "core/Session.h"
 #include "domain/CollageLayout.h"
+#include "SessionBound.h"
 
 #include <QColor>
 #include <QHash>
@@ -24,7 +25,7 @@
 
 namespace ncp::ui {
 
-class CollageModel : public QObject
+class CollageModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -60,8 +61,6 @@ public:
     explicit CollageModel(QObject *parent = nullptr);
     ~CollageModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QVariantList fileIds() const;
     void setFileIds(const QVariantList &ids);
     QString style() const { return domain::collageStyleName(m_style); }
@@ -154,7 +153,9 @@ private:
     RenderInput input() const;
     QString fileName(const QString &extension) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     QList<qint64> m_ids;
     QHash<qint64, double> m_aspects;
     QHash<qint64, QImage> m_images;

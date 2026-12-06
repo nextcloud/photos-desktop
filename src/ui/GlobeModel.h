@@ -18,6 +18,7 @@
 
 #include "core/Session.h"
 #include "domain/GlobeTravel.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -33,7 +34,7 @@ class QNetworkAccessManager;
 
 namespace ncp::ui {
 
-class GlobeModel : public QObject
+class GlobeModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -64,8 +65,6 @@ public:
     explicit GlobeModel(QObject *parent = nullptr);
     ~GlobeModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     int year() const { return m_year; }
     void setYear(int year);
@@ -113,7 +112,9 @@ private:
     void lookUpNext();
     QHash<int, QString> cachedCountries(const domain::GlobeTravel &history) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     bool m_loading = false;
     /// A reload asked for while one runs: runs again once it is done (its data may be stale).
     bool m_loadAgain = false;

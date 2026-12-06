@@ -12,6 +12,7 @@
 
 #include "core/Session.h"
 #include "domain/PostcardRules.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -21,7 +22,7 @@
 
 namespace ncp::ui {
 
-class PostcardModel : public QObject
+class PostcardModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -50,8 +51,6 @@ public:
     explicit PostcardModel(QObject *parent = nullptr);
     ~PostcardModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     QString style() const { return domain::postcardStyleName(m_content.style); }
@@ -106,7 +105,9 @@ private:
     QString subject() const;
     QString mailBody() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     qint64 m_fileId = 0;
     QImage m_photo;
     double m_photoAspect = 1.5;

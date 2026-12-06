@@ -5,9 +5,10 @@
 
 #include "media/Decoders.h"
 #include "store/AccountStore.h"
+#include "store/IndexQueries.h"
+#include "store/Readers.h"
 
 #include <QLoggingCategory>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcBlurHash, "ncp.ui.blurhash")
@@ -17,17 +18,6 @@ using namespace Qt::StringLiterals;
 namespace ncp::ui {
 
 namespace {
-store::AccountStore &reader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
 } // namespace
 
 BlurHashCache::BlurHashCache(QObject *parent)
@@ -72,24 +62,7 @@ void BlurHashCache::fetch(const QString &databasePath, const QHash<FileId, QSize
         QHash<FileId, QImage> result;
         try {
             QList<FileId> ids = files.keys();
-            QStringList list;
-            for (const FileId id : ids)
-                list.append(QString::number(id));
-            const QString in = list.join(u',');
-            auto &db = reader(databasePath).db();
-            QHash<FileId, QString> hashes;
-            auto statement = db.prepare(u"SELECT fileId, blurhash FROM media WHERE blurhash IS NOT NULL AND fileId IN ("_s + in + u')');
-            while (statement.step())
-                hashes.insert(statement.int64(0), statement.text(1));
-            if (hashes.size() < ids.size()) {
-                // Children of other people's albums live in collectionMedia.
-                auto other = db.prepare(u"SELECT fileId, json_extract(item, '$.blurhash') FROM collectionMedia WHERE fileId IN ("_s +
-                                        in + u')');
-                while (other.step()) {
-                    if (!hashes.contains(other.int64(0)) && !other.isNull(1))
-                        hashes.insert(other.int64(0), other.text(1));
-                }
-            }
+            const auto hashes = store::IndexQueries::blurhashes(store::threadReader(databasePath).db(), ids);
             for (const FileId id : ids) {
                 const QString hash = hashes.value(id);
                 const QSize size = decodedSize(files.value(id));

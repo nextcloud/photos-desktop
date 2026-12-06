@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,7 @@
 
 namespace ncp::ui {
 
-class AmbientWallpaper : public QObject
+class AmbientWallpaper : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(AmbientWallpaper)
@@ -48,8 +49,6 @@ public:
     static AmbientWallpaper *instance();
     static AmbientWallpaper *create(QQmlEngine *, QJSEngine *);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool enabled() const { return m_enabled; }
     void setEnabled(bool on);
     QString source() const { return m_source; }
@@ -103,7 +102,8 @@ private:
     void setStatus(const QString &text, bool busy);
     double intervalSeconds() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     bool m_enabled = false;
     QString m_source = QStringLiteral("favorites");
     QString m_sourceKey;

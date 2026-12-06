@@ -5,9 +5,9 @@
 
 #include "FamilyModel.h"
 
-#include "Models.h"
 #include "domain/DateText.h"
 #include "net/PhotosApi.h"
+#include "PreviewUrl.h"
 #include "store/FamilyStore.h"
 #include "store/Outbox.h"
 
@@ -183,12 +183,8 @@ FamilyModel::FamilyModel(QObject *parent)
 {
 }
 
-void FamilyModel::setSession(core::Session *session)
+void FamilyModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     Q_EMIT settingsChanged();
     refresh();
 }

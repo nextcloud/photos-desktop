@@ -12,6 +12,8 @@
 
 #include "core/Session.h"
 #include "domain/FilmPlan.h"
+#include "SessionBound.h"
+#include "store/FilmQueries.h"
 
 #include <QElapsedTimer>
 #include <QHash>
@@ -25,23 +27,9 @@
 namespace ncp::ui {
 
 /// What a film needs to know about a shot beyond the plan (for its picture, clip and caption).
-struct FilmShotSource
-{
-    qint64 fileId = 0;
-    QString etag;
-    QString mimeType;
-    QString name;
-    bool hasPreview = true;
-    qint64 livePeer = 0;
-    int width = 0;
-    int height = 0;
-    double date = 0;
-    QString place;
-    /// Through the years: the person's face box (0…1).
-    std::optional<domain::FilmCrop> face;
-};
+using store::FilmShotSource;
 
-class FilmController : public QObject
+class FilmController : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -92,8 +80,6 @@ class FilmController : public QObject
 public:
     explicit FilmController(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString mode() const { return m_mode; }
     QString title() const { return m_title; }
     QString subtitle() const { return m_subtitle; }
@@ -214,7 +200,7 @@ private:
     void stopClock();
     QString choiceKey() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
     QString m_mode = QStringLiteral("memory");
     QString m_memoryId;
     QString m_title;

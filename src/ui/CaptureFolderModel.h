@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -16,7 +17,7 @@
 
 namespace ncp::ui {
 
-class CaptureFolderModel : public QObject
+class CaptureFolderModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -32,8 +33,6 @@ class CaptureFolderModel : public QObject
 public:
     explicit CaptureFolderModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString path() const { return m_path; }
     QVariantList crumbs() const;
     QVariantList folders() const { return m_folders; }
@@ -61,7 +60,8 @@ Q_SIGNALS:
 private:
     void load(bool fallbackToParent);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_path = QStringLiteral("/");
     QVariantList m_folders;
     bool m_loading = false;

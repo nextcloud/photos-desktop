@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QPointer>
 #include <QQmlEngine>
@@ -22,7 +23,7 @@ class DesktopNotifier;
 
 namespace ncp::ui {
 
-class NotificationCenter : public QObject
+class NotificationCenter : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -34,8 +35,6 @@ public:
     explicit NotificationCenter(QObject *parent = nullptr);
     ~NotificationCenter() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString mode() const { return m_mode; }
 
     /// Fetches the notifications now (automation, tests).
@@ -57,7 +56,8 @@ private:
     void pushClosed();
     QString settingsKey() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_mode = QStringLiteral("off");
     QTimer m_poll;
     QTimer m_syncDebounce;

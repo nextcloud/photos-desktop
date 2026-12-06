@@ -12,6 +12,7 @@
 
 #include "core/Session.h"
 #include "domain/GpxTrack.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -20,7 +21,7 @@
 
 namespace ncp::ui {
 
-class GpxGeotagModel : public QObject
+class GpxGeotagModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -51,8 +52,6 @@ class GpxGeotagModel : public QObject
 
 public:
     explicit GpxGeotagModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QVariantList fileIds() const { return m_fileIds; }
     void setFileIds(const QVariantList &ids);
     bool available() const;
@@ -100,7 +99,10 @@ private:
     void rematch();
     QList<domain::GpxTagger::Photo> taggerPhotos(bool all) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QVariantList m_fileIds;
     bool m_loading = false;
     QString m_error;

@@ -10,6 +10,7 @@
 
 #include "core/Session.h"
 #include "media/VideoStream.h"
+#include "SessionBound.h"
 
 #include <QMediaPlayer>
 #include <QObject>
@@ -18,7 +19,7 @@
 
 namespace ncp::ui {
 
-class VideoController : public QObject
+class VideoController : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -36,8 +37,6 @@ public:
     explicit VideoController(QObject *parent = nullptr);
     ~VideoController() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QObject *player() const { return m_player; }
     void setPlayer(QObject *player);
     qint64 fileId() const { return m_fileId; }
@@ -74,7 +73,10 @@ private:
     void onPlayerError(QMediaPlayer::Error error, const QString &text);
     QMediaPlayer *mediaPlayer() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<QObject> m_player;
     qint64 m_fileId = 0;
     bool m_autoPlay = true;

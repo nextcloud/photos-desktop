@@ -10,6 +10,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,7 @@
 
 namespace ncp::ui {
 
-class FilmYearReviewModel : public QObject
+class FilmYearReviewModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -41,8 +42,6 @@ class FilmYearReviewModel : public QObject
 public:
     explicit FilmYearReviewModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int year() const { return m_year; }
     void setYear(int year);
     bool loaded() const { return m_loaded; }
@@ -60,7 +59,8 @@ Q_SIGNALS:
     void loadedChanged();
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     int m_year = 0;
     bool m_loaded = false;
     QVariantList m_years;

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@
 
 namespace ncp::ui {
 
-class LocalViewerModel : public QObject
+class LocalViewerModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -63,8 +64,6 @@ public:
     bool isVideo() const;
     int presence() const { return m_presence; }
     qint64 remoteFileId() const { return m_remoteFileId; }
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QObject *uploads() const { return m_uploads; }
     void setUploads(QObject *uploads);
 
@@ -120,7 +119,8 @@ private:
     QVariantMap m_info;
     int m_presence = Unknown;
     qint64 m_remoteFileId = 0;
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QPointer<QObject> m_uploads;
     quint64 m_generation = 0;
     QString m_listedFolder;

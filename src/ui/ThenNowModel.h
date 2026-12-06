@@ -12,6 +12,7 @@
 
 #include "core/Session.h"
 #include "domain/ThenNow.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -27,7 +28,7 @@ namespace ncp::ui {
 
 class FilmExporter;
 
-class ThenNowModel : public QObject
+class ThenNowModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -45,8 +46,6 @@ class ThenNowModel : public QObject
 public:
     explicit ThenNowModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     QVariantList spots() const { return m_spotList; }
     QVariantMap current() const;
@@ -89,7 +88,8 @@ private:
     void align(std::optional<int> anchorYear);
     QVariantMap yearMap(const domain::ThenNowSpot::Year &year) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     bool m_loading = false;
     std::vector<domain::ThenNowSpot> m_spots;
     QVariantList m_spotList;

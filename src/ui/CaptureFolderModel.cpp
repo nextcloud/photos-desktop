@@ -27,12 +27,8 @@ CaptureFolderModel::CaptureFolderModel(QObject *parent)
 {
 }
 
-void CaptureFolderModel::setSession(core::Session *session)
+void CaptureFolderModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     load(true);
 }
 

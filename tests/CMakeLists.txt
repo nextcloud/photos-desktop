@@ -123,8 +123,8 @@ set_tests_properties(test_editlive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 # testdata: on the Mac the motion is read with AVFoundation (FilmClipReader).
 if(APPLE)
     enable_language(OBJCXX)
-    target_sources(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm)
-    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm TARGET_DIRECTORY test_editlive
+    target_sources(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src/media/macos/FilmClipReaderMac.mm)
+    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/media/macos/FilmClipReaderMac.mm TARGET_DIRECTORY test_editlive
         PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(test_editlive PRIVATE Qt6::Concurrent "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
@@ -175,3 +175,9 @@ ncp_add_test(test_film_export ncp_ui)
 # (app/GuardedApplication.h).
 ncp_add_test(test_session_errors ncp_core)
 ncp_add_test(test_app_guard ncp_store)
+# ui-cpp: services and queries moved out of the view models (Rename…, folder rules).
+ncp_add_test(test_organize_services ncp_core)
+ncp_add_test(test_phone_upload ncp_core) # ui-cpp: Add from Phone's arrivals (the service was in the dialog's view model)
+ncp_add_test(test_index_queries ncp_core) # ui-cpp: the queries the view models ask the store for (were SQL in src/ui)
+ncp_add_test(test_edit_history ncp_edit) # ui-cpp: the editor's undo history (was inside ui/EditorModel)
+ncp_add_test(test_ui_models ncp_ui) # ui-cpp: the grid models, the search model, the grid's badges

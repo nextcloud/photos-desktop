@@ -7,7 +7,8 @@
 
 #pragma once
 
-#include "SearchModels.h"
+#include "SessionBound.h"
+#include "VocabularyLoader.h"
 
 #include <QQmlEngine>
 
@@ -17,7 +18,7 @@ class DesktopSearch;
 
 namespace ncp::ui {
 
-class DesktopSearchProvider : public QObject
+class DesktopSearchProvider : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -26,8 +27,6 @@ class DesktopSearchProvider : public QObject
 
 public:
     explicit DesktopSearchProvider(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool available() const { return m_available; }
 
     struct Entry
@@ -48,7 +47,8 @@ Q_SIGNALS:
     void activated(const QString &kind, const QString &key, const QString &query);
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
     VocabularyLoader m_vocabulary;
     [[maybe_unused]] platform::DesktopSearch *m_search = nullptr;
     bool m_available = false;

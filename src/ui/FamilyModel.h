@@ -17,6 +17,7 @@
 
 #include "core/Session.h"
 #include "domain/FamilySuggestions.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -25,7 +26,7 @@
 
 namespace ncp::ui {
 
-class FamilyModel : public QObject
+class FamilyModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -53,8 +54,6 @@ class FamilyModel : public QObject
 public:
     explicit FamilyModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString folder() const;
     QStringList members() const;
     QString mode() const;
@@ -101,7 +100,8 @@ private:
     QString setting(const QString &key) const;
     void setSetting(const QString &key, const QString &value);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QVariantList m_folderChoices;
     QVariantList m_people;
     bool m_searchingFolders = false;

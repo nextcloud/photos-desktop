@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -92,15 +94,16 @@ Page {
             Repeater {
                 model: page.crumbs.slice(0, Math.max(0, page.crumbs.length - 1))
                 delegate: Row {
+                    id: rowDelegate
                     required property var modelData
                     spacing: 0
                     ToolButton {
-                        text: modelData.name
+                        text: rowDelegate.modelData.name
                         flat: true
                         font: Theme.smallFont
                         implicitHeight: 28
-                        onClicked: page.open(modelData.path)
-                        Accessible.name: qsTr("Go to %1").arg(modelData.name)
+                        onClicked: page.open(rowDelegate.modelData.path)
+                        Accessible.name: qsTr("Go to %1").arg(rowDelegate.modelData.name)
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter

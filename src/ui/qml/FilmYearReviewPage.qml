@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -82,6 +84,7 @@ Page {
         keyNavigationEnabled: true
         model: review.cards
         delegate: Item {
+            id: cellDelegate
             required property var modelData
             required property int index
             width: pages.width
@@ -90,8 +93,8 @@ Page {
                 anchors.centerIn: parent
                 // Scaled to fit, at the 360 × 640 design.
                 scale: Math.min((parent.width - 32) / 360, (parent.height - 24) / 640)
-                cardData: modelData
-                current: pages.currentIndex === index
+                cardData: cellDelegate.modelData
+                current: pages.currentIndex === cellDelegate.index
                 reduceMotion: page.reduceMotion
                 serifFamily: filmFont.serifFamily
             }

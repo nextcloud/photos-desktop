@@ -19,6 +19,16 @@
     </message>
 </context>
 <context>
+    <name>AppCommands</name>
+    <message numerus="yes">
+        <source>Delete %n Items…</source>
+        <translation>
+            <numerusform>Delete %n Item…</numerusform>
+            <numerusform>Delete %n Items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BatchPlaceDialog</name>
     <message numerus="yes">
         <source>Choose the photo whose place the %n selected item(s) should get.</source>
@@ -633,37 +643,6 @@
     </message>
 </context>
 <context>
-    <name>Main</name>
-    <message numerus="yes">
-        <source>Delete %n Items…</source>
-        <translation>
-            <numerusform>Delete %n Item…</numerusform>
-            <numerusform>Delete %n Items…</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Exported %n item(s).</source>
-        <translation>
-            <numerusform>Exported %n item.</numerusform>
-            <numerusform>Exported %n items.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n items?</source>
-        <translation>
-            <numerusform>Delete %n item?</numerusform>
-            <numerusform>Delete %n items?</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Exporting %n item(s)…</source>
-        <translation>
-            <numerusform>Exporting %n item…</numerusform>
-            <numerusform>Exporting %n items…</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>MapPage</name>
     <message numerus="yes">
         <source>%n photo(s) with a location</source>
@@ -773,6 +752,40 @@
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message numerus="yes">
+        <source>Exported %n item(s).</source>
+        <translation>
+            <numerusform>Exported %n item.</numerusform>
+            <numerusform>Exported %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n items?</source>
+        <translation>
+            <numerusform>Delete %n item?</numerusform>
+            <numerusform>Delete %n items?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exporting %n item(s)…</source>
+        <translation>
+            <numerusform>Exporting %n item…</numerusform>
+            <numerusform>Exporting %n items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PageHeader</name>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
         </translation>
     </message>
 </context>

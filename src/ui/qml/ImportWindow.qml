@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,7 +15,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: importWindow
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 980
     height: 720
@@ -106,19 +108,20 @@ ApplicationWindow {
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
         delegate: ColumnLayout {
+            id: columnDelegate
             required property var modelData
             width: days.width
             spacing: 6
             Label {
                 textFormat: Text.PlainText
-                text: modelData.title
+                text: columnDelegate.modelData.title
                 font: Theme.sectionFont
             }
             Flow {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    model: modelData.items
+                    model: columnDelegate.modelData.items
                     delegate: Item {
                         id: tile
                         required property var modelData
@@ -172,8 +175,12 @@ ApplicationWindow {
                         // photographer: the culling mark given here.
                         Label {
                             textFormat: Text.PlainText
-                            readonly property string markText: AppWindow.cull
-                                ? (AppWindow.cull.actions.revision, AppWindow.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
+                            readonly property string markText: {
+                                if (!AppWindow.cull)
+                                    return ""
+                                void AppWindow.cull.actions.revision
+                                return AppWindow.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)
+                            }
                             visible: markText.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom

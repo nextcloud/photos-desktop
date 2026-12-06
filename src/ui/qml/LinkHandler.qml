@@ -19,7 +19,7 @@ Item {
     /// A photo to open in the viewer once the library has loaded.
     property real pendingPhoto: 0
     property int photoAttempts: 0
-    readonly property alias publicLinkDialog: publicLinkDialog
+    readonly property alias publicLinkDialog: linkDialog
 
     /// Handles a link; false when it is not one the app opens.
     function open(text) {
@@ -50,8 +50,8 @@ Item {
 
     /// "Open Public Link…": the dialog, with a link filled in when there is one.
     function openPublicLink(link) {
-        publicLinkDialog.link = link || ""
-        publicLinkDialog.open()
+        linkDialog.link = link || ""
+        linkDialog.open()
     }
 
     function openPublicAlbum(link) {
@@ -205,7 +205,7 @@ Item {
     }
 
     OpenPublicLinkDialog {
-        id: publicLinkDialog
+        id: linkDialog
         parent: Overlay.overlay
         anchors.centerIn: parent
         onOpenRequested: link => handler.openPublicAlbum(link)

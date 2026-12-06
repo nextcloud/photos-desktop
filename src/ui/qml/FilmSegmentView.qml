@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import QtMultimedia
@@ -32,13 +34,16 @@ Item {
         }
         return -1
     }
-    readonly property var info: film.loaded ? (film.segmentCount, film.style, film.segment(index)) : ({})
+    readonly property var info: { void film.segmentCount; void film.style; return film.loaded ? film.segment(index) : ({}) }
     readonly property int distance: index - film.currentSegment
     /// Pictures are loaded a little ahead and dropped again behind.
     readonly property bool near: distance >= -1 && distance <= 3
     readonly property bool close: distance >= -1 && distance <= 2
-    readonly property var cam: filmLayer && (info.kind === "shot" || info.kind === "title")
-                               ? (film.viewportAspect, film.reduceMotion, film.camera(index, filmLayer.progress)) : null
+    readonly property var cam: {
+        void film.viewportAspect
+        void film.reduceMotion
+        return filmLayer && (info.kind === "shot" || info.kind === "title") ? film.camera(index, filmLayer.progress) : null
+    }
 
     visible: filmLayer !== null
     opacity: filmLayer ? filmLayer.opacity : 0
@@ -47,7 +52,7 @@ Item {
     // A picture or a clip.
     Item {
         anchors.fill: parent
-        visible: info.kind === "shot" || info.kind === "title"
+        visible: view.info.kind === "shot" || view.info.kind === "title"
 
         Image {
             id: fill
@@ -110,26 +115,26 @@ Item {
             readonly property bool live: view.info.shotKind === "live"
             readonly property double elapsed: view.filmLayer ? view.filmLayer.elapsed : 0
             /// A Live Photo's motion plays at the start of its shot, a video for its whole shot.
-            readonly property bool wanted: !!view.filmLayer && film.playing && elapsed >= 0 && (!live || elapsed <= view.info.clip)
+            readonly property bool wanted: !!view.filmLayer && view.film.playing && elapsed >= 0 && (!live || elapsed <= view.info.clip)
             VideoOutput {
                 id: output
                 anchors.fill: parent
                 fillMode: VideoOutput.Stretch
-                visible: player.playbackState !== MediaPlayer.StoppedState && player.position > 0
+                visible: mediaPlayer.playbackState !== MediaPlayer.StoppedState && mediaPlayer.position > 0
                          && (!clipItem.live || clipItem.elapsed <= view.info.clip)
             }
             MediaPlayer {
-                id: player
+                id: mediaPlayer
                 videoOutput: output
                 audioOutput: AudioOutput {
                     // The videos' own sound only without music (Live Photos are always muted).
-                    muted: film.muted || film.hasMusic || clipItem.live
+                    muted: view.film.muted || view.film.hasMusic || clipItem.live
                 }
             }
             VideoController {
                 id: controller
                 session: App.session
-                player: player
+                player: mediaPlayer
                 fileId: clipItem.live ? view.info.livePeer : view.info.fileId
                 autoPlay: false
             }
@@ -137,12 +142,12 @@ Item {
                 if (!controller.ready)
                     return
                 if (wanted) {
-                    if (Math.abs(player.position / 1000 - elapsed) > 0.4 && player.seekable)
-                        player.position = Math.max(0, elapsed * 1000)
-                    if (player.playbackState !== MediaPlayer.PlayingState)
-                        player.play()
-                } else if (player.playbackState === MediaPlayer.PlayingState) {
-                    player.pause()
+                    if (Math.abs(mediaPlayer.position / 1000 - elapsed) > 0.4 && mediaPlayer.seekable)
+                        mediaPlayer.position = Math.max(0, elapsed * 1000)
+                    if (mediaPlayer.playbackState !== MediaPlayer.PlayingState)
+                        mediaPlayer.play()
+                } else if (mediaPlayer.playbackState === MediaPlayer.PlayingState) {
+                    mediaPlayer.pause()
                 }
             }
             onWantedChanged: sync()
@@ -151,7 +156,7 @@ Item {
                 function onStatusChanged() { clipItem.sync() }
             }
             Connections {
-                target: film
+                target: view.film
                 function onSought() { clipItem.sync() }
             }
         }
@@ -162,8 +167,8 @@ Item {
     Item {
         id: flight
         anchors.fill: parent
-        visible: info.kind === "flight"
-        readonly property var flightData: visible && view.filmLayer ? film.flight(index, view.filmLayer.progress) : null
+        visible: view.info.kind === "flight"
+        readonly property var flightData: visible && view.filmLayer ? view.film.flight(view.index, view.filmLayer.progress) : null
         clip: true
         Item {
             id: map
@@ -181,11 +186,19 @@ Item {
             }
             Repeater {
                 model: 11
-                Rectangle { x: map.width * (index + 1) / 12; width: 1; height: map.height; color: Qt.rgba(1, 1, 1, 0.07) }
+                Rectangle {
+                    id: meridian
+                    required property int index
+                    x: map.width * (meridian.index + 1) / 12; width: 1; height: map.height; color: Qt.rgba(1, 1, 1, 0.07)
+                }
             }
             Repeater {
                 model: 11
-                Rectangle { y: map.height * (index + 1) / 12; height: 1; width: map.width; color: Qt.rgba(1, 1, 1, 0.07) }
+                Rectangle {
+                    id: parallel
+                    required property int index
+                    y: map.height * (parallel.index + 1) / 12; height: 1; width: map.width; color: Qt.rgba(1, 1, 1, 0.07)
+                }
             }
         }
         Canvas {
@@ -232,9 +245,9 @@ Item {
     Item {
         id: faceView
         anchors.fill: parent
-        visible: info.kind === "face"
+        visible: view.info.kind === "face"
         clip: true
-        readonly property var face: visible ? (film.loaded, film.face(index)) : null
+        readonly property var face: { void view.film.loaded; return visible ? view.film.face(view.index) : null }
         readonly property real side: Math.max(width, height)
         Item {
             id: square

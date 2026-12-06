@@ -276,7 +276,7 @@ QtObject {
         iconId: "phone"
         enabled: !!App.session && !App.session.signedOut && !!App.session.features.publicLinks
         onTriggered: {
-            const page = AppWindow.mainView ? AppWindow.mainView.stack.currentItem : null
+            const page = (AppWindow.mainView ? AppWindow.mainView.stack.currentItem : null) as CollectionPage
             const own = page && page.albumId && page.albumId.length > 0 && page.album && !page.album.isShared
             Navigator.addFromPhone(own ? page.albumId : "", own ? (page.album.title || "") : "")
         }

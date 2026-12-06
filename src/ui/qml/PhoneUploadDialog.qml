@@ -14,7 +14,7 @@ Dialog {
 
     property string albumId: ""
     property string albumTitle: ""
-    readonly property alias controller: controller
+    readonly property alias controller: phoneController
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -24,13 +24,13 @@ Dialog {
     standardButtons: Dialog.Close
 
     PhoneUploadController {
-        id: controller
+        id: phoneController
         session: App.session
         albumId: dialog.albumId
     }
 
-    onOpened: controller.start()
-    onClosed: controller.stop()
+    onOpened: phoneController.start()
+    onClosed: phoneController.stop()
 
     ColumnLayout {
         anchors.fill: parent
@@ -56,20 +56,20 @@ Dialog {
             Image {
                 anchors.fill: parent
                 anchors.margins: 4
-                visible: controller.state === "ready"
-                source: controller.qrSource
+                visible: phoneController.state === "ready"
+                source: phoneController.qrSource
                 fillMode: Image.PreserveAspectFit
                 smooth: false
                 Accessible.name: qsTr("QR code of the upload link")
             }
             BusyIndicator {
                 anchors.centerIn: parent
-                running: controller.state === "creating"
+                running: phoneController.state === "creating"
                 visible: running
             }
             Icon {
                 anchors.centerIn: parent
-                visible: controller.state === "failed"
+                visible: phoneController.state === "failed"
                 iconId: "offline"
                 size: 48
                 color: Theme.tertiaryText
@@ -79,27 +79,27 @@ Dialog {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            visible: controller.state === "failed"
+            visible: phoneController.state === "failed"
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             color: Theme.isWindows ? "#c42b1c" : "#e01b24"
-            text: controller.error
+            text: phoneController.error
         }
 
         RowLayout {
             Layout.fillWidth: true
-            visible: controller.state === "ready"
+            visible: phoneController.state === "ready"
             spacing: 8
             TextField {
                 Layout.fillWidth: true
                 readOnly: true
                 selectByMouse: true
-                text: controller.url
+                text: phoneController.url
             }
             Button {
                 text: qsTr("Copy Link")
                 onClicked: {
-                    App.copyText(controller.url)
+                    App.copyText(phoneController.url)
                     Notifier.showMessage(qsTr("Link copied"))
                 }
             }
@@ -108,26 +108,26 @@ Dialog {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            visible: controller.state === "ready"
+            visible: phoneController.state === "ready"
             wrapMode: Text.Wrap
             color: Theme.secondaryText
             font: Theme.smallFont
-            text: controller.expiresText + " " + qsTr("Anyone with the link can upload, nobody can see or download what is there.")
+            text: phoneController.expiresText + " " + qsTr("Anyone with the link can upload, nobody can see or download what is there.")
         }
 
         RowLayout {
             Layout.fillWidth: true
-            visible: controller.state === "ready"
+            visible: phoneController.state === "ready"
             spacing: 8
             BusyIndicator {
                 implicitWidth: 20
                 implicitHeight: 20
                 padding: 0 // linux-pass: Fusion's 6 px padding left an invisible 8 px spinner
-                running: controller.arrivals === 0
+                running: phoneController.arrivals === 0
                 visible: running
             }
             Icon {
-                visible: controller.arrivals > 0
+                visible: phoneController.arrivals > 0
                 iconId: "check"
                 size: 18
                 color: Theme.accent
@@ -136,17 +136,17 @@ Dialog {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: controller.arrivals === 0 ? qsTr("Waiting for photos…")
-                                                : qsTr("%n photo(s) arrived", "", controller.arrivals)
-                                                  + (controller.lastArrival.length > 0 ? " · " + controller.lastArrival : "")
+                text: phoneController.arrivals === 0 ? qsTr("Waiting for photos…")
+                                                : qsTr("%n photo(s) arrived", "", phoneController.arrivals)
+                                                  + (phoneController.lastArrival.length > 0 ? " · " + phoneController.lastArrival : "")
             }
         }
 
         Button {
             Layout.alignment: Qt.AlignHCenter
-            visible: controller.state === "failed"
+            visible: phoneController.state === "failed"
             text: qsTr("Try Again")
-            onClicked: controller.start()
+            onClicked: phoneController.start()
         }
     }
 }

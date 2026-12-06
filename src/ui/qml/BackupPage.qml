@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -334,6 +336,7 @@ Page {
                 Repeater {
                     model: Backup.devices
                     delegate: RowLayout {
+                        id: rowDelegate
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: 10
@@ -341,12 +344,12 @@ Page {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Label { textFormat: Text.PlainText; text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
                         }
                         Button {
                             text: qsTr("Import…")
-                            onClicked: Backup.openImport(modelData.id)
+                            onClicked: Backup.openImport(rowDelegate.modelData.id)
                         }
                     }
                 }
@@ -431,6 +434,7 @@ Page {
     }
 
     component FileRow: RowLayout {
+        id: fileRow
         property var entry
         property string detail
         property bool warning: false
@@ -442,17 +446,17 @@ Page {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(64, 64)
-            source: entry && entry.url ? entry.url + "?max=64" : ""
+            source: fileRow.entry && fileRow.entry.url ? fileRow.entry.url + "?max=64" : ""
         }
         ColumnLayout {
             spacing: 0
             Layout.fillWidth: true
-            Label { textFormat: Text.PlainText; text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: fileRow.entry ? fileRow.entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
             Label {
                 textFormat: Text.PlainText
-                text: detail
-                visible: detail.length > 0
-                color: warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                text: fileRow.detail
+                visible: fileRow.detail.length > 0
+                color: fileRow.warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
                 font: Theme.smallFont
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -462,8 +466,8 @@ Page {
             iconId: "folder"
             icon.width: 16
             icon.height: 16
-            visible: entry && entry.path.length > 0
-            onClicked: Backup.openLocalFolder(entry.path)
+            visible: fileRow.entry && fileRow.entry.path.length > 0
+            onClicked: Backup.openLocalFolder(fileRow.entry.path)
             ToolTip.visible: hovered || visualFocus
             Accessible.name: ToolTip.text
             ToolTip.delay: 600
@@ -472,6 +476,7 @@ Page {
     }
 
     component LocalTile: Item {
+        id: localTile
         property var entry
         width: 112
         height: 112
@@ -481,7 +486,7 @@ Page {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(224, 224)
-            source: entry && entry.url ? entry.url + "?max=256" : ""
+            source: localTile.entry && localTile.entry.url ? localTile.entry.url + "?max=256" : ""
         }
         // "Not backed up" badge (Apple §21.1.1: icloud.slash), or the failure mark.
         Rectangle {
@@ -491,16 +496,16 @@ Page {
             width: 22
             height: 22
             radius: 11
-            color: entry && entry.attempts > 0 ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Qt.rgba(0, 0, 0, 0.55)
+            color: localTile.entry && localTile.entry.attempts > 0 ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Qt.rgba(0, 0, 0, 0.55)
             Icon {
                 anchors.centerIn: parent
-                iconId: entry && entry.attempts > 0 ? "info" : "upload"
+                iconId: localTile.entry && localTile.entry.attempts > 0 ? "info" : "upload"
                 size: 13
                 color: "white"
             }
         }
         Icon {
-            visible: entry && entry.isVideo
+            visible: localTile.entry && localTile.entry.isVideo
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: 5
@@ -515,7 +520,7 @@ Page {
             id: tileMouse
             anchors.fill: parent
             hoverEnabled: true
-            onDoubleClicked: Qt.openUrlExternally(App.fileUrl(entry.path))
+            onDoubleClicked: Qt.openUrlExternally(App.fileUrl(localTile.entry.path))
         }
         Accessible.name: entry ? entry.name + ", " + qsTr("Not backed up") : ""
     }

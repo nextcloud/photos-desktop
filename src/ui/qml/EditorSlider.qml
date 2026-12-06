@@ -22,7 +22,7 @@ ColumnLayout {
     property bool isSet: true
     property string unsetText: ""
 
-    readonly property real current: (model.revision, model.value(name))
+    readonly property real current: { void model.revision; return model.value(name) }
     readonly property real span: Math.max(to - neutral, neutral - from, 0.0001)
 
     spacing: 0

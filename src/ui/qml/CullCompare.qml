@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -124,7 +126,7 @@ FocusScope {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.margins: 10
-                        mark: (AppWindow.cull.actions.revision, paneLoupe.fileId ? AppWindow.cull.actions.mark(paneLoupe.fileId) : ({}))
+                        mark: { void AppWindow.cull.actions.revision; return paneLoupe.fileId ? AppWindow.cull.actions.mark(paneLoupe.fileId) : ({}) }
                         size: 14
                     }
                     Label {

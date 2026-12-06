@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// Set Location from Photo… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2 "Place"): pick a photo that has a location (the
 /// selection's first, then the library's latest) and give its position to the selected photos, by default only to

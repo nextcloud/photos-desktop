@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -86,19 +88,20 @@ Dialog {
                     Repeater {
                         model: folders.crumbs
                         delegate: Row {
+                            id: rowDelegate
                             required property var modelData
                             required property int index
                             spacing: 2
                             Label {
-                                visible: index > 0
+                                visible: rowDelegate.index > 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "›"
                                 color: Theme.secondaryText
                             }
                             ToolButton {
-                                text: modelData.name
-                                font.weight: index === folders.crumbs.length - 1 ? Font.DemiBold : Font.Normal
-                                onClicked: folders.open(modelData.path)
+                                text: rowDelegate.modelData.name
+                                font.weight: rowDelegate.index === folders.crumbs.length - 1 ? Font.DemiBold : Font.Normal
+                                onClicked: folders.open(rowDelegate.modelData.path)
                             }
                         }
                     }

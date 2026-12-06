@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -57,6 +59,7 @@ Dialog {
                 model: share.results
                 keyNavigationEnabled: true
                 delegate: ItemDelegate {
+                    id: rowDelegate
                     required property var modelData
                     required property int index
                     width: ListView.view.width
@@ -64,15 +67,15 @@ Dialog {
                     highlighted: ListView.isCurrentItem && results.activeFocus
                     contentItem: RowLayout {
                         spacing: 10
-                        Icon { iconId: modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
+                        Icon { iconId: rowDelegate.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
                             Label {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
-                                text: modelData.isGroup ? qsTr("Group") : modelData.detail
+                                text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
                                 elide: Text.ElideRight
@@ -80,7 +83,7 @@ Dialog {
                             }
                         }
                         Label {
-                            visible: modelData.added
+                            visible: rowDelegate.modelData.added
                             text: qsTr("Added")
                             color: Theme.tertiaryText
                             font: Theme.smallFont
@@ -104,18 +107,19 @@ Dialog {
         Repeater {
             model: share.people
             delegate: RowLayout {
+                id: rowDelegate2
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 10
-                Icon { iconId: modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
+                Icon { iconId: rowDelegate2.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: modelData.label
+                    text: rowDelegate2.modelData.label
                     elide: Text.ElideRight
                 }
                 Label {
-                    text: modelData.isGroup ? qsTr("Group") : ""
+                    text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
                     color: Theme.secondaryText
                     font: Theme.smallFont
                 }
@@ -124,12 +128,12 @@ Dialog {
                     icon.width: 16
                     icon.height: 16
                     display: AbstractButton.IconOnly
-                    text: qsTr("Remove %1").arg(modelData.label)
+                    text: qsTr("Remove %1").arg(rowDelegate2.modelData.label)
                     ToolTip.visible: hovered || visualFocus
                     ToolTip.delay: 600
                     ToolTip.text: text
                     onClicked: {
-                        removeDialog.person = modelData
+                        removeDialog.person = rowDelegate2.modelData
                         removeDialog.open()
                     }
                 }

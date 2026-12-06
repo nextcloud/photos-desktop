@@ -108,9 +108,10 @@ Qt and the other libraries are not instrumented.
 
 ## The qmllint ratchet
 
-SPEC §12 wants no qmllint warnings; the tree has about 2,400. Until they are gone, `scripts/qmllint-ratchet.sh` keeps
-them from growing: it runs qmllint over the QML modules of a built tree, counts the warnings per category and compares
-with `scripts/qmllint-baseline/qt-<major>.<minor>.txt`. A category with more warnings than the baseline fails.
+SPEC §12 wants no qmllint warnings; the tree has about 170 (Qt 6.12). Until they are gone,
+`scripts/qmllint-ratchet.sh` keeps them from growing: it runs qmllint over the QML modules of a built tree, counts the
+warnings per category and compares with `scripts/qmllint-baseline/qt-<major>.<minor>.txt`. A category with more
+warnings than the baseline fails.
 
 ```sh
 scripts/qmllint-ratchet.sh                        # compare (build/dev-debug)

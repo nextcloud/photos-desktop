@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -251,6 +253,7 @@ Page {
                     Repeater {
                         model: [spotCard.modelData.first, spotCard.modelData.last]
                         delegate: Item {
+                            id: cellDelegate
                             required property var modelData
                             width: (spotCard.width - 16 - 3) / 2
                             height: parent.height
@@ -258,7 +261,7 @@ Page {
                             Rectangle { anchors.fill: parent; color: Theme.placeholder }
                             Image {
                                 anchors.fill: parent
-                                source: modelData.preview
+                                source: cellDelegate.modelData.preview
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                             }
@@ -279,7 +282,7 @@ Page {
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 8
-                                text: modelData.year
+                                text: cellDelegate.modelData.year
                                 color: "white"
                                 font.pixelSize: 22
                                 font.weight: Font.Bold

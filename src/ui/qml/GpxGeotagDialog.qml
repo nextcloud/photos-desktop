@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -173,6 +175,7 @@ Dialog {
                 model: gpx.matches
                 ScrollBar.vertical: ScrollBar {}
                 delegate: RowLayout {
+                    id: rowDelegate
                     required property var modelData
                     width: matchList.width - 12
                     spacing: 6
@@ -182,18 +185,18 @@ Dialog {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize: Qt.size(72, 72)
-                        source: "image://photos/" + modelData.fileId + "/256?etag=" + encodeURIComponent(modelData.etag)
+                        source: "image://photos/" + rowDelegate.modelData.fileId + "/256?etag=" + encodeURIComponent(rowDelegate.modelData.etag)
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData.name }
+                        Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: rowDelegate.modelData.name }
                         Label {
                             textFormat: Text.PlainText
                             font: Theme.smallFont
                             color: Theme.secondaryText
-                            text: Qt.formatTime(new Date(modelData.time * 1000), "HH:mm") + " · "
-                                  + (modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(modelData.minutes.toFixed(1)))
+                            text: Qt.formatTime(new Date(rowDelegate.modelData.time * 1000), "HH:mm") + " · "
+                                  + (rowDelegate.modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(rowDelegate.modelData.minutes.toFixed(1)))
                         }
                     }
                 }

@@ -20,7 +20,7 @@ QtObject {
 
     readonly property int count: grid ? grid.selectionCount : 0
     readonly property bool allFavorite: {
-        selection.modelRevision // linux-polish: re-evaluated when the items change (a second toggle did nothing before)
+        void selection.modelRevision // linux-polish: re-evaluated when the items change (a second toggle did nothing before)
         if (!grid || count === 0 || !grid.model)
             return false
         const indices = grid.selectedIndices()

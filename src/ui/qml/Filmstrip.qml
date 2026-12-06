@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 
 /// A strip of thumbnails to jump between photos (the culling view, Apple §16.5.2; the viewer): the current photo outlined
@@ -17,16 +18,16 @@ Rectangle {
     property int thumbSize: 72
     property bool showMarks: true
     readonly property bool hovered: stripHover.hovered
-    readonly property alias list: list
+    readonly property alias list: thumbList
     signal activated(int index)
 
-    implicitHeight: thumbSize + list.topMargin + list.bottomMargin
+    implicitHeight: thumbSize + thumbList.topMargin + thumbList.bottomMargin
     color: "#101010"
 
     HoverHandler { id: stripHover }
 
     ListView {
-        id: list
+        id: thumbList
         anchors.fill: parent
         model: strip.model
         orientation: ListView.Horizontal
@@ -59,7 +60,12 @@ Rectangle {
             id: thumb
             required property int index
             required property var fileId
-            readonly property var mark: strip.showMarks && AppWindow.cull ? (AppWindow.cull.actions.revision, AppWindow.cull.actions.mark(fileId)) : ({})
+            readonly property var mark: {
+                if (!(strip.showMarks && AppWindow.cull))
+                    return {}
+                void AppWindow.cull.actions.revision
+                return AppWindow.cull.actions.mark(fileId)
+            }
             width: strip.thumbSize
             height: strip.thumbSize
             Image {
@@ -73,7 +79,7 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 color: "transparent"
-                border.width: thumb.index === list.currentIndex ? 3 : 0
+                border.width: thumb.index === thumbList.currentIndex ? 3 : 0
                 border.color: Theme.accent
             }
             CullMarkBadge {

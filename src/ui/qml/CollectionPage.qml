@@ -3,7 +3,6 @@
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,7 +13,7 @@ import Nextcloud.Photos.Core
 /// commands, destinations, albums, smart albums, places, people, tags, years, and searches typed in words.
 /// A floating panel over the window; a click outside or Escape closes it.
 Popup {
-    id: palette
+    id: commandPalette
 
     parent: Overlay.overlay
     x: Math.round((parent.width - width) / 2)
@@ -139,13 +141,13 @@ Popup {
                 id: field
                 Layout.fillWidth: true
                 placeholderText: qsTr("Search or jump to…")
-                font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.2)
+                font.pixelSize: Math.round(Application.font.pixelSize * 1.2)
                 Accessible.name: qsTr("Command palette")
                 onTextChanged: list.currentIndex = 0
                 Keys.onDownPressed: list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1)
                 Keys.onUpPressed: list.currentIndex = Math.max(0, list.currentIndex - 1)
-                Keys.onReturnPressed: if (list.count > 0) palette.run(list.currentIndex)
-                Keys.onEnterPressed: if (list.count > 0) palette.run(list.currentIndex)
+                Keys.onReturnPressed: if (list.count > 0) commandPalette.run(list.currentIndex)
+                Keys.onEnterPressed: if (list.count > 0) commandPalette.run(list.currentIndex)
             }
         }
         Rectangle {
@@ -178,7 +180,7 @@ Popup {
                 highlighted: ListView.isCurrentItem
                 hoverEnabled: true
                 onHoveredChanged: if (hovered && Theme.isMac) list.currentIndex = index
-                onClicked: palette.run(index)
+                onClicked: commandPalette.run(index)
                 Accessible.name: [title, subtitle, kindLabel].filter(s => s.length > 0).join(", ")
                 contentItem: RowLayout {
                     spacing: 10

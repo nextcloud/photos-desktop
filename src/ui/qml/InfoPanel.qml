@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -29,7 +31,12 @@ Pane {
     readonly property bool hasLocation: details.latitude !== undefined && details.longitude !== undefined
     readonly property bool canEdit: !!details.isOwn
     readonly property var cullActions: AppWindow.cull ? AppWindow.cull.actions : null
-    readonly property var mark: cullActions && fileId ? (cullActions.revision, cullActions.mark(fileId)) : ({})
+    readonly property var mark: {
+        if (!(cullActions && fileId))
+            return {}
+        void cullActions.revision
+        return cullActions.mark(fileId)
+    }
 
     /// "UTC+2", "UTC−3:30", "UTC" for a UTC offset in seconds.
     function utcText(seconds) {

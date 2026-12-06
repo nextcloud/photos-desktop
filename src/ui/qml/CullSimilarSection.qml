@@ -41,7 +41,7 @@ ColumnLayout {
         })
         return { ids: ids, bytes: bytes }
     }
-    readonly property var plan: (keepChoice, shots.groups, deletions())
+    readonly property var plan: { void keepChoice; void shots.groups; return deletions() }
 
     spacing: 12
     Layout.fillWidth: true
@@ -67,7 +67,7 @@ ColumnLayout {
         delegate: ColumnLayout {
             id: groupView
             required property var modelData
-            readonly property int kept: (section.keepChoice, section.keptShot(modelData))
+            readonly property int kept: { void section.keepChoice; return section.keptShot(modelData) }
             Layout.fillWidth: true
             spacing: 6
             Label {

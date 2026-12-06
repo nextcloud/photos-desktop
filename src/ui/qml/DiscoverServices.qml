@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 

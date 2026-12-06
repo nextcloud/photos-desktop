@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -78,11 +80,12 @@ ColumnLayout {
             [qsTr("Updates"), App.policy.disableUpdateCheck ? qsTr("Off") : App.policy.updateUrl] // packaging
         ].filter(row => row[1] && row[1].length > 0) : []
         delegate: RowLayout {
+            id: rowDelegate
             required property var modelData
             Layout.fillWidth: true
             spacing: 12
-            Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
-            Label { textFormat: Text.PlainText; text: modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
+            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
         }
     }
 

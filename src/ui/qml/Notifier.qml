@@ -13,17 +13,15 @@ QtObject {
 
     /// The main window's banner (Main.qml).
     property MessageBanner mainBanner
-    /// The banners of other windows, while those are open (a MessageBanner with `registered: true` adds itself).
-    property list<MessageBanner> otherBanners
+    /// The banners of other windows, while those are open (Settings and Import add theirs).
+    property var otherBanners: []
 
     function add(banner) {
         if (otherBanners.indexOf(banner) < 0)
-            otherBanners.push(banner)
+            otherBanners = otherBanners.concat([banner])
     }
     function remove(banner) {
-        const at = otherBanners.indexOf(banner)
-        if (at >= 0)
-            otherBanners.splice(at, 1)
+        otherBanners = otherBanners.filter(other => other !== banner)
     }
 
     function bannerOf(hostWindow) {

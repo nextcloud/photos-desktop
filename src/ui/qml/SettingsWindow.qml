@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -13,7 +15,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: settings
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 760
     height: 600 // linux-pass: all pages fit below GNOME's header bar
@@ -208,11 +210,12 @@ ApplicationWindow {
                             ["configAPI", qsTr("Photos settings API")], ["contentHash", qsTr("Content hashes")]
                         ]
                         delegate: RowLayout {
+                            id: rowDelegate
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData[1]; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[1]; Layout.fillWidth: true }
                             Label {
-                                readonly property bool on: App.session && App.session.features[modelData[0]] === true
+                                readonly property bool on: App.session && App.session.features[rowDelegate.modelData[0]] === true
                                 text: on ? qsTr("Available") : qsTr("Not available")
                                 color: on ? (Theme.dark ? "#57e389" : "#26a269") : Theme.tertiaryText
                             }

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -11,7 +12,7 @@ import Nextcloud.Photos.Core
 Item {
     id: services
 
-    readonly property alias phoneDialog: phoneDialog
+    readonly property alias phoneDialog: phoneUploadDialog
     readonly property alias guestStartDialog: guestStart
     readonly property bool frameOpen: frameLoader.active
     readonly property var frameWindow: frameLoader.item
@@ -69,12 +70,12 @@ Item {
 
     // Add from Phone (SPEC-2026-11-27 §8.9).
     function openPhoneUpload(albumId, title) {
-        phoneDialog.albumId = albumId || ""
-        phoneDialog.albumTitle = title || ""
-        phoneDialog.open()
+        phoneUploadDialog.albumId = albumId || ""
+        phoneUploadDialog.albumTitle = title || ""
+        phoneUploadDialog.open()
     }
     PhoneUploadDialog {
-        id: phoneDialog
+        id: phoneUploadDialog
     }
 
     // Guest Mode (Apple §16.8 adapted): a full-screen window of its own; the main window and the others are hidden.

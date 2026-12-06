@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +16,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: win
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 860
     height: 680
@@ -129,17 +131,18 @@ ApplicationWindow {
                     { title: qsTr("Any other folder"), text: qsTr("Photos and videos in any folder are imported as they are, with the dates they carry."), link: "" }
                 ]
                 delegate: ColumnLayout {
+                    id: columnDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     spacing: 2
-                    Label { textFormat: Text.PlainText; text: modelData.title; font: Theme.sectionFont }
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
+                    Label { textFormat: Text.PlainText; text: columnDelegate.modelData.title; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: columnDelegate.modelData.text }
                     Label {
-                        visible: modelData.link.length > 0
+                        visible: columnDelegate.modelData.link.length > 0
                         textFormat: Text.RichText // the fixed links of the list above
-                        text: "<a href=\"" + modelData.link + "\">" + modelData.link + "</a>"
+                        text: "<a href=\"" + columnDelegate.modelData.link + "\">" + columnDelegate.modelData.link + "</a>"
                         linkColor: Theme.accent
                         onLinkActivated: link => Qt.openUrlExternally(link)
                     }
@@ -205,12 +208,13 @@ ApplicationWindow {
                 Repeater {
                     model: win.plan.sources || []
                     delegate: Rectangle {
+                        id: cellDelegate
                         required property var modelData
                         radius: height / 2
                         color: Theme.placeholder
                         implicitHeight: chip.implicitHeight + 8
                         implicitWidth: chip.implicitWidth + 20
-                        Label { id: chip; textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData.name + "  " + modelData.count }
+                        Label { id: chip; textFormat: Text.PlainText; anchors.centerIn: parent; text: cellDelegate.modelData.name + "  " + cellDelegate.modelData.count }
                     }
                 }
             }
@@ -293,18 +297,19 @@ ApplicationWindow {
             Repeater {
                 model: importer.sources
                 delegate: RowLayout {
+                    id: rowDelegate
                     required property string modelData
                     required property int index
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: rowDelegate.modelData }
                     IconToolButton {
                         iconId: "close"
                         ToolTip.text: qsTr("Remove")
                         ToolTip.visible: hovered || visualFocus
                         Accessible.name: ToolTip.text
-                        onClicked: importer.removeSource(index)
+                        onClicked: importer.removeSource(rowDelegate.index)
                     }
                 }
             }
@@ -381,6 +386,7 @@ ApplicationWindow {
                 Repeater {
                     model: 3
                     delegate: Rectangle {
+                        id: cellDelegate2
                         required property int index
                         width: 110
                         height: 90
@@ -397,7 +403,7 @@ ApplicationWindow {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             source: parent.sample ? "image://photos/" + parent.sample + "/256"
-                                                  : "qrc:/qt/qml/Nextcloud/Photos/icons/" + ["photo", "place", "album"][index] + ".svg"
+                                                  : "qrc:/qt/qml/Nextcloud/Photos/icons/" + ["photo", "place", "album"][cellDelegate2.index] + ".svg"
                             sourceSize: parent.sample ? Qt.size(256, 256) : Qt.size(64, 64)
                             opacity: parent.sample ? 1 : 0.35
                         }
@@ -448,11 +454,12 @@ ApplicationWindow {
                         [qsTr("Failed"), win.result.failed || 0]
                     ]
                     delegate: RowLayout {
+                        id: rowDelegate2
                         required property var modelData
                         Layout.columnSpan: 1
                         spacing: 8
-                        Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
-                        Label { textFormat: Text.PlainText; text: String(modelData[1]); font.weight: Font.DemiBold }
+                        Label { textFormat: Text.PlainText; text: rowDelegate2.modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
+                        Label { textFormat: Text.PlainText; text: String(rowDelegate2.modelData[1]); font.weight: Font.DemiBold }
                     }
                 }
             }

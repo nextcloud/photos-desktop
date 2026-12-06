@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -24,21 +26,22 @@ ColumnLayout {
             { effect: "longExposure", title: qsTr("Long Exposure"), detail: qsTr("Moving water and lights blur, as with a slow shutter.") }
         ]
         ColumnLayout {
+            id: columnDelegate
             required property var modelData
             Layout.leftMargin: Theme.margin
             Layout.rightMargin: Theme.margin
             spacing: 0
             RadioButton {
-                text: modelData.title
+                text: columnDelegate.modelData.title
                 ButtonGroup.group: effects
-                checked: panel.model.liveEffect === modelData.effect
-                onClicked: panel.model.liveEffect = modelData.effect
+                checked: panel.model.liveEffect === columnDelegate.modelData.effect
+                onClicked: panel.model.liveEffect = columnDelegate.modelData.effect
             }
             Label {
                 textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 Layout.fillWidth: true
-                text: modelData.detail
+                text: columnDelegate.modelData.detail
                 wrapMode: Text.Wrap
                 font: Theme.smallFont
                 color: Theme.secondaryText

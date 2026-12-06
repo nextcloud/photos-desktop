@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
 
@@ -216,11 +217,12 @@ Item {
                     { value: card.cardData.kilometres, label: qsTr("km between them, as the crow flies") }
                 ].filter(r => r.value > 0) : []
                 delegate: ColumnLayout {
+                    id: columnDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 0
-                    CountUp { Layout.alignment: Qt.AlignHCenter; value: modelData.value; font.pixelSize: 54 }
-                    Caption { text: modelData.label }
+                    CountUp { Layout.alignment: Qt.AlignHCenter; value: columnDelegate.modelData.value; font.pixelSize: 54 }
+                    Caption { text: columnDelegate.modelData.label }
                 }
             }
             Caption { text: card.cardData.placeNames || ""; font.italic: true; font.family: card.serifFamily }
@@ -234,6 +236,7 @@ Item {
             Repeater {
                 model: card.cardData.kind === "people" ? card.cardData.people : []
                 delegate: Column {
+                    id: columnDelegate2
                     required property var modelData
                     width: 92
                     spacing: 4
@@ -243,10 +246,10 @@ Item {
                         radius: 46
                         clip: true
                         color: Qt.rgba(1, 1, 1, 0.15)
-                        Image { anchors.fill: parent; source: modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                        Image { anchors.fill: parent; source: columnDelegate2.modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
-                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: modelData.name }
-                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; text: qsTr("%n photo(s)", "", modelData.count) }
+                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: columnDelegate2.modelData.name }
+                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; text: qsTr("%n photo(s)", "", columnDelegate2.modelData.count) }
                 }
             }
         }

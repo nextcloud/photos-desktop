@@ -123,7 +123,7 @@ ColumnLayout {
             onActivated: index => AmbientWallpaper.targets = index + 1
         }
 
-        Item { width: 1; height: 1 }
+        Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1 }
         CheckBox {
             text: qsTr("Shuffle")
             checked: AmbientWallpaper.shuffle

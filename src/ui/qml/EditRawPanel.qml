@@ -25,11 +25,13 @@ ScrollView {
         Label { text: qsTr("White Balance"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
         EditorSlider {
             model: panel.model; name: "raw.temperature"; label: qsTr("Temperature"); from: 2000; to: 12000; neutral: 5500; unit: "K"
-            isSet: (panel.model.revision, panel.model.rawValueSet("raw.temperature")); unsetText: qsTr("As Shot")
+            isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.temperature") }
+            unsetText: qsTr("As Shot")
         }
         EditorSlider {
             model: panel.model; name: "raw.tint"; label: qsTr("Tint"); from: -150; to: 150
-            isSet: (panel.model.revision, panel.model.rawValueSet("raw.tint")); unsetText: qsTr("As Shot")
+            isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.tint") }
+            unsetText: qsTr("As Shot")
         }
         Label { text: qsTr("Tone"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
         Switch {
@@ -41,15 +43,18 @@ ScrollView {
         Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
         EditorSlider {
             model: panel.model; name: "raw.noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1
-            isSet: (panel.model.revision, panel.model.rawValueSet("raw.noiseReduction")); unsetText: qsTr("Camera")
+            isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.noiseReduction") }
+            unsetText: qsTr("Camera")
         }
         EditorSlider {
             model: panel.model; name: "raw.colorNoiseReduction"; label: qsTr("Color Noise"); from: 0; to: 1
-            isSet: (panel.model.revision, panel.model.rawValueSet("raw.colorNoiseReduction")); unsetText: qsTr("Camera")
+            isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.colorNoiseReduction") }
+            unsetText: qsTr("Camera")
         }
         EditorSlider {
             model: panel.model; name: "raw.detail"; label: qsTr("Detail"); from: 0; to: 1
-            isSet: (panel.model.revision, panel.model.rawValueSet("raw.detail")); unsetText: qsTr("Camera")
+            isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.detail") }
+            unsetText: qsTr("Camera")
         }
         Label {
             Layout.fillWidth: true

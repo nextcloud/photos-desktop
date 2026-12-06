@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -159,7 +161,7 @@ FocusScope {
                 clip: true
 
                 EditorCanvas {
-                    id: canvas
+                    id: editorCanvas
                     anchors.fill: parent
                     anchors.margins: 28
                     model: editorModel
@@ -167,17 +169,17 @@ FocusScope {
                     onHeightChanged: editorModel.viewportSize = Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
                 }
                 CropOverlay {
-                    anchors.fill: canvas
+                    anchors.fill: editorCanvas
                     visible: editor.tool === "crop" && editorModel.ready && !editorModel.showOriginal
                     model: editorModel
-                    canvas: canvas
+                    canvas: editorCanvas
                 }
                 // edit2: painting what to remove.
                 EditRemoveOverlay {
-                    anchors.fill: canvas
+                    anchors.fill: editorCanvas
                     visible: editor.tool === "remove" && editorModel.ready && !editorModel.showOriginal
                     model: editorModel
-                    canvas: canvas
+                    canvas: editorCanvas
                     radius: removePanel.radius
                 }
                 BusyIndicator {
@@ -216,7 +218,7 @@ FocusScope {
 
             Rectangle {
                 Layout.fillHeight: true
-                width: 1
+                Layout.preferredWidth: 1
                 color: Theme.separator
             }
 
@@ -392,7 +394,7 @@ FocusScope {
                                         required property var modelData
                                         text: modelData.label
                                         ButtonGroup.group: aspectGroup
-                                        checked: (editorModel.revision, editorModel.aspect === modelData.name)
+                                        checked: { void editorModel.revision; return editorModel.aspect === modelData.name }
                                         onClicked: editorModel.setAspect(modelData.name)
                                     }
                                 }
@@ -433,10 +435,11 @@ FocusScope {
                             cellHeight: cellWidth + 22
                             model: editorModel.filters
                             delegate: Item {
+                                id: cellDelegate
                                 required property string modelData
                                 width: filterGrid.cellWidth
                                 height: filterGrid.cellHeight
-                                readonly property bool selected: (editorModel.revision, editorModel.filter === modelData)
+                                readonly property bool selected: { void editorModel.revision; return editorModel.filter === modelData }
                                 Rectangle {
                                     id: thumbFrame
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -451,7 +454,7 @@ FocusScope {
                                         anchors.fill: parent
                                         anchors.margins: 3
                                         model: editorModel
-                                        variant: modelData
+                                        variant: cellDelegate.modelData
                                         fill: true
                                         clip: true
                                     }
@@ -470,9 +473,9 @@ FocusScope {
                                         none: qsTr("Original"), vivid: qsTr("Vivid"), vividWarm: qsTr("Vivid Warm"),
                                         vividCool: qsTr("Vivid Cool"), dramatic: qsTr("Dramatic"), mono: qsTr("Mono"),
                                         silvertone: qsTr("Silvertone"), noir: qsTr("Noir")
-                                    })[modelData] || modelData
+                                    })[cellDelegate.modelData] || cellDelegate.modelData
                                 }
-                                TapHandler { onTapped: editorModel.filter = modelData }
+                                TapHandler { onTapped: editorModel.filter = cellDelegate.modelData }
                             }
                         }
 
@@ -528,16 +531,20 @@ FocusScope {
                                 Repeater {
                                     model: 8
                                     Rectangle {
+                                        id: cellDelegate2
                                         required property int index
                                         width: 28
                                         height: 28
                                         radius: 14
                                         color: colorPanel.swatches[index]
-                                        border.width: colorPanel.band === index ? 3 : ((editorModel.revision, editorModel.mixerBandChanged(index)) ? 1 : 0)
+                                        border.width: {
+                                            void editorModel.revision
+                                            return colorPanel.band === index ? 3 : editorModel.mixerBandChanged(index) ? 1 : 0
+                                        }
                                         border.color: colorPanel.band === index ? Theme.text : Theme.secondaryText
                                         Accessible.role: Accessible.RadioButton
                                         Accessible.name: colorPanel.names[index]
-                                        TapHandler { onTapped: colorPanel.band = index }
+                                        TapHandler { onTapped: colorPanel.band = cellDelegate2.index }
                                         ToolTip.visible: hover.hovered
                                         ToolTip.text: colorPanel.names[index]
                                         HoverHandler { id: hover }
@@ -587,7 +594,7 @@ FocusScope {
 
                     // History: every step, the current one marked; click to go back to it. Folded by default, so the
                     // tool above keeps the room; it remembers being opened.
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separator }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.separator }
                     Settings {
                         id: editorSettings
                         category: "editor"

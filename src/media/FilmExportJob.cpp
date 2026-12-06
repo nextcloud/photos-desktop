@@ -430,6 +430,7 @@ void FilmExportJob::render()
     recorder.record();
 }
 
+#ifdef Q_OS_MACOS
 void FilmExportJob::renderWithAssetWriter()
 {
     if (!soundPrepared && !scoreFile.isEmpty())
@@ -515,6 +516,7 @@ void FilmExportJob::renderWithAssetWriter()
     });
     worker->start();
 }
+#endif
 
 void FilmExportJob::pump()
 {

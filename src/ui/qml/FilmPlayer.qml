@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtCore
@@ -115,9 +117,9 @@ FocusScope {
 
     // The film pauses when the app goes to the background (and stays paused).
     Connections {
-        target: Qt.application
+        target: Application
         function onStateChanged() {
-            if (Qt.application.state !== Qt.ApplicationActive)
+            if (Application.state !== Qt.ApplicationActive)
                 film.pause()
         }
     }
@@ -676,7 +678,7 @@ FocusScope {
                     onClicked: {
                         const copy = exporter.uploadCopy()
                         if (copy.length > 0 && Uploads.upload([copy]) > 0)
-                            window.showMessage(qsTr("Uploading the video to your Nextcloud."))
+                            Notifier.showMessage(qsTr("Uploading the video to your Nextcloud."))
                         exportPanel.close()
                     }
                 }

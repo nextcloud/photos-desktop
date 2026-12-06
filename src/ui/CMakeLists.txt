@@ -3,6 +3,18 @@
 
 set(NCP_QML_FILES
     qml/Main.qml
+    # The main window's parts and the singletons through which other files reach them (qml-structure).
+    qml/AppCommands.qml
+    qml/SelectionState.qml
+    qml/Overlays.qml
+    qml/AppWindowParts.qml
+    qml/Commands.qml
+    qml/AppWindow.qml
+    qml/Navigator.qml
+    qml/Notifier.qml
+    qml/IconAction.qml
+    qml/IconButton.qml
+    qml/IconToolButton.qml
     qml/Theme.qml
     qml/Icon.qml
     qml/AppMenuBar.qml
@@ -48,7 +60,10 @@ set(NCP_QML_FILES
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
     qml/ImportWindow.qml)
-list(APPEND NCP_QML_FILES qml/Automation.qml) # the automation commands of Main.qml (screenshots, UI smoke tests)
+# The automation commands (screenshots, UI smoke tests): the registry, and the command tables that are loaded only when
+# automation is on.
+list(APPEND NCP_QML_FILES qml/AutomationRegistry.qml qml/Automation.qml qml/OverlaysAutomation.qml)
+set_source_files_properties(qml/AutomationRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
 list(APPEND NCP_QML_FILES
     qml/AlbumShareDialog.qml
@@ -194,6 +209,8 @@ set(NCP_D8_SOURCES
     PerfProbe.h PerfProbe.cpp
     SmartOfflineModel.h SmartOfflineModel.cpp) # memory-perf: smart offline (Apple §15.8.1)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Commands.qml qml/AppWindow.qml qml/Navigator.qml qml/Notifier.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
     set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
@@ -282,6 +299,7 @@ qt_add_qml_module(ncp_ui
         ${NCP_D8_SOURCES} # d8-quality
         ${NCP_VIEWER_SOURCES} # viewer: the info panel's facts
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
+    DEPENDENCIES Nextcloud.Photos.Core
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
@@ -301,6 +319,9 @@ endif()
 
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
 add_subdirectory(adwaita)
+# The QML module Nextcloud.Photos.Core (App, Uploads, Backup, …), which the QML files of this module import.
+add_subdirectory(coreqml)
+target_link_libraries(ncp_ui PUBLIC ncp_coreqml)
 # Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with
 # AVFoundation there (Qt's Darwin backend takes no frames from the app).
 if(APPLE)

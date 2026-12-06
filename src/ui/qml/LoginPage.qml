@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -125,13 +127,12 @@ Pane {
             }
 
             // share-offline: a public album needs no account (SPEC §7.6).
-            Button {
+            IconButton {
                 Layout.topMargin: 8
                 flat: true
                 text: qsTr("Open a Public Album Link…")
-                icon.name: Theme.iconName("link")
-                icon.source: Theme.iconSource("link")
-                onClicked: window.commands.openPublicLink.trigger()
+                iconId: "link"
+                onClicked: Commands.all.openPublicLink.trigger()
             }
         }
 

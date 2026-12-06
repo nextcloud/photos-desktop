@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -27,10 +29,10 @@ Page {
     CollageModel {
         id: collageModel
         session: App.session
-        onExported: path => window.showMessage(qsTr("Saved “%1”.").arg(path.split("/").pop()), qsTr("Show in Folder"),
-                                               () => Qt.openUrlExternally(App.fileUrl(path.substring(0, path.lastIndexOf("/")))))
-        onUploaded: path => window.showMessage(qsTr("Saved to Nextcloud as “%1”.").arg(path.split("/").pop()))
-        onFailed: message => window.showMessage(message)
+        onExported: path => Notifier.showMessage(qsTr("Saved “%1”.").arg(path.split("/").pop()), qsTr("Show in Folder"),
+                                                 () => Qt.openUrlExternally(App.fileUrl(path.substring(0, path.lastIndexOf("/")))))
+        onUploaded: path => Notifier.showMessage(qsTr("Saved to Nextcloud as “%1”.").arg(path.split("/").pop()))
+        onFailed: message => Notifier.showMessage(message)
     }
     Component.onCompleted: {
         if (cardTitle.length > 0)
@@ -160,7 +162,7 @@ Page {
 
                 // The photo chosen for swapping or removing.
                 Repeater {
-                    model: page.selectedIndex >= 0 ? collage.cells.filter(c => c.index === page.selectedIndex) : []
+                    model: page.selectedIndex >= 0 ? page.collage.cells.filter(c => c.index === page.selectedIndex) : []
                     delegate: Rectangle {
                         required property var modelData
                         x: modelData.x * canvas.width
@@ -243,9 +245,9 @@ Page {
                             Layout.fillWidth: true
                             text: modelData.text
                             checkable: true
-                            checked: collage.style === modelData.id
+                            checked: page.collage.style === modelData.id
                             highlighted: checked
-                            onClicked: collage.style = modelData.id
+                            onClicked: page.collage.style = modelData.id
                         }
                     }
                 }
@@ -259,8 +261,8 @@ Page {
                     valueRole: "id"
                     model: [{ id: "square", text: qsTr("Square") }, { id: "portrait", text: qsTr("Portrait 4:5") },
                             { id: "landscape", text: qsTr("Landscape 3:2") }, { id: "story", text: qsTr("Story 9:16") }]
-                    currentIndex: indexOfValue(collage.format)
-                    onActivated: collage.format = currentValue
+                    currentIndex: indexOfValue(page.collage.format)
+                    onActivated: page.collage.format = currentValue
                 }
 
                 Caption { text: qsTr("Theme") }
@@ -272,6 +274,7 @@ Page {
                         model: [{ id: "classic", text: qsTr("Classic"), color: "#ffffff" }, { id: "night", text: qsTr("Night"), color: "#15181c" },
                                 { id: "paper", text: qsTr("Paper"), color: "#f3ead8" }, { id: "ocean", text: qsTr("Ocean"), color: "#0082c9" }]
                         delegate: AbstractButton {
+                            id: abstractButtonDelegate
                             required property var modelData
                             implicitWidth: 34
                             implicitHeight: 34
@@ -279,12 +282,12 @@ Page {
                             ToolTip.visible: hovered
                             ToolTip.text: modelData.text
                             Accessible.name: modelData.text
-                            onClicked: collage.theme = modelData.id
+                            onClicked: page.collage.theme = modelData.id
                             background: Rectangle {
                                 radius: width / 2
-                                color: modelData.color
-                                border.width: collage.theme === modelData.id ? 3 : 1
-                                border.color: collage.theme === modelData.id ? Theme.accent : Theme.separator
+                                color: abstractButtonDelegate.modelData.color
+                                border.width: page.collage.theme === abstractButtonDelegate.modelData.id ? 3 : 1
+                                border.color: page.collage.theme === abstractButtonDelegate.modelData.id ? Theme.accent : Theme.separator
                             }
                         }
                     }
@@ -304,7 +307,7 @@ Page {
                         onClicked: colorDialog.open()
                         background: Rectangle {
                             radius: Theme.radius
-                            color: collage.background
+                            color: page.collage.background
                             border.color: Theme.separator
                         }
                     }
@@ -316,8 +319,8 @@ Page {
                     Layout.rightMargin: 12
                     Layout.fillWidth: true
                     from: 0; to: 6; stepSize: 0.25
-                    value: collage.spacing
-                    onMoved: collage.spacing = value
+                    value: page.collage.spacing
+                    onMoved: page.collage.spacing = value
                 }
                 Caption { text: qsTr("Corner Radius") }
                 Slider {
@@ -325,9 +328,9 @@ Page {
                     Layout.rightMargin: 12
                     Layout.fillWidth: true
                     from: 0; to: 12; stepSize: 0.5
-                    value: collage.cornerRadius
-                    enabled: collage.style !== "polaroid"
-                    onMoved: collage.cornerRadius = value
+                    value: page.collage.cornerRadius
+                    enabled: page.collage.style !== "polaroid"
+                    onMoved: page.collage.cornerRadius = value
                 }
 
                 Caption { text: qsTr("Text") }
@@ -336,17 +339,17 @@ Page {
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
                     placeholderText: qsTr("Title")
-                    text: collage.title
-                    onTextEdited: collage.title = text
+                    text: page.collage.title
+                    onTextEdited: page.collage.title = text
                 }
                 TextField {
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.fillWidth: true
                     placeholderText: qsTr("Subtitle")
-                    text: collage.subtitle
-                    enabled: collage.title.length > 0
-                    onTextEdited: collage.subtitle = text
+                    text: page.collage.subtitle
+                    enabled: page.collage.title.length > 0
+                    onTextEdited: page.collage.subtitle = text
                 }
 
                 Caption { text: qsTr("Photos") }
@@ -356,15 +359,15 @@ Page {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.secondaryText
-                    text: collage.fileIds.length > collage.maxPhotos
-                          ? qsTr("This layout shows the first %n photo(s).", "", collage.maxPhotos)
-                          : qsTr("%n photo(s) in the collage.", "", collage.fileIds.length)
+                    text: page.collage.fileIds.length > page.collage.maxPhotos
+                          ? qsTr("This layout shows the first %n photo(s).", "", page.collage.maxPhotos)
+                          : qsTr("%n photo(s) in the collage.", "", page.collage.fileIds.length)
                 }
                 Button {
                     Layout.leftMargin: 16
                     text: qsTr("Remove Photo")
-                    enabled: page.selectedIndex >= 0 && collage.fileIds.length > 1
-                    onClicked: { collage.removeAt(page.selectedIndex); page.selectedIndex = -1 }
+                    enabled: page.selectedIndex >= 0 && page.collage.fileIds.length > 1
+                    onClicked: { page.collage.removeAt(page.selectedIndex); page.selectedIndex = -1 }
                 }
                 Item { implicitHeight: 12 }
             }

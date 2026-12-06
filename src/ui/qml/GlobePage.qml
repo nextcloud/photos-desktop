@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -234,10 +236,9 @@ Page {
                                 font: Theme.smallFont
                             }
                         }
-                        ToolButton {
+                        IconToolButton {
                             visible: tripRow.highlighted
-                            icon.name: Theme.iconName("grid")
-                            icon.source: Theme.iconSource("grid")
+                            iconId: "grid"
                             ToolTip.visible: hovered || visualFocus
                             Accessible.name: ToolTip.text
                             ToolTip.text: qsTr("Show Photos")

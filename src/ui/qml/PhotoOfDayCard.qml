@@ -40,7 +40,7 @@ ColumnLayout {
         cardSubtitle: photo.dateText
         coverFileId: photo.fileId
         coverEtagValue: photo.etag
-        onOpened: if (single.count > 0) window.openViewer(single, 0)
+        onOpened: if (single.count > 0) Navigator.openViewer(single, 0)
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: menu.popup()

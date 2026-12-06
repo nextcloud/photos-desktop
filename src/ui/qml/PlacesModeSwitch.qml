@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import Nextcloud.Photos
@@ -32,11 +34,10 @@ Rectangle {
                 { mode: "map", text: qsTr("Map"), icon: "map" },
                 { mode: "grid", text: qsTr("Grid"), icon: "grid" }
             ]
-            delegate: ToolButton {
+            delegate: IconToolButton {
                 required property var modelData
                 text: modelData.text
-                icon.name: Theme.iconName(modelData.icon)
-                icon.source: Theme.iconSource(modelData.icon)
+                iconId: modelData.icon
                 icon.width: 16
                 icon.height: 16
                 display: AbstractButton.TextBesideIcon
@@ -54,7 +55,7 @@ Rectangle {
                     if (modelData.mode === control.mode)
                         return
                     MapSettings.placesMode = modelData.mode
-                    window.navigate("places")
+                    Navigator.navigate("places")
                 }
             }
         }

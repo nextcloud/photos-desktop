@@ -18,6 +18,7 @@
 #include "platform/DesktopNotifier.h"
 #include "platform/Tray.h"
 #include "ui/MtpImageProvider.h" // capture
+#include "ui/coreqml/CoreTypes.h"
 #include "ui/CsdController.h"
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
@@ -57,6 +58,16 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
+/// Automation commands (--automation) are answered in debug builds, or with NCP_AUTOMATION=1.
+bool automationAllowed()
+{
+#ifdef NDEBUG
+    return qEnvironmentVariableIntValue("NCP_AUTOMATION") == 1;
+#else
+    return true;
+#endif
+}
 
 bool styleAvailable(const QString &importPath)
 {
@@ -317,19 +328,22 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"public"_s, new ncp::ui::PublicPreviewProvider); // share-offline: public albums
     engine.addImageProvider(u"trash"_s, new ncp::ui::TrashImageProvider(&model)); // core-finish: Recently deleted
     engine.addImageProvider(u"mtp"_s, new ncp::ui::MtpImageProvider); // capture: cameras and phones (SPEC §7.18)
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "App", &model);
-    qmlRegisterUncreatableType<ncp::core::Session>("Nextcloud.Photos.Core", 1, 0, "Session", u"Provided by App"_s);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Uploads", &uploads);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "UploadRouter", &uploadRouter); // capture
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "ShellIntegration", &shellIntegration);
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Backup", &backup); // D3
-    qmlRegisterSingletonInstance("Nextcloud.Photos.Core", 1, 0, "Updates", &updates); // packaging
-    engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
-    engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
+    // Nextcloud.Photos.Core (ui/coreqml): QML's App, Uploads, UploadRouter, ShellIntegration, Backup and Updates are
+    // these objects.
+    ncp::ui::setCoreObjects({.app = &model,
+                             .uploads = &uploads,
+                             .uploadRouter = &uploadRouter,
+                             .shellIntegration = &shellIntegration,
+                             .backup = &backup,
+                             .updates = &updates});
+    // Automation (screenshots, UI smoke tests): Main.qml loads the commands only when it is allowed.
+    const bool automationEnabled = automationAllowed();
+    engine.setInitialProperties(
+        {{u"startMinimized"_s, parser.isSet(minimized)}, {u"automationEnabled"_s, automationEnabled}});
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            const auto handle = [&engine, &uploadBatcher, &tray, socket] {
+            const auto handle = [&engine, &uploadBatcher, &tray, socket, automationEnabled] {
                 // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line
                 // end.
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
@@ -355,12 +369,10 @@ int main(int argc, char *argv[])
                     files.clear();
                 }
                 if (message->kind == HandOver::Kind::Automation) {
-#ifdef NDEBUG
-                    if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
+                    if (!automationEnabled) {
                         socket->write("error: automation is off\n");
                         return;
                     }
-#endif
                     const QString command = message->command;
                     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
                     if (!window) {

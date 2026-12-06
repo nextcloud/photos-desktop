@@ -98,8 +98,8 @@ FocusScope {
     }
     /// viewer: an album, place, person or tag from the info panel: its page, with the viewer closed.
     function openCollection(target, args) {
-        window.navigate(target, args) // people and tags open from their overview pages (Back returns there)
-        window.closeViewer()
+        Navigator.navigate(target, args) // people and tags open from their overview pages (Back returns there)
+        Navigator.closeViewer()
     }
 
     Settings {
@@ -159,7 +159,7 @@ FocusScope {
         }
         function onOriginalFailed(fileId, message) {
             if (fileId === viewer.currentFileId)
-                window.showMessage(message)
+                Notifier.showMessage(message)
         }
     }
 
@@ -337,7 +337,7 @@ FocusScope {
                         visible: parent.problem
                         spacing: 8
                         Button { text: qsTr("Try Again"); visible: video.status === "failed"; onClicked: video.retry() }
-                        Button { text: qsTr("Download…"); onClicked: window.commands.exportSelection.trigger() }
+                        Button { text: qsTr("Download…"); onClicked: Commands.all.exportSelection.trigger() }
                         Button { text: qsTr("Open in Browser"); onClicked: App.session.openInBrowser(viewer.currentFileId) }
                     }
                 }
@@ -516,7 +516,7 @@ FocusScope {
                         visible: !viewer.isVideo
                         iconId: "edit"
                         text: qsTr("Edit")
-                        onClicked: window.openEditor(viewer.currentFileId)
+                        onClicked: Navigator.openEditor(viewer.currentFileId)
                     }
                     ViewerButton {
                         iconId: viewer.current.isFavorite ? "favorite-filled" : "favorite"
@@ -539,13 +539,13 @@ FocusScope {
                     ViewerButton {
                         iconId: "download"
                         text: qsTr("Export…")
-                        onClicked: window.commands.exportSelection.trigger()
+                        onClicked: Commands.all.exportSelection.trigger()
                     }
                     ViewerButton {
                         iconId: "trash"
                         text: qsTr("Delete…")
                         visible: viewer.details.canDelete !== false
-                        onClicked: window.confirmDelete([viewer.currentFileId])
+                        onClicked: Navigator.confirmDelete([viewer.currentFileId])
                     }
                     ViewerButton {
                         id: moreButton
@@ -562,20 +562,20 @@ FocusScope {
                             // photographer: ratings, flags, similar photos, external editors (Apple §15.2, §15.5)
                             CullRatingMenu { targets: () => [viewer.currentFileId] }
                             CullFlagMenu { targets: () => [viewer.currentFileId] }
-                            MenuItem { action: window.commands.showSimilar }
+                            MenuItem { action: Commands.all.showSimilar }
                             CullEditMenu { target: () => viewer.isVideo ? 0 : viewer.currentFileId; enabled: !viewer.isVideo }
                             MenuSeparator {}
                             // core-finish: date and location
-                            MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustDate([viewer.currentFileId]) }
-                            MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: window.adjustLocation([viewer.currentFileId]) }
+                            MenuItem { text: qsTr("Adjust Date & Time…"); enabled: !!viewer.details.isOwn; onTriggered: Navigator.adjustDate([viewer.currentFileId]) }
+                            MenuItem { text: qsTr("Adjust Location…"); enabled: !!viewer.details.isOwn; onTriggered: Navigator.adjustLocation([viewer.currentFileId]) }
                             // delight-b: postcard, sticker, then and now (Apple §16.7.1, §15.8.2, §15.6)
                             MenuSeparator {}
-                            MenuItem { action: window.commands.sendPostcard }
-                            MenuItem { action: window.commands.makeSticker }
+                            MenuItem { action: Commands.all.sendPostcard }
+                            MenuItem { action: Commands.all.makeSticker }
                             MenuItem {
                                 text: qsTr("Then and Now")
                                 enabled: !viewer.isVideo
-                                onTriggered: window.openDelightPage("ThenNowPage.qml", { aroundFileId: viewer.currentFileId })
+                                onTriggered: Navigator.openDelightPage("ThenNowPage.qml", { aroundFileId: viewer.currentFileId })
                             }
                             MenuSeparator {}
                             MenuItem { text: qsTr("Open in Browser"); onTriggered: App.session.openInBrowser(viewer.currentFileId) }
@@ -589,7 +589,7 @@ FocusScope {
                                     viewer.afterDelete()
                                 }
                             }
-                            MenuItem { action: window.commands.fullScreen }
+                            MenuItem { action: Commands.all.fullScreen }
                         }
                     }
                     // linux-polish: the window's buttons, set apart; in the info panel's header while it is open.
@@ -636,7 +636,7 @@ FocusScope {
                 anchors.margins: 16
                 anchors.bottomMargin: 16 + (filmstrip.visible ? filmstrip.height : 0)
                 Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
-                mark: window.cull ? (window.cull.actions.revision, viewer.currentFileId ? window.cull.actions.mark(viewer.currentFileId) : ({})) : ({})
+                mark: AppWindow.cull ? (AppWindow.cull.actions.revision, viewer.currentFileId ? AppWindow.cull.actions.mark(viewer.currentFileId) : ({})) : ({})
                 size: 15
             }
 
@@ -659,8 +659,8 @@ FocusScope {
             windowControls: viewer.csdFrameless && Csd.endButtons.length > 0
             onCloseRequested: viewer.infoToggled()
             onNavigateRequested: (target, args) => viewer.openCollection(target, args)
-            onAdjustDateRequested: window.adjustDate([viewer.currentFileId])
-            onAdjustLocationRequested: window.adjustLocation([viewer.currentFileId])
+            onAdjustDateRequested: Navigator.adjustDate([viewer.currentFileId])
+            onAdjustLocationRequested: Navigator.adjustLocation([viewer.currentFileId])
         }
     }
 
@@ -673,7 +673,7 @@ FocusScope {
 
     Keys.onPressed: event => {
         // photographer: P X U 0–5 rate the photo shown, then the next one with auto-advance (Apple §15.2).
-        if (window.cull && window.cull.viewerKey(event, viewer)) {
+        if (AppWindow.cull && AppWindow.cull.viewerKey(event, viewer)) {
             event.accepted = true
             return
         }
@@ -699,11 +699,11 @@ FocusScope {
         case Qt.Key_Minus: viewer.zoom = Math.max(1, viewer.zoom / 1.25); break
         case Qt.Key_0: viewer.zoom = 1; break
         case Qt.Key_Delete:
-        case Qt.Key_Backspace: window.confirmDelete([viewer.currentFileId]); break
+        case Qt.Key_Backspace: Navigator.confirmDelete([viewer.currentFileId]); break
         case Qt.Key_I: if (!(event.modifiers & Qt.ControlModifier)) viewer.infoToggled(); else return; break
         case Qt.Key_T: if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) viewer.toggleFilmstrip(); else return; break
         case Qt.Key_Return:
-        case Qt.Key_Enter: if (!viewer.isVideo) window.openEditor(viewer.currentFileId); break // Editing (D5)
+        case Qt.Key_Enter: if (!viewer.isVideo) Navigator.openEditor(viewer.currentFileId); break // Editing (D5)
         default: return
         }
         event.accepted = true

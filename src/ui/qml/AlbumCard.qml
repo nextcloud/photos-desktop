@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -99,9 +101,9 @@ ItemDelegate {
         }
         Rectangle {
             id: coverMask
-            visible: false
-            width: card.width
-            height: card.width
+            visible: false // so not laid out: its size is its own
+            width: card.width // qmllint disable Quick.layout-positioning
+            height: card.width // qmllint disable Quick.layout-positioning
             radius: Theme.cardRadius
             layer.enabled: true
         }

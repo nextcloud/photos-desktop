@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -22,8 +24,8 @@ Page {
 
     // The applied chips, for the sidebar's search field while it is empty.
     readonly property string chipSummary: searchModel.chips.map(c => c.label).join(" · ")
-    onChipSummaryChanged: if (window.mainView) window.mainView.setSearchSummary(chipSummary)
-    Component.onDestruction: if (window.mainView) window.mainView.setSearchSummary("")
+    onChipSummaryChanged: if (AppWindow.mainView) AppWindow.mainView.setSearchSummary(chipSummary)
+    Component.onDestruction: if (AppWindow.mainView) AppWindow.mainView.setSearchSummary("")
 
     function submit() {
         if (!searchModel.applyUnderstood() && searchModel.suggestions.length > 0 && searchModel.chips.length === 0
@@ -37,8 +39,8 @@ Page {
         text: page.text
         onTextConsumed: {
             page.text = ""
-            if (window.mainView)
-                window.mainView.setSearchText("")
+            if (AppWindow.mainView)
+                AppWindow.mainView.setSearchText("")
         }
     }
 
@@ -102,8 +104,8 @@ Page {
                 text: qsTr("Clear")
                 onClicked: {
                     searchModel.clear()
-                    if (window.mainView)
-                        window.mainView.setSearchText("")
+                    if (AppWindow.mainView)
+                        AppWindow.mainView.setSearchText("")
                 }
             }
         }
@@ -209,13 +211,13 @@ Page {
         onAccepted: {
             const id = searchModel.saveSmartAlbum(nameField.text)
             if (id.length > 0)
-                window.showMessage(qsTr("Saved the smart album “%1”.").arg(nameField.text.trim()))
+                Notifier.showMessage(qsTr("Saved the smart album “%1”.").arg(nameField.text.trim()))
         }
     }
 
     Component.onCompleted: {
         gridView.grid.forceActiveFocus()
-        if (window.mainView)
-            window.mainView.setSearchSummary(chipSummary)
+        if (AppWindow.mainView)
+            AppWindow.mainView.setSearchSummary(chipSummary)
     }
 }

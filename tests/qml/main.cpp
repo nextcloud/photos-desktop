@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The runner of the QML component tests (tests/qml/tst_*.qml, Qt Quick Test; SPEC §11.1). The components import
-// `Nextcloud.Photos.Core` for the app's singletons, which the app registers in main.cpp: this runner registers the
-// same names over objects of its own (no account, a profile in the test location), so components that stand alone
+// `Nextcloud.Photos.Core` for the app's singletons (ui/coreqml), which are objects that main.cpp creates: this runner
+// gives the module objects of its own (no account, a profile in the test location), so components that stand alone
 // can be instantiated. A QML warning while a test runs fails the run (see `Setup::qmlEngineAvailable`).
 
 #include "core/AppModel.h"
@@ -13,6 +13,7 @@
 #include "core/Updates.h"
 #include "core/Uploads.h"
 #include "ui/PreviewProvider.h"
+#include "ui/coreqml/CoreTypes.h"
 
 #include <QQmlEngine>
 #include <QQmlError>
@@ -48,14 +49,12 @@ public Q_SLOTS:
         m_updates = std::make_unique<ncp::core::Updates>();
         engine->addImageProvider(u"photos"_s, new ncp::ui::PreviewProvider(m_model.get()));
         engine->addImageProvider(u"glyph"_s, new ncp::ui::GlyphProvider);
-        const char *uri = "Nextcloud.Photos.Core";
-        qmlRegisterSingletonInstance(uri, 1, 0, "App", m_model.get());
-        qmlRegisterUncreatableType<ncp::core::Session>(uri, 1, 0, "Session", u"Provided by App"_s);
-        qmlRegisterSingletonInstance(uri, 1, 0, "Uploads", m_uploads.get());
-        qmlRegisterSingletonInstance(uri, 1, 0, "UploadRouter", m_router.get());
-        qmlRegisterSingletonInstance(uri, 1, 0, "ShellIntegration", m_shell.get());
-        qmlRegisterSingletonInstance(uri, 1, 0, "Backup", m_backup.get());
-        qmlRegisterSingletonInstance(uri, 1, 0, "Updates", m_updates.get());
+        ncp::ui::setCoreObjects({.app = m_model.get(),
+                                 .uploads = m_uploads.get(),
+                                 .uploadRouter = m_router.get(),
+                                 .shellIntegration = m_shell.get(),
+                                 .backup = m_backup.get(),
+                                 .updates = m_updates.get()});
         qmlRegisterSingletonInstance("Nextcloud.Photos.Tests", 1, 0, "TestSetup", this);
         connect(engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &warnings) {
             for (const auto &warning : warnings)

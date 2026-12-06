@@ -115,3 +115,6 @@ if(TARGET Qt6::WebSockets)
 endif()
 # leftovers: the travel globe's map tiles and the opt-in country lookup (were in ui/GlobeModel).
 target_sources(ncp_core PRIVATE MapServices.h MapServices.cpp)
+# The QML module Nextcloud.Photos.Core (ui/coreqml) registers classes of this library as foreign types: the QML type
+# registrar reads them from the metatypes.
+qt_extract_metatypes(ncp_core)

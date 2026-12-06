@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,7 +15,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: importWindow
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 980
     height: 720
@@ -80,9 +82,9 @@ ApplicationWindow {
     // P and 1–5 select it, X deselects it; the marks are given to the files once they are on the server.
     property string cullPath: ""
     function cullKey(text) {
-        if (cullPath.length === 0 || !window.cull)
+        if (cullPath.length === 0 || !AppWindow.cull)
             return false
-        const mark = window.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
+        const mark = AppWindow.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
         const key = text.toLowerCase()
         if (key === "x")
             Backup.setImportSelected(cullPath, false)
@@ -99,26 +101,27 @@ ApplicationWindow {
         clip: true
         focus: true
         Keys.onPressed: event => {
-            if (window.cull && window.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
+            if (AppWindow.cull && AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
                 event.accepted = true
         }
         spacing: 16
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
         delegate: ColumnLayout {
+            id: columnDelegate
             required property var modelData
             width: days.width
             spacing: 6
             Label {
                 textFormat: Text.PlainText
-                text: modelData.title
+                text: columnDelegate.modelData.title
                 font: Theme.sectionFont
             }
             Flow {
                 Layout.fillWidth: true
                 spacing: 4
                 Repeater {
-                    model: modelData.items
+                    model: columnDelegate.modelData.items
                     delegate: Item {
                         id: tile
                         required property var modelData
@@ -172,8 +175,12 @@ ApplicationWindow {
                         // photographer: the culling mark given here.
                         Label {
                             textFormat: Text.PlainText
-                            readonly property string markText: window.cull
-                                ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
+                            readonly property string markText: {
+                                if (!AppWindow.cull)
+                                    return ""
+                                void AppWindow.cull.actions.revision
+                                return AppWindow.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)
+                            }
                             visible: markText.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
@@ -310,8 +317,8 @@ ApplicationWindow {
 
     onClosing: {
         Backup.closeImport()
-        if (window.cull)
-            window.cull.actions.applyPendingMarks() // photographer
+        if (AppWindow.cull)
+            AppWindow.cull.actions.applyPendingMarks() // photographer
     }
 
     CaptureFolderPicker {
@@ -321,6 +328,17 @@ ApplicationWindow {
         acceptText: qsTr("Import Here")
         timelineFolders: Backup.timelineFolders
         onChosen: path => destination.text = path
+    }
+
+    // Messages about this window show in it (Notifier.qml).
+    MessageBanner {
+        id: windowBanner
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        Component.onCompleted: Notifier.add(windowBanner)
+        Component.onDestruction: Notifier.remove(windowBanner)
     }
 
     // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §8).

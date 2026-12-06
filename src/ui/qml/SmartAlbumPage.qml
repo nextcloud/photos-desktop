@@ -3,7 +3,6 @@
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -47,13 +46,13 @@ Page {
             text: qsTr("Edit Rules…")
             iconId: "smart-album"
             primary: true
-            onClicked: window.organize.editSmartAlbum(page.smartAlbumId)
+            onClicked: AppWindow.organize.editSmartAlbum(page.smartAlbumId)
         }
         HeaderButton {
             text: qsTr("Edit Search")
             iconId: "search"
             visible: !(page.info.filtersJson || "").startsWith("{") // organize: rule albums are edited in the builder
-            onClicked: window.navigate("search", { filtersJson: page.info.filtersJson })
+            onClicked: Navigator.navigate("search", { filtersJson: page.info.filtersJson })
         }
         HeaderButton {
             text: qsTr("Rename Smart Album…")
@@ -117,7 +116,7 @@ Page {
         }
         onAccepted: {
             smartAlbums.remove(page.smartAlbumId)
-            window.navigate("albums")
+            Navigator.navigate("albums")
         }
     }
 }

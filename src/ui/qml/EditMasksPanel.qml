@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -103,9 +105,8 @@ ScrollView {
                             checked: card.modelData.inverted
                             onToggled: panel.model.setMaskInverted(card.index, checked)
                         }
-                        ToolButton {
-                            icon.name: Theme.iconName("trash")
-                            icon.source: Theme.iconSource("trash")
+                        IconToolButton {
+                            iconId: "trash"
                             text: qsTr("Remove Mask")
                             display: AbstractButton.IconOnly
                             onClicked: panel.model.removeMask(card.index)

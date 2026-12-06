@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 
 /// A tone curve to shape by hand (EDIT-FORMAT §4.4): click to add a point, drag to move it, double-click to remove
@@ -13,7 +12,7 @@ Item {
     required property var model
     property int channel: 0
     readonly property color curveColor: ["#808080", "#e5484d", "#30a46c", "#3e63dd"][channel]
-    readonly property var points: (model.revision, model.curvePoints(channel))
+    readonly property var points: { void model.revision; return model.curvePoints(channel) }
     property int dragIndex: -1
 
     implicitHeight: width

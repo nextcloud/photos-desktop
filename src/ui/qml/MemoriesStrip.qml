@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -55,7 +57,7 @@ Item {
             Button {
                 flat: true
                 text: qsTr("Show All")
-                onClicked: window.navigate("memories")
+                onClicked: Navigator.navigate("memories")
             }
         }
 
@@ -97,9 +99,9 @@ Item {
                     coverFileId: cover
                     coverEtagValue: coverEtag
                     required property string kind
-                    onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
+                    onOpened: Navigator.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
                                                           albumName: memories.albumName(memoryId), kind: kind })
-                    onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
+                    onPlayFilmRequested: Navigator.playFilm(memories.memory(memoryId)) // Films
                 }
             }
 
@@ -116,6 +118,7 @@ Item {
     }
 
     component EdgeFade: Rectangle {
+        id: edgeFade
         property bool shown
         property bool mirrored: false
         anchors.top: parent.top
@@ -125,8 +128,8 @@ Item {
         visible: shown
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 1 : 0) }
-            GradientStop { position: 1; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 0 : 1) }
+            GradientStop { position: 0; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, edgeFade.mirrored ? 1 : 0) }
+            GradientStop { position: 1; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, edgeFade.mirrored ? 0 : 1) }
         }
     }
 

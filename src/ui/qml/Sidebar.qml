@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -334,7 +336,7 @@ Rectangle {
             Layout.bottomMargin: 4
             visible: Uploads.running || Uploads.failedCount > 0
             hoverEnabled: true
-            onClicked: window.uploadController.showTransfers(uploadSummary)
+            onClicked: AppWindow.uploadController.showTransfers(uploadSummary)
             Accessible.name: Uploads.summary
             background: Rectangle {
                 radius: Theme.radius

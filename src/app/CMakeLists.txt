@@ -19,6 +19,7 @@ set_target_properties(nextcloud-photos PROPERTIES
 # entry of feat/qt-upload (shell/linux/com.nextcloud.photos.desktop).
 set_target_properties(nextcloud-photos PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 target_link_libraries(nextcloud-photos PRIVATE ncp_ui ncp_uiplugin Qt6::Widgets ncp_settings)
+target_link_libraries(nextcloud-photos PRIVATE ncp_coreqml ncp_coreqmlplugin) # Nextcloud.Photos.Core: App, Uploads, Backup, …
 target_link_libraries(nextcloud-photos PRIVATE ncp_platform) # tray and start at login (D3)
 target_link_libraries(nextcloud-photos PRIVATE ncp_adwaita ncp_adwaitaplugin) # linux-polish: GNOME look's controls
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

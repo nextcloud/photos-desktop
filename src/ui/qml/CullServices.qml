@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -9,7 +11,7 @@ import Nextcloud.Photos.Core
 
 /// The window-wide parts of the photographer features (SPEC-2026-11-27 §7.1 rows §15.2, §15.5, §16.5): ratings and flags with
 /// their keys and commands, the culling view and Compare over the window, "Show Similar", "Edit in…" with the photos
-/// open in other apps, and the confirmation in the middle. One instance in the main window (`window.cull`).
+/// open in other apps, and the confirmation in the middle. One instance in the main window (`AppWindow.cull`).
 Item {
     id: cull
 
@@ -18,70 +20,24 @@ Item {
     readonly property bool cullingViewOpen: cullView.active
     readonly property bool compareOpen: compareView.active
 
-    // MARK: Commands (menus, toolbars, shortcuts)
-    readonly property Action cullingViewAction: Action {
-        text: qsTr("Culling View")
-        icon.name: Theme.iconName("culling")
-        icon.source: Theme.iconSource("culling")
-        shortcut: Theme.isMac ? "Alt+Ctrl+L" : "Ctrl+Alt+L"
-        enabled: !!window.activeGrid && !!window.activeGrid.model && window.activeGrid.model.count > 0 && !cull.busy
-        onTriggered: cull.openCullingView()
-    }
-    readonly property Action compareAction: Action {
-        text: qsTr("Compare")
-        icon.name: Theme.iconName("compare")
-        icon.source: Theme.iconSource("compare")
-        enabled: window.selectionCount >= 2 && window.selectionCount <= 4 && !cull.busy
-        onTriggered: cull.openCompare(window.activeGrid.selectedFileIds())
-    }
-    readonly property Action showSimilarAction: Action {
-        text: qsTr("Show Similar")
-        icon.name: Theme.iconName("similar")
-        icon.source: Theme.iconSource("similar")
-        enabled: cull.photoTarget() !== 0
-        onTriggered: cull.showSimilar(cull.photoTarget())
-    }
-    readonly property Action undoAction: Action {
-        text: cullActions.undoText
-        shortcut: StandardKey.Undo
-        enabled: cullActions.canUndo && !editorLoader.active
-        onTriggered: cullActions.undo()
-    }
-    readonly property Action autoAdvanceAction: Action {
-        text: qsTr("Auto-Advance")
-        checkable: true
-        checked: cullActions.autoAdvance
-        onTriggered: cullActions.autoAdvance = !cullActions.autoAdvance
-    }
-    readonly property Action deleteRejectedAction: Action {
-        text: qsTr("Delete Rejected…")
-        enabled: !!App.session
-        onTriggered: cull.confirmDeleteRejected()
-    }
-    readonly property Action insightsAction: Action {
-        text: qsTr("Insights")
-        icon.name: Theme.iconName("insights")
-        icon.source: Theme.iconSource("insights")
-        enabled: !!App.session
-        onTriggered: window.navigate("insights")
-    }
+    // The commands (menus, toolbars, shortcuts) are in AppCommands.qml: cullingView, compare, showSimilar, undoRating, …
     readonly property bool busy: cullView.active || compareView.active
 
     /// The photos the commands act on: the culling view's, the viewer's, or the grid's selection.
     function targets() {
         if (cullView.active && cullView.item)
             return cullView.item.currentFileId ? [cullView.item.currentFileId] : []
-        if (window.viewerActive && viewer.item)
-            return viewer.item.currentFileId ? [viewer.item.currentFileId] : []
-        return window.activeGrid && window.selectionCount > 0 ? window.activeGrid.selectedFileIds() : []
+        if (AppWindow.viewerActive && AppWindow.viewer)
+            return AppWindow.viewer.currentFileId ? [AppWindow.viewer.currentFileId] : []
+        return AppWindow.activeGrid && AppWindow.selection.count > 0 ? AppWindow.activeGrid.selectedFileIds() : []
     }
     /// One photo (not a video) for "Show Similar" and "Edit in…", or 0.
     function photoTarget() {
-        if (window.viewerActive && viewer.item)
-            return viewer.item.currentFileId && !viewer.item.isVideo ? viewer.item.currentFileId : 0
-        if (!window.activeGrid || window.selectionCount !== 1 || !window.activeGrid.model)
+        if (AppWindow.viewerActive && AppWindow.viewer)
+            return AppWindow.viewer.currentFileId && !AppWindow.viewer.isVideo ? AppWindow.viewer.currentFileId : 0
+        if (!AppWindow.activeGrid || AppWindow.selection.count !== 1 || !AppWindow.activeGrid.model)
             return 0
-        const entry = window.activeGrid.model.get(window.activeGrid.selectedIndices()[0])
+        const entry = AppWindow.activeGrid.model.get(AppWindow.activeGrid.selectedIndices()[0])
         return entry.isVideo ? 0 : entry.fileId
     }
     function rate(ids, stars) { if (ids.length > 0) cullActions.rate(ids, stars) }
@@ -120,16 +76,16 @@ Item {
             viewerAdvance.restart()
         return true
     }
-    Timer { id: viewerAdvance; interval: 160; onTriggered: if (viewer.item) viewer.item.next() }
+    Timer { id: viewerAdvance; interval: 160; onTriggered: if (AppWindow.viewer) AppWindow.viewer.next() }
 
     /// Image ▸ Culling View: several selected photos are culled on their own, else the whole grid from the selected
     /// (or first) photo (Apple §16.5.2).
     function openCullingView() {
-        const grid = window.activeGrid
+        const grid = AppWindow.activeGrid
         if (!grid || !grid.model)
             return
-        if (window.viewerActive)
-            window.closeViewer()
+        if (AppWindow.viewerActive)
+            Navigator.closeViewer()
         cullView.sourceGrid = grid
         if (grid.selectionCount >= 2) {
             selectionModel.key = grid.selectedFileIds().join(",")
@@ -163,22 +119,23 @@ Item {
     function showSimilar(fileId) {
         if (!fileId)
             return
-        if (window.viewerActive)
-            window.closeViewer()
-        window.navigate("similar", { fileId: fileId })
+        if (AppWindow.viewerActive)
+            Navigator.closeViewer()
+        Navigator.navigate("similar", { fileId: fileId })
     }
     function editIn(fileId, editorId) {
         if (!fileId)
             return
         editorsModel.edit(fileId, editorId)
-        window.showMessage(qsTr("Opening the original…"))
+        Notifier.showMessage(qsTr("Opening the original…"))
     }
     function confirmDeleteRejected() {
         deleteRejectedDialog.fileIds = cullActions.rejectedFiles()
         deleteRejectedDialog.open()
     }
 
-    /// Automation (screenshots, smoke tests): see `cull …` in Main.qml.
+    /// Automation (screenshots, smoke tests): `cull <command> …`.
+    Component.onCompleted: AutomationRegistry.register({ "cull": argument => cull.automation(argument) })
     function automation(argument) {
         const parts = argument.split(" ")
         const rest = parts.slice(1).join(" ")
@@ -188,12 +145,12 @@ Item {
             const event = { text: rest, modifiers: 0 }
             if (cullView.active && cullView.item) return cullView.item.automation("key " + rest)
             if (compareView.active && compareView.item) return compareView.item.automation("key " + rest)
-            if (window.viewerActive) return String(viewerKey(event, viewer.item))
-            return String(gridKey(event, window.activeGrid))
+            if (AppWindow.viewerActive) return String(viewerKey(event, AppWindow.viewer))
+            return String(gridKey(event, AppWindow.activeGrid))
         }
         case "select": {
             // "select 1,2,5": these grid items (screenshots of Compare and the culling view of a selection).
-            const grid = window.activeGrid
+            const grid = AppWindow.activeGrid
             if (!grid) return "no grid"
             const indices = rest.split(",").map(n => parseInt(n))
             grid.selectIndex(indices[0])
@@ -202,13 +159,13 @@ Item {
             return String(grid.selectionCount)
         }
         case "ids": {
-            const grid = window.activeGrid
+            const grid = AppWindow.activeGrid
             if (!grid || !grid.model) return "no grid"
             return JSON.stringify(rest.split(",").map(n => grid.model.fileIdAt(parseInt(n))))
         }
         case "mark": return JSON.stringify(cullActions.mark(parseInt(rest)))
         case "marks": {
-            const grid = window.activeGrid
+            const grid = AppWindow.activeGrid
             if (!grid || !grid.model) return "no grid"
             const result = []
             for (let i = 0; i < Math.min(grid.model.count, parseInt(rest) || 12); ++i)
@@ -220,14 +177,14 @@ Item {
         case "view-close": if (cullView.item) cullView.item.closeRequested(cullView.item.currentFileId); return "closed"
         case "view-do": return cullView.item ? cullView.item.automation(rest) : "no culling view"
         case "compare": {
-            const ids = window.activeGrid ? window.activeGrid.selectedFileIds() : []
+            const ids = AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []
             openCompare(ids)
             return String(compareView.active)
         }
         case "compare-do": return compareView.item ? compareView.item.automation(rest) : "no compare"
         case "compare-close": compareView.active = false; return "closed"
         case "similar": showSimilar(parseInt(rest) || photoTarget()); return "opened"
-        case "insights": window.navigate("insights"); return "opened"
+        case "insights": Navigator.navigate("insights"); return "opened"
         case "editors": return JSON.stringify(editorsModel.editors)
         case "edit-in": {
             // "edit-in <fileId> <editorId>" ("none": only download and watch).
@@ -252,7 +209,7 @@ Item {
     CullEditorsModel {
         id: editorsModel
         session: App.session
-        onMessage: text => window.showMessage(text)
+        onMessage: text => Notifier.showMessage(text)
     }
     MediaModel {
         id: selectionModel
@@ -286,8 +243,8 @@ Item {
             fileIds: compareView.fileIds
             onCloseRequested: {
                 compareView.active = false
-                if (window.activeGrid)
-                    window.activeGrid.forceActiveFocus()
+                if (AppWindow.activeGrid)
+                    AppWindow.activeGrid.forceActiveFocus()
             }
         }
     }
@@ -318,6 +275,7 @@ Item {
             Repeater {
                 model: editorsModel.sessions
                 delegate: RowLayout {
+                    id: rowDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 8
@@ -327,14 +285,14 @@ Item {
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: modelData.editor ? qsTr("%1 in %2").arg(modelData.name).arg(modelData.editor) : modelData.name
+                            text: rowDelegate.modelData.editor ? qsTr("%1 in %2").arg(rowDelegate.modelData.name).arg(rowDelegate.modelData.editor) : rowDelegate.modelData.name
                             color: "white"
                             elide: Text.ElideMiddle
                         }
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: modelData.state
+                            text: rowDelegate.modelData.state
                             color: Qt.rgba(1, 1, 1, 0.7)
                             font: Theme.smallFont
                             elide: Text.ElideRight
@@ -342,7 +300,7 @@ Item {
                     }
                     Button {
                         text: qsTr("Done")
-                        onClicked: editorsModel.done(modelData.fileId)
+                        onClicked: editorsModel.done(rowDelegate.modelData.fileId)
                     }
                 }
             }
@@ -370,7 +328,7 @@ Item {
             if (fileIds.length === 0)
                 return
             App.session.deleteItems(fileIds)
-            window.showMessage(qsTr("Deleted %n rejected photo(s).", "", fileIds.length))
+            Notifier.showMessage(qsTr("Deleted %n rejected photo(s).", "", fileIds.length))
         }
     }
 }

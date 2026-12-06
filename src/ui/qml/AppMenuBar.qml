@@ -59,14 +59,14 @@ MenuBar {
         MenuItem { action: bar.commands.revertEdits }
         // photographer: culling, compare, similar photos, external editors (Apple §15.2, §15.5, §16.5.2)
         MenuSeparator {}
-        CullFlagMenu { targets: () => window.cull ? window.cull.targets() : [] }
-        CullRatingMenu { targets: () => window.cull ? window.cull.targets() : [] }
+        CullFlagMenu { targets: () => AppWindow.cull ? AppWindow.cull.targets() : [] }
+        CullRatingMenu { targets: () => AppWindow.cull ? AppWindow.cull.targets() : [] }
         MenuItem { action: bar.commands.autoAdvance }
         MenuSeparator {}
         MenuItem { action: bar.commands.cullingView }
         MenuItem { action: bar.commands.compare }
         MenuItem { action: bar.commands.showSimilar }
-        CullEditMenu { target: () => window.cull ? window.cull.photoTarget() : 0 }
+        CullEditMenu { target: () => AppWindow.cull ? AppWindow.cull.photoTarget() : 0 }
         MenuSeparator {}
         MenuItem { action: bar.commands.deleteRejected }
         // organize: batch fixes, GPX geotagging

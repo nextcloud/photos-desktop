@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -21,7 +23,7 @@ Page {
     }
 
     function open(row) {
-        window.navigate("memory", { memoryId: row.memoryId, title: row.title, subtitle: row.subtitle, fileIds: row.fileIds,
+        Navigator.navigate("memory", { memoryId: row.memoryId, title: row.title, subtitle: row.subtitle, fileIds: row.fileIds,
                                     albumName: memories.albumName(row.memoryId), kind: row.kind })
     }
 
@@ -103,7 +105,7 @@ Page {
                                 coverFileId: cover
                                 coverEtagValue: coverEtag
                                 onOpened: page.open(memories.get(index))
-                                onPlayFilmRequested: window.playFilm(memories.get(index)) // Films
+                                onPlayFilmRequested: Navigator.playFilm(memories.get(index)) // Films
                             }
                         }
                     }

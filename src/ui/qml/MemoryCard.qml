@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -93,7 +95,7 @@ ItemDelegate {
                     width: parent.width
                     text: card.cardTitle
                     color: "white"
-                    font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.25)
+                    font.pixelSize: Math.round(Application.font.pixelSize * 1.25)
                     font.weight: Font.Bold
                     elide: Text.ElideRight
                 }

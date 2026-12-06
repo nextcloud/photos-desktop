@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -33,7 +35,7 @@ FocusScope {
             return JSON.stringify({ count: media.count, focus: focusIndex, fileId: focusedFileId, zoom: zoom })
         case "focus": focusIndex = Math.max(0, Math.min(media.count - 1, parseInt(parts[1]) || 0)); return String(focusIndex)
         case "loupe": toggleFocused(); return String(zoom)
-        case "key": window.cull.actions.key([focusedFileId], parts[1]); return "ok"
+        case "key": AppWindow.cull.actions.key([focusedFileId], parts[1]); return "ok"
         }
         return "unknown"
     }
@@ -124,7 +126,7 @@ FocusScope {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.margins: 10
-                        mark: (window.cull.actions.revision, paneLoupe.fileId ? window.cull.actions.mark(paneLoupe.fileId) : ({}))
+                        mark: { void AppWindow.cull.actions.revision; return paneLoupe.fileId ? AppWindow.cull.actions.mark(paneLoupe.fileId) : ({}) }
                         size: 14
                     }
                     Label {
@@ -159,18 +161,18 @@ FocusScope {
             const marks = []
             for (let i = 0; i < media.count; ++i) {
                 const id = media.fileIdAt(i)
-                const current = window.cull.actions.mark(id)
+                const current = AppWindow.cull.actions.mark(id)
                 marks.push({ fileId: id, rating: current.rating, flag: i === compare.focusIndex ? "pick" : "reject" })
             }
-            window.cull.actions.setMarks(marks)
-            window.cull.feedback(qsTr("Kept 1, rejected %n", "", media.count - 1))
+            AppWindow.cull.actions.setMarks(marks)
+            AppWindow.cull.feedback(qsTr("Kept 1, rejected %n", "", media.count - 1))
         }
         onClosed: compare.forceActiveFocus()
     }
 
     Keys.onPressed: event => {
-        if (window.cull.actions.isCullingKey(event.text, event.modifiers) && compare.focusedFileId) {
-            window.cull.actions.key([compare.focusedFileId], event.text)
+        if (AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && compare.focusedFileId) {
+            AppWindow.cull.actions.key([compare.focusedFileId], event.text)
             event.accepted = true
             return
         }

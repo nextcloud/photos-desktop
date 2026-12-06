@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -49,7 +51,7 @@ FocusScope {
     readonly property var entry: model && currentIndex >= 0 && currentIndex < model.count ? model.get(currentIndex) : ({})
     readonly property var currentFileId: entry.fileId || 0
     readonly property var details: currentFileId && App.session ? App.session.item(currentFileId) : ({})
-    readonly property var mark: (window.cull.actions.revision, currentFileId ? window.cull.actions.mark(currentFileId) : ({}))
+    readonly property var mark: { void AppWindow.cull.actions.revision; return currentFileId ? AppWindow.cull.actions.mark(currentFileId) : ({}) }
     property real zoom: 1
     property real centerX: 0.5
     property real centerY: 0.5
@@ -68,9 +70,9 @@ FocusScope {
         currentIndex = Math.max(0, Math.min(model.count - 1, index))
     }
     function cullKey(text) {
-        if (!currentFileId || !window.cull.actions.key([currentFileId], text))
+        if (!currentFileId || !AppWindow.cull.actions.key([currentFileId], text))
             return false
-        if (window.cull.actions.autoAdvance)
+        if (AppWindow.cull.actions.autoAdvance)
             advanceTimer.restart()
         return true
     }
@@ -89,8 +91,8 @@ FocusScope {
         switch (parts[0]) {
         case "state":
             return JSON.stringify({ index: currentIndex, count: model ? model.count : 0, fileId: currentFileId, mark: mark,
-                                    zoom: zoom, focus: analysis.focusText, sharpness: analysis.sharpness,
-                                    exposure: analysis.exposureText, line: analysis.exposureLine })
+                                    zoom: zoom, focus: cullAnalysis.focusText, sharpness: cullAnalysis.sharpness,
+                                    exposure: cullAnalysis.exposureText, line: cullAnalysis.exposureLine })
         case "key": cullKey(parts[1]); return "ok"
         case "go": go(parseInt(parts[1]) || 0); return String(currentIndex)
         case "loupe": toggleLoupe(); return String(zoom)
@@ -112,7 +114,7 @@ FocusScope {
     }
 
     CullAnalysis {
-        id: analysis
+        id: cullAnalysis
         session: App.session
         fileId: view.currentFileId
     }
@@ -154,7 +156,7 @@ FocusScope {
                         Layout.fillWidth: true
                         text: [view.details.timestamp ? App.formatDate(view.details.timestamp, true) : "",
                                view.model ? qsTr("%1 of %2").arg(view.currentIndex + 1).arg(view.model.count) : "",
-                               analysis.exposureLine].filter(s => s.length > 0).join("  ·  ")
+                               cullAnalysis.exposureLine].filter(s => s.length > 0).join("  ·  ")
                         color: Qt.rgba(1, 1, 1, 0.7)
                         font: Theme.smallFont
                         elide: Text.ElideRight
@@ -164,19 +166,19 @@ FocusScope {
                 // The hints of the shot.
                 Label {
                     textFormat: Text.PlainText
-                    visible: analysis.ready
-                    text: analysis.focusText
-                    color: analysis.focus === "soft" ? "#ff9f0a" : analysis.focus === "sharp" ? "#30d158" : Qt.rgba(1, 1, 1, 0.8)
+                    visible: cullAnalysis.ready
+                    text: cullAnalysis.focusText
+                    color: cullAnalysis.focus === "soft" ? "#ff9f0a" : cullAnalysis.focus === "sharp" ? "#30d158" : Qt.rgba(1, 1, 1, 0.8)
                     font: Theme.smallFont
                     ToolTip.visible: focusHover.hovered
-                    ToolTip.text: qsTr("Sharpness %1 (variance of the Laplacian of the preview)").arg(Math.round(analysis.sharpness))
+                    ToolTip.text: qsTr("Sharpness %1 (variance of the Laplacian of the preview)").arg(Math.round(cullAnalysis.sharpness))
                     HoverHandler { id: focusHover }
                 }
                 Label {
                     textFormat: Text.PlainText
-                    visible: analysis.ready
-                    text: analysis.exposureText
-                    color: analysis.exposureWarning ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.8)
+                    visible: cullAnalysis.ready
+                    text: cullAnalysis.exposureText
+                    color: cullAnalysis.exposureWarning ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.8)
                     font: Theme.smallFont
                 }
                 ViewerButton {
@@ -224,7 +226,7 @@ FocusScope {
             zoom: view.zoom
             centerX: view.centerX
             centerY: view.centerY
-            analysis: analysis
+            analysis: cullAnalysis
             showPeaking: toggles.peaking
             showClipping: toggles.clipping
             onZoomRequested: (z, x, y) => { view.zoom = z; view.centerX = x; view.centerY = y }
@@ -238,11 +240,11 @@ FocusScope {
                 height: 122
                 radius: 8
                 color: Qt.rgba(0, 0, 0, 0.55)
-                visible: toggles.histogram && analysis.ready
+                visible: toggles.histogram && cullAnalysis.ready
                 CullHistogramItem {
                     anchors.fill: parent
                     anchors.margins: 6
-                    analysis: analysis
+                    analysis: cullAnalysis
                 }
             }
             Label {
@@ -250,9 +252,9 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 14
-                visible: (toggles.peaking || toggles.clipping) && analysis.ready
-                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((analysis.peakingCoverage * 100).toFixed(1)) : "",
-                       toggles.clipping ? qsTr("Clipped %1 %").arg((analysis.clippingCoverage * 100).toFixed(1)) : ""]
+                visible: (toggles.peaking || toggles.clipping) && cullAnalysis.ready
+                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((cullAnalysis.peakingCoverage * 100).toFixed(1)) : "",
+                       toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toFixed(1)) : ""]
                       .filter(s => s.length > 0).join("  ·  ")
                 color: "white"
                 padding: 6
@@ -276,6 +278,7 @@ FocusScope {
                 Repeater {
                     model: 5
                     delegate: AbstractButton {
+                        id: abstractButtonDelegate
                         required property int index
                         implicitWidth: 30
                         implicitHeight: 34
@@ -284,8 +287,8 @@ FocusScope {
                         text: qsTr("%n Star(s)", "", index + 1)
                         Accessible.name: text
                         contentItem: Label {
-                            text: index < (view.mark.rating || 0) ? "★" : "☆"
-                            color: index < (view.mark.rating || 0) ? "#ffcc00" : (parent.hovered ? "white" : Qt.rgba(1, 1, 1, 0.6))
+                            text: abstractButtonDelegate.index < (view.mark.rating || 0) ? "★" : "☆"
+                            color: abstractButtonDelegate.index < (view.mark.rating || 0) ? "#ffcc00" : (parent.hovered ? "white" : Qt.rgba(1, 1, 1, 0.6))
                             font.pixelSize: 22
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -313,7 +316,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (window.cull.actions.isCullingKey(event.text, event.modifiers) && view.cullKey(event.text)) {
+        if (AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && view.cullKey(event.text)) {
             event.accepted = true
             return
         }

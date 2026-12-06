@@ -61,7 +61,7 @@ Dialog {
             text: Backup.enabled ? qsTr("Backup is on.")
                                  : qsTr("Upload new photos from folders you choose, such as your Pictures folder or a camera's. Photos already on your Nextcloud are never uploaded twice.")
             action: Backup.enabled ? "" : qsTr("Set Up Backup…")
-            onTriggered: { dialog.close(); window.openSettingsPage("backup") }
+            onTriggered: { dialog.close(); Navigator.openSettingsPage("backup") }
         }
         Step {
             visible: App.session && App.session.desktopClientFolders.length > 0
@@ -77,7 +77,7 @@ Dialog {
             title: qsTr("Space on this computer")
             text: qsTr("Previews are kept up to a size that fits this computer. Make albums or places available offline from their menu, or let smart offline keep the photos you are likely to open next.")
             action: qsTr("Storage Settings…")
-            onTriggered: { dialog.close(); window.openSettingsPage("storage") }
+            onTriggered: { dialog.close(); Navigator.openSettingsPage("storage") }
         }
         Step {
             visible: dialog.featuresKnown && dialog.missingApps.length > 0

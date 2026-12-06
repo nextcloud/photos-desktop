@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -23,7 +25,7 @@ Page {
         id: trash
         session: AppLock.archiveUnlocked ? App.session : null
         onCountChanged: page.selection = ({})
-        onFinished: message => window.showMessage(message)
+        onFinished: message => Notifier.showMessage(message)
     }
 
     function select(row, modifiers) {

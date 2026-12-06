@@ -254,7 +254,7 @@ Page {
         onAccepted: {
             cleanup.deleteFiles(ids)
             similarShots.model.reload() // photographer
-            window.showMessage(qsTr("Deleted %n item(s).", "", ids.length))
+            Notifier.showMessage(qsTr("Deleted %n item(s).", "", ids.length))
         }
     }
 

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -14,7 +16,7 @@ import Nextcloud.Photos.Core
 Window {
     id: frame
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     property string frameSource: "favorites"
@@ -80,7 +82,7 @@ Window {
     }
 
     component Layer: Image {
-        id: layer
+        id: slideLayer
         property int slide: -1
         property int bucket: 4096
         property bool front: false
@@ -107,7 +109,7 @@ Window {
                     source = fallback
                 }
             } else if (status === Image.Ready && !front) {
-                frame.frontIsA = layer === layerA
+                frame.frontIsA = slideLayer === layerA
             }
         }
         Behavior on opacity {
@@ -116,7 +118,7 @@ Window {
         }
         // A slow drift while the photo is in front (not with Reduce Motion).
         NumberAnimation on scale {
-            running: layer.front && !AmbientLook.reduceMotion && frame.visible
+            running: slideLayer.front && !AmbientLook.reduceMotion && frame.visible
             from: 1.0; to: 1.04
             duration: advance.interval + 1500
         }

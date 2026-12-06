@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// Settings › Privacy (SPEC §8, Apple §7.25, §8): app lock, lock after, on screen lock, the app PIN, notifications.
 ColumnLayout {

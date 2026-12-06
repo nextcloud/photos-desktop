@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -51,7 +53,7 @@ Page {
         interval: 4000
         onTriggered: {
             if (page.pendingTagName.length > 0)
-                window.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
+                Notifier.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
             page.pendingTagName = ""
         }
     }
@@ -83,6 +85,7 @@ Page {
         keyNavigationEnabled: true
         ScrollBar.vertical: ScrollBar {}
         delegate: AlbumCard {
+            id: tagCard
             required property var tagId
             required property string name
             required property int itemCount
@@ -99,13 +102,13 @@ Page {
             onOpened: page.openTag(tagId, name)
             Rectangle {
                 // The tag's colour, when the server has one.
-                visible: tagColor.length > 0
+                visible: tagCard.tagColor.length > 0
                 x: 8
                 y: 8
                 width: 14
                 height: 14
                 radius: 7
-                color: tagColor.length > 0 ? tagColor : "transparent"
+                color: tagCard.tagColor.length > 0 ? tagCard.tagColor : "transparent"
                 border.color: "white"
                 border.width: 2
             }

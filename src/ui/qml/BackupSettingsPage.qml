@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -110,7 +112,7 @@ ColumnLayout {
                 }
             }
 
-            Item { width: 1; height: 1; visible: !Backup.folderInTimeline }
+            Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1; visible: !Backup.folderInTimeline }
             RowLayout {
                 visible: !Backup.folderInTimeline
                 Layout.fillWidth: true
@@ -156,7 +158,7 @@ ColumnLayout {
                 onActivated: Backup.setOption("naming", currentValue)
             }
 
-            Item { width: 1; height: 1; visible: Backup.naming === "filesApp" }
+            Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1; visible: Backup.naming === "filesApp" }
             CheckBox {
                 visible: Backup.naming === "filesApp"
                 text: qsTr("Start names with “Photo” or “Video”")
@@ -180,43 +182,44 @@ ColumnLayout {
         Repeater {
             model: Backup.sources
             delegate: RowLayout {
+                id: rowDelegate
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 8
                 CheckBox {
-                    checked: modelData.enabled
-                    onToggled: Backup.setSourceOption(modelData.id, "enabled", checked)
-                    Accessible.name: modelData.label
+                    checked: rowDelegate.modelData.enabled
+                    onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "enabled", checked)
+                    Accessible.name: rowDelegate.modelData.label
                 }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label {
                         textFormat: Text.PlainText
-                        text: modelData.exists ? modelData.path : qsTr("%1 (not found)").arg(modelData.path)
-                        color: modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                        text: rowDelegate.modelData.exists ? rowDelegate.modelData.path : qsTr("%1 (not found)").arg(rowDelegate.modelData.path)
+                        color: rowDelegate.modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
                         font: Theme.smallFont
                         Layout.fillWidth: true
                         elide: Text.ElideMiddle
                     }
                     CheckBox {
                         text: qsTr("Download online-only files to back them up")
-                        checked: modelData.allowOnlineOnly
+                        checked: rowDelegate.modelData.allowOnlineOnly
                         font: Theme.smallFont
-                        onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
+                        onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "allowOnlineOnly", checked)
                     }
                     // capture: free up space (SPEC-2026-11-27 §8.1.6)
                     CheckBox {
                         text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
-                        checked: modelData.mayCleanUp
+                        checked: rowDelegate.modelData.mayCleanUp
                         font: Theme.smallFont
-                        onToggled: Backup.setSourceOption(modelData.id, "mayCleanUp", checked)
+                        onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "mayCleanUp", checked)
                     }
                 }
                 Button {
                     text: qsTr("Remove")
-                    onClicked: Backup.removeSource(modelData.id)
+                    onClicked: Backup.removeSource(rowDelegate.modelData.id)
                 }
             }
         }

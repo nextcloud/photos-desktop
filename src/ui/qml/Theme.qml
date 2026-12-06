@@ -64,27 +64,27 @@ QtObject {
     readonly property real margin: isWindows ? 24 : isGnome ? 18 : 16
 
     readonly property font titleFont: Qt.font({
-        family: Qt.application.font.family,
+        family: Application.font.family,
         pixelSize: isWindows ? 20 : isGnome ? 15 : isMac ? 15 : 17,
         weight: isGnome || isMac ? Font.Bold : Font.DemiBold
     })
     readonly property font headingFont: Qt.font({
-        family: Qt.application.font.family,
+        family: Application.font.family,
         pixelSize: isWindows ? 28 : 24,
         weight: Font.DemiBold
     })
     readonly property font sectionFont: Qt.font({
-        family: Qt.application.font.family,
-        pixelSize: Math.round(Qt.application.font.pixelSize * 1.15),
+        family: Application.font.family,
+        pixelSize: Math.round(Application.font.pixelSize * 1.15),
         weight: Font.DemiBold
     })
     readonly property font smallFont: Qt.font({
-        family: Qt.application.font.family,
-        pixelSize: Math.max(10, Math.round(Qt.application.font.pixelSize * 0.88))
+        family: Application.font.family,
+        pixelSize: Math.max(10, Math.round(Application.font.pixelSize * 0.88))
     })
     readonly property font captionFont: Qt.font({
-        family: Qt.application.font.family,
-        pixelSize: Math.max(10, Math.round(Qt.application.font.pixelSize * 0.8)),
+        family: Application.font.family,
+        pixelSize: Math.max(10, Math.round(Application.font.pixelSize * 0.8)),
         weight: Font.DemiBold,
         capitalization: isWindows || isGnome ? Font.MixedCase : Font.AllUppercase
     })

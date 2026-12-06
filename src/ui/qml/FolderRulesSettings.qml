@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -32,30 +34,31 @@ ColumnLayout {
     Repeater {
         model: rules.rules
         delegate: Frame {
+            id: frameDelegate
             required property var modelData
             Layout.fillWidth: true
             RowLayout {
                 anchors.fill: parent
                 spacing: 8
                 Switch {
-                    checked: modelData.enabled
-                    onToggled: rules.setEnabled(modelData.id, checked)
+                    checked: frameDelegate.modelData.enabled
+                    onToggled: rules.setEnabled(frameDelegate.modelData.id, checked)
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: frameDelegate.modelData.name || frameDelegate.modelData.summary; font: Theme.sectionFont }
                     Label {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Theme.secondaryText
                         font: Theme.smallFont
-                        text: modelData.summary + (modelData.includesExisting ? " · " + qsTr("also photos already there") : "")
+                        text: frameDelegate.modelData.summary + (frameDelegate.modelData.includesExisting ? " · " + qsTr("also photos already there") : "")
                     }
                 }
-                Button { text: qsTr("Edit…"); onClicked: editor.openRule(modelData) }
-                Button { text: qsTr("Delete"); onClicked: rules.removeRule(modelData.id) }
+                Button { text: qsTr("Edit…"); onClicked: editor.openRule(frameDelegate.modelData) }
+                Button { text: qsTr("Delete"); onClicked: rules.removeRule(frameDelegate.modelData.id) }
             }
         }
     }
@@ -66,10 +69,9 @@ ColumnLayout {
     }
     RowLayout {
         spacing: 8
-        Button {
+        IconButton {
             text: qsTr("Add Rule…")
-            icon.name: Theme.iconName("add")
-            icon.source: Theme.iconSource("add")
+            iconId: "add"
             onClicked: editor.openRule({})
         }
         Button {
@@ -100,9 +102,9 @@ ColumnLayout {
 
     Dialog {
         id: editor
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent ? parent.width - 32 : 520, 520)
+        parent: Overlay.overlay // not in the layout
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
+        width: Math.min(parent ? parent.width - 32 : 520, 520) // qmllint disable Quick.layout-positioning
         modal: true
         title: rule.id ? qsTr("Edit Folder Rule") : qsTr("New Folder Rule")
         standardButtons: Dialog.Cancel | Dialog.Save

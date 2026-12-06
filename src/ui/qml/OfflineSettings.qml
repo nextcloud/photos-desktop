@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -55,30 +57,31 @@ ColumnLayout {
     Repeater {
         model: section.offline ? section.offline.pins : []
         delegate: RowLayout {
+            id: rowDelegate
             required property var modelData
             Layout.fillWidth: true
             spacing: 10
             Icon {
-                iconId: modelData.kind === "album" ? "album" : modelData.kind === "place" ? "place" : "photo"
+                iconId: rowDelegate.modelData.kind === "album" ? "album" : rowDelegate.modelData.kind === "place" ? "place" : "photo"
                 color: Theme.secondaryText
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData.title; elide: Text.ElideRight }
+                Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: rowDelegate.modelData.title; elide: Text.ElideRight }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: Theme.secondaryText
                     font: Theme.smallFont
-                    text: modelData.kept < modelData.wanted
-                          ? qsTr("%1 of %2 items · %3").arg(modelData.kept).arg(modelData.wanted).arg(App.formatBytes(modelData.bytes))
-                          : qsTr("%n item(s)", "", modelData.wanted) + " · " + App.formatBytes(modelData.bytes)
+                    text: rowDelegate.modelData.kept < rowDelegate.modelData.wanted
+                          ? qsTr("%1 of %2 items · %3").arg(rowDelegate.modelData.kept).arg(rowDelegate.modelData.wanted).arg(App.formatBytes(rowDelegate.modelData.bytes))
+                          : qsTr("%n item(s)", "", rowDelegate.modelData.wanted) + " · " + App.formatBytes(rowDelegate.modelData.bytes)
                 }
             }
             Button {
                 text: qsTr("Remove")
-                onClicked: section.offline.unpin(modelData.id)
+                onClicked: section.offline.unpin(rowDelegate.modelData.id)
             }
         }
     }
@@ -132,8 +135,8 @@ ColumnLayout {
 
     Dialog {
         id: removeAllDialog
-        parent: Overlay.overlay
-        anchors.centerIn: parent
+        parent: Overlay.overlay // not in the layout
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
         modal: true
         title: qsTr("Remove all offline files?")
         standardButtons: Dialog.Cancel | Dialog.Ok

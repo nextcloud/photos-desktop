@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -91,11 +92,11 @@ Page {
                     }
                     MenuItem { text: qsTr("Unrated"); checkable: true; checked: page.cullFilter === "unrated"; onTriggered: page.cullFilter = "unrated" }
                     MenuSeparator {}
-                    MenuItem { action: window.commands.autoAdvance }
-                    MenuItem { action: window.commands.deleteRejected }
+                    MenuItem { action: Commands.all.autoAdvance }
+                    MenuItem { action: Commands.all.deleteRejected }
                 }
                 MenuSeparator {}
-                MenuItem { action: window.commands.squareTiles }
+                MenuItem { action: Commands.all.squareTiles }
             }
         }
         // Uploads while they run (feat/qt-upload)
@@ -115,6 +116,7 @@ Page {
         // The library syncs by itself: the button only shows while a sync runs (spinning) or when it could not reach the
         // server (offline, failed: try again). Sync Now stays in the menus (Ctrl+Shift+R).
         HeaderButton {
+            id: syncButton
             readonly property bool trouble: !!App.session && (App.session.syncState === 4 || App.session.syncState === 5)
             visible: !!App.session && (App.session.syncing || trouble)
             text: trouble ? qsTr("Try to Sync Again") : qsTr("Syncing…")
@@ -124,7 +126,7 @@ Page {
             RotationAnimator on rotation {
                 running: !!App.session && App.session.syncing
                 from: 0; to: 360; duration: 1400; loops: Animation.Infinite
-                onRunningChanged: if (!running) parent.rotation = 0
+                onRunningChanged: if (!running) syncButton.rotation = 0
             }
         }
         HeaderButton {

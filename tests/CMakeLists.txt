@@ -187,7 +187,7 @@ ncp_add_test(test_http ncp_net Qt6::Concurrent)
 # registers the app's QML singletons over objects of its own. Fusion on every platform, so sizes do not depend on the
 # desktop's style.
 qt_add_executable(test_qml_components qml/main.cpp)
-target_link_libraries(test_qml_components PRIVATE ncp_ui ncp_uiplugin ncp_platform Qt6::QuickTest ncp_settings)
+target_link_libraries(test_qml_components PRIVATE ncp_ui ncp_uiplugin ncp_coreqml ncp_coreqmlplugin ncp_platform Qt6::QuickTest ncp_settings)
 target_compile_definitions(test_qml_components PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 set_target_properties(test_qml_components PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_qml_components COMMAND test_qml_components)

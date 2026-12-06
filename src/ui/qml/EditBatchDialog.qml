@@ -94,7 +94,7 @@ Dialog {
             if (!dialog.opened)
                 return
             dialog.close()
-            window.showMessage(qsTr("Preset applied to %n photo(s).", "", count))
+            Notifier.showMessage(qsTr("Preset applied to %n photo(s).", "", count))
         }
     }
 }

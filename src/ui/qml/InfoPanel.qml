@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,8 +30,13 @@ Pane {
     readonly property var fileId: details.fileId || 0
     readonly property bool hasLocation: details.latitude !== undefined && details.longitude !== undefined
     readonly property bool canEdit: !!details.isOwn
-    readonly property var cullActions: window.cull ? window.cull.actions : null
-    readonly property var mark: cullActions && fileId ? (cullActions.revision, cullActions.mark(fileId)) : ({})
+    readonly property var cullActions: AppWindow.cull ? AppWindow.cull.actions : null
+    readonly property var mark: {
+        if (!(cullActions && fileId))
+            return {}
+        void cullActions.revision
+        return cullActions.mark(fileId)
+    }
 
     /// "UTC+2", "UTC−3:30", "UTC" for a UTC offset in seconds.
     function utcText(seconds) {
@@ -81,10 +88,9 @@ Pane {
                     font: Theme.titleFont
                     elide: Text.ElideRight
                 }
-                ToolButton {
+                IconToolButton {
                     visible: !panel.windowControls
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                    iconId: "close"
                     display: AbstractButton.IconOnly
                     text: qsTr("Close Info") // d8-quality: the name screen readers say
                     onClicked: panel.closeRequested()

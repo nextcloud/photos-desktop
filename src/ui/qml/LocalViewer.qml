@@ -74,7 +74,7 @@ FocusScope {
         if (App.session.item(id).fileId) {
             findingInLibrary = false
             viewer.closeRequested()
-            linkHandler.openRoute({ kind: "photo", fileId: id })
+            Navigator.openRoute({ kind: "photo", fileId: id })
             return
         }
         findingInLibrary = true
@@ -143,15 +143,15 @@ FocusScope {
         }
         onRotated: (ok, error) => {
             if (!ok)
-                window.showMessage(qsTr("The photo could not be rotated: %1").arg(error))
+                Notifier.showMessageIn(viewer, qsTr("The photo could not be rotated: %1").arg(error))
         }
         onCopySaved: (ok, path, error) => {
             if (ok) {
                 viewer.viewTurns = 0
-                window.showMessage(qsTr("Saved a rotated copy as “%1”.").arg(path.substring(path.lastIndexOf("/") + 1)),
+                Notifier.showMessageIn(viewer, qsTr("Saved a rotated copy as “%1”.").arg(path.substring(path.lastIndexOf("/") + 1)),
                                    qsTr("Open"), () => localModel.path = path)
             } else {
-                window.showMessage(qsTr("The rotated copy could not be saved: %1").arg(error))
+                Notifier.showMessageIn(viewer, qsTr("The rotated copy could not be saved: %1").arg(error))
             }
         }
         onEmptied: viewer.closeRequested()
@@ -474,11 +474,10 @@ FocusScope {
                             ToolTip.text: qsTr("A file with this name and size is in your Photos.")
                             HoverHandler { id: badgeHover }
                         }
-                        Button {
+                        IconButton {
                             visible: localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed
                             text: qsTr("Upload")
-                            icon.name: Theme.iconName("upload")
-                            icon.source: Theme.iconSource("upload")
+                            iconId: "upload"
                             highlighted: true
                             onClicked: Uploads.upload([localModel.path], "")
                         }
@@ -577,9 +576,8 @@ FocusScope {
                 RowLayout {
                     Layout.fillWidth: true
                     Label { Layout.fillWidth: true; text: qsTr("Info"); font: Theme.titleFont }
-                    ToolButton {
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                    IconToolButton {
+                        iconId: "close"
                         display: AbstractButton.IconOnly
                         text: qsTr("Close")
                         onClicked: viewer.infoVisible = false
@@ -676,7 +674,7 @@ FocusScope {
         }
         onAccepted: {
             if (!localModel.trash())
-                window.showMessage(qsTr("The file could not be moved to the %1.").arg(viewer.trashWord))
+                Notifier.showMessageIn(viewer, qsTr("The file could not be moved to the %1.").arg(viewer.trashWord))
         }
         onClosed: viewer.forceActiveFocus()
     }
@@ -794,7 +792,7 @@ FocusScope {
             } else if (attempts >= 60) {
                 stop()
                 viewer.findingInLibrary = false
-                window.showMessage(qsTr("This photo is not in your library yet."))
+                Notifier.showMessageIn(viewer, qsTr("This photo is not in your library yet."))
             }
         }
     }

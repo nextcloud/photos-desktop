@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -10,7 +12,7 @@ import Nextcloud.Photos.Core
 
 /// Manual upload and local files (SPEC §7.16, SPEC-2026-11-27 §8.5, SPEC §6.4): the platform's file dialogs, the transfers view, messages
 /// when uploads finish, and the local viewer for files opened from a file manager. One instance in Main.qml
-/// (`window.uploadController`); it fills the window only to host the local viewer.
+/// (`AppWindow.uploadController`); it fills the window only to host the local viewer.
 Item {
     id: controller
 
@@ -18,8 +20,8 @@ Item {
 
     /// The own album on screen, if any: uploads from the toolbar and the menu go there too.
     function currentAlbumId() {
-        const view = window.mainView
-        const page = view && view.stack ? view.stack.currentItem : null
+        const view = AppWindow.mainView
+        const page = (view && view.stack ? view.stack.currentItem : null) as CollectionPage
         if (page && page.albumId && page.album && !page.album.isShared)
             return page.albumId
         return ""
@@ -39,7 +41,7 @@ Item {
         const count = Uploads.upload(urls, albumId || "")
         if (count > 0) {
             const title = albumId ? (App.session.album(albumId).title || "") : ""
-            window.showMessage(title.length > 0 ? qsTr("Uploading %n item(s) to “%1”…", "", count).arg(title)
+            Notifier.showMessage(title.length > 0 ? qsTr("Uploading %n item(s) to “%1”…", "", count).arg(title)
                                                 : qsTr("Uploading %n item(s)…", "", count),
                                qsTr("Show"), () => controller.showTransfers(null))
         }
@@ -157,7 +159,16 @@ Item {
         target: UploadRouter
         function onDialogRequested() { uploadDialog.openNext() }
     }
-    Component.onCompleted: Qt.callLater(uploadDialog.openNext) // requests from the command line at start
+    Component.onCompleted: {
+        Qt.callLater(uploadDialog.openNext) // requests from the command line at start
+        // Automation: capture: upload dialog, folder browser, backup in the Library, free up space
+        // (`capture <command> [argument]`); win-shell: the local viewer's Live/rotate/Show in Library
+        // (`local state|live|rotate right|…`; SPEC-2026-11-27 §8.5).
+        AutomationRegistry.register({
+            "capture": argument => controller.captureAutomation(argument),
+            "local": argument => localViewer.item ? localViewer.item.automation(argument) : "no local viewer"
+        })
+    }
 
     /// capture: the automation hook's `capture …` commands (screenshots, smoke tests).
     function captureAutomation(argument) {
@@ -177,12 +188,12 @@ Item {
         case "freeup-accept": freeUpDialog.accept(); return "ok"
         case "freeup-cancel": freeUpDialog.reject(); return "ok"
         case "local-count": return String(Backup.library.count) + " selected-local " +
-                                   (window.activeGrid ? Backup.library.localCount(window.activeGrid.selectedFileIds()) : -1)
+                                   (AppWindow.activeGrid ? Backup.library.localCount(AppWindow.activeGrid.selectedFileIds()) : -1)
         case "local-paths": {
-            const ids = window.activeGrid ? window.activeGrid.selectedFileIds() : []
+            const ids = AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []
             return ids.filter(id => id < 0).map(id => id + "=" + Backup.library.pathFor(id)).join(" ; ")
         }
-        case "backup-selection": return String(Backup.backUpSelection(window.activeGrid ? window.activeGrid.selectedFileIds() : []))
+        case "backup-selection": return String(Backup.backUpSelection(AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []))
         case "dialog-accept": uploadDialog.accept(); return "ok"
         case "dialog-cancel": uploadDialog.reject(); return "ok"
         }
@@ -191,12 +202,12 @@ Item {
 
     Connections {
         target: Uploads
-        function onMessage(text) { window.showMessage(text) }
+        function onMessage(text) { Notifier.showMessage(text) }
         function onBatchFinished(done, failed) {
             if (failed > 0)
-                window.showMessage(qsTr("%n upload(s) failed.", "", failed), qsTr("Show"), () => controller.showTransfers(null))
+                Notifier.showMessage(qsTr("%n upload(s) failed.", "", failed), qsTr("Show"), () => controller.showTransfers(null))
             else
-                window.showMessage(qsTr("Uploaded %n item(s).", "", done))
+                Notifier.showMessage(qsTr("Uploaded %n item(s).", "", done))
         }
     }
 

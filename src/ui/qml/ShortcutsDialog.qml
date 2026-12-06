@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -34,19 +36,21 @@ Dialog {
             Repeater {
                 model: dialog.groups
                 delegate: ColumnLayout {
+                    id: columnDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 4
-                    Label { textFormat: Text.PlainText; text: modelData.title; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; text: columnDelegate.modelData.title; font: Theme.sectionFont }
                     Repeater {
-                        model: modelData.rows
+                        model: columnDelegate.modelData.rows
                         delegate: RowLayout {
+                            id: rowDelegate
                             required property var modelData
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData[0]; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[0]; Layout.fillWidth: true }
                             Label {
                                 textFormat: Text.PlainText
-                                text: modelData[1]
+                                text: rowDelegate.modelData[1]
                                 padding: 3
                                 leftPadding: 7
                                 rightPadding: 7

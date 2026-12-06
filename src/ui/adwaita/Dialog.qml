@@ -6,7 +6,6 @@
 
 import QtQuick
 import QtQuick.Templates as T
-import QtQuick.Controls.impl
 import QtQuick.Effects
 
 T.Dialog {
@@ -59,7 +58,7 @@ T.Dialog {
         wrapMode: Text.Wrap
         maximumLineCount: 2
         font.bold: true
-        font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.2)
+        font.pixelSize: Math.round(Application.font.pixelSize * 1.2)
         topPadding: 22
         bottomPadding: 6
         leftPadding: 24

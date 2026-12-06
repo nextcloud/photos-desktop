@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtLocation
@@ -185,6 +187,7 @@ Item {
         Repeater {
             model: [{ label: "+", step: 1, tip: qsTr("Zoom In") }, { label: "−", step: -1, tip: qsTr("Zoom Out") }]
             delegate: AbstractButton {
+                id: abstractButtonDelegate
                 required property var modelData
                 width: 28
                 height: 28
@@ -194,7 +197,7 @@ Item {
                 Accessible.name: text
                 contentItem: Label {
                     textFormat: Text.PlainText
-                    text: modelData.label
+                    text: abstractButtonDelegate.modelData.label
                     color: "#222222"
                     font.pixelSize: 18
                     horizontalAlignment: Text.AlignHCenter

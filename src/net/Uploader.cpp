@@ -187,7 +187,12 @@ UploadedFile Uploader::upload(const QString &localFile, const QString &folder, c
     Target target = makeTarget(localFile, Options{modifiedAt, {}});
     ensureFolder(folder);
     for (int attempt = 1;; ++attempt) {
-        target.path = freePath(fileName, folder);
+        // A taken name that holds this very file (size and checksum) is this upload from an earlier attempt whose
+        // answer got lost: done, not uploaded again as "name (2)".
+        std::optional<UploadedFile> mine;
+        target.path = freePath(fileName, folder, target, &mine);
+        if (mine)
+            return *mine;
         try {
             return transfer(localFile, target, progress);
         } catch (const NetworkError &error) {
@@ -234,16 +239,20 @@ void Uploader::ensureFolder(const QString &folder) const
     }
 }
 
-QString Uploader::freePath(const QString &fileName, const QString &folder) const
+QString Uploader::freePath(const QString &fileName, const QString &folder, const Target &target,
+                           std::optional<UploadedFile> *mine) const
 {
     for (int number = 1; number <= 1000; ++number) {
         const QString path = joinPath(folder, numberedName(fileName, number));
-        try {
-            m_dav.propfind(m_dav.connection().filesUrl(path), 0, {p::fileId});
-        } catch (const NetworkError &error) {
-            if (error.kind() == NetworkError::Kind::NotFound)
-                return path;
-            throw;
+        auto existing = stat(path);
+        if (!existing)
+            return path;
+        // Only by content: a file of the same size alone is another file.
+        if (mine && !target.digest.isEmpty() && existing->size == target.size && existing->fileId > 0 &&
+            existing->hasSha256(target.digest)) {
+            existing->alreadyThere = true;
+            *mine = std::move(existing);
+            return path;
         }
     }
     throw NetworkError(NetworkError::Kind::Conflict, QCoreApplication::translate("Uploader", "No free file name was found."), 409);

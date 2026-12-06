@@ -88,7 +88,8 @@ public:
         Ocs,
         InvalidResponse,
         UnsupportedServer,
-        /// A file on this computer could not be read (an upload's source): not the server's or the network's fault.
+        /// A file on this computer could not be read (an upload's source) or written (a download's destination): not
+        /// the server's or the network's fault.
         LocalFile
     };
 

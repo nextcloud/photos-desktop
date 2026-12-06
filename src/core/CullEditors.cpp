@@ -337,7 +337,9 @@ net::Response put(const net::ServerConnection &connection, const QString &file, 
 {
     QFile body(file);
     if (!body.open(QIODevice::ReadOnly))
-        throw net::NetworkError(net::NetworkError::Kind::Transport, u"Couldn't read the saved file."_s);
+        throw net::NetworkError(
+            net::NetworkError::Kind::LocalFile,
+            QCoreApplication::translate("CullEditors", "The saved file could not be read: %1").arg(body.errorString()));
     net::Request request;
     request.method = "PUT";
     request.url = connection.filesUrl(serverPath);

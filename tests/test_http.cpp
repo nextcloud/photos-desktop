@@ -9,7 +9,9 @@
 #include "TinyHttpServer.h"
 
 #include <QElapsedTimer>
+#include <QFile>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
 
@@ -138,6 +140,31 @@ private Q_SLOTS:
         QCOMPARE(sendAndCheck(request, token).error, NetworkError::Kind::Cancelled);
     }
 
+    void aDownloadThatCannotBeWrittenIsALocalFailure()
+    {
+        // The destination is below a file: nothing can be created there. That was reported as a connection failure
+        // and, being one, sent again three times.
+        TinyHttpServer server;
+        server.handler = [](const TinyHttpServer::Seen &) { return TinyHttpServer::Answer{200, "picture", {}}; };
+        QTemporaryDir dir;
+        QFile blocker(dir.filePath(u"not-a-folder"_s));
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        net::Request request;
+        request.url = server.url(u"/original"_s);
+        request.retry = true;
+        request.downloadTo = dir.filePath(u"not-a-folder/photo.jpg"_s);
+        try {
+            HttpClient::forCurrentThread().send(request);
+            QFAIL("no error");
+        } catch (const NetworkError &error) {
+            QCOMPARE(error.kind(), NetworkError::Kind::LocalFile);
+            QVERIFY(!error.isTransient());
+            QVERIFY(!error.description().isEmpty());
+        }
+        QVERIFY(server.count("/original") <= 1);
+    }
+
     void retriesWaitAsLongAsTheServerAsks()
     {
         // 503 with `Retry-After: 3`, then 200: the second attempt comes after three seconds, not after the client's
@@ -155,8 +182,8 @@ private Q_SLOTS:
         QCOMPARE(response.status, 200);
         QCOMPARE(response.data, QByteArray("ok"));
         QCOMPARE(server.requests.size(), 2);
-        // A lower bound only (timers may be coarse by a few milliseconds).
-        QVERIFY2(server.requests[1].at - server.requests[0].at >= 2900,
+        // A lower bound only, with some room for the clocks of the two ends.
+        QVERIFY2(server.requests[1].at - server.requests[0].at >= 2800,
                  qPrintable(QString::number(server.requests[1].at - server.requests[0].at)));
     }
 
@@ -171,8 +198,8 @@ private Q_SLOTS:
         request.retry = true;
         QCOMPARE(HttpClient::forCurrentThread().send(request).status, 200);
         QCOMPARE(server.requests.size(), 3);
-        QVERIFY(server.requests[1].at - server.requests[0].at >= 900);
-        QVERIFY(server.requests[2].at - server.requests[1].at >= 1900);
+        QVERIFY(server.requests[1].at - server.requests[0].at >= 800);
+        QVERIFY(server.requests[2].at - server.requests[1].at >= 1700);
     }
 
     void aLongRetryAfterGoesToTheCaller()

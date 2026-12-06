@@ -459,7 +459,8 @@ Response HttpClient::send(const Request &request, const CancelTokenPtr &cancel)
         // Back off 1, 2, 4 s, or as long as the server asked for when that is longer; stays cancellable.
         const int delayMs = std::max(int(1000 * std::pow(2, attempt - 1)), asked * 1000);
         QEventLoop loop;
-        QTimer::singleShot(delayMs, &loop, &QEventLoop::quit);
+        // Precise: a coarse timer may fire 5 % early, before the time the server named.
+        QTimer::singleShot(delayMs, Qt::PreciseTimer, &loop, &QEventLoop::quit);
         QTimer poll;
         connect(&poll, &QTimer::timeout, &loop, [&] {
             if (stopped(cancel))
@@ -483,8 +484,11 @@ Response HttpClient::sendOnce(const Request &request, const CancelTokenPtr &canc
     if (!request.downloadTo.isEmpty()) {
         QDir().mkpath(QFileInfo(request.downloadTo).absolutePath());
         file = std::make_unique<QSaveFile>(request.downloadTo);
+        // This computer's fault (no room, no permission), not the connection's: not tried again by `send`.
         if (!file->open(QIODevice::WriteOnly))
-            throw NetworkError(NetworkError::Kind::Transport, file->errorString());
+            throw NetworkError(NetworkError::Kind::LocalFile,
+                               QCoreApplication::translate("NetworkError", "The file could not be written: %1")
+                                   .arg(file->errorString()));
     }
     QEventLoop loop;
     // media-finish: file downloads (offline files, renditions) keep to the download bandwidth limit (SPEC §7.17.2): a

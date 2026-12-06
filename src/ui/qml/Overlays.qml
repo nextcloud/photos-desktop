@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -22,7 +24,6 @@ Item {
     readonly property alias organize: organizeServices
     readonly property alias banner: banner
     readonly property alias linkHandler: linkHandler
-    readonly property alias ambient: ambient
 
     readonly property bool viewerActive: viewer.active
     /// The open viewer (Viewer.qml), editor (Editor.qml) and film (FilmPlayer.qml), or null.
@@ -32,21 +33,18 @@ Item {
     readonly property var editorItem: editorLoader.item
     readonly property bool filmActive: filmLoader.active
 
-    /// The parts the automation commands reach (Automation.qml; ids are not visible outside this file).
-    readonly property QtObject automationParts: QtObject {
-        readonly property alias viewer: viewer
-        readonly property alias viewerZoom: viewerZoom
-        readonly property alias editorLoader: editorLoader
-        readonly property alias filmLoader: filmLoader
-        readonly property alias settingsWindow: settingsWindow
-        readonly property alias linkHandler: linkHandler
-        readonly property alias discover: discover
-        readonly property alias ambient: ambient
-        readonly property alias metadataDialogs: metadataDialogs
-        readonly property alias tagsDialog: tagsDialog
-        readonly property alias newAlbumDialog: newAlbumDialog
-        readonly property alias deleteDialog: deleteDialog
-        readonly property alias aboutDialog: aboutDialog
+    // Automation (debug builds or NCP_AUTOMATION=1): the commands that drive the parts of this file, which it gets by
+    // name.
+    Loader {
+        Component.onCompleted: {
+            if (AutomationRegistry.enabled)
+                setSource("OverlaysAutomation.qml", {
+                    viewer: viewer, viewerZoom: viewerZoom, editorLoader: editorLoader, filmLoader: filmLoader,
+                    settingsWindow: settingsWindow, linkHandler: linkHandler, discover: discover, ambient: ambient,
+                    tagsDialog: tagsDialog, newAlbumDialog: newAlbumDialog, deleteDialog: deleteDialog,
+                    aboutDialog: aboutDialog
+                })
+        }
     }
 
     /// delight-b: opens one of its pages on top of the current one (Back returns), closing the viewer first.

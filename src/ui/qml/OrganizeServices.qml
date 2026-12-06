@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -12,7 +13,7 @@ import Nextcloud.Photos.Core
 Item {
     id: services
 
-    readonly property alias folderRules: folderRules
+    readonly property alias folderRules: folderRuleModel
     readonly property bool importOpen: importLoader.active
 
     function openImport() {
@@ -30,8 +31,10 @@ Item {
     function placeFromPhoto(fileIds) { if (fileIds.length > 0) placeDialog.openFor(fileIds) }
     function geotag(fileIds) { gpxDialog.openFor(fileIds || []) }
 
-    /// Automation (smoke tests and screenshots): see `automation()` in Main.qml. The import window is grabbed with
+    /// Automation (smoke tests and screenshots): its commands by name (AutomationRegistry). The import window is grabbed with
     /// `screenshot-window Import Library|<path>`.
+    Component.onCompleted: AutomationRegistry.registerOther(
+        (name, argument) => services.automation(name, argument, AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []))
     function automation(command, argument, fileIds) {
         switch (command) {
         case "library-import":
@@ -82,7 +85,7 @@ Item {
             return JSON.stringify(renameDialog.preview.map(p => p.newName))
         }
         case "rename-ok": renameDialog.accept(); return "renamed"
-        case "rename-undo": fixes.undoRename(); return "undone"
+        case "rename-undo": batchFixes.undoRename(); return "undone"
         case "place": placeDialog.openFor(fileIds); return String(placeDialog.candidates.length)
         case "place-pick": placeDialog.picked = parseInt(argument) || 0; return placeDialog.pickedPhoto ? placeDialog.pickedPhoto.name : "none"
         case "place-ok": { const n = placeDialog.apply(); placeDialog.close(); return String(n) }
@@ -99,21 +102,21 @@ Item {
         case "close-dialogs":
             builderDialog.close(); renameDialog.close(); placeDialog.close(); gpxDialog.close()
             return "closed"
-        case "folder-rules-run": folderRules.runNow(); return "running"
+        case "folder-rules-run": folderRuleModel.runNow(); return "running"
         case "folder-rule-add": {
             // JSON of a rule.
-            return folderRules.saveRule(JSON.parse(argument))
+            return folderRuleModel.saveRule(JSON.parse(argument))
         }
-        case "folder-rules-state": return JSON.stringify({ rules: folderRules.rules, log: folderRules.log, running: folderRules.running })
+        case "folder-rules-state": return JSON.stringify({ rules: folderRuleModel.rules, log: folderRuleModel.log, running: folderRuleModel.running })
         }
         return "unknown"
     }
 
     BatchFixes {
-        id: fixes
+        id: batchFixes
         session: App.session
-        onChanged: message => Notifier.showMessage(message, fixes.canUndoRename ? qsTr("Undo") : "",
-                                                   fixes.canUndoRename ? () => fixes.undoRename() : null)
+        onChanged: message => Notifier.showMessage(message, batchFixes.canUndoRename ? qsTr("Undo") : "",
+                                                   batchFixes.canUndoRename ? () => batchFixes.undoRename() : null)
     }
     MetadataEditor {
         id: placeEditor
@@ -123,7 +126,7 @@ Item {
     }
     // Runs the rules after each sync on this device.
     FolderRuleModel {
-        id: folderRules
+        id: folderRuleModel
         session: App.session
         onMessage: text => Notifier.showMessage(text)
     }
@@ -137,11 +140,11 @@ Item {
     }
     BatchRenameDialog {
         id: renameDialog
-        fixes: fixes
+        fixes: batchFixes
     }
     BatchPlaceDialog {
         id: placeDialog
-        fixes: fixes
+        fixes: batchFixes
         editor: placeEditor
     }
     GpxGeotagDialog {

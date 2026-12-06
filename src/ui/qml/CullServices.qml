@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -132,7 +134,8 @@ Item {
         deleteRejectedDialog.open()
     }
 
-    /// Automation (screenshots, smoke tests): see `cull …` in Main.qml.
+    /// Automation (screenshots, smoke tests): `cull <command> …`.
+    Component.onCompleted: AutomationRegistry.register({ "cull": argument => cull.automation(argument) })
     function automation(argument) {
         const parts = argument.split(" ")
         const rest = parts.slice(1).join(" ")
@@ -272,6 +275,7 @@ Item {
             Repeater {
                 model: editorsModel.sessions
                 delegate: RowLayout {
+                    id: rowDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 8
@@ -281,14 +285,14 @@ Item {
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: modelData.editor ? qsTr("%1 in %2").arg(modelData.name).arg(modelData.editor) : modelData.name
+                            text: rowDelegate.modelData.editor ? qsTr("%1 in %2").arg(rowDelegate.modelData.name).arg(rowDelegate.modelData.editor) : rowDelegate.modelData.name
                             color: "white"
                             elide: Text.ElideMiddle
                         }
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            text: modelData.state
+                            text: rowDelegate.modelData.state
                             color: Qt.rgba(1, 1, 1, 0.7)
                             font: Theme.smallFont
                             elide: Text.ElideRight
@@ -296,7 +300,7 @@ Item {
                     }
                     Button {
                         text: qsTr("Done")
-                        onClicked: editorsModel.done(modelData.fileId)
+                        onClicked: editorsModel.done(rowDelegate.modelData.fileId)
                     }
                 }
             }

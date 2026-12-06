@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -348,7 +350,7 @@ Item {
 
     Drawer {
         id: sidebarDrawer
-        edge: Qt.application.layoutDirection === Qt.RightToLeft ? Qt.RightEdge : Qt.LeftEdge
+        edge: Application.layoutDirection === Qt.RightToLeft ? Qt.RightEdge : Qt.LeftEdge
         width: Math.min(Theme.sidebarWidth + 20, root.width - 64)
         height: root.height
         padding: 0
@@ -415,7 +417,7 @@ Item {
         id: insightsIdle
         interval: 20000
         running: !!App.session && !App.session.syncing && !App.session.signedOut && !TransferLimits.metered
-                 && !AppWindow.viewerActive && !insightsStarted
+                 && !AppWindow.viewerActive && !root.insightsStarted
         onTriggered: {
             root.insightsStarted = true
             insightsReader.active = true
@@ -434,6 +436,11 @@ Item {
     }
 
     Component.onCompleted: {
+        // Automation: `page <command>` is answered by the page in front (its automation() function).
+        AutomationRegistry.register({
+            "page": argument => pages.currentItem && pages.currentItem.automation
+                                ? String(pages.currentItem.automation(argument)) : "no page automation"
+        })
         navigate("library", {})
         Qt.callLater(welcome.showIfNew) // a new account: what the app does, and the few choices worth making now
     }

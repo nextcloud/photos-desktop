@@ -60,7 +60,10 @@ set(NCP_QML_FILES
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
     qml/ImportWindow.qml)
-list(APPEND NCP_QML_FILES qml/Automation.qml) # the automation commands of Main.qml (screenshots, UI smoke tests)
+# The automation commands (screenshots, UI smoke tests): the registry, and the command tables that are loaded only when
+# automation is on.
+list(APPEND NCP_QML_FILES qml/AutomationRegistry.qml qml/Automation.qml qml/OverlaysAutomation.qml)
+set_source_files_properties(qml/AutomationRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
 list(APPEND NCP_QML_FILES
     qml/AlbumShareDialog.qml

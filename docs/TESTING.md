@@ -134,7 +134,8 @@ Without a baseline for the Qt in use the script only reports and writes the coun
 - **The automation interface** ([SPEC §11.3](SPEC.md#113-automation-interface)): a second start with the same
   `NCP_PROFILE` sends a command to the running app and prints the answer,
   `nextcloud-photos --automation "navigate albums"`, `--automation "screenshot /tmp/library.png"`. The commands are in
-  `src/ui/qml/Automation.qml`. Debug builds always answer; release builds only with `NCP_AUTOMATION=1`.
+  `src/ui/qml/Automation.qml` and `OverlaysAutomation.qml` (a few are added by the part they drive, through
+  `AutomationRegistry`). Debug builds always answer; release builds only with `NCP_AUTOMATION=1`.
 - `NCP_LOOK=windows|kde|gnome` and `NCP_COLOR_SCHEME=dark|light` force a look.
 - Development overrides (`NCP_DEV_OVERRIDES`, on in debug builds and builds with the tests, off in release packages):
   `NCP_POLICY_FILE`, `NCP_DEV_SECRETS`, `NCP_UPDATE_URL`.

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import Nextcloud.Photos
@@ -12,13 +14,16 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: window
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     width: 1280
     height: 820
     minimumWidth: 720
     minimumHeight: 480
+    /// Set by main.cpp: started with --minimized (in the tray); automation commands are allowed.
+    property bool startMinimized: false
+    property bool automationEnabled: false
     visible: !startMinimized && !GuestMode.active // delight-a: Guest Mode shows its own window
     // Locked: nothing of the account in the title (task switchers and the taskbar show it).
     title: !AppLock.locked && overlays.viewerActive && overlays.viewerItem
@@ -38,8 +43,9 @@ ApplicationWindow {
     // The commands, shared by menus, toolbars and shortcuts (SPEC §6.7), and the window's parts for the singletons.
     AppWindowParts {
         commands: AppCommands { id: commandSet }
-        window: window
-        overlays: overlays
+        mainWindow: window
+        automationEnabled: window.automationEnabled
+        content: overlays
     }
 
     menuBar: AppWindow.menuBarShown ? menuBarItem : null
@@ -63,15 +69,12 @@ ApplicationWindow {
     function openSettingsPage(name) { overlays.openSettingsPage(name) }
     function showGuestWindow() { overlays.showGuestWindow() }
 
-    /// Automation for screenshots and UI smoke tests (see main.cpp; debug builds or NCP_AUTOMATION=1): the commands are
-    /// in Automation.qml.
-    function automation(name, argument) {
-        return automationHandler.run(name, argument)
-    }
-    Automation {
-        id: automationHandler
-        app: window
-        ui: overlays.automationParts
+    /// One automation command (screenshots and UI smoke tests; debug builds or NCP_AUTOMATION=1). The commands are in
+    /// Automation.qml and in the parts they drive; they are loaded only when automation is on.
+    function automation(name, argument) { return AutomationRegistry.run(name, argument) }
+    Loader {
+        active: window.automationEnabled
+        sourceComponent: Automation { mainWindow: window }
     }
 
     Component.onCompleted: PerfProbe.attach(window)

@@ -369,7 +369,7 @@ NCP_PROFILE=test PHOTOS_DEBUG_LOGIN='nc://login/server:http://localhost:8080&use
 
 A running debug build also takes automation commands from a second launch, e.g.
 `nextcloud-photos --automation "navigate albums"` or `--automation "screenshot /tmp/shot.png"` (the commands are in
-`src/ui/qml/Automation.qml`; release builds answer only when started with `NCP_AUTOMATION=1`).
+`src/ui/qml/Automation.qml` and `OverlaysAutomation.qml`; release builds answer only when started with `NCP_AUTOMATION=1`).
 `NCP_LOOK=windows|kde|gnome` forces a look and `NCP_COLOR_SCHEME=dark` dark mode. The screenshots above were taken this way under Xvfb.
 
 ## Contributing

@@ -59,6 +59,16 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+/// Automation commands (--automation) are answered in debug builds, or with NCP_AUTOMATION=1.
+bool automationAllowed()
+{
+#ifdef NDEBUG
+    return qEnvironmentVariableIntValue("NCP_AUTOMATION") == 1;
+#else
+    return true;
+#endif
+}
+
 bool styleAvailable(const QString &importPath)
 {
     for (const auto &path : QLibraryInfo::paths(QLibraryInfo::QmlImportsPath)) {
@@ -326,12 +336,14 @@ int main(int argc, char *argv[])
                              .shellIntegration = &shellIntegration,
                              .backup = &backup,
                              .updates = &updates});
-    engine.rootContext()->setContextProperty(u"startMinimized"_s, parser.isSet(minimized));
-    engine.rootContext()->setContextProperty(u"openOnStart"_s, uploading ? QStringList() : arguments);
+    // Automation (screenshots, UI smoke tests): Main.qml loads the commands only when it is allowed.
+    const bool automationEnabled = automationAllowed();
+    engine.setInitialProperties(
+        {{u"startMinimized"_s, parser.isSet(minimized)}, {u"automationEnabled"_s, automationEnabled}});
 
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&] {
         while (auto *socket = instanceServer.nextPendingConnection()) {
-            const auto handle = [&engine, &uploadBatcher, &tray, socket] {
+            const auto handle = [&engine, &uploadBatcher, &tray, socket, automationEnabled] {
                 // win-shell: a hand-over can arrive in pieces (named pipes on Windows): it is complete with its line
                 // end.
                 const QByteArray data = socket->property("ncpPending").toByteArray() + socket->readAll();
@@ -357,12 +369,10 @@ int main(int argc, char *argv[])
                     files.clear();
                 }
                 if (message->kind == HandOver::Kind::Automation) {
-#ifdef NDEBUG
-                    if (qEnvironmentVariableIntValue("NCP_AUTOMATION") != 1) {
+                    if (!automationEnabled) {
                         socket->write("error: automation is off\n");
                         return;
                     }
-#endif
                     const QString command = message->command;
                     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
                     if (!window) {

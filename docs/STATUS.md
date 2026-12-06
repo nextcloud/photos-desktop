@@ -36,7 +36,7 @@ Last update: 2026-12-03 (rewritten against the 2026-11-30 spec's milestones; the
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | ✅ | `policy.json` on Linux, all keys enforced; registry (HKCU/HKLM, any case, machine over user) verified on Windows CI |
 | Single instance, command line (`--minimized`, `--upload`, `--self-test`, links and files) | ✅ | Five launches at once → one instance (Windows CI) |
-| Automation interface (SPEC §11.3) | ✅ | Debug builds; release builds with `NCP_AUTOMATION=1` (CI's installed-app job); commands in `src/ui/qml/Automation.qml` |
+| Automation interface (SPEC §11.3) | ✅ | Debug builds; release builds with `NCP_AUTOMATION=1` (CI's installed-app job); commands in `src/ui/qml/Automation.qml` and `OverlaysAutomation.qml` |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
 | Mica backdrop on Windows (SPEC §6.3) | ⬜ | |
 | PhotoGrid (custom `QQuickItem`, 100k items) | ✅ | See D1 and [PERFORMANCE.md](PERFORMANCE.md) |

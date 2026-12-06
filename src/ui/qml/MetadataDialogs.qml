@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,6 +30,9 @@ Item {
     }
 
     /// Automation (smoke tests): "shift <seconds>", "location <lat> <lon>", "remove-location", "undo" on these files.
+    Component.onCompleted: AutomationRegistry.register({
+        "metadata": argument => String(root.automation(argument, AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []))
+    })
     function automation(command, fileIds) {
         dateDialog.close()
         locationDialog.close()

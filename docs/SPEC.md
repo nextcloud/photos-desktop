@@ -1327,7 +1327,8 @@ Setting up the VMs (which hypervisor, USB passthrough, shared folders) is to be 
 The owner uses the Mac while agents work. **Never send synthetic mouse or keyboard input to the owner's desktop.**
 Instead, the app has an **automation interface**: a second launch with `--automation "<command> [argument]"` hands the
 command to the running instance through the single-instance socket (§4.4) and prints its answer (`ok …` or
-`error: …`). The commands live in `src/ui/qml/Automation.qml` (and `screenshot` in `main.cpp`). Among them:
+`error: …`). The commands live in `src/ui/qml/Automation.qml` and `OverlaysAutomation.qml` (and `screenshot` in
+`main.cpp`). Among them:
 
 - `navigate <route>`;
 - `select <index>`, `select-all`;

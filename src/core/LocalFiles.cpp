@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMimeDatabase>
+#include <QSet>
 #include <QTimeZone>
 #include <QUrl>
 
@@ -160,14 +161,31 @@ std::vector<UploadSource> expandForUpload(const QStringList &pathsOrUrls)
             result.push_back({info.absoluteFilePath(), {}});
         }
     }
-    // A file named twice (a file and its folder both dropped) is uploaded once.
+    return uniqueSources(std::move(result));
+}
+
+std::vector<UploadSource> uniqueSources(std::vector<UploadSource> sources)
+{
+    // A file named twice (a file and its folder both dropped) is uploaded once: the first one stays, in its place.
+    QSet<QString> seen;
+    seen.reserve(qsizetype(sources.size()));
     std::vector<UploadSource> unique;
-    for (auto &source : result) {
-        const bool seen = std::any_of(unique.begin(), unique.end(), [&](const UploadSource &s) { return s.path == source.path; });
-        if (!seen)
-            unique.push_back(std::move(source));
+    unique.reserve(sources.size());
+    for (auto &source : sources) {
+        if (seen.contains(source.path))
+            continue;
+        seen.insert(source.path);
+        unique.push_back(std::move(source));
     }
     return unique;
+}
+
+bool hasFolder(const QStringList &pathsOrUrls)
+{
+    return std::any_of(pathsOrUrls.begin(), pathsOrUrls.end(), [](const QString &entry) {
+        const QString path = localPath(entry);
+        return !path.isEmpty() && QFileInfo(path).isDir();
+    });
 }
 
 QStringList neighbours(const QString &file)

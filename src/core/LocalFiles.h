@@ -37,7 +37,12 @@ struct UploadSource
 /// Files and folders (file paths or `file:` URLs) → the photos and videos to upload. A folder keeps its name and its
 /// structure below the destination (`Trip/Day 1/IMG_1.jpg`); hidden files and folders, folders with a `.nomedia` file
 /// and files that are not photos or videos are left out. The order is stable (folders sorted by name).
+/// Walks the folders it is given: for a big folder this takes long, so not on the GUI thread (`hasFolder`).
 std::vector<UploadSource> expandForUpload(const QStringList &pathsOrUrls);
+/// The sources without the ones whose file came before in the list; the order of the others stays.
+std::vector<UploadSource> uniqueSources(std::vector<UploadSource> sources);
+/// Whether one of the entries is a folder (its files are found by walking it).
+bool hasFolder(const QStringList &pathsOrUrls);
 
 /// A path from a file path or a `file:` URL; empty for other URLs.
 QString localPath(const QString &pathOrUrl);

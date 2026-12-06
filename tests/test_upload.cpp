@@ -7,6 +7,8 @@
 #include "core/Uploads.h"
 #include "net/Uploader.h"
 
+#include "ThreadCpuTimer.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -154,6 +156,48 @@ private Q_SLOTS:
         const QStringList expected{u"Trip/IMG_2.jpg → Trip"_s, u"Trip/IMG_10.jpg → Trip"_s, u"Trip/Day 1/a.heic → Trip/Day 1"_s,
                                    u"single.png → "_s};
         QCOMPARE(got, expected);
+    }
+
+    void duplicatesAreLeftOutInOrderAndFast()
+    {
+        using core::LocalFiles::UploadSource;
+        // The first of each file stays, where it was.
+        const std::vector<UploadSource> mixed{{u"/p/b.jpg"_s, u"Trip"_s}, {u"/p/a.jpg"_s, {}},     {u"/p/b.jpg"_s, {}},
+                                              {u"/p/c.jpg"_s, {}},        {u"/p/a.jpg"_s, u"X"_s}, {u"/p/B.jpg"_s, {}}};
+        const std::vector<UploadSource> expected{
+            {u"/p/b.jpg"_s, u"Trip"_s}, {u"/p/a.jpg"_s, {}}, {u"/p/c.jpg"_s, {}}, {u"/p/B.jpg"_s, {}}};
+        QCOMPARE(core::LocalFiles::uniqueSources(mixed), expected);
+        QVERIFY(core::LocalFiles::uniqueSources({}).empty());
+
+        // A big folder dropped together with some of its files: comparing each file with every one before it took
+        // many seconds for this many (the window froze); it is linear now.
+        std::vector<UploadSource> many;
+        many.reserve(60'000);
+        for (int i = 0; i < 50'000; ++i)
+            many.push_back(
+                {u"/Volumes/Photos/2024/Summer holiday/IMG_%1.jpg"_s.arg(i, 6, 10, QChar(u'0')), u"Summer holiday"_s});
+        for (int i = 0; i < 10'000; ++i)
+            many.push_back({u"/Volumes/Photos/2024/Summer holiday/IMG_%1.jpg"_s.arg(i * 5, 6, 10, QChar(u'0')), {}});
+        ThreadCpuTimer timer;
+        timer.start();
+        const auto unique = core::LocalFiles::uniqueSources(many);
+        const auto elapsed = timer.elapsed();
+        qInfo() << "deduplicating 60 000 upload sources:" << elapsed << "ms";
+        QVERIFY2(elapsed < 1000, qPrintable(QString::number(elapsed)));
+        QCOMPARE(unique.size(), size_t(50'000));
+        for (size_t i = 0; i < unique.size(); i += 997)
+            QCOMPARE(unique[i], many[i]); // still in order
+    }
+
+    void foldersAmongTheDroppedEntries()
+    {
+        QTemporaryDir dir;
+        touch(dir.filePath(u"Trip/a.jpg"_s));
+        touch(dir.filePath(u"b.jpg"_s));
+        using core::LocalFiles::hasFolder;
+        QVERIFY(!hasFolder({}));
+        QVERIFY(!hasFolder({dir.filePath(u"b.jpg"_s), dir.filePath(u"missing.jpg"_s), u"https://example.com/x"_s}));
+        QVERIFY(hasFolder({dir.filePath(u"b.jpg"_s), QUrl::fromLocalFile(dir.filePath(u"Trip"_s)).toString()}));
     }
 
     void neighbours()

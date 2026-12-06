@@ -89,9 +89,9 @@ jobs:
       # The `ci` preset (Release, warnings as errors) with every optional library required; the qmllint ratchet; the
       # unit tests. The tests that skipped themselves (no GPU, no video backend) are listed in the job summary.
       - name: Build, qmllint, unit tests (scripts/check.sh)
-        env:
-          CMAKE_PREFIX_PATH: ${{ github.workspace }}/deps
-        run: scripts/check.sh --preset ci --jobs "$(nproc)" --steps build,qmllint,tests -- -DNCP_REQUIRE_ALL_DEPS=ON
+        run: |
+          scripts/check.sh --preset ci --jobs "$(nproc)" --steps build,qmllint,tests -- \
+            -DNCP_REQUIRE_ALL_DEPS=ON -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
       # qmllint counts per category for this Qt version: the file to check in as scripts/qmllint-baseline/qt-<x.y>.txt
       # while the ratchet has no baseline for it (it only reports until then).
       - name: qmllint counts

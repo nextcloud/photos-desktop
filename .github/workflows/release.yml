@@ -2,8 +2,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Release packages (SPEC §13.7): Windows MSI (WiX v5) and MSIX (MakeAppx, unsigned until §17), Linux AppImage
-# (linuxdeploy) and Flatpak bundle. Every package is started once before it is uploaded. All are workflow artifacts;
-# publishing a GitHub release from them is a separate, manual step.
+# (linuxdeploy) and Flatpak bundle. Every package is started once before it is uploaded, and the build and test jobs
+# of build.yml run next to the package jobs. The last job collects the packages, writes SHA256SUMS and, for a tag,
+# attests their provenance and creates a DRAFT GitHub release; publishing the draft is a person's step
+# (docs/RELEASE-CHECKLIST.md). A run started by hand (workflow_dispatch) is a trial: packages and checksums as
+# workflow artifacts, no attestation, no release.
+#
+# The version: a tag v<version> must match project(VERSION) in CMakeLists.txt and the metainfo's newest <release>
+# (scripts/release-version.sh); a mismatch fails a tag's run and is a warning in a trial run.
 #
 # Signed updates (SPEC §2). The MSI and AppImage builds update from a signed manifest and fail closed:
 #   - Key pair, made once, offline, by the release managers:
@@ -19,7 +25,8 @@
 #     version and open the release page. A key without the secret fails the release.
 #
 # Supply chain: actions are pinned to commit SHAs (the tag in the comment); downloaded tools and sources are pinned
-# to a version and their SHA-256 is checked before use.
+# to a version and their SHA-256 is checked before use; the Windows libraries come from vcpkg.json's baseline; the
+# Flatpak build container is pinned by digest. Only the last job has more than read permissions.
 
 name: Release packages
 
@@ -58,32 +65,50 @@ jobs:
   version:
     name: Version
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
       numeric: ${{ steps.v.outputs.numeric }}
+      # The version inside the MSI: three fields for a final release, a fourth for a pre-release (release-version.sh).
+      msi: ${{ steps.v.outputs.msi }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A tag must be the project's version (CMakeLists.txt, the metainfo's newest release); a trial run only warns.
       - id: v
         env:
           INPUT: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
-          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="$INPUT"; fi
-          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::'$version' is not a SemVer version"; exit 1
+          set -o pipefail
+          if [ "$REF_TYPE" = "tag" ]; then
+            scripts/release-version.sh "$REF_NAME" --strict | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/release-version.sh "$INPUT" | tee -a "$GITHUB_OUTPUT"
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "numeric=${version%%-*}" >> "$GITHUB_OUTPUT"
+
+  # The build and test jobs of build.yml (Linux, Windows, macOS, lint, sanitizers, REUSE) for this commit: the last
+  # job waits for them, so nothing is attested or drafted as a release from a commit whose tests fail.
+  tests:
+    name: Tests
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
 
   windows:
     name: Windows (MSI, MSIX)
     needs: version
     runs-on: windows-2022
+    timeout-minutes: 90
     env:
       VERSION: ${{ needs.version.outputs.version }}
       NUMERIC: ${{ needs.version.outputs.numeric }}
+      MSI_VERSION: ${{ needs.version.outputs.msi }}
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
-      VCPKG_PACKAGES: "sqlite3[fts5] libheif libraw exiv2 pkgconf"
+      VCPKG_INSTALLED: ${{ github.workspace }}\vcpkg_installed
+      # vcpkg.json's feature with libheif (HEVC), LibRaw, Exiv2, minizip and pkgconf, next to SQLite.
+      VCPKG_FEATURES: "release-libs"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
@@ -94,27 +119,29 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
 
-      # vcpkg binary caching: the built packages are kept between runs (libheif with libde265, LibRaw, Exiv2).
+      # vcpkg in manifest mode: vcpkg.json names the libraries and pins their versions (builtin-baseline). Binary
+      # caching: the built packages are kept between runs (libheif with libde265, LibRaw, Exiv2, minizip); the key
+      # changes with the manifest, the features and the runner's vcpkg.
       - name: vcpkg cache key
         id: vcpkg-key
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           $commit = git -C $env:VCPKG_INSTALLATION_ROOT rev-parse HEAD
-          "key=vcpkg-x64-windows-$commit-$($env:VCPKG_PACKAGES -replace '[^A-Za-z0-9]', '_')" >> $env:GITHUB_OUTPUT
+          "key=vcpkg-x64-windows-$commit-${{ hashFiles('vcpkg.json') }}-$env:VCPKG_FEATURES" >> $env:GITHUB_OUTPUT
       - name: vcpkg cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.vcpkg-key.outputs.key }}
-      - name: Libraries (vcpkg)
+      - name: Libraries (vcpkg.json)
         shell: pwsh
         run: |
-          $packages = $env:VCPKG_PACKAGES -split ' ' | ForEach-Object { "$($_):x64-windows" }
-          vcpkg install @packages --clean-after-build
+          $features = @($env:VCPKG_FEATURES -split ' ' | Where-Object { $_ } | ForEach-Object { "--x-feature=$_" })
+          vcpkg install --triplet x64-windows --x-install-root="$env:VCPKG_INSTALLED" --clean-after-build @features
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/lib/pkgconfig" | Select-Object -ExpandProperty Name
+          Get-ChildItem "$env:VCPKG_INSTALLED/x64-windows/lib/pkgconfig" | Select-Object -ExpandProperty Name
       # Saved right away (not at the end of the job), so a later failing step does not cost the next run the build.
       - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -152,13 +179,17 @@ jobs:
           # The update signing key's public half (see the top of this file); empty: updates are only announced.
           NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
         run: |
-          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+          $vcpkg = "$env:VCPKG_INSTALLED/x64-windows" -replace '\\', '/'
           $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"
           if (-not $env:NCP_UPDATE_PUBLIC_KEY) { Write-Host "::warning::no NCP_UPDATE_PUBLIC_KEY: this MSI announces updates but never installs them itself" }
+          # NCP_REQUIRE_ALL_DEPS: a library or Qt module that is not found stops the release here (QtKeychain above all:
+          # without it app passwords would not go to the Windows credential store).
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF `
+            -DNCP_REQUIRE_ALL_DEPS=ON `
             -DNCP_UPDATE_PUBLIC_KEY="$env:NCP_UPDATE_PUBLIC_KEY" `
             -DNCP_VERSION_STRING="$env:VERSION" `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR="$($env:VCPKG_INSTALLED -replace '\\', '/')" -DVCPKG_MANIFEST_INSTALL=OFF `
             -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE/deps" `
             -DPKG_CONFIG_EXECUTABLE="$vcpkg/tools/pkgconf/pkgconf.exe"
       - name: Build
@@ -177,8 +208,8 @@ jobs:
           Copy-Item resources/icons/app-icon.ico $deploy/nextcloud-photos.ico
           # win-shell: the Explorer command handler (IExplorerCommand) the MSIX's context menu loads.
           Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotosShell.dll | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName $deploy/
-          # SQLite, libheif/libde265, LibRaw, Exiv2 and their dependencies; QtKeychain.
-          Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" $deploy/
+          # SQLite, libheif/libde265, LibRaw, Exiv2, minizip and their dependencies; QtKeychain.
+          Copy-Item "$env:VCPKG_INSTALLED/x64-windows/bin/*.dll" $deploy/
           Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" $deploy/
           # windeployqt takes qt6keychain.dll for a Qt library (the name) and looks for it next to Qt's own.
           Copy-Item "$env:GITHUB_WORKSPACE/deps/bin/*.dll" "$env:QT_ROOT_DIR/bin/"
@@ -233,7 +264,8 @@ jobs:
           $msi = "NextcloudPhotos-$env:VERSION-x64.msi"
           # DeployDir must be absolute: WiX resolves relative paths against the .wxs file's folder.
           $deploy = (Resolve-Path build/deploy).Path
-          wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=$deploy -d Version=$env:NUMERIC -o "build/$msi"
+          # MSI_VERSION: numbers only; a pre-release has its number in the fourth field (scripts/release-version.sh).
+          wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=$deploy -d Version=$env:MSI_VERSION -o "build/$msi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $size = (Get-Item "build/$msi").Length
           if ($size -lt 20MB) { Write-Host "::error::the MSI is only $size bytes: the deployed files are missing"; exit 1 }
@@ -324,6 +356,7 @@ jobs:
     needs: version
     # The oldest supported runner: the AppImage runs on glibc 2.35 and newer (Ubuntu 22.04, Debian 12, Fedora 36…).
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -332,7 +365,9 @@ jobs:
         run: |
           sudo apt-get update
           # GCC 12: newest compiler whose libstdc++ Ubuntu 22.04 itself ships (so it need not be bundled).
+          # libgphoto2 (cameras and phones over USB) and minizip (ZIP parts of library imports) are built in as well.
           sudo apt-get install -y ninja-build g++-12 libsqlite3-dev libheif-dev libraw-dev libexiv2-dev libsecret-1-dev \
+            libgphoto2-dev libminizip-dev pkg-config \
             libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libxcb-shape0 libxcb-render-util0 libxcb-image0 libegl1 libfontconfig1 libwayland-dev desktop-file-utils
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4 (v4.5.0)
@@ -356,7 +391,9 @@ jobs:
           NCP_UPDATE_PUBLIC_KEY: ${{ vars.NCP_UPDATE_PUBLIC_KEY }}
         run: |
           [ -n "$NCP_UPDATE_PUBLIC_KEY" ] || echo "::warning::no NCP_UPDATE_PUBLIC_KEY: this AppImage only announces updates"
+          # NCP_REQUIRE_ALL_DEPS: a library or Qt module that is not found stops the release here.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_BUILD_TESTS=OFF -DNCP_DEV_OVERRIDES=OFF -DNCP_WARNINGS_AS_ERRORS=OFF \
+            -DNCP_REQUIRE_ALL_DEPS=ON \
             -DNCP_UPDATE_PUBLIC_KEY="$NCP_UPDATE_PUBLIC_KEY" -DCMAKE_CXX_COMPILER=g++-12 \
             -DNCP_VERSION_STRING="$VERSION" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
       - name: Build
@@ -386,14 +423,34 @@ jobs:
           # The map's tile plugins (linuxdeploy-plugin-qt does not deploy Qt Location's geoservices); linuxdeploy
           # bundles their dependencies as it does for every ELF file already in the AppDir.
           mkdir -p AppDir/usr/plugins && cp -r "$QT_ROOT_DIR/plugins/geoservices" AppDir/usr/plugins/
+          # libgphoto2 loads its camera drivers and port drivers (USB, PTP/IP) at run time from folders compiled into
+          # it, which do not exist on other distributions: both folders go into the AppDir, their own dependencies are
+          # bundled (--deploy-deps-only), and a start hook points libgphoto2 at them (CAMLIBS, IOLIBS).
+          camlibs="$(pkg-config --variable=driverdir libgphoto2)"
+          iolibs="$(pkg-config --variable=driverdir libgphoto2_port)"
+          test -d "$camlibs" && test -d "$iolibs"
+          mkdir -p AppDir/usr/lib/libgphoto2 AppDir/usr/lib/libgphoto2_port AppDir/apprun-hooks
+          cp -r "$camlibs" AppDir/usr/lib/libgphoto2/
+          cp -r "$iolibs" AppDir/usr/lib/libgphoto2_port/
+          {
+            echo "export CAMLIBS=\"\${APPDIR:-\$this_dir}/usr/lib/libgphoto2/$(basename "$camlibs")\""
+            echo "export IOLIBS=\"\${APPDIR:-\$this_dir}/usr/lib/libgphoto2_port/$(basename "$iolibs")\""
+          } > AppDir/apprun-hooks/libgphoto2.sh
+          cat AppDir/apprun-hooks/libgphoto2.sh
           # A PNG for .DirIcon (linuxdeploy would pick the scalable SVG, which appimagetool does not take).
           cp AppDir/usr/share/icons/hicolor/256x256/apps/com.nextcloud.photos.png AppDir/
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
+            --deploy-deps-only AppDir/usr/lib/libgphoto2 --deploy-deps-only AppDir/usr/lib/libgphoto2_port \
             --desktop-file AppDir/usr/share/applications/com.nextcloud.photos.desktop \
             --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/com.nextcloud.photos.png
           ls -la *.AppImage*
           for dir in platforms multimedia imageformats geoservices; do echo "$dir:"; ls AppDir/usr/plugins/$dir || exit 1; done
           test -d AppDir/usr/qml/QtLocation && test -d AppDir/usr/qml/QtMultimedia
+          # The optional libraries are in the image: libgphoto2 with its PTP driver and USB port driver, minizip, libheif.
+          for lib in libgphoto2.so libgphoto2_port.so libminizip.so libheif.so libqt6keychain.so; do
+            compgen -G "AppDir/usr/lib/$lib*" > /dev/null || { echo "::error::$lib is not in the AppImage"; exit 1; }
+          done
+          ls AppDir/usr/lib/libgphoto2/*/ptp2.so AppDir/usr/lib/libgphoto2_port/*/usb1.so
           echo "APPIMAGE_NAME=$LDAI_OUTPUT" >> "$GITHUB_ENV"
       - name: Smoke test
         env:
@@ -419,11 +476,15 @@ jobs:
     name: Linux (Flatpak)
     needs: version
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      # The KDE 6.10 build image, pinned by digest (the tag moves with every rebuild; read the current digest with
+      # `docker buildx imagetools inspect ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10`, checked 2026-12-06).
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10@sha256:f8bd34d995b16c9b3d328a0ba4796a74cd3c283d90d5df5195ce60ce8dcabe83
       options: --privileged
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      BUNDLE: NextcloudPhotos-${{ needs.version.outputs.version }}-x86_64.flatpak
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Validate the AppStream metadata
@@ -435,27 +496,36 @@ jobs:
         run: sed -i "s/-DNCP_DEV_OVERRIDES=OFF]/-DNCP_DEV_OVERRIDES=OFF, -DNCP_VERSION_STRING=$VERSION]/" packaging/linux/com.nextcloud.photos.yml
       - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6 (v6.8)
         with:
-          bundle: NextcloudPhotos-${{ env.VERSION }}.flatpak
+          bundle: ${{ env.BUNDLE }}
           manifest-path: packaging/linux/com.nextcloud.photos.yml
           cache-key: flatpak-builder-${{ github.sha }}
-          upload-artifact: true
+          # Uploaded below under the file's own name, like the other packages.
+          upload-artifact: false
       - name: Check the installed metadata
         run: |
           appstreamcli validate --no-net --explain flatpak_app/files/share/metainfo/com.nextcloud.photos.metainfo.xml
           ls flatpak_app/files/share/icons/hicolor/*/apps/
       - name: Smoke test
         run: |
-          flatpak install --user -y --noninteractive --bundle "NextcloudPhotos-$VERSION.flatpak"
+          flatpak install --user -y --noninteractive --bundle "$BUNDLE"
           # No display in the container: offscreen (QApplication needs a platform plugin even for --version).
           flatpak run --env=QT_QPA_PLATFORM=offscreen com.nextcloud.photos --version | tee version.txt
           grep -F "$VERSION" version.txt
           timeout 90 flatpak run --env=QT_QPA_PLATFORM=offscreen --env=NCP_PROFILE=smoke com.nextcloud.photos --self-test
+          # The permissions the bundle asks for (packaging/linux/com.nextcloud.photos.yml).
+          flatpak info --show-permissions com.nextcloud.photos
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ env.BUNDLE }}
+          path: ${{ env.BUNDLE }}
+          compression-level: 0
 
   # Signed update manifest (see the top of this file): update.json and update.json.sig for the GitHub release.
   update-manifest:
     name: Update manifest (signed)
     needs: [version, windows, appimage]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -515,3 +585,91 @@ jobs:
             update.json
             update.json.sig
           if-no-files-found: warn
+
+  # The release's files in one place: the packages, the portable zip, the update manifest, SHA256SUMS; the winget
+  # manifests made from the MSI. For a tag: a provenance attestation for every file (it says which workflow run and
+  # commit built it; check with `gh attestation verify <file> --repo nextcloud/photos-desktop`) and a DRAFT release
+  # with the files. A person reviews the draft and publishes it (docs/RELEASE-CHECKLIST.md). Waits for the tests.
+  publish:
+    name: Checksums, provenance, draft release
+    needs: [version, tests, windows, appimage, flatpak, update-manifest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the draft release and attach its files
+      id-token: write # the attestation is signed with this run's identity
+      attestations: write # store the attestation
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      MSI_VERSION: ${{ needs.version.outputs.msi }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NextcloudPhotos-${{ env.VERSION }}-x64.msi
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NextcloudPhotos-${{ env.VERSION }}-x64.msix
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Nextcloud_Photos-${{ env.VERSION }}-x86_64.AppImage
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NextcloudPhotos-${{ env.VERSION }}-x86_64.flatpak
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: update-manifest-${{ env.VERSION }}
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NextcloudPhotos-${{ env.VERSION }}-windows-x64-portable
+          path: portable
+      - name: Portable zip, winget manifests, SHA256SUMS
+        run: |
+          (cd portable && zip -q -r "../dist/NextcloudPhotos-$VERSION-windows-x64-portable.zip" .)
+          scripts/winget-manifests.sh "$VERSION" "dist/NextcloudPhotos-$VERSION-x64.msi" "$MSI_VERSION" winget "$GITHUB_REPOSITORY"
+          cat winget/Nextcloud.Photos.installer.yaml
+          # What a release must have (update.json.sig only when the signing key is set).
+          for file in "NextcloudPhotos-$VERSION-x64.msi" "NextcloudPhotos-$VERSION-x64.msix" \
+                      "NextcloudPhotos-$VERSION-windows-x64-portable.zip" "Nextcloud_Photos-$VERSION-x86_64.AppImage" \
+                      "Nextcloud_Photos-$VERSION-x86_64.AppImage.zsync" "NextcloudPhotos-$VERSION-x86_64.flatpak" update.json; do
+            test -s "dist/$file" || { echo "::error::$file is missing"; exit 1; }
+          done
+          (cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ env.VERSION }}
+          path: dist
+          compression-level: 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: winget-manifests-${{ env.VERSION }}
+          path: winget
+      - name: Provenance attestation
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          if gh release view "$TAG" --json isDraft --jq .isDraft > state.txt 2>/dev/null; then
+            # A run started again for the same tag: only a draft is touched, a published release never.
+            if [ "$(cat state.txt)" != "true" ]; then
+              echo "::error::the release $TAG is already published: its files are not replaced"; exit 1
+            fi
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --title "Nextcloud Photos $VERSION" --generate-notes "${flags[@]}"
+          fi
+          gh release view "$TAG" --json url,isDraft,assets --jq '"\(.url) draft=\(.isDraft) files=\(.assets | length)"'

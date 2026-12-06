@@ -1037,6 +1037,38 @@ private Q_SLOTS:
         QVERIFY(row->matchedBy == backup::MatchReason::ServerHash);
     }
 
+    void manualUploadLostAnswerIsFoundOnRetry()
+    {
+        // The PUT arrives, its answer does not (the connection breaks). The user's — or the queue's — next attempt
+        // finds the name taken by this very file: done, no "c (2).jpg".
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        QTemporaryDir dir;
+        const QString local = writeFile(dir, u"c.jpg"_s, "mine");
+        net::Uploader uploader(connectionTo(dav));
+        dav.loseAnswer = [](const MockDav::Seen &seen) { return seen.method == "PUT"; };
+        QVERIFY_THROWS_EXCEPTION(net::NetworkError, uploader.upload(local, u"/Photos"_s, u"c.jpg"_s, std::nullopt));
+        QCOMPARE(dav.entries.value(u"files/alice/Photos/c.jpg"_s).data, QByteArray("mine"));
+        dav.loseAnswer = {};
+        dav.requests.clear();
+        const auto again = uploader.upload(local, u"/Photos"_s, u"c.jpg"_s, std::nullopt);
+        QCOMPARE(again.path, u"/Photos/c.jpg"_s);
+        QVERIFY(again.alreadyThere);
+        QCOMPARE(again.fileId, dav.entries.value(u"files/alice/Photos/c.jpg"_s).fileId);
+        QCOMPARE(dav.count("PUT"), 0);
+        QVERIFY(!dav.entries.contains(u"files/alice/Photos/c (2).jpg"_s));
+        // Another file of that name and size is another file: the next name, as before.
+        const QString other = writeFile(dir, u"other.jpg"_s, "MINE");
+        const auto second = uploader.upload(other, u"/Photos"_s, u"c.jpg"_s, std::nullopt);
+        QCOMPARE(second.path, u"/Photos/c (2).jpg"_s);
+        QVERIFY(!second.alreadyThere);
+        // And that one is found under its numbered name when its upload is asked again.
+        const auto secondAgain = uploader.upload(other, u"/Photos"_s, u"c.jpg"_s, std::nullopt);
+        QCOMPARE(secondAgain.path, u"/Photos/c (2).jpg"_s);
+        QVERIFY(secondAgain.alreadyThere);
+        QVERIFY(!dav.entries.contains(u"files/alice/Photos/c (3).jpg"_s));
+    }
+
     // MARK: Folder watching (SPEC §7.17.1)
 
     void watchRelevantNames()

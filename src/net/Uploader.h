@@ -54,6 +54,10 @@ public:
     qint64 chunkSize = 10 * 1024 * 1024;
     /// Sends `OC-Checksum` (reads the file once more before the upload).
     bool checksum = true;
+    /// Transfer timeout of one PUT (a file or a chunk): this long without any data moving ends it.
+    int timeoutMs = 120'000;
+    /// The stall watchdog ends a PUT this long after the transfer timeout should have (see `send`).
+    int stallGraceMs = 15'000;
 
     /// Per-upload facts the caller already knows.
     struct Options

@@ -263,7 +263,7 @@ Response Uploader::putWhole(const QString &localFile, const Target &target, cons
     request.header("Content-Type", "application/octet-stream");
     request.header("Content-Length", QByteArray::number(target.size));
     request.bodyDevice = &file;
-    request.timeoutMs = 120'000;
+    request.timeoutMs = timeoutMs;
     const qint64 total = target.size;
     return send(request, [&progress, total](qint64 sent) {
         if (progress)
@@ -327,7 +327,7 @@ Response Uploader::putChunked(const QString &localFile, const Target &target, co
                 put.header("Content-Type", "application/octet-stream");
                 put.header("Content-Length", QByteArray::number(expected));
                 put.bodyDevice = &body;
-                put.timeoutMs = 120'000;
+                put.timeoutMs = timeoutMs;
                 // One retry of a chunk after a transient failure; the next attempt of the upload continues from here.
                 for (int tries = 1;; ++tries) {
                     try {
@@ -506,11 +506,33 @@ Response Uploader::send(Request request, const std::function<void(qint64)> &sent
         });
         poll.start(100);
     }
+    // The same watchdog as HttpClient::sendOnce: Qt's transfer timeout has been seen not to fire when a tunnel died
+    // mid-request. Nothing sent and nothing received for the timeout plus 15 s ends the request, so the caller's thread
+    // does not wait in this loop for ever.
+    bool stalled = false;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    if (request.timeoutMs > 0) {
+        watchdog.setInterval(request.timeoutMs + stallGraceMs);
+        const auto alive = [&watchdog] { watchdog.start(); };
+        QObject::connect(reply.get(), &QNetworkReply::readyRead, &watchdog, alive);
+        QObject::connect(reply.get(), &QNetworkReply::uploadProgress, &watchdog, alive);
+        QObject::connect(&watchdog, &QTimer::timeout, &loop, [&] {
+            stalled = true;
+            reply->abort();
+            loop.quit();
+        });
+        watchdog.start();
+    }
     if (!reply->isFinished())
         loop.exec();
-    data += reply->readAll();
+    watchdog.stop();
+    if (reply->isOpen()) // closed after an abort
+        data += reply->readAll();
     if (m_cancel && m_cancel->isCancelled())
         throw NetworkError(NetworkError::Kind::Cancelled);
+    if (stalled)
+        throw NetworkError(NetworkError::Kind::TimedOut);
     if (auto error = HttpClient::transportError(reply.get()))
         throw *error;
     Response response = HttpClient::responseFrom(reply.get());

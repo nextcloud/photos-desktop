@@ -77,7 +77,13 @@ build/dev-debug/tests/test_store <function> -v2                         # run on
 - **The mock server:** `tests/MockNextcloud.h` is just enough of a Nextcloud server, in the test's own process
   (files, albums, SEARCH, the Photos user config, system tags). Its `intercept` answers a request with another status
   (423, 503, …) and `before` sees each request first; the sync engine, outbox, offline and label-sync tests use it.
-  Tests of single requests use the canned answers in `tests/fixtures/`.
+  Tests of single requests use the canned answers in `tests/fixtures/`. `enableLogin()` adds what a signing-in app
+  asks for. `tests/TinyHttpServer.h` is a scriptable plain HTTP server (status, headers, an answer that never comes)
+  for tests of the network layer.
+- **UI tests:** `test_qml_components` runs `tests/qml/tst_*.qml` with Qt Quick Test (shared components on their own).
+  `test_app_routes` (label `ui`, never next to another test) starts the built app offscreen as a child process with a
+  profile in a temporary folder, signed in to the mock server, and drives it with `--automation` commands: every route
+  of `MainView.qml`'s route table, the accessibility audit on the core pages, QML errors in its output, a prompt quit.
 - **Windows-only tests** (`test_win_*`) skip themselves elsewhere. Parts that change the system (attach a virtual disk,
   move the mouse, set the screen-reader flag) run only on CI runners, or with `NCP_TEST_CHANGE_SYSTEM=1`.
 
@@ -85,6 +91,7 @@ Environment variables of the tests:
 
 | Variable | Effect |
 |---|---|
+| `NCP_UI_TEST_OUTPUT=<file>` | `test_app_routes` writes what the app printed (its stderr) there |
 | `NCP_REQUIRE_GPU=1` | `test_editgpu`: no GPU API is a failure instead of a skip |
 | `NCP_REQUIRE_MEDIA_BACKEND=1` | `test_poster`, `test_editlive`, `test_film_audio`, `test_film_export`: no video backend is a failure instead of a skip |
 | `NCP_TEST_OUTPUT_DIR=<folder>` | `test_film_export` and `test_editgpu` keep the files they make there |

@@ -1294,8 +1294,10 @@ Benchmarks for the store queries and the domain algorithms run on a synthetic 10
   - a **stock** server (upstream Photos of the release), to verify every fallback;
   - a **Nextcloud 33** server, the oldest supported version;
   - an **extended** server (all extended Photos features, the test library).
-- **QML tests** (`qmltestrunner`) for components with logic (**open**; the screens are checked through the automation
-  interface, §11.3, today).
+- **QML tests:** `test_qml_components` (Qt Quick Test, `tests/qml/tst_*.qml`) instantiates the shared components
+  that stand alone and checks their properties and accessible names; `test_app_routes` runs the built app offscreen
+  against the in-process server, opens every route through the automation interface (§11.3), runs the accessibility
+  audit on the core pages and fails on QML errors in the app's output. Tests of the screens' logic are **open**.
 - **One script runs everything:** `scripts/check.sh` runs clang-format on the changed lines (`git clang-format`; most
   of the code predates the checked-in `.clang-format`) and clang-tidy on the changed files, when they are installed;
   the build with warnings as errors (`cmake --preset dev-debug`); the qmllint ratchet (§12); the unit tests; REUSE

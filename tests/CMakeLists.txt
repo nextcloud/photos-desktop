@@ -183,3 +183,22 @@ ncp_add_test(test_edit_history ncp_edit) # ui-cpp: the editor's undo history (wa
 ncp_add_test(test_ui_models ncp_ui) # ui-cpp: the grid models, the search model, the grid's badges
 # leftovers: the blocking HTTP client against a scripted server: quitting ends waiting requests; Retry-After.
 ncp_add_test(test_http ncp_net Qt6::Concurrent)
+# leftovers: QML component tests (Qt Quick Test, SPEC §11.1): tests/qml/tst_*.qml run by tests/qml/main.cpp, which
+# registers the app's QML singletons over objects of its own. Fusion on every platform, so sizes do not depend on the
+# desktop's style.
+qt_add_executable(test_qml_components qml/main.cpp)
+target_link_libraries(test_qml_components PRIVATE ncp_ui ncp_uiplugin ncp_platform Qt6::QuickTest ncp_settings)
+target_compile_definitions(test_qml_components PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+set_target_properties(test_qml_components PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_qml_components COMMAND test_qml_components)
+set_tests_properties(test_qml_components PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Fusion")
+# leftovers: the built app as a child process against the in-process server: every route of the route table, the
+# accessibility audit on the core pages, QML errors in its output, a prompt quit (SPEC §11.1). Never next to other
+# tests (it starts a process per automation command and waits for a real app).
+if(TARGET nextcloud-photos)
+    ncp_add_test(test_app_routes ncp_net)
+    add_dependencies(test_app_routes nextcloud-photos)
+    target_compile_definitions(test_app_routes PRIVATE NCP_APP_PATH="$<TARGET_FILE:nextcloud-photos>"
+        NCP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    set_tests_properties(test_app_routes PROPERTIES RUN_SERIAL TRUE LABELS ui)
+endif()

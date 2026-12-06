@@ -40,7 +40,7 @@ Last update: 2026-12-03 (rewritten against the 2026-11-30 spec's milestones; the
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
 | Mica backdrop on Windows (SPEC §6.3) | ⬜ | |
 | PhotoGrid (custom `QQuickItem`, 100k items) | ✅ | See D1 and [PERFORMANCE.md](PERFORMANCE.md) |
-| QML tests (SPEC §11.1) | ⬜ | Screens are checked through the automation interface |
+| QML tests (SPEC §11.1) | 🟡 | `test_qml_components` (shared components, Qt Quick Test) and `test_app_routes` (the built app: every route, QML errors, the accessibility audit on the core pages); no tests of the screens' logic yet |
 | Integration tests `NCP_IT_*` (SPEC §11.1) | ⬜ | Checked by hand against the local test servers so far |
 | `docs/ARCHITECTURE.md`, `docs/TESTING.md` | 🟡 | [TESTING.md](TESTING.md) ✅ (the VM set-up of SPEC §11.2 is not in it); `ARCHITECTURE.md` ⬜ |
 

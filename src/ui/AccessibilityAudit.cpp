@@ -144,6 +144,12 @@ bool covers(const QQuickItem *item, const QPointF &scenePoint)
 bool isPictureItem(const QQuickItem *item)
 {
     const QString type = typeName(item);
+    // A photo grid without photos draws nothing: its empty-state text stands on the page, not on a picture.
+    if (type == u"PhotoGrid"_s) {
+        const QObject *model = item->property("model").value<QObject *>();
+        if (!model || model->property("count").toInt() == 0)
+            return false;
+    }
     return type == u"Image"_s || type == u"AnimatedImage"_s || type == u"PhotoGrid"_s || type == u"VideoOutput"_s
            || type.startsWith(u"AmbientCover"_s) || type == u"ShaderEffectSource"_s;
 }

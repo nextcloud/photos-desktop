@@ -1,0 +1,290 @@
+// SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The whole app as a user starts it (SPEC §11.1): the built binary runs offscreen as a child process with a profile
+// in a temporary folder, signed in to the in-process server of this test (MockNextcloud.h, PHOTOS_DEBUG_LOGIN), and is
+// driven through its public entry point, the automation interface (`--automation "<command>"` from a second launch,
+// as docs/TESTING.md describes). The test opens every route of the route table (MainView.qml's `routes`), runs the
+// built-in accessibility audit on the core pages, closes the window and reads what the app wrote to stderr:
+//  - every route must exist ("navigated");
+//  - no QML error or warning of the kinds that mean broken code (ReferenceError, TypeError, "Unable to assign",
+//    "is not defined", binding loops, a type that is not there);
+//  - the audit must find nothing on the core pages;
+//  - the app must be gone soon after its window was closed (no request keeps it from quitting).
+// Nothing here reaches into the app (no engine, no singleton names), so it does not care how Main.qml gets its
+// objects. Slow by nature (a process per command): it never runs next to other tests.
+
+#include "MockNextcloud.h"
+
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace ncp;
+using namespace Qt::StringLiterals;
+using ncp::test::MockNextcloud;
+
+namespace {
+
+/// Generous: the machine may be building or running other tests.
+constexpr int startTimeout = 180'000;
+constexpr int commandTimeout = 60'000;
+constexpr int quitTimeout = 60'000;
+
+/// Arguments for the routes that take one (the first argument of the route, as `navigate <route> <text>` fills it).
+const QHash<QString, QString> routeArguments{
+    {u"album"_s, u"own:Trip"_s}, {u"place"_s, u"Lisbon"_s},    {u"search"_s, u"lisbon"_s}, {u"memory"_s, u"none"_s},
+    {u"smartAlbum"_s, u"1"_s},   {u"yearReview"_s, u"2024"_s}, {u"person"_s, u"Nobody"_s}, {u"tag"_s, u"Holiday"_s},
+    {u"folder"_s, u"/Photos"_s}, {u"similar"_s, u"1"_s},       {u"library"_s, QString()},
+};
+
+/// The pages every user sees: the audit must be clean there.
+const QStringList corePages{u"library"_s, u"favorites"_s, u"albums"_s, u"album"_s, u"memories"_s,
+                            u"people"_s,  u"search"_s,    u"backup"_s, u"trash"_s};
+
+/// What in the app's output means broken QML.
+const QStringList brokenQml{
+    u"ReferenceError"_s,        u"TypeError"_s,          u"Unable to assign"_s, u"is not defined"_s,
+    u"Binding loop detected"_s, u"is not a type"_s,      u"is not installed"_s, u"Cannot assign"_s,
+    u"Cannot read property"_s,  u"Cannot call method"_s, u"SyntaxError"_s};
+
+} // namespace
+
+class TestAppRoutes : public QObject
+{
+    Q_OBJECT
+
+    QTemporaryDir m_home;
+    MockNextcloud m_server;
+    QProcess m_app;
+    QByteArray m_stderr;
+    QString m_profile;
+
+    QProcessEnvironment environment() const
+    {
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(u"NCP_PROFILE"_s, m_profile);
+        env.insert(u"NCP_AUTOMATION"_s, u"1"_s);
+        env.insert(u"NCP_DEV_SECRETS"_s, u"1"_s);
+        env.insert(u"QT_QPA_PLATFORM"_s, u"offscreen"_s);
+        // The profile's data, cache and settings below the temporary folder (Linux: XDG; macOS: the user's home as
+        // Foundation sees it). Windows has no such switch: there the profile's folders are removed at the end.
+        env.insert(u"XDG_DATA_HOME"_s, m_home.filePath(u"data"_s));
+        env.insert(u"XDG_CACHE_HOME"_s, m_home.filePath(u"cache"_s));
+        env.insert(u"XDG_CONFIG_HOME"_s, m_home.filePath(u"config"_s));
+#ifdef Q_OS_MACOS
+        env.insert(u"CFFIXED_USER_HOME"_s, m_home.path());
+#endif
+        env.remove(u"QT_LOGGING_RULES"_s);
+        env.remove(u"NCP_LOOK"_s);
+        return env;
+    }
+
+    /// One automation command from a second launch; the answer without its line end, or "timeout"/"failed".
+    QString automation(const QString &command)
+    {
+        QProcess launch;
+        launch.setProcessEnvironment(environment());
+        launch.start(QStringLiteral(NCP_APP_PATH), {u"--automation"_s, command});
+        // The server of this test answers the app from this thread's event loop: wait by spinning it.
+        if (!QTest::qWaitFor([&] { return launch.state() == QProcess::NotRunning; }, commandTimeout)) {
+            launch.kill();
+            launch.waitForFinished(5000);
+            return u"timeout"_s;
+        }
+        return QString::fromUtf8(launch.readAllStandardOutput()).trimmed();
+    }
+
+    /// The route names of MainView.qml's `routes` table, read from the source (a property of an object literal:
+    /// eight spaces, a name, a colon, a brace).
+    static QStringList routesInSource()
+    {
+        QFile file(QStringLiteral(NCP_SOURCE_DIR) + u"/src/ui/qml/MainView.qml"_s);
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+        const QString text = QString::fromUtf8(file.readAll());
+        const qsizetype start = text.indexOf(u"readonly property var routes: ({"_s);
+        const qsizetype end = start < 0 ? -1 : text.indexOf(u"\n    })"_s, start);
+        if (end < 0)
+            return {};
+        QStringList names;
+        static const QRegularExpression entry(u"^ {8}([A-Za-z][A-Za-z0-9]*): \\{"_s,
+                                              QRegularExpression::MultilineOption);
+        auto it = entry.globalMatch(text.mid(start, end - start));
+        while (it.hasNext())
+            names.append(it.next().captured(1));
+        return names;
+    }
+
+    QStringList brokenLines() const
+    {
+        QStringList found;
+        for (const auto &line : QString::fromUtf8(m_stderr).split(u'\n')) {
+            for (const auto &pattern : brokenQml) {
+                if (line.contains(pattern)) {
+                    found.append(line.trimmed());
+                    break;
+                }
+            }
+        }
+        found.removeDuplicates();
+        return found;
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        if (!QFile::exists(QStringLiteral(NCP_APP_PATH)))
+            QSKIP("the app was not built");
+        QVERIFY(m_home.isValid());
+        m_profile = u"uitest-%1"_s.arg(QCoreApplication::applicationPid());
+        // A small library: photos over a few years, a favourite, an album, a tag.
+        m_server.enableLogin();
+        m_server.addFolder(u"/Photos"_s);
+        const double day = 86'400;
+        const double base = 1'700'000'000;
+        for (int i = 0; i < 24; ++i)
+            m_server.addFile(u"/Photos/photo-%1.jpg"_s.arg(i), 100 + i, base - i * 40 * day);
+        m_server.files[u"/Photos/photo-0.jpg"_s].favorite = true;
+        m_server.albums.insert(u"Trip"_s, {});
+        m_server.tags.append({7, u"Holiday"_s, {100, 101}});
+
+        m_app.setProcessEnvironment([this] {
+            auto env = environment();
+            env.insert(u"PHOTOS_DEBUG_LOGIN"_s,
+                       u"nc://login/server:%1&user:alice&password:secret"_s.arg(m_server.url().toString()));
+            return env;
+        }());
+        connect(&m_app, &QProcess::readyReadStandardError, this, [this] { m_stderr += m_app.readAllStandardError(); });
+        m_app.start(QStringLiteral(NCP_APP_PATH), {});
+        QVERIFY2(QTest::qWaitFor([this] { return m_app.state() == QProcess::Running; }, startTimeout),
+                 qPrintable(m_app.errorString()));
+        // Up when it answers a command and has its session (the debug login asked this server for the profile).
+        QString state;
+        const bool up = QTest::qWaitFor(
+            [&] {
+                if (m_app.state() != QProcess::Running)
+                    return true;
+                state = automation(u"state"_s);
+                return state.startsWith(u"ok "_s) &&
+                       QJsonDocument::fromJson(state.mid(3).toUtf8()).object().value(u"session"_s).toBool();
+            },
+            startTimeout);
+        if (m_app.state() != QProcess::Running || !up) {
+            qWarning().noquote() << "the app's output:\n" << QString::fromUtf8(m_stderr).right(4000);
+            QFAIL(qPrintable(u"the app did not come up signed in: "_s + state));
+        }
+        // The first sync brought the photos.
+        QVERIFY(QTest::qWaitFor([this] { return m_server.count("SEARCH") > 0; }, startTimeout));
+    }
+
+    void everyRouteOpensWithoutQmlErrors()
+    {
+        if (m_app.state() != QProcess::Running)
+            QSKIP("the app is not running");
+        const QStringList routes = routesInSource();
+        // The table is where this test expects it and is not suddenly short.
+        QVERIFY2(routes.size() >= 30, qPrintable(u"routes found in MainView.qml: %1"_s.arg(routes.join(u' '))));
+        QVERIFY(routes.contains(u"library"_s) && routes.contains(u"album"_s) && routes.contains(u"backup"_s));
+        QCOMPARE(automation(u"navigate no-such-page"_s), u"ok no such page"_s);
+
+        QStringList problems;
+        for (const auto &route : routes) {
+            const QString argument = routeArguments.value(route);
+            const QString answer =
+                automation(argument.isEmpty() ? u"navigate "_s + route : u"navigate %1 %2"_s.arg(route, argument));
+            if (answer != u"ok navigated")
+                problems.append(u"navigate %1: %2"_s.arg(route, answer));
+            // The page is created, its models load, its transition ends.
+            QTest::qWait(700);
+            if (m_app.state() != QProcess::Running) {
+                problems.append(u"the app ended at route "_s + route);
+                break;
+            }
+            if (!corePages.contains(route))
+                continue;
+            const QString details = m_home.filePath(u"audit-%1.json"_s.arg(route));
+            const QString audit = automation(u"a11y-audit "_s + details);
+            const auto summary = QJsonDocument::fromJson(audit.mid(3).toUtf8()).object();
+            if (!audit.startsWith(u"ok "_s) || summary.isEmpty()) {
+                problems.append(u"audit of %1: %2"_s.arg(route, audit));
+                continue;
+            }
+            bool clean = true;
+            for (const auto &kind : {u"unnamed"_s, u"role"_s, u"keyboard"_s, u"contrast"_s}) {
+                if (summary.value(kind).toInt() != 0) {
+                    problems.append(
+                        u"audit of %1: %2 %3 finding(s)"_s.arg(route).arg(summary.value(kind).toInt()).arg(kind));
+                    clean = false;
+                }
+            }
+            // What was found and where (the audit's own report).
+            if (QFile report(details); !clean && report.open(QIODevice::ReadOnly)) {
+                const auto findings = QJsonDocument::fromJson(report.readAll()).object().value(u"findings"_s).toArray();
+                for (const auto &finding : findings)
+                    problems.append(u"    "_s + QString::fromUtf8(
+                                                    QJsonDocument(finding.toObject()).toJson(QJsonDocument::Compact)));
+            }
+            if (summary.value(u"interfaces"_s).toInt() < 10)
+                problems.append(u"audit of %1 saw no interface: %2"_s.arg(route, audit));
+        }
+        // Settings and back to the start, as the self-test does.
+        QCOMPARE(automation(u"settings about"_s), u"ok opened"_s);
+        QTest::qWait(700);
+        QCOMPARE(automation(u"navigate library"_s), u"ok navigated"_s);
+        QTest::qWait(300);
+        // The warnings of the app do reach this test: the one about the page that does not exist is there.
+        QVERIFY2(QTest::qWaitFor([this] { return m_stderr.contains("no-such-page"); }, commandTimeout),
+                 "the app's warning about the unknown page did not arrive: its output is not read");
+        problems += brokenLines();
+        QVERIFY2(problems.isEmpty(), qPrintable(u"\n"_s + problems.join(u'\n')));
+    }
+
+    void closingTheWindowQuitsPromptly()
+    {
+        if (m_app.state() != QProcess::Running)
+            QSKIP("the app is not running");
+        // Whatever keeps the app in the background after its window closed is off in a new profile.
+        QCOMPARE(automation(u"close-window"_s), u"ok closing"_s);
+        const bool gone = QTest::qWaitFor([this] { return m_app.state() == QProcess::NotRunning; }, quitTimeout);
+        if (!gone)
+            qWarning().noquote() << "the app's output:\n" << QString::fromUtf8(m_stderr).right(3000);
+        QVERIFY2(gone, "the app was still running a minute after its window was closed");
+        QCOMPARE(m_app.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(m_app.exitCode(), 0);
+        const QStringList broken = brokenLines();
+        QVERIFY2(broken.isEmpty(), qPrintable(u"\n"_s + broken.join(u'\n')));
+    }
+
+    void cleanupTestCase()
+    {
+        if (m_app.state() != QProcess::NotRunning) {
+            m_app.kill();
+            m_app.waitForFinished(10'000);
+        }
+        // For a look at what the app said (NCP_UI_TEST_OUTPUT=<file>).
+        if (const QString path = qEnvironmentVariable("NCP_UI_TEST_OUTPUT"); !path.isEmpty()) {
+            QFile file(path);
+            if (file.open(QIODevice::WriteOnly))
+                file.write(m_stderr);
+        }
+#ifdef Q_OS_WIN
+        // No way to move a profile on Windows: what this run's profile left in the user's folders goes.
+        const QString name = u"nextcloud-photos-"_s + m_profile;
+        for (const auto &variable : {"APPDATA", "LOCALAPPDATA"}) {
+            const QString root = qEnvironmentVariable(variable);
+            if (!root.isEmpty() && !m_profile.isEmpty())
+                QDir(root + u'/' + name).removeRecursively();
+        }
+#endif
+    }
+};
+
+QTEST_GUILESS_MAIN(TestAppRoutes)
+#include "test_app_routes.moc"

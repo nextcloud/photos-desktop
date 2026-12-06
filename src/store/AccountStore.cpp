@@ -292,6 +292,19 @@ CREATE TRIGGER IF NOT EXISTS media_search_delete AFTER DELETE ON media BEGIN
 END;
 )SQL";
 
+/// The full-text index of the library (SPEC SR-3); the triggers on `media` keep it.
+static void createSearchIndex(Database &db)
+{
+    // Diacritic-insensitive trigrams need SQLite 3.45; older libraries get plain trigrams.
+    try {
+        db.exec(
+            u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram remove_diacritics 1', columnsize = 0)"_s);
+    } catch (const SqlError &) {
+        db.exec(
+            u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram', columnsize = 0)"_s);
+    }
+}
+
 void AccountStore::migrate()
 {
     const int version = m_db.userVersion();
@@ -299,12 +312,7 @@ void AccountStore::migrate()
         return;
     m_db.transaction([&] {
         if (version < 1) {
-            // Diacritic-insensitive trigrams need SQLite 3.45; older libraries get plain trigrams.
-            try {
-                m_db.exec(u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram remove_diacritics 1', columnsize = 0)"_s);
-            } catch (const SqlError &) {
-                m_db.exec(u"CREATE VIRTUAL TABLE IF NOT EXISTS searchIndex USING fts5(text, tokenize = 'trigram', columnsize = 0)"_s);
-            }
+            createSearchIndex(m_db);
             m_db.exec(QString::fromUtf16(schemaV1));
         }
         // Backup (SPEC §7.17.3, D3): what the matcher needs of a local file that is not on the server yet, so a later
@@ -493,8 +501,23 @@ void AccountStore::upsert(const std::vector<MediaItem> &items, const QSet<FileId
 
 void AccountStore::deleteIndex()
 {
+    // One write transaction, and every other connection's write waits for it for 5 s at most (the busy timeout): it
+    // must be short also for a big library. Deleting row by row through `media_search_delete` took about a second per
+    // 100 000 photos on a fast computer (each row's trigrams are read and marked deleted in the FTS index), so the
+    // index is dropped and created again instead, and with the trigger out of the way SQLite empties `media` and its
+    // indexes without visiting the rows (the truncate optimisation).
     m_db.transaction([&] {
+        const auto trigger =
+            m_db.scalar(u"SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'media_search_delete'"_s);
+        if (trigger)
+            m_db.exec(u"DROP TRIGGER media_search_delete"_s);
         m_db.exec(u"DELETE FROM media"_s);
+        // The truncate optimisation does not call the update hook: the observers of `media` are told here.
+        m_db.markChanged(u"media"_s);
+        m_db.exec(u"DROP TABLE IF EXISTS searchIndex"_s);
+        createSearchIndex(m_db);
+        if (trigger)
+            m_db.exec(trigger->toString());
         m_db.exec(u"DELETE FROM reconcileUnseen"_s);
         m_db.exec(u"DELETE FROM reconcileSuspect"_s);
         m_db.exec(u"DELETE FROM syncState WHERE key NOT LIKE 'features%'"_s);

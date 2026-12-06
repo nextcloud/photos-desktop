@@ -4,4 +4,4 @@
 # qmllint warnings per category with Qt 6.12 (scripts/qmllint-ratchet.sh). A count may only go down;
 # after fixing warnings: scripts/qmllint-ratchet.sh --update
 id-shadows-member 10
-missing-property 123
+missing-property 122

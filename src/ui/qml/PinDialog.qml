@@ -136,6 +136,7 @@ Dialog {
             echoMode: TextInput.Password
             placeholderText: dialog.mode === "set" ? qsTr("New PIN") : qsTr("App PIN")
             Accessible.name: placeholderText
+            placeholderTextColor: Theme.secondaryText // Fusion's placeholder colour (Qt 6.10) is 2:1 here
             enabled: AppLock.lockoutRemaining === 0
             onAccepted: dialog.mode === "set" ? second.forceActiveFocus() : dialog.submit()
         }
@@ -146,6 +147,7 @@ Dialog {
             echoMode: TextInput.Password
             placeholderText: qsTr("Repeat the PIN")
             Accessible.name: placeholderText
+            placeholderTextColor: Theme.secondaryText
             onAccepted: dialog.submit()
         }
         Label {

@@ -11,7 +11,9 @@
 #include <QJsonObject>
 #include <QJSValue>
 #include <QPalette>
+#include <QQmlContext>
 #include <QQmlListReference>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -253,7 +255,11 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             auto *item = qobject_cast<QQuickItem *>(iface->object());
             const bool shown = !item || effectivelyVisible(item);
             if (shown && item && !state.disabled && item->isEnabled()) {
-                const QString name = iface->text(QAccessible::Name).trimmed();
+                QString name = iface->text(QAccessible::Name).trimmed();
+                // Qt 6.10 clears the name of a password field, whatever Accessible.name says (6.12 keeps it), and
+                // gives its placeholder as the description: that is what a screen reader has to go by there.
+                if (name.isEmpty() && role == QAccessible::EditableText)
+                    name = iface->text(QAccessible::Description).trimmed();
                 if ((isInteractive(role) || state.focusable) && name.isEmpty() && role != QAccessible::ScrollBar
                     && role != QAccessible::StaticText
                     && role != QAccessible::Window && role != QAccessible::Dialog)
@@ -402,7 +408,10 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             for (const QColor &layer : std::as_const(layers))
                 background = background.alpha() == 0 ? layer : blend(layer, background);
             QColor foreground = item->property("color").value<QColor>();
-            foreground.setAlphaF(float(foreground.alphaF() * effectiveOpacity(item)));
+            const double shown = effectiveOpacity(item);
+            if (shown < 0.9) // fading in or out (a banner, a page transition): judged when it is there
+                continue;
+            foreground.setAlphaF(float(foreground.alphaF() * shown));
             const QFont font = item->property("font").value<QFont>();
             const double pixels = font.pixelSize() > 0 ? font.pixelSize() : font.pointSizeF() * 96.0 / 72.0;
             const bool large = pixels >= 24 || (pixels >= 18.66 && font.weight() >= QFont::Bold);

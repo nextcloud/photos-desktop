@@ -173,7 +173,8 @@ Rectangle {
             Layout.bottomMargin: Theme.spacingS
             readonly property bool showsSummary: sidebar.searchSummary.length > 0 && sidebar.highlight === "search"
             placeholderText: showsSummary ? sidebar.searchSummary : qsTr("Search")
-            placeholderTextColor: showsSummary ? Theme.text : palette.placeholderText
+            // Not the palette's placeholder colour: Fusion's (Qt 6.10) is half-transparent text, 3.9:1 on the sidebar.
+            placeholderTextColor: showsSummary ? Theme.text : Theme.secondaryText
             selectByMouse: true
             leftPadding: 30
             Icon {

@@ -279,8 +279,8 @@ void Outbox::run()
         // writes fail with "database is locked" once another connection has committed (WAL snapshot).
         {
             auto statement = store().db().prepare(
-                u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt FROM operation "
-                u"WHERE state = 'pending' ORDER BY id"_s);
+                u"SELECT id, kind, payload, fileId, etag, attempts, lockedAttempts, nextAttemptAt, serverErrors, "
+                u"serverErrorSince FROM operation WHERE state = 'pending' ORDER BY id"_s);
             while (statement.step()) {
                 Row row;
                 row.id = statement.int64(0);
@@ -297,6 +297,8 @@ void Outbox::run()
                 row.attempts = statement.integer(5);
                 row.lockedAttempts = statement.integer(6);
                 const auto nextAttempt = statement.optReal(7);
+                row.serverErrors = statement.integer(8);
+                row.serverErrorSince = statement.optReal(9);
                 OutboxScheduler::Entry entry;
                 entry.id = row.id;
                 entry.fileId = row.operation.fileId;
@@ -390,7 +392,7 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
             if (error->kind() == EK::Locked) {
                 // Holds back only this file; given up after 8 answers of 423.
                 const int locked = row.lockedAttempts + 1;
-                if (locked >= 8) {
+                if (locked >= OutboxScheduler::maxLockedAttempts) {
                     store().db().run(u"UPDATE operation SET state = 'failed', lastError = ? WHERE id = ?"_s,
                                      {error->description(), row.id});
                     undo(row.operation);
@@ -404,8 +406,30 @@ void Outbox::completed(const Row &row, const std::optional<NetworkError> &error,
                     m_backoffStep = std::min(m_backoffStep + 1, 12);
                     m_backoffUntil = now() + std::min(3600.0, std::pow(2.0, m_backoffStep));
                 }
-                store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
-                                 {error->description(), row.id});
+                // The server's own errors (5xx) are counted per operation: one that never gets through is given up and
+                // undone like a refusal, so its optimistic change does not stay for ever. Offline, timeouts and
+                // maintenance mode are not counted; those wait for as long as it takes.
+                const bool serverError = error->kind() == EK::Http && error->status() >= 500;
+                const int serverErrors = row.serverErrors + 1;
+                const double since = row.serverErrorSince.value_or(now());
+                if (serverError && OutboxScheduler::givesUpAfterServerErrors(serverErrors, since, now())) {
+                    qCWarning(lcOutbox) << "operation given up after" << serverErrors
+                                        << "server errors:" << PendingOperation::kindName(row.operation.kind)
+                                        << error->description();
+                    store().db().run(
+                        u"UPDATE operation SET state = 'failed', attempts = attempts + 1, serverErrors = ?, "
+                        u"lastError = ? WHERE id = ?"_s,
+                        {serverErrors, error->description(), row.id});
+                    undo(row.operation);
+                } else if (serverError) {
+                    store().db().run(
+                        u"UPDATE operation SET attempts = attempts + 1, serverErrors = ?, serverErrorSince = ?, "
+                        u"lastError = ? WHERE id = ?"_s,
+                        {serverErrors, since, error->description(), row.id});
+                } else {
+                    store().db().run(u"UPDATE operation SET attempts = attempts + 1, lastError = ? WHERE id = ?"_s,
+                                     {error->description(), row.id});
+                }
             } else {
                 // Refused for good: 403/404/409… The optimistic change is undone.
                 qCWarning(lcOutbox) << "operation failed:" << PendingOperation::kindName(row.operation.kind)

@@ -465,6 +465,9 @@ Port Apple §5.4.5 exactly:
 - At most 5 parallel operations, and never two for the same file.
 - Deletes and moves carry `If-Match`, with a fallback to lookup by file id.
 - 423 is retried, then the operation is given up.
+- An operation the server keeps answering with an error of its own (HTTP 5xx other than 503 maintenance) is given up
+  after 20 such answers, or after 24 hours of them (at least 3): it moves to the failed list and its optimistic change
+  is undone, as for a refusal. Being offline, timeouts and maintenance mode never give an operation up.
 - 409 on "add to album" counts as success.
 
 ### 5.5 Previews, originals, video

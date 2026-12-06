@@ -8,8 +8,8 @@ import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
 /// The slim sidebar of the Apple Mac app (SPEC §6.2, Apple §19.1): Library, Recently Added, Favorites, Memories, People,
-/// Places; Albums (top albums, All Albums, Shared); More (collapsed: the other pages and the utilities); the account at
-/// the bottom.
+/// Places; Albums (All Albums, Shared, then pinned albums and the few changed last); More (collapsed: the library's tools,
+/// then the pages to create and explore); the account at the bottom.
 Rectangle {
     id: sidebar
 
@@ -46,7 +46,7 @@ Rectangle {
         id: topAlbums
         session: App.session
         kind: "own"
-        limit: 8
+        limit: 5 // SPEC §6.2: the albums changed last; the others are a click away in All Albums
     }
     SmartAlbumModel { id: smartAlbums; session: App.session }
 
@@ -81,6 +81,22 @@ Rectangle {
         albums: { text: qsTr("All Albums"), icon: "grid" },
         shared: { text: qsTr("Shared"), icon: "shared" }
     })
+    /// The rows of More that are the library's tools; the others are pages to create and explore.
+    readonly property var toolRows: ["folders", "tags", "archive", "trash", "cleanup", "backup"]
+    /// How many rows of More are tools, when the tools come first and the other pages follow; -1 when they are mixed.
+    readonly property int toolRowCount: {
+        const rows = sidebarLayout.utilityRows
+        let count = 0
+        while (count < rows.length && toolRows.indexOf(rows[count]) >= 0)
+            ++count
+        for (let i = count; i < rows.length; ++i) {
+            if (toolRows.indexOf(rows[i]) >= 0)
+                return -1
+        }
+        return count
+    }
+    readonly property bool exploreRowsShown: sidebarLayout.utilityRows.slice(Math.max(0, toolRowCount)).some(id => rowAvailable(id))
+
     /// Whether the server and the session offer the row's page.
     function rowAvailable(id) {
         const features = App.session ? App.session.features : {}
@@ -203,7 +219,10 @@ Rectangle {
                 }
 
                 SectionCaption { text: qsTr("Albums"); visible: !!App.session && !!App.session.features.photosDAV }
-                // d8-quality: pinned albums first, then the top albums that are not pinned.
+                // All Albums and Shared lead the group: they stay where they are however many albums follow.
+                LayoutRow { rowId: "albums"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("albums") }
+                LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
+                // d8-quality: pinned albums first, then the albums changed last that are not pinned.
                 Repeater {
                     model: !App.session ? [] : sidebarLayout.pinnedAlbums
                     delegate: AlbumRow {
@@ -244,14 +263,20 @@ Rectangle {
                     visible: sidebarLayout.utilityRows.length > 0
                     onToggled: sidebar.utilitiesOpen = !sidebar.utilitiesOpen
                 }
+                // The library's tools first, then the pages to create and explore under a caption of their own — while
+                // the rows are in these two groups (the default); an order the user made is shown as it is.
                 Repeater {
-                    model: sidebarLayout.utilityRows
-                    delegate: LayoutRow {
-                        required property string modelData
-                        rowId: modelData
-                        // Backup shows while it is on, also with More collapsed.
-                        visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
-                    }
+                    model: sidebar.toolRowCount >= 0 ? sidebarLayout.utilityRows.slice(0, sidebar.toolRowCount) : sidebarLayout.utilityRows
+                    delegate: UtilityRow { required property string modelData; rowId: modelData }
+                }
+                SectionCaption {
+                    text: qsTr("Create and Explore")
+                    minor: true
+                    visible: sidebar.utilitiesOpen && sidebar.toolRowCount > 0 && sidebar.exploreRowsShown
+                }
+                Repeater {
+                    model: sidebar.toolRowCount >= 0 ? sidebarLayout.utilityRows.slice(sidebar.toolRowCount) : []
+                    delegate: UtilityRow { required property string modelData; rowId: modelData }
                 }
                 Repeater {
                     model: Backup.devices
@@ -412,6 +437,11 @@ Rectangle {
         SidebarRowDrag { id: rowDrag; row: parent; column: rows; layout: sidebarLayout }
     }
 
+    component UtilityRow: LayoutRow {
+        // Backup shows while it is on, also with More collapsed.
+        visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
+    }
+
     component AlbumRow: SidebarRow {
         id: albumRow
         property string albumId
@@ -508,9 +538,11 @@ Rectangle {
         property alias text: label.text
         property bool collapsible: false
         property bool open: true
+        /// A caption within a group: lower, under a line.
+        property bool minor: false
         signal toggled()
         Layout.fillWidth: true
-        implicitHeight: Theme.isWindows ? 40 : 34
+        implicitHeight: (Theme.isWindows ? 40 : 34) - (minor ? 6 : 0)
         // d8-quality: a heading; a collapsible one is a button reachable by Tab, Space/Enter toggles it.
         activeFocusOnTab: collapsible
         Accessible.role: collapsible ? Accessible.Button : Accessible.Heading
@@ -528,6 +560,16 @@ Rectangle {
             color: "transparent"
             border.width: caption.activeFocus && caption.collapsible ? 2 : 0
             border.color: Theme.accent
+        }
+        Rectangle {
+            visible: caption.minor
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.isWindows ? 16 : 18
+            anchors.rightMargin: 16
+            y: 5
+            height: 1
+            color: Theme.separator
         }
         Label {
             id: label

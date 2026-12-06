@@ -594,9 +594,10 @@ left alone.
   - the sync state.
 - **Sidebar sections:**
   - **Library** (the timeline), **Favorites**, **Memories**, **People**, **Places**;
-  - **Albums** (the five most recently changed, then "All albums"), **Shared** (shared albums and Shared with you),
-    **Smart albums**;
-  - **Utilities**, collapsed: Folders, Tags, Archive, Recently deleted, Duplicates and Clean up, Backup and import;
+  - **Albums**: "All albums" and **Shared** (shared albums and Shared with you) first, then pinned albums and the five
+    most recently changed, **Smart albums**;
+  - **More** (the utilities), collapsed: Folders, Tags, Archive, Recently deleted, Clean up, Backup first, then the pages
+    to create and explore (Insights, Travel, Then and now, Weekly prompt, Stickers, Family library);
   - **the account**, at the bottom: avatar, name, the backup state; a click opens the account menu.
 - **The viewer** opens in the same window over the content, with Escape to go back. "Open in new window" is available
   for a photo, an album, a person or a place.

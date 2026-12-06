@@ -84,10 +84,9 @@ Dialog {
 
             RowLayout {
                 spacing: 6
-                Button {
+                IconButton {
                     text: qsTr("Add Track…")
-                    icon.name: Theme.iconName("route")
-                    icon.source: Theme.iconSource("route")
+                    iconId: "route"
                     onClicked: fileDialog.open()
                 }
                 Button { text: qsTr("Clear"); enabled: gpx.pointCount > 0; onClicked: gpx.clear() }

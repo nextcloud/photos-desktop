@@ -401,9 +401,8 @@ Page {
                 color: Theme.secondaryText
             }
             Item { Layout.fillWidth: true }
-            ToolButton {
-                icon.name: Theme.iconName("forward")
-                icon.source: Theme.iconSource("forward")
+            IconToolButton {
+                iconId: "forward"
                 icon.width: 14
                 icon.height: 14
                 rotation: section.collapsed ? 0 : 90
@@ -459,9 +458,8 @@ Page {
                 elide: Text.ElideMiddle
             }
         }
-        ToolButton {
-            icon.name: Theme.iconName("folder")
-            icon.source: Theme.iconSource("folder")
+        IconToolButton {
+            iconId: "folder"
             icon.width: 16
             icon.height: 16
             visible: entry && entry.path.length > 0

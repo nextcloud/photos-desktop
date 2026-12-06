@@ -66,10 +66,9 @@ ColumnLayout {
     }
     RowLayout {
         spacing: 8
-        Button {
+        IconButton {
             text: qsTr("Add Rule…")
-            icon.name: Theme.iconName("add")
-            icon.source: Theme.iconSource("add")
+            iconId: "add"
             onClicked: editor.openRule({})
         }
         Button {

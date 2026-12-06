@@ -12,6 +12,9 @@ set(NCP_QML_FILES
     qml/AppWindow.qml
     qml/Navigator.qml
     qml/Notifier.qml
+    qml/IconAction.qml
+    qml/IconButton.qml
+    qml/IconToolButton.qml
     qml/Theme.qml
     qml/Icon.qml
     qml/AppMenuBar.qml

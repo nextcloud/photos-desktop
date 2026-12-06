@@ -94,14 +94,13 @@ Popup {
                                         : qsTr("Unlock with %1.").arg(AppLock.systemAuthName))
                       : qsTr("Enter your app PIN to unlock.")
             }
-            Button {
+            IconButton {
                 Layout.alignment: Qt.AlignHCenter
                 visible: AppLock.systemAuthAvailable
                 enabled: !AppLock.authenticating
                 highlighted: !AppLock.hasPin
                 text: qsTr("Unlock")
-                icon.name: Theme.iconName("lock")
-                icon.source: Theme.iconSource("lock")
+                iconId: "lock"
                 onClicked: AppLock.unlock()
             }
             TextField {

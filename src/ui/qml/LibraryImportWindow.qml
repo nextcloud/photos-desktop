@@ -299,9 +299,8 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
-                    ToolButton {
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                    IconToolButton {
+                        iconId: "close"
                         ToolTip.text: qsTr("Remove")
                         ToolTip.visible: hovered || visualFocus
                         Accessible.name: ToolTip.text

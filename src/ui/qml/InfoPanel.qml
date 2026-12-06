@@ -81,10 +81,9 @@ Pane {
                     font: Theme.titleFont
                     elide: Text.ElideRight
                 }
-                ToolButton {
+                IconToolButton {
                     visible: !panel.windowControls
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                    iconId: "close"
                     display: AbstractButton.IconOnly
                     text: qsTr("Close Info") // d8-quality: the name screen readers say
                     onClicked: panel.closeRequested()

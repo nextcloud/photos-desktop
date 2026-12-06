@@ -195,9 +195,8 @@ Dialog {
                     Layout.fillWidth: true
                     visible: ["favorite", "dateRange", "withinLastDays", "olderThanDays"].indexOf(row.modelData.type) >= 0
                 }
-                ToolButton {
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                IconToolButton {
+                    iconId: "close"
                     ToolTip.text: qsTr("Remove Condition")
                     ToolTip.visible: hovered || visualFocus
                     Accessible.name: ToolTip.text
@@ -208,10 +207,9 @@ Dialog {
 
         RowLayout {
             spacing: 8
-            Button {
+            IconButton {
                 text: qsTr("Add Condition")
-                icon.name: Theme.iconName("add")
-                icon.source: Theme.iconSource("add")
+                iconId: "add"
                 onClicked: addMenu.popup()
                 Menu {
                     id: addMenu

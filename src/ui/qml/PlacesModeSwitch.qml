@@ -32,11 +32,10 @@ Rectangle {
                 { mode: "map", text: qsTr("Map"), icon: "map" },
                 { mode: "grid", text: qsTr("Grid"), icon: "grid" }
             ]
-            delegate: ToolButton {
+            delegate: IconToolButton {
                 required property var modelData
                 text: modelData.text
-                icon.name: Theme.iconName(modelData.icon)
-                icon.source: Theme.iconSource(modelData.icon)
+                iconId: modelData.icon
                 icon.width: 16
                 icon.height: 16
                 display: AbstractButton.TextBesideIcon

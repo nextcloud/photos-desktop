@@ -99,20 +99,18 @@ Window {
                     text: GuestMode.message
                     color: Theme.isWindows ? "#c42b1c" : "#e01b24"
                 }
-                Button {
+                IconButton {
                     text: qsTr("Slideshow")
-                    icon.name: Theme.iconName("slideshow")
-                    icon.source: Theme.iconSource("slideshow")
+                    iconId: "slideshow"
                     enabled: media.count > 0
                     onClicked: {
                         guest.viewerIndex = Math.max(0, guest.viewerIndex)
                         guest.slideshow = true
                     }
                 }
-                Button {
+                IconButton {
                     text: qsTr("End Guest Mode")
-                    icon.name: Theme.iconName("lock")
-                    icon.source: Theme.iconSource("lock")
+                    iconId: "lock"
                     highlighted: enabled
                     enabled: !GuestMode.ending
                     onClicked: GuestMode.requestEnd()

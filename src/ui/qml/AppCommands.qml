@@ -13,19 +13,17 @@ import Nextcloud.Photos.Core
 QtObject {
     id: commands
 
-    readonly property Action newAlbum: Action {
+    readonly property Action newAlbum: IconAction {
         text: qsTr("New Album…")
-        icon.name: Theme.iconName("add")
-        icon.source: Theme.iconSource("add")
+        iconId: "add"
         shortcut: StandardKey.New
         enabled: !!App.session
         onTriggered: Navigator.newAlbum()
     }
     // Manual upload (SPEC §7.16; feat/qt-upload): File › Upload Photos… (Ctrl+U), Upload Folder….
-    readonly property Action upload: Action {
+    readonly property Action upload: IconAction {
         text: qsTr("Upload Photos…")
-        icon.name: Theme.iconName("upload")
-        icon.source: Theme.iconSource("upload")
+        iconId: "upload"
         shortcut: "Ctrl+U"
         enabled: !!App.session && !App.session.signedOut
         onTriggered: AppWindow.uploadController.chooseFiles()
@@ -36,10 +34,9 @@ QtObject {
         enabled: !!App.session && !App.session.signedOut
         onTriggered: AppWindow.uploadController.chooseFolder()
     }
-    readonly property Action exportSelection: Action {
+    readonly property Action exportSelection: IconAction {
         text: qsTr("Export…")
-        icon.name: Theme.iconName("download")
-        icon.source: Theme.iconSource("download")
+        iconId: "download"
         shortcut: "Ctrl+Shift+E"
         enabled: AppWindow.selection.count > 0
         onTriggered: Navigator.exportSelection()
@@ -56,10 +53,9 @@ QtObject {
         enabled: AppWindow.selection.count > 0
         onTriggered: AppWindow.activeGrid.clearSelection()
     }
-    readonly property Action favorite: Action {
+    readonly property Action favorite: IconAction {
         text: AppWindow.selection.allFavorite ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
-        icon.name: Theme.iconName(AppWindow.selection.allFavorite ? "favorite-filled" : "favorite")
-        icon.source: Theme.iconSource(AppWindow.selection.allFavorite ? "favorite-filled" : "favorite")
+        iconId: AppWindow.selection.allFavorite ? "favorite-filled" : "favorite"
         shortcut: Theme.isMac ? "Ctrl+." : "Ctrl+D"
         enabled: AppWindow.selection.count > 0 || AppWindow.viewerActive
         onTriggered: {
@@ -70,34 +66,30 @@ QtObject {
             }
         }
     }
-    readonly property Action remove: Action {
+    readonly property Action remove: IconAction {
         text: AppWindow.selection.count > 1 ? qsTr("Delete %n Items…", "", AppWindow.selection.count) : qsTr("Delete…")
-        icon.name: Theme.iconName("trash")
-        icon.source: Theme.iconSource("trash")
+        iconId: "trash"
         enabled: AppWindow.selection.count > 0 || AppWindow.viewerActive
         onTriggered: Navigator.confirmDelete(AppWindow.viewerActive ? [AppWindow.viewer.currentFileId] : AppWindow.activeGrid.selectedFileIds())
     }
-    readonly property Action info: Action {
+    readonly property Action info: IconAction {
         text: qsTr("Show Info")
-        icon.name: Theme.iconName("info")
-        icon.source: Theme.iconSource("info")
+        iconId: "info"
         shortcut: Theme.isWindows ? "Alt+Return" : "Ctrl+I"
         checkable: true
         checked: AppWindow.infoVisible
         onTriggered: AppWindow.infoVisible = !AppWindow.infoVisible
     }
-    readonly property Action zoomIn: Action {
+    readonly property Action zoomIn: IconAction {
         text: qsTr("Zoom In")
-        icon.name: Theme.iconName("zoom-in")
-        icon.source: Theme.iconSource("zoom-in")
+        iconId: "zoom-in"
         shortcut: StandardKey.ZoomIn
         enabled: !!AppWindow.activeGrid && !AppWindow.viewerActive
         onTriggered: AppWindow.activeGrid.zoomIn()
     }
-    readonly property Action zoomOut: Action {
+    readonly property Action zoomOut: IconAction {
         text: qsTr("Zoom Out")
-        icon.name: Theme.iconName("zoom-out")
-        icon.source: Theme.iconSource("zoom-out")
+        iconId: "zoom-out"
         shortcut: StandardKey.ZoomOut
         enabled: !!AppWindow.activeGrid && !AppWindow.viewerActive
         onTriggered: AppWindow.activeGrid.zoomOut()
@@ -109,36 +101,32 @@ QtObject {
         shortcut: Theme.isMac ? "Alt+Ctrl+S" : "Ctrl+Alt+S"
         onTriggered: AppWindow.squareTiles = !AppWindow.squareTiles
     }
-    readonly property Action toggleSidebar: Action {
+    readonly property Action toggleSidebar: IconAction {
         text: AppWindow.sidebarVisible ? qsTr("Hide Sidebar") : qsTr("Show Sidebar")
-        icon.name: Theme.iconName("sidebar")
-        icon.source: Theme.iconSource("sidebar")
+        iconId: "sidebar"
         shortcut: Theme.isMac ? "Meta+Ctrl+S" : "F9"
         // A narrow window: the sidebar opens over the page (MainView).
         onTriggered: AppWindow.mainView && AppWindow.mainView.sidebarCollapsed
                      ? AppWindow.mainView.toggleSidebarOverlay() : AppWindow.sidebarVisible = !AppWindow.sidebarVisible
     }
-    readonly property Action syncNow: Action {
+    readonly property Action syncNow: IconAction {
         text: qsTr("Sync Now")
-        icon.name: Theme.iconName("sync")
-        icon.source: Theme.iconSource("sync")
+        iconId: "sync"
         // delight-a: F5 is the photo frame (SPEC-2026-11-27 §8.8); Sync Now takes Ctrl+Shift+R as on the Mac.
         shortcut: Theme.isMac ? "Shift+Ctrl+R" : "Ctrl+Shift+R"
         enabled: !!App.session
         onTriggered: App.session.syncNow()
     }
-    readonly property Action search: Action {
+    readonly property Action search: IconAction {
         text: qsTr("Search")
-        icon.name: Theme.iconName("search")
-        icon.source: Theme.iconSource("search")
+        iconId: "search"
         shortcut: StandardKey.Find
         enabled: !!App.session
         onTriggered: AppWindow.mainView && AppWindow.mainView.focusSearch()
     }
-    readonly property Action settings: Action {
+    readonly property Action settings: IconAction {
         text: Theme.isGnome ? qsTr("Preferences") : Theme.isKde ? qsTr("Configure Nextcloud Photos…") : qsTr("Settings")
-        icon.name: Theme.iconName("settings")
-        icon.source: Theme.iconSource("settings")
+        iconId: "settings"
         shortcut: Theme.isKde ? "Ctrl+Shift+," : "Ctrl+,"
         onTriggered: Navigator.openSettings()
     }
@@ -194,17 +182,15 @@ QtObject {
         onTriggered: Navigator.navigate("albums")
     }
     // Backup and device import (D3)
-    readonly property Action importFromDevice: Action {
+    readonly property Action importFromDevice: IconAction {
         text: qsTr("Import from Device…")
-        icon.name: Theme.iconName("device")
-        icon.source: Theme.iconSource("device")
+        iconId: "device"
         enabled: !!App.session && Backup.devices.length > 0
         onTriggered: Backup.openImport(Backup.devices[0].id)
     }
-    readonly property Action backUpNow: Action {
+    readonly property Action backUpNow: IconAction {
         text: qsTr("Back Up Now")
-        icon.name: Theme.iconName("upload")
-        icon.source: Theme.iconSource("upload")
+        iconId: "upload"
         enabled: Backup.enabled && Backup.accountShown && !Backup.running
         onTriggered: Backup.backUpNow()
     }
@@ -213,33 +199,29 @@ QtObject {
         onTriggered: Navigator.navigate("shared")
     }
     // share-offline: public album links (SPEC §4.8, §7.6).
-    readonly property Action openPublicLink: Action {
+    readonly property Action openPublicLink: IconAction {
         text: qsTr("Open Public Link…")
-        icon.name: Theme.iconName("link")
-        icon.source: Theme.iconSource("link")
+        iconId: "link"
         onTriggered: Navigator.openPublicLink("")
     }
 
     // MARK: Editing (D5)
-    readonly property Action editPhoto: Action {
+    readonly property Action editPhoto: IconAction {
         text: qsTr("Edit")
-        icon.name: Theme.iconName("edit")
-        icon.source: Theme.iconSource("edit")
+        iconId: "edit"
         enabled: !AppWindow.editorActive && AppWindow.selection.editTargets.length === 1
         onTriggered: Navigator.openEditor(AppWindow.selection.editTargets[0])
     }
-    readonly property Action rotateRight: Action {
+    readonly property Action rotateRight: IconAction {
         text: qsTr("Rotate Right")
-        icon.name: Theme.iconName("rotate")
-        icon.source: Theme.iconSource("rotate")
+        iconId: "rotate"
         shortcut: "Ctrl+R"
         enabled: AppWindow.selection.editTargets.length > 0
         onTriggered: AppWindow.editorActive ? AppWindow.editor.model.rotate(true) : App.session.edits.rotate(AppWindow.selection.editTargets, true)
     }
-    readonly property Action rotateLeft: Action {
+    readonly property Action rotateLeft: IconAction {
         text: qsTr("Rotate Left")
-        icon.name: Theme.iconName("rotate-left")
-        icon.source: Theme.iconSource("rotate-left")
+        iconId: "rotate-left"
         shortcut: "Ctrl+Alt+R"
         enabled: AppWindow.selection.editTargets.length > 0
         onTriggered: AppWindow.editorActive ? AppWindow.editor.model.rotate(false) : App.session.edits.rotate(AppWindow.selection.editTargets, false)
@@ -274,27 +256,24 @@ QtObject {
         text: qsTr("Memories"); shortcut: "Ctrl+5"; enabled: !!App.session
         onTriggered: Navigator.navigate("memories")
     }
-    readonly property Action commandPalette: Action {
+    readonly property Action commandPalette: IconAction {
         text: Theme.isMac ? qsTr("Quick Actions…") : qsTr("Command Palette…")
-        icon.name: Theme.iconName("search")
-        icon.source: Theme.iconSource("search")
+        iconId: "search"
         shortcut: "Ctrl+K"
         enabled: !!App.session && !AppLock.locked
         onTriggered: Navigator.openCommandPalette("")
     }
     // delight-a: photo frame, Add from Phone, Guest Mode (SPEC-2026-11-27 §8.8, §8.9, Apple §16.8).
-    readonly property Action photoFrame: Action {
+    readonly property Action photoFrame: IconAction {
         text: qsTr("Photo Frame")
-        icon.name: Theme.iconName("slideshow")
-        icon.source: Theme.iconSource("slideshow")
+        iconId: "slideshow"
         shortcut: "F5"
         enabled: !!App.session && !AppLock.locked
         onTriggered: Navigator.openPhotoFrame()
     }
-    readonly property Action addFromPhone: Action {
+    readonly property Action addFromPhone: IconAction {
         text: qsTr("Add from Phone…")
-        icon.name: Theme.iconName("phone")
-        icon.source: Theme.iconSource("phone")
+        iconId: "phone"
         enabled: !!App.session && !App.session.signedOut && !!App.session.features.publicLinks
         onTriggered: {
             const page = AppWindow.mainView ? AppWindow.mainView.stack.currentItem : null
@@ -302,32 +281,28 @@ QtObject {
             Navigator.addFromPhone(own ? page.albumId : "", own ? (page.album.title || "") : "")
         }
     }
-    readonly property Action guestMode: Action {
+    readonly property Action guestMode: IconAction {
         text: qsTr("Guest Mode…")
-        icon.name: Theme.iconName("guest")
-        icon.source: Theme.iconSource("guest")
+        iconId: "guest"
         enabled: !!App.session && !AppLock.locked && !GuestMode.active
         onTriggered: Navigator.startGuestMode()
     }
     // organize: Import Library…, smart album builder, batch fixes, GPX geotagging (Apple §15.7, §16.4).
-    readonly property Action importLibrary: Action {
+    readonly property Action importLibrary: IconAction {
         text: qsTr("Import Library…")
-        icon.name: Theme.iconName("import-library")
-        icon.source: Theme.iconSource("import-library")
+        iconId: "import-library"
         enabled: !!App.session
         onTriggered: AppWindow.organize.openImport()
     }
-    readonly property Action newSmartAlbum: Action {
+    readonly property Action newSmartAlbum: IconAction {
         text: qsTr("New Smart Album…")
-        icon.name: Theme.iconName("smart-album")
-        icon.source: Theme.iconSource("smart-album")
+        iconId: "smart-album"
         enabled: !!App.session
         onTriggered: AppWindow.organize.newSmartAlbum()
     }
-    readonly property Action renameSelection: Action {
+    readonly property Action renameSelection: IconAction {
         text: qsTr("Rename…")
-        icon.name: Theme.iconName("rename")
-        icon.source: Theme.iconSource("rename")
+        iconId: "rename"
         enabled: !!App.session && AppWindow.selection.count > 0 && !AppWindow.viewerActive
         onTriggered: AppWindow.organize.rename(AppWindow.activeGrid.selectedFileIds())
     }
@@ -336,43 +311,38 @@ QtObject {
         enabled: !!App.session && AppWindow.selection.count > 0 && !AppWindow.viewerActive
         onTriggered: AppWindow.organize.placeFromPhoto(AppWindow.activeGrid.selectedFileIds())
     }
-    readonly property Action geotagFromTrack: Action {
+    readonly property Action geotagFromTrack: IconAction {
         text: qsTr("Geotag from GPS Track…")
-        icon.name: Theme.iconName("route")
-        icon.source: Theme.iconSource("route")
+        iconId: "route"
         enabled: !!App.session
         onTriggered: AppWindow.organize.geotag(AppWindow.activeGrid && !AppWindow.viewerActive ? AppWindow.activeGrid.selectedFileIds() : [])
     }
-    readonly property Action lockNow: Action {
+    readonly property Action lockNow: IconAction {
         text: qsTr("Lock Now")
-        icon.name: Theme.iconName("lock")
-        icon.source: Theme.iconSource("lock")
+        iconId: "lock"
         enabled: AppLock.enabled && !AppLock.locked
         onTriggered: AppLock.lockNow()
     }
 
     // photographer: culling, compare, similar photos, Insights (Apple §15.2, §15.5, §16.5; they act through
     // AppWindow.cull, CullServices.qml).
-    readonly property Action cullingView: Action {
+    readonly property Action cullingView: IconAction {
         text: qsTr("Culling View")
-        icon.name: Theme.iconName("culling")
-        icon.source: Theme.iconSource("culling")
+        iconId: "culling"
         shortcut: Theme.isMac ? "Alt+Ctrl+L" : "Ctrl+Alt+L"
         enabled: !!AppWindow.cull && !!AppWindow.activeGrid && !!AppWindow.activeGrid.model && AppWindow.activeGrid.model.count > 0
                  && !AppWindow.cull.busy
         onTriggered: AppWindow.cull.openCullingView()
     }
-    readonly property Action compare: Action {
+    readonly property Action compare: IconAction {
         text: qsTr("Compare")
-        icon.name: Theme.iconName("compare")
-        icon.source: Theme.iconSource("compare")
+        iconId: "compare"
         enabled: !!AppWindow.cull && AppWindow.selection.count >= 2 && AppWindow.selection.count <= 4 && !AppWindow.cull.busy
         onTriggered: AppWindow.cull.openCompare(AppWindow.activeGrid.selectedFileIds())
     }
-    readonly property Action showSimilar: Action {
+    readonly property Action showSimilar: IconAction {
         text: qsTr("Show Similar")
-        icon.name: Theme.iconName("similar")
-        icon.source: Theme.iconSource("similar")
+        iconId: "similar"
         enabled: !!AppWindow.cull && AppWindow.cull.photoTarget() !== 0
         onTriggered: AppWindow.cull.showSimilar(AppWindow.cull.photoTarget())
     }
@@ -393,32 +363,28 @@ QtObject {
         enabled: !!App.session
         onTriggered: AppWindow.cull.confirmDeleteRejected()
     }
-    readonly property Action goInsights: Action {
+    readonly property Action goInsights: IconAction {
         text: qsTr("Insights")
-        icon.name: Theme.iconName("insights")
-        icon.source: Theme.iconSource("insights")
+        iconId: "insights"
         enabled: !!App.session
         onTriggered: Navigator.navigate("insights")
     }
     // MARK: delight-b — collages, postcards, stickers, then and now, travel (Apple §15.6, §15.8.2, §15.8.3, §16.7)
-    readonly property Action createCollage: Action {
+    readonly property Action createCollage: IconAction {
         text: qsTr("Create Collage…")
-        icon.name: Theme.iconName("collage")
-        icon.source: Theme.iconSource("collage")
+        iconId: "collage"
         enabled: !!App.session && AppWindow.selection.photoTargets.length > 0
         onTriggered: Navigator.openDelightPage("CollagePage.qml", { fileIds: AppWindow.selection.photoTargets })
     }
-    readonly property Action sendPostcard: Action {
+    readonly property Action sendPostcard: IconAction {
         text: Theme.isMac ? qsTr("Send as Postcard…") : qsTr("Send as postcard…")
-        icon.name: Theme.iconName("postcard")
-        icon.source: Theme.iconSource("postcard")
+        iconId: "postcard"
         enabled: !!App.session && AppWindow.selection.photoTargets.length === 1
         onTriggered: Navigator.openDelightPage("PostcardPage.qml", { fileId: AppWindow.selection.photoTargets[0] })
     }
-    readonly property Action makeSticker: Action {
+    readonly property Action makeSticker: IconAction {
         text: qsTr("Make Sticker…")
-        icon.name: Theme.iconName("sticker")
-        icon.source: Theme.iconSource("sticker")
+        iconId: "sticker"
         enabled: !!App.session && AppWindow.selection.photoTargets.length === 1
         onTriggered: Navigator.openDelightPage("StickerBookPage.qml", { cutFileId: AppWindow.selection.photoTargets[0] })
     }

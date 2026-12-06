@@ -243,12 +243,11 @@ FocusScope {
                         Accessible.role: Accessible.PageTabList
                         Repeater {
                             model: editor.tools
-                            ToolButton {
+                            IconToolButton {
                                 required property string modelData
                                 required property int index
                                 width: Math.floor(tabs.width / Math.max(editor.tools.length, 8))
-                                icon.name: Theme.iconName(modelData === "live" ? "live" : "tool-" + modelData)
-                                icon.source: Theme.iconSource(modelData === "live" ? "live" : "tool-" + modelData)
+                                iconId: modelData === "live" ? "live" : "tool-" + modelData
                                 display: AbstractButton.IconOnly
                                 text: editor.toolTitles[modelData]
                                 checkable: true
@@ -345,27 +344,24 @@ FocusScope {
                             RowLayout {
                                 Layout.leftMargin: Theme.margin - 4
                                 spacing: 2
-                                ToolButton {
-                                    icon.name: Theme.iconName("rotate-left")
-                                    icon.source: Theme.iconSource("rotate-left")
+                                IconToolButton {
+                                    iconId: "rotate-left"
                                     text: qsTr("Rotate Left")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.rotate(false)
                                     ToolTip.visible: hovered || visualFocus
                                     ToolTip.text: text
                                 }
-                                ToolButton {
-                                    icon.name: Theme.iconName("rotate")
-                                    icon.source: Theme.iconSource("rotate")
+                                IconToolButton {
+                                    iconId: "rotate"
                                     text: qsTr("Rotate Right")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.rotate(true)
                                     ToolTip.visible: hovered || visualFocus
                                     ToolTip.text: text
                                 }
-                                ToolButton {
-                                    icon.name: Theme.iconName("flip")
-                                    icon.source: Theme.iconSource("flip")
+                                IconToolButton {
+                                    iconId: "flip"
                                     text: qsTr("Flip")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.flip()

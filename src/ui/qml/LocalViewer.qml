@@ -474,11 +474,10 @@ FocusScope {
                             ToolTip.text: qsTr("A file with this name and size is in your Photos.")
                             HoverHandler { id: badgeHover }
                         }
-                        Button {
+                        IconButton {
                             visible: localModel.presence === LocalViewerModel.NotOnServer || localModel.presence === LocalViewerModel.CheckFailed
                             text: qsTr("Upload")
-                            icon.name: Theme.iconName("upload")
-                            icon.source: Theme.iconSource("upload")
+                            iconId: "upload"
                             highlighted: true
                             onClicked: Uploads.upload([localModel.path], "")
                         }
@@ -577,9 +576,8 @@ FocusScope {
                 RowLayout {
                     Layout.fillWidth: true
                     Label { Layout.fillWidth: true; text: qsTr("Info"); font: Theme.titleFont }
-                    ToolButton {
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                    IconToolButton {
+                        iconId: "close"
                         display: AbstractButton.IconOnly
                         text: qsTr("Close")
                         onClicked: viewer.infoVisible = false

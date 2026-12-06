@@ -8,13 +8,10 @@ import QtQuick.Controls
 /// header are all labelled while the header has the room, and all icon-only when it has not (PageHeader decides for
 /// the row); elsewhere the primary commands are labelled. GNOME and the Mac: icon-only. An icon-only button is named
 /// by its tooltip (on hover and on keyboard focus) and to screen readers by its text.
-ToolButton {
+IconToolButton {
     id: button
-    property string iconId
     property bool primary: false
 
-    icon.name: Theme.iconName(iconId)
-    icon.source: Theme.iconSource(iconId)
     icon.width: 18
     icon.height: 18
     /// Whether the row this button is in (a page header's) labels its buttons; not in such a row: the primary ones.

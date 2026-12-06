@@ -277,10 +277,9 @@ Page {
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     visible: postcard.sent && postcard.link.length > 0
-                    Button {
+                    IconButton {
                         text: qsTr("Copy Link")
-                        icon.name: Theme.iconName("copy")
-                        icon.source: Theme.iconSource("copy")
+                        iconId: "copy"
                         onClicked: { App.copyText(postcard.link); Notifier.showMessage(qsTr("Copied the postcard's link.")) }
                     }
                     Button {

@@ -113,11 +113,10 @@ Dialog {
                         elide: Text.ElideRight
                         color: rowDelegate.shown ? Theme.text : Theme.secondaryText
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: !rowDelegate.inAlbums
                         enabled: dialog.layout.revision >= 0 && dialog.layout.canMove(rowDelegate.rowId, -1)
-                        icon.name: Theme.iconName("back")
-                        icon.source: Theme.iconSource("back")
+                        iconId: "back"
                         rotation: 90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 up").arg(rowDelegate.text)
@@ -125,11 +124,10 @@ Dialog {
                         ToolTip.text: qsTr("Move Up")
                         onClicked: dialog.layout.move(rowDelegate.rowId, -1)
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: !rowDelegate.inAlbums
                         enabled: dialog.layout.revision >= 0 && dialog.layout.canMove(rowDelegate.rowId, 1)
-                        icon.name: Theme.iconName("back")
-                        icon.source: Theme.iconSource("back")
+                        iconId: "back"
                         rotation: -90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 down").arg(rowDelegate.text)

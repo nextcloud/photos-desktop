@@ -119,9 +119,8 @@ Dialog {
                     color: Theme.secondaryText
                     font: Theme.smallFont
                 }
-                ToolButton {
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                IconToolButton {
+                    iconId: "close"
                     icon.width: 16
                     icon.height: 16
                     display: AbstractButton.IconOnly
@@ -187,10 +186,9 @@ Dialog {
                 selectByMouse: true
                 onTextChanged: cursorPosition = 0
             }
-            Button {
+            IconButton {
                 text: qsTr("Copy Link")
-                icon.name: Theme.iconName("copy")
-                icon.source: Theme.iconSource("copy")
+                iconId: "copy"
                 enabled: share.linkUrl.length > 0
                 onClicked: {
                     App.copyText(share.linkUrl)

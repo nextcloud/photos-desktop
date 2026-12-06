@@ -234,10 +234,9 @@ Page {
                                 font: Theme.smallFont
                             }
                         }
-                        ToolButton {
+                        IconToolButton {
                             visible: tripRow.highlighted
-                            icon.name: Theme.iconName("grid")
-                            icon.source: Theme.iconSource("grid")
+                            iconId: "grid"
                             ToolTip.visible: hovered || visualFocus
                             Accessible.name: ToolTip.text
                             ToolTip.text: qsTr("Show Photos")

@@ -185,10 +185,9 @@ Popup {
                         color: popup.successColor
                         Layout.rightMargin: 10
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: row.status === Uploads.Waiting || row.status === Uploads.Uploading
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                        iconId: "close"
                         display: AbstractButton.IconOnly
                         text: qsTr("Cancel Upload")
                         ToolTip.visible: hovered || visualFocus
@@ -196,10 +195,9 @@ Popup {
                         ToolTip.text: text
                         onClicked: Uploads.cancel(row.index)
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: row.status === Uploads.Failed || row.status === Uploads.Cancelled
-                        icon.name: Theme.iconName("refresh")
-                        icon.source: Theme.iconSource("refresh")
+                        iconId: "refresh"
                         display: AbstractButton.IconOnly
                         text: qsTr("Try Again")
                         ToolTip.visible: hovered || visualFocus

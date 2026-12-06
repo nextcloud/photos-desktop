@@ -125,12 +125,11 @@ Pane {
             }
 
             // share-offline: a public album needs no account (SPEC §7.6).
-            Button {
+            IconButton {
                 Layout.topMargin: 8
                 flat: true
                 text: qsTr("Open a Public Album Link…")
-                icon.name: Theme.iconName("link")
-                icon.source: Theme.iconSource("link")
+                iconId: "link"
                 onClicked: Commands.all.openPublicLink.trigger()
             }
         }

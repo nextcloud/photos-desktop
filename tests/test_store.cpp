@@ -3,6 +3,7 @@
 
 #include "store/AccountStore.h"
 #include "store/Outbox.h"
+#include "store/UploadQueueStore.h"
 
 #include "ThreadCpuTimer.h"
 
@@ -207,6 +208,75 @@ private Q_SLOTS:
         qInfo() << "search over 100k items:" << timer.elapsed() << "ms," << found.size() << "results";
         QVERIFY(timer.elapsed() < 300);
         QVERIFY(!found.empty());
+    }
+
+    void uploadQueue()
+    {
+        UploadQueueStore queue(m_store->db());
+        QVERIFY(queue.all().empty());
+        std::vector<UploadQueueStore::Row> rows(3);
+        rows[0].localPath = u"/home/a/IMG_1.jpg"_s;
+        rows[0].name = u"IMG_1.jpg"_s;
+        rows[0].folder = u"/Photos"_s;
+        rows[0].size = 12;
+        rows[1].localPath = u"/home/a/Trip/IMG_2.jpg"_s;
+        rows[1].name = u"IMG_2.jpg"_s;
+        rows[1].folder = u"/Photos/Trip"_s;
+        rows[1].albumId = u"own:Trip"_s;
+        rows[1].albumTitle = u"Trip"_s;
+        rows[2] = rows[0];
+        rows[2].localPath = u"/home/a/IMG_3.jpg"_s;
+        queue.add(rows);
+        QVERIFY(rows[0].id > 0 && rows[1].id > rows[0].id && rows[2].id > rows[1].id);
+
+        // Another connection (the next start) reads them, oldest first.
+        AccountStore later(m_store->path());
+        UploadQueueStore read(later.db());
+        auto all = read.all();
+        QCOMPARE(all.size(), size_t(3));
+        QCOMPARE(all[0].localPath, u"/home/a/IMG_1.jpg"_s);
+        QCOMPARE(all[0].size, 12);
+        QVERIFY(all[0].albumId.isEmpty());
+        QCOMPARE(all[1].folder, u"/Photos/Trip"_s);
+        QCOMPARE(all[1].albumId, u"own:Trip"_s);
+        QCOMPARE(all[1].albumTitle, u"Trip"_s);
+        QVERIFY(!all[1].failed);
+
+        queue.setFailed(rows[1].id, u"No connection"_s);
+        queue.remove({rows[0].id});
+        all = read.all();
+        QCOMPARE(all.size(), size_t(2));
+        QVERIFY(all[0].failed);
+        QCOMPARE(all[0].error, u"No connection"_s);
+        queue.setWaiting(rows[1].id);
+        all = read.all();
+        QVERIFY(!all[0].failed);
+        QVERIFY(all[0].error.isEmpty());
+        queue.remove({rows[1].id, rows[2].id});
+        QVERIFY(read.all().empty());
+    }
+
+    void migrationFromVersion11()
+    {
+        // A database of the version before: no upload queue, no 5xx counters on its queued operations.
+        auto &db = m_store->db();
+        PendingOperation op;
+        op.kind = PendingOperation::Kind::AlbumCreate;
+        op.payload[u"name"_s] = u"Trip"_s;
+        OutboxQueue::enqueue(*m_store, op);
+        db.exec(u"DROP TABLE uploadJob"_s);
+        db.exec(u"ALTER TABLE operation DROP COLUMN serverErrors"_s);
+        db.exec(u"ALTER TABLE operation DROP COLUMN serverErrorSince"_s);
+        db.setUserVersion(11);
+        m_store->migrate();
+        QCOMPARE(db.userVersion(), AccountStore::schemaVersion);
+        QVERIFY(AccountStore::schemaVersion >= 12);
+        QVERIFY(UploadQueueStore(db).all().empty());
+        auto statement = db.prepare(u"SELECT kind, serverErrors, serverErrorSince FROM operation"_s);
+        QVERIFY(statement.step());
+        QCOMPARE(statement.text(0), u"albumCreate"_s);
+        QCOMPARE(statement.integer(1), 0);
+        QVERIFY(statement.isNull(2));
     }
 
     void deleteIndexDoesNotHoldTheWriteLockForLong()

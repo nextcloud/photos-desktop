@@ -1,22 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Notifications of the account shown (SPEC-2026-11-27 §5.5, §8.6, Apple §7.21): with the server's notify_push app one
-// WebSocket (file changes → sync, new notifications → fetch), otherwise the notifications list polled every 5 minutes
-// with an ETag. New `photos` notifications become native notifications; a click opens On this day or the album. Photo
-// content is hidden while the app is locked or when the setting says so.
+// Notifications of the account shown (SPEC-2026-11-27 §5.5, §8.6, Apple §7.21), for QML: what
+// core::NotificationWatcher reads from the server (the notifications list, the notify_push socket) becomes native
+// notifications, and file changes a sync. A click opens On this day or the album. Photo content is hidden while the
+// app is locked or when the setting says so. No network code here.
 
 #pragma once
 
 #include "core/Session.h"
 #include "SessionBound.h"
 
-#include <QPointer>
 #include <QQmlEngine>
 #include <QTimer>
 
-class QWebSocket;
-
+namespace ncp::core {
+class NotificationWatcher;
+}
 namespace ncp::platform {
 class DesktopNotifier;
 }
@@ -48,29 +48,16 @@ Q_SIGNALS:
 
 private:
     void restart();
-    void stop();
     void setMode(const QString &mode);
-    void fetch();
-    void connectPush(const QUrl &endpoint);
-    void pushMessage(const QString &text);
-    void pushClosed();
     QString settingsKey() const;
 
     void emitSessionChanged() override { Q_EMIT sessionChanged(); }
     void sessionBound() override;
     QString m_mode = QStringLiteral("off");
-    QTimer m_poll;
     QTimer m_syncDebounce;
-    QTimer m_reconnect;
-    QString m_etag;
-    qint64 m_lastSeenId = -1;
-    bool m_fetching = false;
-    QPointer<QWebSocket> m_socket;
-    QUrl m_endpoint;
-    bool m_authenticated = false;
-    int m_pushFailures = 0;
+    /// The network side: the notifications list and the notify_push socket (core).
+    core::NotificationWatcher *m_watcher = nullptr;
     platform::DesktopNotifier *m_notifier = nullptr;
-    quint64 m_generation = 0;
 };
 
 } // namespace ncp::ui

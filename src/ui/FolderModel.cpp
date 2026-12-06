@@ -7,6 +7,7 @@
 #include "net/Client.h"
 #include "net/Http.h"
 #include "net/LabelsApi.h"
+#include "store/Readers.h"
 #include "store/Sqlite.h"
 
 #include <QtConcurrent/QtConcurrentRun>
@@ -68,7 +69,7 @@ void FolderModel::reload()
         std::vector<Row> rows;
         QString error;
         try {
-            store::AccountStore db(databasePath, store::Database::Mode::ReadOnly);
+            store::AccountStore &db = store::threadReader(databasePath);
             store::DiscoverStore labels(db);
             QList<std::pair<QString, QString>> entries; // path, name
             if (folder.isEmpty()) {

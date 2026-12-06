@@ -408,6 +408,76 @@ private Q_SLOTS:
         QCOMPARE(f.first().state, u"pending"_s);
     }
 
+    void retryAppliesTheOptimisticChangeAgain()
+    {
+        // Failed operations are undone (the sync brings the server's state back). Retry put them back to pending
+        // without their change: the photo stayed visible while its delete was queued again.
+        Fixture f;
+        f.server.addFile(u"/Photos/a.jpg"_s, 7, 1000);
+        f.server.addFile(u"/Photos/b.jpg"_s, 8, 1000);
+        f.server.albums.insert(u"Trip"_s, {});
+        bool refuse = true;
+        f.server.intercept = [&refuse](const MockNextcloud::Seen &seen) -> std::optional<int> {
+            return refuse && (seen.method == "DELETE" || seen.method == "PROPPATCH" || seen.method == "COPY")
+                       ? std::optional(403)
+                       : std::nullopt;
+        };
+        const QString etag = f.server.files.value(u"/Photos/a.jpg"_s).etag;
+        f.index(7, u"/Photos/a.jpg"_s, etag);
+        f.index(8, u"/Photos/b.jpg"_s, u"e8"_s);
+        f.localAlbum(u"Trip"_s);
+        f.queue(PendingOperation::Kind::Delete, 7, u"/Photos/a.jpg"_s, etag);
+        f.queue(PendingOperation::Kind::Favorite, 8, u"/Photos/b.jpg"_s, {}, {{u"favorite"_s, true}});
+        f.queue(PendingOperation::Kind::AlbumAdd, 8, u"/Photos/b.jpg"_s, {}, {{u"albumId"_s, u"own:Trip"_s}});
+        const auto failedCount = [&f] { return OutboxQueue::failedCount(*f.store); };
+        const auto albumCount = [&f] {
+            return f.store->db().scalar(u"SELECT itemCount FROM album WHERE id = 'own:Trip'"_s).value_or(-1).toInt();
+        };
+        const auto members = [&f] {
+            return f.store->db()
+                .scalar(u"SELECT count(*) FROM albumItem WHERE albumId = 'own:Trip'"_s)
+                .value_or(-1)
+                .toInt();
+        };
+        QCOMPARE(albumCount(), 1);
+        f.outbox->run();
+        QTRY_COMPARE(failedCount(), 3);
+        // What the sync and the album refresh do after the undo: the server's state is back.
+        f.index(7, u"/Photos/a.jpg"_s, etag);
+        f.store->setFavorite({8}, false);
+        f.store->replaceAlbumContent(u"own:Trip"_s, {});
+        QVERIFY(f.store->item(7));
+        QCOMPARE(albumCount(), 0);
+        // Retry, with the answers held back until the store was looked at: the changes are applied again together
+        // with the operations going back to pending.
+        bool looked = false;
+        f.server.before = [&](const MockNextcloud::Seen &) {
+            if (looked)
+                return;
+            looked = true;
+            QCOMPARE(failedCount(), 0);
+            QVERIFY(!f.store->item(7));
+            QCOMPARE(f.store->favoriteIds(), QSet<FileId>{8});
+            QCOMPARE(members(), 1);
+            QCOMPARE(albumCount(), 1);
+        };
+        refuse = false;
+        f.outbox->retryFailed();
+        QTRY_VERIFY(f.sent());
+        QVERIFY(looked);
+        QVERIFY(!f.server.files.contains(u"/Photos/a.jpg"_s));
+        QVERIFY(f.server.files.value(u"/Photos/b.jpg"_s).favorite);
+        QVERIFY(f.server.albums.value(u"Trip"_s).size() == 1);
+        // Applied twice (Retry before the album was read again), the count does not grow.
+        PendingOperation again;
+        again.kind = PendingOperation::Kind::AlbumAdd;
+        again.fileId = 8;
+        again.payload = {{u"albumId"_s, u"own:Trip"_s}};
+        OutboxQueue::applyOptimistic(*f.store, again);
+        QCOMPARE(albumCount(), 1);
+        QCOMPARE(members(), 1);
+    }
+
     void serverErrorsForADayAreGivenUp()
     {
         Fixture f;

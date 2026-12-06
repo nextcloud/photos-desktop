@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -15,7 +16,7 @@
 
 namespace ncp::ui {
 
-class SmartOfflineModel : public QObject
+class SmartOfflineModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -30,8 +31,6 @@ class SmartOfflineModel : public QObject
 public:
     explicit SmartOfflineModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString budget() const;
     void setBudget(const QString &budget);
     bool keepOriginals() const;
@@ -50,7 +49,9 @@ Q_SIGNALS:
 
 private:
     QVariantMap state() const;
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT changed(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
     QMetaObject::Connection m_connection;
 };
 

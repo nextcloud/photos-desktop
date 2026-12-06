@@ -49,6 +49,11 @@ AppModel::AppModel(QObject *parent)
         Diagnostics::setSecrets(secrets);
     });
     net::TrustStore::instance().setStoragePath(dataRoot() + u"/trusted-certificates.json"_s);
+    // Quitting ends every request a worker thread still waits for (notifications, label sync, Insights, the update
+    // check, …): the application object waits for the global thread pool when it is destroyed, and a server that does
+    // not answer kept the process alive for minutes.
+    if (auto *application = QCoreApplication::instance())
+        connect(application, &QCoreApplication::aboutToQuit, this, [] { net::HttpClient::beginShutdown(); });
     loadAccounts();
     Q_EMIT accountsChanged();
 }

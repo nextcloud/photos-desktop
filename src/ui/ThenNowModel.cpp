@@ -10,8 +10,8 @@
 #include "FilmExporter.h"
 #include "media/ThenNowVideo.h"
 #include "PreviewUrl.h"
-#include "store/AccountStore.h"
 #include "store/IndexQueries.h"
+#include "store/Readers.h"
 
 #include <QCoreApplication>
 #include <QLoggingCategory>
@@ -113,7 +113,7 @@ void ThenNowModel::reload()
     QtConcurrent::run([path] {
         Computed computed;
         try {
-            store::AccountStore store(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &store = store::threadReader(path);
             computed.spots = domain::ThenNow::spots(readLocated(store));
             QList<qint64> covers;
             for (const auto &spot : computed.spots) {

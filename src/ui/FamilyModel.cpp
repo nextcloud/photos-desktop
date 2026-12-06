@@ -10,6 +10,7 @@
 #include "PreviewUrl.h"
 #include "store/FamilyStore.h"
 #include "store/Outbox.h"
+#include "store/Readers.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -317,7 +318,7 @@ void FamilyModel::refresh()
         Computed computed;
         try {
             const auto moments = folderMoments(connection, familyFolder);
-            store::AccountStore store(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &store = store::threadReader(path);
             store::FamilyStore family(store);
             auto local = family.folderMoments(familyFolder);
             QList<store::FamilyStore::Day> days;

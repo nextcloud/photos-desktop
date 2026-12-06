@@ -213,8 +213,9 @@ private Q_SLOTS:
 
     void colourfulPixelsWinOverGrey()
     {
+        // Filled by resize(): GCC 15 reports a false -Warray-bounds for vector::insert(end, n, value) here.
         std::vector<PaletteColor> pixels(48, PaletteColor(0.45, 0.45, 0.47));
-        pixels.insert(pixels.end(), 16, PaletteColor(0.8, 0.1, 0.12));
+        pixels.resize(64, PaletteColor(0.8, 0.1, 0.12));
         const auto dominant = PhotoPalette::dominant(pixels);
         QVERIFY(dominant && dominant->red > 0.7 && dominant->green < 0.2);
     }

@@ -67,6 +67,8 @@ public:
     QMap<QString, QSet<QString>> albums; // album name → child names
     QMap<QString, QString> config;       // the Photos user config written
     QList<Tag> tags;
+    /// OCS answers by path ("/ocs/v2.php/cloud/user" → `ocs.data`); `enableLogin()` fills in what a login asks for.
+    QMap<QString, QJsonValue> ocs;
     QList<Seen> requests;
     std::function<std::optional<int>(const Seen &)> intercept;
     std::function<void(const Seen &)> before;
@@ -85,6 +87,19 @@ public:
     }
 
     QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
+
+    /// What the app asks when it signs in and looks at the server (the user's profile, the capabilities, the Photos
+    /// home on DAV), so a whole app can be run against this server, not only single engines.
+    void enableLogin()
+    {
+        ocs.insert(u"/ocs/v2.php/cloud/user"_s,
+                   QJsonObject{{u"id"_s, user}, {u"displayname"_s, u"Alice Test"_s}, {u"email"_s, QString()}});
+        ocs.insert(
+            u"/ocs/v2.php/cloud/capabilities"_s,
+            QJsonObject{{u"version"_s, QJsonObject{{u"major"_s, 31}, {u"minor"_s, 0}, {u"string"_s, u"31.0.0"_s}}},
+                        {u"capabilities"_s, QJsonObject{{u"core"_s, QJsonObject{{u"pollinterval"_s, 60}}}}}});
+        m_photosHome = true;
+    }
 
     // State
     Entry &addFolder(const QString &path)
@@ -398,6 +413,22 @@ private:
             config.insert(key, json.value(u"value").toString());
             return send(socket, 200, "[]", "application/json");
         }
+        if (seen.path.startsWith(u"/ocs/"_s)) {
+            const auto data = ocs.constFind(seen.path);
+            if (data == ocs.cend() || method != "GET")
+                return send(socket, 404);
+            const QJsonObject meta{{u"status"_s, u"ok"_s}, {u"statuscode"_s, 200}, {u"message"_s, u"OK"_s}};
+            return send(
+                socket, 200,
+                QJsonDocument(QJsonObject{{u"ocs"_s, QJsonObject{{u"meta"_s, meta}, {u"data"_s, *data}}}}).toJson(),
+                "application/json");
+        }
+        if (m_photosHome && method == "PROPFIND" && seen.path == u"/photos/"_s + user) {
+            return sendMultistatus(socket, "<d:response><d:href>/remote.php/dav/photos/" + user.toUtf8() +
+                                               "/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/>"
+                                               "</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status>"
+                                               "</d:propstat></d:response>");
+        }
         if (seen.path.startsWith(u"/systemtags-assigned"_s) && method == "PROPFIND") {
             QByteArray xml;
             for (const auto &tag : tags) {
@@ -573,6 +604,7 @@ private:
 
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
+    bool m_photosHome = false;
     int m_etags = 0;
 };
 

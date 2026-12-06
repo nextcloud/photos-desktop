@@ -22,15 +22,15 @@ SmartOfflineModel::SmartOfflineModel(QObject *parent)
 {
 }
 
-void SmartOfflineModel::setSession(core::Session *session)
+void SmartOfflineModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     disconnect(m_connection);
-    m_session = session;
-    if (auto *manager = SmartOfflineManager::of(session))
+}
+
+void SmartOfflineModel::sessionAssigned()
+{
+    if (auto *manager = SmartOfflineManager::of(m_session))
         m_connection = connect(manager, &SmartOfflineManager::changed, this, &SmartOfflineModel::changed);
-    Q_EMIT changed();
 }
 
 QString SmartOfflineModel::budget() const

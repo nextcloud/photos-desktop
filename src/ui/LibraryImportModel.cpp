@@ -3,6 +3,7 @@
 
 #include "LibraryImportModel.h"
 
+#include "core/QuitGuard.h"
 #include "store/OrganizeStore.h"
 
 #include <QDesktopServices>
@@ -20,6 +21,12 @@ namespace ncp::ui {
 LibraryImportModel::LibraryImportModel(QObject *parent)
     : QObject(parent)
 {
+    // Quit asks first while the import runs (core::QuitGuard); the journal lets it go on later.
+    core::QuitGuard::add(this, [this] {
+        return m_phase == u"running" ? tr("A library import is still running. You can continue it the next time you "
+                                          "start Nextcloud Photos.")
+                                     : QString();
+    });
     m_job = new backup::LibraryImportJob;
     m_job->moveToThread(&m_thread);
     connect(&m_thread, &QThread::finished, m_job, &QObject::deleteLater);

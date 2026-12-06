@@ -4,14 +4,15 @@
 #include "BackupModel.h"
 
 #include "AppModel.h"
-#include "CaptureLocalLayer.h"
-#include "Policy.h"
-#include "Session.h"
 #include "backup/BackupLedger.h"
 #include "backup/CaptureFreeUp.h"
 #include "backup/FolderWatcher.h"
 #include "backup/LocalFiles.h"
 #include "backup/SystemConditions.h"
+#include "CaptureLocalLayer.h"
+#include "Policy.h"
+#include "QuitGuard.h"
+#include "Session.h"
 #include "store/AccountStore.h"
 
 #include <QDateTime>
@@ -58,6 +59,16 @@ BackupModel::BackupModel(AppModel *app, QObject *parent)
 
     m_layer = new CaptureLocalLayer(this); // capture: photos not backed up yet in the Library
 
+    // Quit asks first while a pass or an import from a device runs (the question in the main window).
+    QuitGuard::add(this, [this] {
+        QStringList running;
+        if (m_status.isRunning())
+            running << tr("A backup is still running. It continues the next time you start Nextcloud Photos.");
+        if (m_importRunning)
+            running << tr("An import from a device is still running. It stops when you quit; what is not imported yet "
+                          "stays on the device.");
+        return running.join(u' ');
+    });
     m_conditions = new backup::SystemConditions(this);
     connect(m_conditions, &backup::SystemConditions::changed, this, &BackupModel::updatePause);
 
@@ -169,7 +180,8 @@ void BackupModel::attach()
     });
     connect(m_engine, &backup::BackupEngine::importProgress, this,
             [this](const QString &, int done, int total, const QString &name) {
-                m_importProgressText = tr("Importing %1 of %2: %3").arg(done + 1).arg(total).arg(name);
+                m_importProgressText =
+                    tr("Importing %1 of %2: %3").arg(QLocale().toString(done + 1), QLocale().toString(total), name);
                 Q_EMIT importChanged();
             });
     connect(m_engine, &backup::BackupEngine::importFinished, this, [this](const backup::ImportResult &result) {
@@ -744,7 +756,9 @@ QString BackupModel::stateText() const
     if (p == u"confirm")
         return tr("Ready to back up");
     if (p == u"uploading")
-        return tr("Uploading %1 of %2").arg(std::min(m_status.done + 1, std::max(1, m_status.total))).arg(std::max(1, m_status.total));
+        return tr("Uploading %1 of %2")
+            .arg(QLocale().toString(std::min(m_status.done + 1, std::max(1, m_status.total))),
+                 QLocale().toString(std::max(1, m_status.total)));
     if (p == u"upToDate")
         return tr("Up to date");
     if (p == u"incomplete")

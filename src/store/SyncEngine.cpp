@@ -802,8 +802,17 @@ void SyncEngine::refreshPlaceContent(const QString &place)
             items.push_back(child.item);
         store().replacePlaceContent(place, items);
     } catch (const NetworkError &error) {
-        if (error.kind() != NetworkError::Kind::Cancelled)
+        if (error.kind() == NetworkError::Kind::NotFound) {
+            // The server knows no place of this name (a link to a place that is gone, a typed name): its page is
+            // empty and says so; that is no error to report.
+            try {
+                store().replacePlaceContent(place, {});
+            } catch (const SqlError &sqlError) {
+                Q_EMIT collectionError(sqlError.message());
+            }
+        } else if (error.kind() != NetworkError::Kind::Cancelled) {
             Q_EMIT collectionError(error.description());
+        }
     } catch (const SqlError &error) {
         Q_EMIT collectionError(error.message());
     }

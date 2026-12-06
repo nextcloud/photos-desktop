@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/AccountStore.h"
 
 #include <QAbstractListModel>
@@ -16,7 +17,7 @@
 namespace ncp::ui {
 
 /// Albums (own, shared, or all) of the session's account.
-class AlbumModel : public QAbstractListModel
+class AlbumModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -38,8 +39,6 @@ public:
         DateTextRole
     };
     explicit AlbumModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString kind() const { return m_kind; }
     void setKind(const QString &kind);
     int limit() const { return m_limit; }
@@ -61,7 +60,8 @@ private:
         Album album;
         QString coverEtag;
     };
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_kind = QStringLiteral("all");
     int m_limit = 0;
     std::vector<Row> m_rows;

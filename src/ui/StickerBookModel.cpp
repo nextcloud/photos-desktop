@@ -54,13 +54,13 @@ StickerBookModel::~StickerBookModel()
     CollageImageStore::remove(m_cutPreview);
 }
 
-void StickerBookModel::setSession(core::Session *session)
+void StickerBookModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     CollageImageStore::installFor(this);
-    Q_EMIT sessionChanged();
+}
+
+void StickerBookModel::sessionBound()
+{
     reload();
     loadCutPhoto();
 }

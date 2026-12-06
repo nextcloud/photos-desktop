@@ -12,6 +12,7 @@
 
 #include "core/Session.h"
 #include "domain/FilmPlan.h"
+#include "SessionBound.h"
 #include "store/FilmQueries.h"
 
 #include <QElapsedTimer>
@@ -28,7 +29,7 @@ namespace ncp::ui {
 /// What a film needs to know about a shot beyond the plan (for its picture, clip and caption).
 using store::FilmShotSource;
 
-class FilmController : public QObject
+class FilmController : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -79,8 +80,6 @@ class FilmController : public QObject
 public:
     explicit FilmController(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString mode() const { return m_mode; }
     QString title() const { return m_title; }
     QString subtitle() const { return m_subtitle; }
@@ -201,7 +200,7 @@ private:
     void stopClock();
     QString choiceKey() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
     QString m_mode = QStringLiteral("memory");
     QString m_memoryId;
     QString m_title;

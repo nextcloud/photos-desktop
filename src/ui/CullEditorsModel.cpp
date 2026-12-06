@@ -9,19 +9,23 @@ namespace ncp::ui {
 
 CullEditorsModel::CullEditorsModel(QObject *parent) : QObject(parent) {}
 
-void CullEditorsModel::setSession(core::Session *session)
+void CullEditorsModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_editors)
         disconnect(m_editors, nullptr, this, nullptr);
-    m_session = session;
-    m_editors = core::CullEditors::of(session);
+}
+
+void CullEditorsModel::sessionAssigned()
+{
+    m_editors = core::CullEditors::of(m_session);
     if (m_editors) {
         connect(m_editors, &core::CullEditors::sessionsChanged, this, &CullEditorsModel::sessionsChanged);
         connect(m_editors, &core::CullEditors::message, this, &CullEditorsModel::message);
     }
-    Q_EMIT sessionChanged();
+}
+
+void CullEditorsModel::sessionBound()
+{
     Q_EMIT sessionsChanged();
     Q_EMIT saveAsCopyChanged();
 }

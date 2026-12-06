@@ -9,6 +9,7 @@
 #include "core/Discover.h"
 #include "core/Session.h"
 #include "domain/MapClusters.h"
+#include "SessionBound.h"
 #include "store/DiscoverStore.h"
 
 #include <QAbstractListModel>
@@ -21,7 +22,7 @@
 namespace ncp::ui {
 
 /// Clusters of the geotagged photos of the index for the visible part of the map (SPEC §7.8).
-class MapClusterModel : public QAbstractListModel
+class MapClusterModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -48,8 +49,6 @@ public:
     };
     explicit MapClusterModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int pointCount() const { return m_clusterer ? m_clusterer->size() : 0; }
     bool loaded() const { return m_loaded; }
     QVariantList bounds() const;
@@ -85,7 +84,8 @@ private:
     void reload();
     void recluster();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     std::shared_ptr<const domain::MapClusterer> m_clusterer;
     QStringList m_etags;
     QStringList m_mimeTypes;

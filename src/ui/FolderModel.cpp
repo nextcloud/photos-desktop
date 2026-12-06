@@ -17,12 +17,8 @@ namespace ncp::ui {
 
 FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent) {}
 
-void FolderModel::setSession(core::Session *session)
+void FolderModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

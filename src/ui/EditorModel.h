@@ -13,6 +13,7 @@
 #include "edit/EditHistory.h"
 #include "edit/EditRecipe.h"
 #include "edit/EditRenderer.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -25,7 +26,7 @@
 
 namespace ncp::ui {
 
-class EditorModel : public QObject
+class EditorModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -75,8 +76,6 @@ public:
     explicit EditorModel(QObject *parent = nullptr);
     ~EditorModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     bool ready() const { return m_full != nullptr; }
@@ -245,7 +244,8 @@ private:
     void dropLongExposure(); // testdata
     QPointF sourcePoint(QPointF shown) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     qint64 m_fileId = 0;
     MediaItem m_item;
     bool m_newerFormat = false;

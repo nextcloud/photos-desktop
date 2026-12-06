@@ -8,6 +8,7 @@
 #include "core/Discover.h"
 #include "core/Session.h"
 #include "domain/MapClusters.h"
+#include "SessionBound.h"
 #include "store/DiscoverStore.h"
 
 #include <QAbstractListModel>
@@ -18,7 +19,7 @@
 namespace ncp::ui {
 
 /// People (Recognize face clusters): named ones, unnamed ones, or all.
-class PersonModel : public QAbstractListModel
+class PersonModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -30,8 +31,6 @@ class PersonModel : public QAbstractListModel
 public:
     enum Roles { NameRole = Qt::UserRole + 1, ItemCountRole, CoverRole, CoverEtagRole, BoxRole, IsNamedRole };
     explicit PersonModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString filter() const { return m_filter; }
     void setFilter(const QString &filter);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -50,7 +49,8 @@ private:
         store::PersonRow person;
         QString coverEtag;
     };
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_filter = QStringLiteral("all");
     std::vector<Row> m_rows;
     QTimer m_debounce;

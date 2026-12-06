@@ -172,12 +172,8 @@ FilmYearReviewModel::FilmYearReviewModel(QObject *parent)
             });
 }
 
-void FilmYearReviewModel::setSession(core::Session *session)
+void FilmYearReviewModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

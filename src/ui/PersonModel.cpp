@@ -25,12 +25,8 @@ PersonModel::PersonModel(QObject *parent) : QAbstractListModel(parent)
     connect(&m_debounce, &QTimer::timeout, this, &PersonModel::reload);
 }
 
-void PersonModel::setSession(core::Session *session)
+void PersonModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     m_debounce.start(0);
 }
 

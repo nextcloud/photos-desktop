@@ -31,17 +31,21 @@ GpxGeotagModel::GpxGeotagModel(QObject *parent)
 {
 }
 
-void GpxGeotagModel::setSession(core::Session *session)
+void GpxGeotagModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
-    m_session = session;
+}
+
+void GpxGeotagModel::sessionAssigned()
+{
     if (m_session)
         connect(m_session, &core::Session::featuresChanged, this, &GpxGeotagModel::sessionChanged);
     m_undo.clear();
-    Q_EMIT sessionChanged();
+}
+
+void GpxGeotagModel::sessionBound()
+{
     Q_EMIT undoChanged();
     reloadPhotos();
 }

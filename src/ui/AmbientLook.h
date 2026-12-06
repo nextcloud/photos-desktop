@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QColor>
 #include <QHash>
@@ -23,7 +24,7 @@
 
 namespace ncp::ui {
 
-class AmbientLook : public QObject
+class AmbientLook : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(AmbientLook)
@@ -41,8 +42,6 @@ public:
     static AmbientLook *instance();
     static AmbientLook *create(QQmlEngine *, QJSEngine *);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool reduceMotion() const;
     bool increaseContrast() const;
     QString viewerBackground() const { return m_viewerBackground; }
@@ -76,7 +75,9 @@ private:
     explicit AmbientLook(QObject *parent = nullptr);
     void save();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     QString m_viewerBackground = QStringLiteral("photo");
     bool m_tintHeaders = true;
     bool m_livingCovers = true;

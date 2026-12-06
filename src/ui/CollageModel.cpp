@@ -67,13 +67,13 @@ CollageModel::~CollageModel()
     CollageImageStore::remove(m_previewSource);
 }
 
-void CollageModel::setSession(core::Session *session)
+void CollageModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     CollageImageStore::installFor(this);
-    Q_EMIT sessionChanged();
+}
+
+void CollageModel::sessionBound()
+{
     if (!m_ids.isEmpty())
         setFileIds(fileIds());
 }

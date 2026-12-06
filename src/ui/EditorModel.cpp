@@ -70,12 +70,8 @@ EditorModel::EditorModel(QObject *parent)
 
 EditorModel::~EditorModel() = default;
 
-void EditorModel::setSession(core::Session *session)
+void EditorModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     load();
 }
 

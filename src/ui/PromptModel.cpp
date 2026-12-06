@@ -42,13 +42,14 @@ QString PromptModel::key(const QString &name) const
            u'/' + name;
 }
 
-void PromptModel::setSession(core::Session *session)
+void PromptModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
-    m_session = session;
+}
+
+void PromptModel::sessionAssigned()
+{
     if (m_session) {
         // Albums change when the photos were added (here or in the Apple app): counts again.
         connect(m_session, &core::Session::syncChanged, this, [this] {
@@ -56,7 +57,10 @@ void PromptModel::setSession(core::Session *session)
                 reload();
         });
     }
-    Q_EMIT sessionChanged();
+}
+
+void PromptModel::sessionBound()
+{
     reload();
     // linux-pass: QML may set remindersHere before the session (and the session comes after the sign-in): a due
     // reminder waited for the first 15-minute check.

@@ -219,6 +219,7 @@ qt_add_qml_module(ncp_ui
     QML_FILES ${NCP_QML_FILES}
     RESOURCES ${NCP_RESOURCES}
     SOURCES
+        SessionBound.h SessionBound.cpp
         MediaModel.h MediaModel.cpp AlbumModel.h AlbumModel.cpp PlaceModel.h PlaceModel.cpp
         PreviewUrl.h PreviewUrl.cpp
         PhotoGrid.h PhotoGrid.cpp PhotoGridBadges.h PhotoGridBadges.cpp

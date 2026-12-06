@@ -12,6 +12,7 @@
 
 #include "core/Session.h"
 #include "domain/SmartRule.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -21,7 +22,7 @@
 
 namespace ncp::ui {
 
-class SmartAlbumBuilder : public QObject
+class SmartAlbumBuilder : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -52,8 +53,6 @@ class SmartAlbumBuilder : public QObject
 
 public:
     explicit SmartAlbumBuilder(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString albumId() const { return m_albumId; }
     QString name() const { return m_name; }
     void setName(const QString &name);
@@ -106,7 +105,8 @@ private:
     void loadVocabulary();
     void readCameraDetails();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_albumId;
     QString m_name;
     domain::SmartRule m_rule;

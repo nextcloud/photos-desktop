@@ -29,12 +29,8 @@ AlbumShareModel::AlbumShareModel(QObject *parent)
             });
 }
 
-void AlbumShareModel::setSession(core::Session *session)
+void AlbumShareModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

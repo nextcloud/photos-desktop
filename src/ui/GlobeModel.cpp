@@ -217,11 +217,8 @@ bool GlobeModel::has3D() const
 #endif
 }
 
-void GlobeModel::setSession(core::Session *session)
+void GlobeModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     // Another account: nothing of the previous one stays, also not a load still running for it.
     ++m_loadGeneration;
     m_loading = false;
@@ -229,7 +226,10 @@ void GlobeModel::setSession(core::Session *session)
     m_history.reset();
     m_lookups.clear();
     rebuild();
-    Q_EMIT sessionChanged();
+}
+
+void GlobeModel::sessionBound()
+{
     reload();
 }
 

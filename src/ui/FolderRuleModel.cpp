@@ -42,10 +42,8 @@ FolderRuleModel::FolderRuleModel(QObject *parent)
 {
 }
 
-void FolderRuleModel::setSession(core::Session *session)
+void FolderRuleModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
     if (m_runner) {
@@ -68,7 +66,10 @@ void FolderRuleModel::setSession(core::Session *session)
         m_running = false;
         Q_EMIT runningChanged();
     }
-    m_session = session;
+}
+
+void FolderRuleModel::sessionAssigned()
+{
     if (m_session) {
         m_runner = new core::FolderRuleRunner(m_session->store(), m_session->connection(), m_session);
         connect(m_runner, &core::FolderRuleRunner::finished, this, &FolderRuleModel::onFinished);
@@ -81,7 +82,10 @@ void FolderRuleModel::setSession(core::Session *session)
             m_wasSyncing = syncing;
         });
     }
-    Q_EMIT sessionChanged();
+}
+
+void FolderRuleModel::sessionBound()
+{
     reload();
 }
 

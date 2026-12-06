@@ -12,6 +12,7 @@
 #include "core/InsightsService.h"
 #include "core/Session.h"
 #include "core/SimilarService.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -21,7 +22,7 @@
 namespace ncp::ui {
 
 /// Ratings and flags: marks for badges and the viewer, the culling keys, undo, "Delete Rejected…".
-class CullActions : public QObject
+class CullActions : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -35,8 +36,6 @@ class CullActions : public QObject
 
 public:
     explicit CullActions(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int revision() const { return m_service ? m_service->revision() : 0; }
     bool autoAdvance() const;
     void setAutoAdvance(bool value);
@@ -74,7 +73,10 @@ Q_SIGNALS:
     void feedback(const QString &text);
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::CullService> m_service;
 };
 

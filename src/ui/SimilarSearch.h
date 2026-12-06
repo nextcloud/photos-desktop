@@ -8,6 +8,7 @@
 #include "core/InsightsService.h"
 #include "core/Session.h"
 #include "core/SimilarService.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@
 namespace ncp::ui {
 
 /// "Show Similar" from one photo (Apple §15.5): the alike photos, most alike first, its moment and best shot.
-class SimilarSearch : public QObject
+class SimilarSearch : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -37,8 +38,6 @@ class SimilarSearch : public QObject
 public:
     explicit SimilarSearch(QObject *parent = nullptr);
     ~SimilarSearch() override;
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     QString key() const { return m_key; }
@@ -57,7 +56,10 @@ Q_SIGNALS:
 
 private:
     void attach();
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::SimilarService> m_service;
     qint64 m_fileId = 0;
     core::SimilarService::Result m_result;

@@ -12,6 +12,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QPointer>
@@ -25,7 +26,7 @@ class EditGpuPlan;
 
 namespace ncp::ui {
 
-class EditViewerGpu : public QQuickItem
+class EditViewerGpu : public QQuickItem, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -48,8 +49,6 @@ public:
     explicit EditViewerGpu(QQuickItem *parent = nullptr);
     ~EditViewerGpu() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     int bucket() const { return m_bucket; }
@@ -82,7 +81,10 @@ private:
     void setReady(bool ready);
     void setEngaged(bool engaged);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     qint64 m_fileId = 0;
     int m_bucket = 1024;
     int m_revision = 0;

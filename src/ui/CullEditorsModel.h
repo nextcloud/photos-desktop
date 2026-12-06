@@ -7,6 +7,7 @@
 
 #include "core/CullEditors.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -16,7 +17,7 @@
 namespace ncp::ui {
 
 /// "Edit in…" (Apple §15.2).
-class CullEditorsModel : public QObject
+class CullEditorsModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -27,8 +28,6 @@ class CullEditorsModel : public QObject
 
 public:
     explicit CullEditorsModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QVariantList editors() const { return m_editors ? m_editors->editors() : QVariantList(); }
     QVariantList sessions() const { return m_editors ? m_editors->sessions() : QVariantList(); }
     bool saveAsCopy() const { return m_editors && m_editors->saveAsCopy(); }
@@ -44,7 +43,10 @@ Q_SIGNALS:
     void message(const QString &text);
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::CullEditors> m_editors;
 };
 

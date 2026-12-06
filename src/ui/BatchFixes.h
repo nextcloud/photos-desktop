@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -17,7 +18,7 @@
 
 namespace ncp::ui {
 
-class BatchFixes : public QObject
+class BatchFixes : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -27,8 +28,6 @@ class BatchFixes : public QObject
 
 public:
     explicit BatchFixes(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool canUndoRename() const { return !m_undo.isEmpty(); }
     QStringList tokens() const;
 
@@ -47,7 +46,9 @@ Q_SIGNALS:
     void changed(const QString &message);
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     /// fileId → previous path.
     QList<std::pair<FileId, QString>> m_undo;
 };

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@
 
 namespace ncp::ui {
 
-class AlbumShareModel : public QObject
+class AlbumShareModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -38,8 +39,6 @@ class AlbumShareModel : public QObject
 public:
     explicit AlbumShareModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString albumId() const { return m_albumId; }
     void setAlbumId(const QString &albumId);
     QString title() const { return m_title; }
@@ -69,7 +68,8 @@ private:
     void runSearch();
     void write(const QList<Collaborator> &desired);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_albumId;
     QString m_title;
     QList<Collaborator> m_collaborators;

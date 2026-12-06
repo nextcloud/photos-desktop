@@ -19,14 +19,15 @@ InsightsModel::InsightsModel(QObject *parent) : QObject(parent)
     connect(&m_refresh, &QTimer::timeout, this, &InsightsModel::reload);
 }
 
-void InsightsModel::setSession(core::Session *session)
+void InsightsModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_service)
         disconnect(m_service, nullptr, this, nullptr);
-    m_session = session;
-    m_service = core::InsightsService::of(session);
+}
+
+void InsightsModel::sessionAssigned()
+{
+    m_service = core::InsightsService::of(m_session);
     if (m_service) {
         connect(m_service, &core::InsightsService::progressChanged, this, [this] {
             Q_EMIT progressChanged();
@@ -42,7 +43,10 @@ void InsightsModel::setSession(core::Session *session)
                 });
         m_service->start();
     }
-    Q_EMIT sessionChanged();
+}
+
+void InsightsModel::sessionBound()
+{
     Q_EMIT progressChanged();
     reload();
 }

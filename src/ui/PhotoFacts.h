@@ -9,6 +9,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@
 
 namespace ncp::ui {
 
-class PhotoFacts : public QObject
+class PhotoFacts : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -41,8 +42,6 @@ class PhotoFacts : public QObject
 
 public:
     explicit PhotoFacts(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     qint64 fileId() const { return m_fileId; }
     void setFileId(qint64 fileId);
     QString camera() const { return m_camera; }
@@ -62,7 +61,9 @@ Q_SIGNALS:
 private:
     void reload();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     qint64 m_fileId = 0;
     QString m_camera, m_lens, m_exposure;
     QVariantList m_albums, m_people, m_tags;

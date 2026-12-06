@@ -35,19 +35,23 @@ EditViewerGpu::EditViewerGpu(QQuickItem *parent)
 
 EditViewerGpu::~EditViewerGpu() = default;
 
-void EditViewerGpu::setSession(core::Session *session)
+void EditViewerGpu::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     disconnect(m_loaded);
-    m_session = session;
+}
+
+void EditViewerGpu::sessionAssigned()
+{
     if (m_session) {
         m_loaded = connect(m_session->pipeline(), &media::ImagePipeline::loaded, this, [this](const QString &key, qint64 fileId) {
             if (fileId == m_fileId && !m_waitingFor.isEmpty() && key == m_waitingFor)
                 loadPreview();
         });
     }
-    Q_EMIT sessionChanged();
+}
+
+void EditViewerGpu::sessionBound()
+{
     reload();
 }
 

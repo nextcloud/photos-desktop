@@ -33,12 +33,8 @@ MapClusterModel::MapClusterModel(QObject *parent) : QAbstractListModel(parent)
             });
 }
 
-void MapClusterModel::setSession(core::Session *session)
+void MapClusterModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

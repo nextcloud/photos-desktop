@@ -38,20 +38,24 @@ QString flagName(CullFlag flag)
 
 CullActions::CullActions(QObject *parent) : QObject(parent) {}
 
-void CullActions::setSession(core::Session *session)
+void CullActions::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_service)
         disconnect(m_service, nullptr, this, nullptr);
-    m_session = session;
-    m_service = core::CullService::of(session);
+}
+
+void CullActions::sessionAssigned()
+{
+    m_service = core::CullService::of(m_session);
     if (m_service) {
         connect(m_service, &core::CullService::marksChanged, this, &CullActions::marksChanged);
         connect(m_service, &core::CullService::undoChanged, this, &CullActions::undoChanged);
         connect(m_service, &core::CullService::feedback, this, &CullActions::feedback);
     }
-    Q_EMIT sessionChanged();
+}
+
+void CullActions::sessionBound()
+{
     Q_EMIT marksChanged();
     Q_EMIT undoChanged();
 }

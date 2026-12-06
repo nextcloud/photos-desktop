@@ -90,12 +90,8 @@ ThenNowModel::ThenNowModel(QObject *parent)
 {
 }
 
-void ThenNowModel::setSession(core::Session *session)
+void ThenNowModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

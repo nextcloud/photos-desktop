@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -16,7 +17,7 @@
 
 namespace ncp::ui {
 
-class CleanupModel : public QObject
+class CleanupModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -36,8 +37,6 @@ class CleanupModel : public QObject
 
 public:
     explicit CleanupModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     QVariantList duplicates() const { return m_duplicates; }
     QVariantList largeVideos() const { return m_largeVideos; }
@@ -63,7 +62,8 @@ private:
     struct Result;
     static Result compute(const QString &databasePath);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     bool m_loading = false;
     bool m_again = false;
     QVariantList m_duplicates, m_largeVideos, m_screenshots;

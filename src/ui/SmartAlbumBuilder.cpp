@@ -45,12 +45,8 @@ SmartAlbumBuilder::SmartAlbumBuilder(QObject *parent)
     connect(&m_debounce, &QTimer::timeout, this, &SmartAlbumBuilder::recount);
 }
 
-void SmartAlbumBuilder::setSession(core::Session *session)
+void SmartAlbumBuilder::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     loadVocabulary();
     changed();
 }

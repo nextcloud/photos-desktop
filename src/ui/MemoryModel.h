@@ -8,6 +8,7 @@
 #include "core/Session.h"
 #include "domain/CommandPalette.h"
 #include "domain/Memories.h"
+#include "SessionBound.h"
 
 #include <QAbstractListModel>
 #include <QPointer>
@@ -17,7 +18,7 @@
 namespace ncp::ui {
 
 /// On this day, the year recap and trips (Apple ME-1…ME-3).
-class MemoryModel : public QAbstractListModel
+class MemoryModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -39,8 +40,6 @@ public:
     };
 
     explicit MemoryModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int limit() const { return m_limit; }
     void setLimit(int limit);
     bool loaded() const { return m_loaded; }
@@ -70,7 +69,8 @@ private:
         QString coverEtag;
     };
     QVariantMap toMap(const Row &row) const;
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     std::vector<Row> m_rows;
     int m_limit = 0;
     bool m_loaded = false;

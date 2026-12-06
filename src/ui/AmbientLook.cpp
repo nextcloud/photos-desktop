@@ -63,15 +63,15 @@ AmbientLook::AmbientLook(QObject *parent)
     });
 }
 
-void AmbientLook::setSession(core::Session *session)
+void AmbientLook::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     m_covers.clear();
     m_pendingCovers.clear();
     ++m_generation;
-    Q_EMIT sessionChanged();
+}
+
+void AmbientLook::sessionBound()
+{
     ++m_coverRevision;
     Q_EMIT coversChanged();
 }

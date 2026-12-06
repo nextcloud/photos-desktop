@@ -12,20 +12,24 @@ namespace ncp::ui {
 
 LabelActions::LabelActions(QObject *parent) : QObject(parent) {}
 
-void LabelActions::setSession(core::Session *session)
+void LabelActions::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_discover)
         disconnect(m_discover, nullptr, this, nullptr);
-    m_session = session;
-    m_discover = core::Discover::of(session);
+}
+
+void LabelActions::sessionAssigned()
+{
+    m_discover = core::Discover::of(m_session);
     if (m_discover) {
         connect(m_discover, &core::Discover::stateChanged, this, &LabelActions::stateChanged);
         connect(m_discover, &core::Discover::personRenamed, this, &LabelActions::personRenamed);
         connect(m_discover, &core::Discover::tagCreated, this, &LabelActions::tagCreated);
     }
-    Q_EMIT sessionChanged();
+}
+
+void LabelActions::sessionBound()
+{
     Q_EMIT stateChanged();
 }
 

@@ -29,12 +29,8 @@ SmartAlbumModel::SmartAlbumModel(QObject *parent) : QAbstractListModel(parent)
             });
 }
 
-void SmartAlbumModel::setSession(core::Session *session)
+void SmartAlbumModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

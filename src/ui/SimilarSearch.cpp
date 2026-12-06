@@ -23,16 +23,17 @@ SimilarSearch::~SimilarSearch()
         m_service->setFill(false);
 }
 
-void SimilarSearch::setSession(core::Session *session)
+void SimilarSearch::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_service) {
         disconnect(m_service, nullptr, this, nullptr);
         m_service->setFill(false);
     }
-    m_session = session;
-    m_service = core::SimilarService::of(session);
+}
+
+void SimilarSearch::sessionAssigned()
+{
+    m_service = core::SimilarService::of(m_session);
     if (m_service) {
         m_service->setFill(true);
         connect(m_service, &core::SimilarService::searchFinished, this,
@@ -53,7 +54,10 @@ void SimilarSearch::setSession(core::Session *session)
                         m_again.start(6000);
                 });
     }
-    Q_EMIT sessionChanged();
+}
+
+void SimilarSearch::sessionBound()
+{
     search();
 }
 

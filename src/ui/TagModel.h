@@ -7,6 +7,7 @@
 
 #include "core/Discover.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/DiscoverStore.h"
 
 #include <QAbstractListModel>
@@ -17,7 +18,7 @@
 namespace ncp::ui {
 
 /// System tags of the account: those in use (Tags page) or all assignable ones (the tag picker).
-class TagModel : public QAbstractListModel
+class TagModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -36,8 +37,6 @@ public:
         CanAssignRole
     };
     explicit TagModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool inUseOnly() const { return m_inUseOnly; }
     void setInUseOnly(bool value);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -59,7 +58,8 @@ private:
         store::TagRow tag;
         QString coverEtag;
     };
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     bool m_inUseOnly = true;
     std::vector<Row> m_rows;
     QTimer m_debounce;

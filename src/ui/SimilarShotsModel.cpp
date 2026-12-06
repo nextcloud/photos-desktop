@@ -20,16 +20,17 @@ SimilarShotsModel::~SimilarShotsModel()
         m_service->setFill(false);
 }
 
-void SimilarShotsModel::setSession(core::Session *session)
+void SimilarShotsModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_service) {
         disconnect(m_service, nullptr, this, nullptr);
         m_service->setFill(false);
     }
-    m_session = session;
-    m_service = core::SimilarService::of(session);
+}
+
+void SimilarShotsModel::sessionAssigned()
+{
+    m_service = core::SimilarService::of(m_session);
     if (m_service) {
         m_service->setFill(true);
         connect(m_service, &core::SimilarService::progressChanged, this, [this] {
@@ -87,7 +88,10 @@ void SimilarShotsModel::setSession(core::Session *session)
                     Q_EMIT changed();
                 });
     }
-    Q_EMIT sessionChanged();
+}
+
+void SimilarShotsModel::sessionBound()
+{
     Q_EMIT progressChanged();
     reload();
 }

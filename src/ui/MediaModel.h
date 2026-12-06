@@ -7,6 +7,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/AccountStore.h"
 
 #include <QAbstractListModel>
@@ -19,7 +20,7 @@
 namespace ncp::ui {
 
 /// The items of a grid: the timeline, an album, a place, a folder, the archive, search results.
-class MediaModel : public QAbstractListModel
+class MediaModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -42,8 +43,6 @@ public:
 
     explicit MediaModel(QObject *parent = nullptr);
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString source() const { return m_source; }
     void setSource(const QString &source);
     QString key() const { return m_key; }
@@ -87,7 +86,8 @@ private:
     void schedule(int delayMs = 0);
     void reload();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_source = QStringLiteral("timeline");
     QString m_key;
     QString m_kind = QStringLiteral("all");

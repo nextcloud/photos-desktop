@@ -132,12 +132,8 @@ bool AmbientWallpaper::openScreensaverSettings() const
 #endif
 }
 
-void AmbientWallpaper::setSession(core::Session *session)
+void AmbientWallpaper::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     // After the start, give the first sync a moment.
     QTimer::singleShot(4000, this, &AmbientWallpaper::tick);
 }

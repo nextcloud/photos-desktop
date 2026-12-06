@@ -12,6 +12,7 @@
 #include "ui/PlaceModel.h"
 #include "ui/PreviewUrl.h"
 #include "ui/SearchModel.h"
+#include "ui/SessionBound.h"
 #include "ui/SmartAlbumModel.h"
 
 #include <QSignalSpy>
@@ -38,6 +39,34 @@ static MediaItem item(FileId id, const QString &path, double time, MediaKind kin
     m.permissions.raw = u"RGDNVW"_s;
     return m;
 }
+
+/// A view model as `ui::SessionBound` wants it, noting what is called when.
+class BoundProbe : public QObject, public ui::SessionBound
+{
+    Q_OBJECT
+    Q_PROPERTY(ncp::core::Session *session READ session WRITE setSession NOTIFY sessionChanged)
+public:
+    QStringList calls;
+    QList<core::Session *> seen;
+
+Q_SIGNALS:
+    void sessionChanged();
+
+private:
+    void note(const QString &what)
+    {
+        calls.append(what);
+        seen.append(session());
+    }
+    void emitSessionChanged() override
+    {
+        note(u"signal"_s);
+        Q_EMIT sessionChanged();
+    }
+    void sessionAboutToChange() override { note(u"aboutToChange"_s); }
+    void sessionAssigned() override { note(u"assigned"_s); }
+    void sessionBound() override { note(u"bound"_s); }
+};
 
 class TestUiModels : public QObject
 {
@@ -86,6 +115,33 @@ private Q_SLOTS:
         m_session->shutdown();
         m_session.reset();
         m_dir.reset();
+    }
+
+    void sessionBoundSwitchesInOrder()
+    {
+        BoundProbe probe;
+        QSignalSpy changed(&probe, &BoundProbe::sessionChanged);
+        QVERIFY(!probe.session());
+        probe.setSession(nullptr); // the same: nothing
+        QVERIFY(probe.calls.isEmpty());
+        probe.setSession(m_session.get());
+        QCOMPARE(probe.calls, (QStringList{u"aboutToChange"_s, u"assigned"_s, u"signal"_s, u"bound"_s}));
+        // The previous session until the pointer is set, the new one from then on.
+        QCOMPARE(probe.seen, (QList<core::Session *>{nullptr, m_session.get(), m_session.get(), m_session.get()}));
+        QCOMPARE(changed.count(), 1);
+        probe.setSession(m_session.get());
+        QCOMPARE(changed.count(), 1);
+        // As QML sets it.
+        QVERIFY(probe.setProperty("session", QVariant::fromValue<core::Session *>(nullptr)));
+        QCOMPARE(changed.count(), 2);
+        QCOMPARE(probe.property("session").value<core::Session *>(), nullptr);
+        QCOMPARE(probe.seen.value(4), m_session.get());
+        // A session that goes away is not left dangling.
+        probe.setSession(m_session.get());
+        m_session->shutdown();
+        m_session.reset();
+        QVERIFY(!probe.session());
+        init(); // for cleanup()
     }
 
     void mediaModelTimeline()

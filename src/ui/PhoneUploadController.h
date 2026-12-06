@@ -10,6 +10,7 @@
 
 #include "core/PhoneUploadService.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -17,7 +18,7 @@
 
 namespace ncp::ui {
 
-class PhoneUploadController : public QObject
+class PhoneUploadController : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -42,8 +43,6 @@ public:
     explicit PhoneUploadController(QObject *parent = nullptr);
     ~PhoneUploadController() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString albumId() const { return m_albumId; }
     void setAlbumId(const QString &albumId);
     QString state() const { return m_state; }
@@ -77,7 +76,9 @@ private:
     void setState(const QString &state, const QString &error = {});
     void clearLink();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
     /// The link and its arrivals (core); made for the session.
     core::PhoneUploadService *m_service = nullptr;
     QString m_albumId;

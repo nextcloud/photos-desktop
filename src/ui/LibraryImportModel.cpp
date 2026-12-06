@@ -65,11 +65,8 @@ LibraryImportModel::~LibraryImportModel()
     m_thread.wait(10'000);
 }
 
-void LibraryImportModel::setSession(core::Session *session)
+void LibraryImportModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     if (m_session && m_destination.isEmpty()) {
         m_destination = m_session->features().userConfig.photosLocation;
         if (m_destination.isEmpty())
@@ -77,7 +74,6 @@ void LibraryImportModel::setSession(core::Session *session)
         Q_EMIT destinationChanged();
     }
     loadUnfinished();
-    Q_EMIT sessionChanged();
 }
 
 bool LibraryImportModel::zipAvailable() const

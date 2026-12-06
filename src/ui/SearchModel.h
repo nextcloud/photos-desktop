@@ -9,6 +9,7 @@
 
 #include "core/Session.h"
 #include "domain/NaturalSearch.h"
+#include "SessionBound.h"
 #include "store/SearchStore.h"
 #include "VocabularyLoader.h"
 
@@ -19,7 +20,7 @@ namespace ncp::ui {
 
 /// The search screen's state: typed text, chips, suggestions, what the words were understood as (Apple SR-1, SR-2,
 /// §16.2), and saving the chips as a smart album (SR-5).
-class SearchModel : public QObject
+class SearchModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -35,8 +36,6 @@ class SearchModel : public QObject
 
 public:
     explicit SearchModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString text() const { return m_text; }
     void setText(const QString &text);
     QVariantList chips() const;
@@ -75,7 +74,9 @@ private:
     void addChip(const domain::SearchFilter &filter);
     domain::SearchDates::Context context() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     VocabularyLoader m_vocabulary;
     QString m_text;
     QList<domain::SearchFilter> m_chips;

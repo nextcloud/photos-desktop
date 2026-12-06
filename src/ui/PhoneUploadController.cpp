@@ -22,15 +22,16 @@ PhoneUploadController::PhoneUploadController(QObject *parent)
 // The service (this object's child) deletes a link that is still there when it goes.
 PhoneUploadController::~PhoneUploadController() = default;
 
-void PhoneUploadController::setSession(core::Session *session)
+void PhoneUploadController::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_state != u"idle")
         stop();
     delete m_service;
     m_service = nullptr;
-    m_session = session;
+}
+
+void PhoneUploadController::sessionAssigned()
+{
     if (m_session) {
         m_service = new core::PhoneUploadService(m_session, this);
         m_service->setAlbumId(m_albumId);
@@ -60,7 +61,6 @@ void PhoneUploadController::setSession(core::Session *session)
             Q_EMIT arrivalsChanged();
         });
     }
-    Q_EMIT sessionChanged();
 }
 
 void PhoneUploadController::setAlbumId(const QString &albumId)

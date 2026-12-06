@@ -7,6 +7,7 @@
 
 #include "core/Discover.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/DiscoverStore.h"
 
 #include <QPointer>
@@ -15,7 +16,7 @@
 namespace ncp::ui {
 
 /// The Discover actions for QML (people, tags), on the session's `core::Discover`.
-class LabelActions : public QObject
+class LabelActions : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -26,8 +27,6 @@ class LabelActions : public QObject
 
 public:
     explicit LabelActions(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int peopleState() const { return m_discover ? m_discover->peopleState() : 0; }
     bool refreshing() const { return m_discover && m_discover->refreshing(); }
 
@@ -48,7 +47,10 @@ Q_SIGNALS:
     void tagCreated(qint64 tagId, const QString &name);
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::Discover> m_discover;
 };
 

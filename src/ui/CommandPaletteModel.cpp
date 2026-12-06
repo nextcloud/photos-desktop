@@ -31,13 +31,13 @@ using PaletteKind = domain::CommandPalette::Kind;
 
 CommandPaletteModel::CommandPaletteModel(QObject *parent) : QAbstractListModel(parent) {}
 
-void CommandPaletteModel::setSession(core::Session *session)
+void CommandPaletteModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     loadRecents();
-    Q_EMIT sessionChanged();
+}
+
+void CommandPaletteModel::sessionBound()
+{
     refresh();
 }
 

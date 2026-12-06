@@ -100,13 +100,13 @@ SearchModel::SearchModel(QObject *parent) : QObject(parent)
     connect(&m_vocabulary, &VocabularyLoader::loaded, this, &SearchModel::update);
 }
 
-void SearchModel::setSession(core::Session *session)
+void SearchModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    m_vocabulary.setSession(session);
-    Q_EMIT sessionChanged();
+    m_vocabulary.setSession(m_session);
+}
+
+void SearchModel::sessionBound()
+{
     update();
 }
 

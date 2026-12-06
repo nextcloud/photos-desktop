@@ -27,12 +27,8 @@ PlaceModel::PlaceModel(QObject *parent) : QAbstractListModel(parent)
             });
 }
 
-void PlaceModel::setSession(core::Session *session)
+void PlaceModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     m_debounce.start(0);
 }
 

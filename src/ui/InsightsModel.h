@@ -9,6 +9,7 @@
 #include "core/InsightsService.h"
 #include "core/Session.h"
 #include "core/SimilarService.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,7 @@
 namespace ncp::ui {
 
 /// Utilities › Insights (Apple §16.5.1).
-class InsightsModel : public QObject
+class InsightsModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -45,8 +46,6 @@ class InsightsModel : public QObject
 
 public:
     explicit InsightsModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool reading() const { return m_service && m_service->reading(); }
     int read() const { return m_service ? m_service->read() : 0; }
     int total() const { return m_service ? m_service->total() : 0; }
@@ -77,7 +76,10 @@ Q_SIGNALS:
 
 private:
     void apply(const domain::InsightsSummary &summary);
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::InsightsService> m_service;
     domain::InsightsSummary m_summary;
     bool m_loaded = false;

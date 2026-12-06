@@ -8,6 +8,7 @@
 
 #include "core/Discover.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/DiscoverStore.h"
 
 #include <QAbstractListModel>
@@ -18,7 +19,7 @@ namespace ncp::ui {
 
 /// The subfolders of a folder of the timeline (SPEC §7.11): a Depth-1 listing, `.nomedia` folders left out, only
 /// folders with media in the index. The empty path lists the timeline folders themselves.
-class FolderModel : public QAbstractListModel
+class FolderModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -34,8 +35,6 @@ class FolderModel : public QAbstractListModel
 public:
     enum Roles { PathRole = Qt::UserRole + 1, NameRole, ItemCountRole, CoverRole, CoverEtagRole };
     explicit FolderModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString path() const { return m_path; }
     void setPath(const QString &path);
     bool loading() const { return m_loading; }
@@ -60,7 +59,8 @@ Q_SIGNALS:
     void loadingChanged();
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_path;
     std::vector<Row> m_rows;
     bool m_loading = false;

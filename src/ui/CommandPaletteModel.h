@@ -8,6 +8,7 @@
 #include "core/Session.h"
 #include "domain/CommandPalette.h"
 #include "domain/NaturalSearch.h"
+#include "SessionBound.h"
 #include "store/SearchStore.h"
 
 #include <QAbstractListModel>
@@ -17,7 +18,7 @@
 namespace ncp::ui {
 
 /// The command palette's entries for the typed words (Apple §16.2).
-class CommandPaletteModel : public QAbstractListModel
+class CommandPaletteModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -29,8 +30,6 @@ class CommandPaletteModel : public QAbstractListModel
 public:
     enum Roles { ItemIdRole = Qt::UserRole + 1, TitleRole, SubtitleRole, IconRole, KindRole, KindLabelRole };
     explicit CommandPaletteModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString query() const { return m_query; }
     void setQuery(const QString &query);
     bool hasSelection() const { return m_hasSelection; }
@@ -58,7 +57,9 @@ private:
     QString recentsPath() const;
     void loadRecents();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     QString m_query;
     bool m_hasSelection = false;
     QList<domain::CommandPalette::Item> m_commands;

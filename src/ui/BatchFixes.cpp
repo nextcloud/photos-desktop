@@ -20,13 +20,13 @@ BatchFixes::BatchFixes(QObject *parent)
 {
 }
 
-void BatchFixes::setSession(core::Session *session)
+void BatchFixes::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     m_undo.clear();
-    Q_EMIT sessionChanged();
+}
+
+void BatchFixes::sessionBound()
+{
     Q_EMIT undoChanged();
 }
 

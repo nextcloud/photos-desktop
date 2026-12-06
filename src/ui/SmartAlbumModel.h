@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 #include "store/SearchStore.h"
 
 #include <QAbstractListModel>
@@ -16,7 +17,7 @@
 namespace ncp::ui {
 
 /// Smart albums kept on this device.
-class SmartAlbumModel : public QAbstractListModel
+class SmartAlbumModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -26,8 +27,6 @@ class SmartAlbumModel : public QAbstractListModel
 public:
     enum Roles { SmartAlbumIdRole = Qt::UserRole + 1, NameRole, SummaryRole, FiltersJsonRole };
     explicit SmartAlbumModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -42,7 +41,8 @@ Q_SIGNALS:
 
 private:
     void reload();
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     std::vector<store::Discover::SmartAlbum> m_rows;
     QTimer m_debounce;
 };

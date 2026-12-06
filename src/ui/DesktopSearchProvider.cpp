@@ -37,13 +37,9 @@ DesktopSearchProvider::DesktopSearchProvider(QObject *parent)
 #endif
 }
 
-void DesktopSearchProvider::setSession(core::Session *session)
+void DesktopSearchProvider::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    m_vocabulary.setSession(session);
-    Q_EMIT sessionChanged();
+    m_vocabulary.setSession(m_session);
 }
 
 QList<DesktopSearchProvider::Entry> DesktopSearchProvider::search(const QString &query) const

@@ -42,12 +42,8 @@ void LocalViewerModel::setPath(const QString &value)
     load();
 }
 
-void LocalViewerModel::setSession(core::Session *session)
+void LocalViewerModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     recheck();
 }
 

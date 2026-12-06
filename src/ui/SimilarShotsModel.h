@@ -9,6 +9,7 @@
 #include "core/InsightsService.h"
 #include "core/Session.h"
 #include "core/SimilarService.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@
 namespace ncp::ui {
 
 /// Clean up's "Similar shots" (Apple §19.3): series of one scene with the best shot to keep.
-class SimilarShotsModel : public QObject
+class SimilarShotsModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -34,8 +35,6 @@ class SimilarShotsModel : public QObject
 public:
     explicit SimilarShotsModel(QObject *parent = nullptr);
     ~SimilarShotsModel() override;
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     QVariantList groups() const { return m_groups; }
     double bytes() const { return m_bytes; }
@@ -51,7 +50,10 @@ Q_SIGNALS:
     void progressChanged();
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QPointer<core::SimilarService> m_service;
     bool m_loading = false;
     QVariantList m_groups;

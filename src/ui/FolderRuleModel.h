@@ -14,6 +14,7 @@
 #include "core/FolderRuleRunner.h"
 #include "core/Session.h"
 #include "domain/FolderRule.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -22,7 +23,7 @@
 
 namespace ncp::ui {
 
-class FolderRuleModel : public QObject
+class FolderRuleModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -35,8 +36,6 @@ class FolderRuleModel : public QObject
 
 public:
     explicit FolderRuleModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QVariantList rules() const { return m_rules; }
     QVariantList log() const { return m_log; }
     bool running() const { return m_running; }
@@ -65,7 +64,10 @@ private:
     QString holderId() const;
     static domain::FolderRule fromMap(const QVariantMap &map);
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     /// The session's runner (its child: it works on the session's store).
     QPointer<core::FolderRuleRunner> m_runner;
     bool m_forced = false;

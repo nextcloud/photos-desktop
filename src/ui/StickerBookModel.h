@@ -9,6 +9,7 @@
 
 #include "core/Session.h"
 #include "core/StickerBook.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -20,7 +21,7 @@
 
 namespace ncp::ui {
 
-class StickerBookModel : public QObject
+class StickerBookModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -55,8 +56,6 @@ public:
     explicit StickerBookModel(QObject *parent = nullptr);
     ~StickerBookModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QVariantList stickers() const { return m_stickers; }
     int count() const { return int(m_stickers.size()); }
     bool segmentationAvailable() const;
@@ -122,7 +121,9 @@ private:
     void showPackPhoto(int index);
     void autoMakePack();
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     QVariantList m_stickers;
     qint64 m_cutFileId = 0;
     double m_cutAspect = 1;

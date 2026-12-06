@@ -51,12 +51,8 @@ MemoryModel::MemoryModel(QObject *parent) : QAbstractListModel(parent)
     m_dayTimer.start();
 }
 
-void MemoryModel::setSession(core::Session *session)
+void MemoryModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

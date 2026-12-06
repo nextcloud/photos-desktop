@@ -29,12 +29,8 @@ AlbumModel::AlbumModel(QObject *parent) : QAbstractListModel(parent)
             });
 }
 
-void AlbumModel::setSession(core::Session *session)
+void AlbumModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     m_debounce.start(0);
 }
 

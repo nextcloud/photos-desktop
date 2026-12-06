@@ -98,14 +98,6 @@ FilmController::FilmController(QObject *parent)
 {
 }
 
-void FilmController::setSession(core::Session *session)
-{
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
-}
-
 bool FilmController::systemReducesMotion()
 {
     // d8-quality: one source of truth for Reduce Motion (also Motion.qml, living covers, Then and Now).

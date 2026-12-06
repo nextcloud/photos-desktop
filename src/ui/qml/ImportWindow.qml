@@ -266,6 +266,7 @@ ApplicationWindow {
             TextField {
                 id: album
                 Layout.fillWidth: true
+                //: Placeholder: no album chosen
                 placeholderText: qsTr("None")
                 selectByMouse: true
             }

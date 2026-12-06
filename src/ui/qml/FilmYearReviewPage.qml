@@ -45,6 +45,7 @@ Page {
         }
         HeaderButton {
             id: shareButton
+            //: Button, verb: share the year in review
             text: qsTr("Share")
             iconId: "share"
             enabled: review.cards.length > 0 && !cardExporter.running && !capture.running

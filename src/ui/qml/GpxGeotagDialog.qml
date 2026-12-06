@@ -91,6 +91,7 @@ Dialog {
                     iconId: "route"
                     onClicked: fileDialog.open()
                 }
+                //: Button: removes the loaded GPS tracks from the list
                 Button { text: qsTr("Clear"); enabled: gpx.pointCount > 0; onClicked: gpx.clear() }
                 BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: gpx.loading; visible: running }
             }
@@ -196,7 +197,7 @@ Dialog {
                             font: Theme.smallFont
                             color: Theme.secondaryText
                             text: Qt.formatTime(new Date(rowDelegate.modelData.time * 1000), "HH:mm") + " · "
-                                  + (rowDelegate.modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(rowDelegate.modelData.minutes.toFixed(1)))
+                                  + (rowDelegate.modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(rowDelegate.modelData.minutes.toLocaleString(Qt.locale(), "f", 1)))
                         }
                     }
                 }

@@ -50,6 +50,7 @@ Popup {
             { id: "places", title: qsTr("Places"), icon: "place", keywords: [qsTr("map"), qsTr("locations")] },
             { id: "albums", title: qsTr("Albums"), icon: "album", keywords: [] },
             { id: "shared", title: qsTr("Shared Albums"), icon: "shared", keywords: [] },
+            //: Noun: the Archive page (a destination to go to)
             { id: "archive", title: qsTr("Archive"), icon: "archive", keywords: [qsTr("hidden")] },
             { id: "search", title: qsTr("Search"), icon: "search", keywords: [qsTr("find")] }
         ]

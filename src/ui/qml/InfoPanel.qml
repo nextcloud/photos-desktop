@@ -162,6 +162,7 @@ Pane {
                     Item { Layout.fillWidth: true }
                     FlagButton {
                         iconId: "pick"
+                        //: Button, verb, culling photos: mark this photo as one to keep
                         text: qsTr("Pick")
                         checked: panel.mark.flag === "pick"
                         tint: "#2ec27e"
@@ -169,6 +170,7 @@ Pane {
                     }
                     FlagButton {
                         iconId: "reject"
+                        //: Button, verb, culling photos: mark this photo as one to throw out
                         text: qsTr("Reject")
                         checked: panel.mark.flag === "reject"
                         tint: Theme.dangerFill
@@ -191,7 +193,7 @@ Pane {
                     titleLink: (panel.details.place || "").length > 0
                     titleTip: qsTr("Show the photos of this place")
                     onTitleClicked: panel.navigateRequested("place", { name: panel.details.place })
-                    subtitle: panel.hasLocation ? panel.details.latitude.toFixed(5) + ", " + panel.details.longitude.toFixed(5) : ""
+                    subtitle: panel.hasLocation ? qsTr("%1, %2").arg(panel.details.latitude.toLocaleString(Qt.locale(), "f", 5)).arg(panel.details.longitude.toLocaleString(Qt.locale(), "f", 5)) : ""
                 }
                 Loader {
                     Layout.fillWidth: true

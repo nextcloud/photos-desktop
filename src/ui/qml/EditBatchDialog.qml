@@ -74,6 +74,7 @@ Dialog {
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
             Button {
+                //: Button: applies the chosen edits to the selected photos
                 text: qsTr("Apply")
                 enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
                 highlighted: enabled

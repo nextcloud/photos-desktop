@@ -64,6 +64,7 @@ Dialog {
                 elide: Text.ElideMiddle
             }
             Label { text: qsTr("Opens"); color: Theme.secondaryText }
+            //: Label before the name of the server a link opens ("Opens: cloud.example.com")
             Label {
                 Layout.fillWidth: true
                 text: qsTr("A public album, in a window of its own")

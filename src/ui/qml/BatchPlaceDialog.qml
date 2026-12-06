@@ -103,7 +103,7 @@ Dialog {
                     elide: Text.ElideRight
                     font: Theme.smallFont
                     color: cell.modelData.inSelection ? Theme.text : Theme.secondaryText
-                    text: cell.modelData.place || (cell.modelData.latitude.toFixed(3) + ", " + cell.modelData.longitude.toFixed(3))
+                    text: cell.modelData.place || qsTr("%1, %2").arg(cell.modelData.latitude.toLocaleString(Qt.locale(), "f", 3)).arg(cell.modelData.longitude.toLocaleString(Qt.locale(), "f", 3))
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -122,7 +122,7 @@ Dialog {
             visible: !!dialog.pickedPhoto
             color: Theme.secondaryText
             text: dialog.pickedPhoto ? qsTr("%1 · %2, %3").arg(dialog.pickedPhoto.name)
-                                           .arg(dialog.pickedPhoto.latitude.toFixed(5)).arg(dialog.pickedPhoto.longitude.toFixed(5)) : ""
+                                           .arg(dialog.pickedPhoto.latitude.toLocaleString(Qt.locale(), "f", 5)).arg(dialog.pickedPhoto.longitude.toLocaleString(Qt.locale(), "f", 5)) : ""
         }
         CheckBox {
             id: onlyMissing

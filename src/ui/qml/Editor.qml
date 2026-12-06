@@ -28,6 +28,7 @@ FocusScope {
     readonly property var tools: allTools.filter(t => (t !== "raw" || editorModel.isRaw) && (t !== "live" || editorModel.isLivePhoto))
     readonly property string tool: tools[Math.max(0, Math.min(tab, tools.length - 1))]
     readonly property var toolTitles: ({
+        //: Editor tool, verb: light and colour sliders
         adjust: qsTr("Adjust"), crop: qsTr("Crop"), remove: qsTr("Remove"), presets: qsTr("Presets"), filters: qsTr("Filters"),
         curves: qsTr("Curves"), color: qsTr("Color"), masks: qsTr("Masks"), raw: qsTr("RAW"), live: qsTr("Live")
     })
@@ -107,6 +108,7 @@ FocusScope {
             HeaderButton {
                 id: moreButton
                 iconId: "more"
+                //: Button that opens a menu with further commands
                 text: qsTr("More")
                 onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
                 Menu {
@@ -192,6 +194,7 @@ FocusScope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.topMargin: Theme.spacingS
                     visible: editorModel.showOriginal
+                    //: Label over the photo while the unedited original is shown
                     text: qsTr("Original")
                     color: Theme.overlayText
                     font: Theme.smallFont
@@ -389,7 +392,9 @@ FocusScope {
                                 rowSpacing: 0
                                 Repeater {
                                     model: [
+                                        //: Crop ratio: any shape
                                         { name: "free", label: qsTr("Freeform") }, { name: "original", label: qsTr("Original") },
+                                        //: Crop ratio 1:1
                                         { name: "square", label: qsTr("Square") }, { name: "4:3", label: "4:3" },
                                         { name: "16:9", label: "16:9" }, { name: "3:2", label: "3:2" }
                                     ]
@@ -473,6 +478,7 @@ FocusScope {
                                     font: Theme.smallFont
                                     color: parent.selected ? Theme.accent : Theme.text
                                     text: ({
+                                        //: Name of the first filter: no filter, the photo as it is
                                         none: qsTr("Original"), vivid: qsTr("Vivid"), vividWarm: qsTr("Vivid Warm"),
                                         vividCool: qsTr("Vivid Cool"), dramatic: qsTr("Dramatic"), mono: qsTr("Mono"),
                                         silvertone: qsTr("Silvertone"), noir: qsTr("Noir")
@@ -491,6 +497,7 @@ FocusScope {
                                 Layout.leftMargin: Theme.margin
                                 Layout.rightMargin: Theme.margin
                                 Layout.fillWidth: true
+                                //: Curve channel: all colours together
                                 model: [qsTr("RGB"), qsTr("Red"), qsTr("Green"), qsTr("Blue")]
                             }
                             CurvesView {
@@ -524,6 +531,7 @@ FocusScope {
                             property int band: 0
                             readonly property var bands: ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"]
                             readonly property var swatches: ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f"]
+                            //: A colour range of the colour mixer
                             readonly property var names: [qsTr("Red"), qsTr("Orange"), qsTr("Yellow"), qsTr("Green"), qsTr("Aqua"),
                                                           qsTr("Blue"), qsTr("Purple"), qsTr("Magenta")]
                             spacing: Theme.spacingL
@@ -666,6 +674,7 @@ FocusScope {
                                 vibrance: qsTr("Vibrance"), warmth: qsTr("Warmth"), tint: qsTr("Tint"), sharpness: qsTr("Sharpness"),
                                 vignette: qsTr("Vignette"), noiseReduction: qsTr("Noise Reduction"),
                                 colorNoiseReduction: qsTr("Color Noise"), straighten: qsTr("Straighten")
+                            //: Entry in the edit history: a change of the colour mixer
                             })[modelData] || (modelData.startsWith("mixer.") ? qsTr("Color")
                                               : modelData.startsWith("mask.") ? qsTr("Mask")
                                               : modelData.startsWith("raw.") ? qsTr("RAW") : modelData)

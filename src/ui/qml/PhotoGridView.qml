@@ -277,6 +277,7 @@ Item {
         property int localSelected: 0
         onAboutToShow: localSelected = Backup.library.localCount(grid.selectedFileIds())
         MenuItem {
+            //: Menu entry, verb: opens the photo in the viewer
             text: qsTr("Open")
             visible: contextMenu.index >= 0
             height: visible ? implicitHeight : 0

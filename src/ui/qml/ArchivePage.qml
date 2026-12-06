@@ -16,6 +16,7 @@ Page {
 
     header: PageHeader {
         visible: !AppLock.archiveUnlocked
+        //: Noun, page title: the place for photos hidden from the library
         title: qsTr("Archive")
     }
 
@@ -24,6 +25,7 @@ Page {
         anchors.fill: parent
         active: AppLock.archiveUnlocked
         sourceComponent: CollectionPage {
+            //: Noun, page title: the place for photos hidden from the library
             title: qsTr("Archive")
             source: "archive"
             emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.")

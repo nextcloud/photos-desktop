@@ -136,7 +136,9 @@ ColumnLayout {
                 textRole: "text"
                 valueRole: "value"
                 model: [
+                    //: How backed-up photos are sorted into subfolders: not at all
                     { value: "none", text: qsTr("None") },
+                    //: How backed-up photos are sorted into subfolders: one folder per year
                     { value: "year", text: qsTr("Year") },
                     { value: "yearMonth", text: qsTr("Year and month") },
                     { value: "yearMonthDay", text: qsTr("Year, month and day") }
@@ -166,6 +168,7 @@ ColumnLayout {
                 onToggled: Backup.setOption("typePrefix", checked)
             }
 
+            //: Label before an example of a folder path
             Label { text: qsTr("Example"); color: Theme.secondaryText }
             Label {
                 textFormat: Text.PlainText

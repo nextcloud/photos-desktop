@@ -196,6 +196,7 @@ Page {
                             Layout.fillWidth: true
                             text: page.postcard.styleTitle(modelData)
                             checkable: true
+                //: Caption, noun: the picture side of a postcard
                             checked: page.postcard.style === modelData
                             highlighted: checked
                             onClicked: { page.postcard.style = modelData; flipper.flipped = false }
@@ -227,6 +228,7 @@ Page {
                 }
                 Label {
                     textFormat: Text.PlainText
+                //: Caption: the text written on the postcard's back
                     Layout.leftMargin: Theme.spacingXxl
                     Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
@@ -262,6 +264,7 @@ Page {
                             onClicked: { page.postcard.stamp = modelData; flipper.flipped = true }
                         }
                     }
+                //: Caption, noun: the postage stamp drawn on the postcard
                 }
 
                 Caption { text: qsTr("Sharing"); visible: page.postcard.sent }

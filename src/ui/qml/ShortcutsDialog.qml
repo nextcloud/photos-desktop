@@ -15,6 +15,7 @@ Dialog {
     standardButtons: Dialog.Close
 
     readonly property var groups: [
+        //: Heading of a group of keyboard shortcuts
         { title: qsTr("General"), rows: [
             [qsTr("Search"), "Ctrl+F"], [qsTr("Settings"), "Ctrl+,"], [qsTr("Sync now"), "Ctrl+Shift+R"], [qsTr("Photo frame"), "F5"],
             [qsTr("Show or hide the sidebar"), "F9"], [qsTr("Full screen"), "F11"], [qsTr("Quit"), "Ctrl+Q"]] },

@@ -253,8 +253,8 @@ FocusScope {
                 anchors.bottom: parent.bottom
                 anchors.margins: 14
                 visible: (toggles.peaking || toggles.clipping) && cullAnalysis.ready
-                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((cullAnalysis.peakingCoverage * 100).toFixed(1)) : "",
-                       toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toFixed(1)) : ""]
+                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((cullAnalysis.peakingCoverage * 100).toLocaleString(Qt.locale(), "f", 1)) : "",
+                       toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toLocaleString(Qt.locale(), "f", 1)) : ""]
                       .filter(s => s.length > 0).join("  ·  ")
                 color: Theme.overlayText
                 padding: Theme.spacingS

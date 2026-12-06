@@ -72,6 +72,7 @@ Page {
             implicitWidth: 130
             model: [qsTr("All Years")].concat(travel.years.map(y => String(y)))
             onActivated: index => travel.year = index === 0 ? 0 : travel.years[index - 1]
+            //: Name of the control that chooses the year shown on the globe
             Accessible.name: qsTr("Year")
         }
         HeaderButton {

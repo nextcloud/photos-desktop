@@ -71,6 +71,7 @@ Popup {
             }
             Button {
                 visible: !Uploads.running && Uploads.count > 0
+                //: Button: removes finished uploads from the list
                 text: qsTr("Clear")
                 flat: true
                 onClicked: Uploads.clearFinished()

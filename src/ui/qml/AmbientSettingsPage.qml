@@ -108,6 +108,7 @@ ColumnLayout {
             }
         }
 
+        //: Label before a choice of how often the wallpaper changes ("Change: every day")
         Label { text: qsTr("Change") }
         ComboBox {
             model: [qsTr("Every hour"), qsTr("Every day")]
@@ -118,6 +119,7 @@ ColumnLayout {
         Label { text: qsTr("Show on") }
         ComboBox {
             enabled: AmbientWallpaper.canSetLockScreen
+            //: Where the wallpaper is set: the desktop background (not the lock screen)
             model: [qsTr("Desktop"), qsTr("Lock screen"), qsTr("Desktop and lock screen")]
             currentIndex: AmbientWallpaper.targets - 1
             onActivated: index => AmbientWallpaper.targets = index + 1
@@ -221,6 +223,7 @@ ColumnLayout {
             id: saverBox
             Layout.preferredWidth: 260
             readonly property var entries: {
+                //: First entry of the album list: no album chosen
                 const result = [{ key: "", title: qsTr("None") }]
                 for (let i = 0; i < albums.count; ++i) { const a = albums.get(i); result.push({ key: a.albumId, title: a.title }) }
                 return result
@@ -258,6 +261,7 @@ ColumnLayout {
         spacing: Theme.spacingXl
         Label { text: qsTr("Viewer background") }
         ComboBox {
+            //: The viewer's background: tinted with the colour of the photo
             model: [qsTr("Photo colour"), qsTr("Black")]
             currentIndex: AmbientLook.viewerBackground === "black" ? 1 : 0
             onActivated: index => AmbientLook.viewerBackground = index === 1 ? "black" : "photo"

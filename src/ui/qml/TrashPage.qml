@@ -66,6 +66,7 @@ Page {
         }
         HeaderButton {
             id: moreButton
+            //: Button that opens a menu with further commands
             text: qsTr("More")
             iconId: "more"
             visible: AppLock.archiveUnlocked

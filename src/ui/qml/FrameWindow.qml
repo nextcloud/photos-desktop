@@ -185,6 +185,7 @@ Window {
         anchors.top: parent.top
         anchors.margins: 32
         color: Theme.overlayText
+        //: Shown while the photo frame (slideshow) is paused
         text: qsTr("Paused")
         style: Text.Raised
         styleColor: Theme.overlayTextShadow

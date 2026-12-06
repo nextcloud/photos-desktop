@@ -90,6 +90,7 @@ ColumnLayout {
                         title: modelData.name
                         subtitle: App.formatBytes(modelData.size)
                         selected: modelData.shot === groupView.kept
+                        //: Badge on the photo of a series that is kept (the others can be deleted)
                         badge: modelData.shot === groupView.kept ? qsTr("Keep") : modelData.canDelete ? qsTr("Delete") : qsTr("Can't delete")
                         onClicked: {
                             const next = Object.assign({}, section.keepChoice)

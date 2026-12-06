@@ -82,6 +82,7 @@ Page {
         HeaderButton {
             id: moreButton
             visible: !page.settingUp
+            //: Button that opens a menu with further commands
             text: qsTr("More")
             iconId: "more"
             onClicked: familyMenu.popup(moreButton, 0, moreButton.height)
@@ -283,6 +284,7 @@ Page {
                                 onClicked: family.share(family.idsOf(card.modelData.fileIds))
                             }
                             Button {
+                                //: Button, verb: look through the photos suggested for the family library
                                 text: qsTr("Review")
                                 onClicked: page.openPhotos(card.modelData.title, card.modelData.fileIds)
                             }

@@ -54,6 +54,7 @@ ScrollView {
             unsetText: qsTr("Camera")
         }
         EditorSlider {
+            //: Slider for RAW photos: how much fine detail is brought out
             model: panel.model; name: "raw.detail"; label: qsTr("Detail"); from: 0; to: 1
             isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.detail") }
             unsetText: qsTr("Camera")

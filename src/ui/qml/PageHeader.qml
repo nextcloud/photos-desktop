@@ -131,6 +131,7 @@ ToolBar {
         HeaderButton {
             id: backButton
             visible: header.showBack && !header.selecting
+            //: Button: goes back to the page before
             text: qsTr("Back")
             iconId: "back"
             onClicked: header.backClicked()
@@ -205,6 +206,7 @@ ToolBar {
                     readonly property var view: header.pageGrid ? header.pageGrid.gridView : null
                     spacing: trailing.spacing
                     Accessible.role: Accessible.ToolBar
+                    //: Name of the toolbar with the commands for the selected photos
                     Accessible.name: qsTr("Selection")
                     HeaderButton {
                         text: Commands.all.favorite.text

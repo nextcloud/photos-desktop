@@ -37,11 +37,6 @@ ApplicationWindow {
         session: App.session
     }
 
-    function formatBytes(bytes) {
-        if (bytes >= 1e9) return qsTr("%1 GB").arg((bytes / 1e9).toFixed(1))
-        if (bytes >= 1e6) return qsTr("%1 MB").arg((bytes / 1e6).toFixed(1))
-        return qsTr("%1 KB").arg(Math.max(1, Math.round(bytes / 1e3)))
-    }
     function yearsText(map) {
         if (!map.firstYear)
             return ""
@@ -189,7 +184,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 Layout.leftMargin: Theme.margin
                 text: qsTr("%n photo(s)", "", win.plan.photos || 0) + " · " + qsTr("%n video(s)", "", win.plan.videos || 0)
-                      + " · " + win.formatBytes(win.plan.bytes || 0)
+                      + " · " + App.formatBytes(win.plan.bytes || 0)
                 font: Theme.titleFont
             }
             Label {
@@ -244,6 +239,7 @@ ApplicationWindow {
                 visible: (win.plan.albums || []).length > 0
                 text: (win.plan.albums || []).join(", ")
             }
+            //: Section heading: where the imported photos go on the server
             Label { Layout.leftMargin: Theme.margin; text: qsTr("Where"); font: Theme.sectionFont }
             RowLayout {
                 Layout.fillWidth: true
@@ -293,6 +289,7 @@ ApplicationWindow {
                           + (modelData.examples.length > 0 ? " (" + modelData.examples.join(", ") + ")" : "")
                 }
             }
+            //: Section heading: the folders and archives chosen for import
             Label { Layout.leftMargin: Theme.margin; text: qsTr("Chosen"); font: Theme.sectionFont }
             Repeater {
                 model: importer.sources
@@ -444,6 +441,7 @@ ApplicationWindow {
                 rowSpacing: Theme.spacingXs
                 Repeater {
                     model: [
+                        //: Row of the import's result: number of files uploaded
                         [qsTr("Uploaded"), win.result.uploaded || 0],
                         [qsTr("Already on your Nextcloud"), win.result.matched || 0],
                         [qsTr("Copies imported once"), (win.result.duplicatesInExport || 0) + (win.result.duplicatesAcrossSources || 0)],
@@ -451,6 +449,7 @@ ApplicationWindow {
                         [qsTr("Captions"), win.result.captions || 0],
                         [qsTr("Places given back"), win.result.locations || 0],
                         [qsTr("Archived"), win.result.archived || 0],
+                        //: Row of the import's result: number of files that failed
                         [qsTr("Failed"), win.result.failed || 0]
                     ]
                     delegate: RowLayout {

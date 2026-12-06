@@ -259,6 +259,7 @@ Rectangle {
                 }
 
                 SectionCaption {
+                    //: Collapsible section of the sidebar with the less used pages
                     text: qsTr("More")
                     collapsible: true
                     open: sidebar.utilitiesOpen

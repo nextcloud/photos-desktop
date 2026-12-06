@@ -103,6 +103,7 @@ Page {
                 height: 28
                 text: qsTr("Clear")
                 onClicked: {
+                //: Button: removes all search filters
                     searchModel.clear()
                     if (AppWindow.mainView)
                         AppWindow.mainView.setSearchText("")
@@ -141,6 +142,7 @@ Page {
             Button {
                 text: qsTr("Apply")
                 highlighted: true
+                //: Button: applies the chosen date range to the search
                 onClicked: searchModel.applyUnderstood()
             }
         }

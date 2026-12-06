@@ -141,6 +141,7 @@ Page {
         }
         HeaderButton {
             visible: page.cutting
+            //: Button, verb: copies the sticker to the clipboard
             text: qsTr("Copy")
             iconId: "copy"
             enabled: book.cutPreview.length > 0
@@ -251,6 +252,7 @@ Page {
             Menu {
                 id: tileMenu
                 MenuItem {
+                    //: Button, verb: copies the sticker to the clipboard
                     text: qsTr("Copy")
                     onTriggered: if (book.copy(tile.modelData.id)) Notifier.showMessage(qsTr("Copied the sticker."))
                 }
@@ -406,6 +408,7 @@ Page {
                     onClicked: { page.strokes = page.strokes.slice(0, -1); page.updatePreview() }
                 }
                 Button {
+                    //: Button: removes what was drawn to cut out a sticker
                     text: qsTr("Clear")
                     enabled: page.strokes.length > 0
                     onClicked: { page.strokes = []; page.updatePreview() }
@@ -423,6 +426,7 @@ Page {
             Layout.margins: Theme.spacingXxl
             spacing: Theme.spacing
 
+            //: Caption, noun: how the sticker's edge is drawn
             Label { text: qsTr("Style"); font: Theme.captionFont; color: Theme.secondaryText }
             GridLayout {
                 Layout.fillWidth: true

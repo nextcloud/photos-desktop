@@ -271,6 +271,7 @@ Page {
 
             Section {
                 visible: Backup.enabled && page.showDetails && Backup.waiting.length > 0
+                //: Section title: files that wait to be uploaded
                 title: qsTr("Waiting")
                 count: Backup.counts.pending || 0
                 Repeater {
@@ -410,6 +411,7 @@ Page {
                 icon.height: 14
                 rotation: section.collapsed ? 0 : 90
                 onClicked: section.collapsed = !section.collapsed
+                //: Verb: expands a collapsed section (the opposite is "Hide")
                 Accessible.name: section.collapsed ? qsTr("Show") : qsTr("Hide")
                 ToolTip.visible: hovered || visualFocus
                 ToolTip.delay: 600

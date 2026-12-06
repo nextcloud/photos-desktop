@@ -76,6 +76,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
                                 text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
+                                //: Noun: a group of users an album is shared with (not "to group")
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
                                 elide: Text.ElideRight
@@ -85,6 +86,7 @@ Dialog {
                         Label {
                             visible: rowDelegate.modelData.added
                             text: qsTr("Added")
+                            //: Beside a person or group: already one of the people the album is shared with
                             color: Theme.tertiaryText
                             font: Theme.smallFont
                         }
@@ -120,6 +122,7 @@ Dialog {
                 }
                 Label {
                     text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
+                    //: Noun: a group of users an album is shared with (not "to group")
                     color: Theme.secondaryText
                     font: Theme.smallFont
                 }

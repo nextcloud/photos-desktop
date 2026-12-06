@@ -112,7 +112,10 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.secondaryText
             font: Theme.smallFont
-            text: phoneController.expiresText + " " + qsTr("Anyone with the link can upload, nobody can see or download what is there.")
+            //: %1 is a whole sentence that says when the link ends, such as "The link works until 18:30."
+            text: phoneController.expiresText.length > 0
+                  ? qsTr("%1 Anyone with the link can upload, nobody can see or download what is there.").arg(phoneController.expiresText)
+                  : qsTr("Anyone with the link can upload, nobody can see or download what is there.")
         }
 
         RowLayout {

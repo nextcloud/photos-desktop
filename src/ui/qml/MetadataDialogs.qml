@@ -171,8 +171,9 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
-                text: qsTr("%n photo(s) selected", "", locationDialog.info.count || 0) + " · "
-                      + qsTr("%n with a location", "", locationDialog.info.located || 0)
+                //: %1 is "3 photos selected", %2 is "2 with a location": two facts about the selection in one line
+                text: qsTr("%1 · %2").arg(qsTr("%n photo(s) selected", "", locationDialog.info.count || 0))
+                                     .arg(qsTr("%n with a location", "", locationDialog.info.located || 0))
             }
             RadioButton { id: setPlace; text: qsTr("Set the location"); checked: true }
             TextField {
@@ -237,9 +238,9 @@ Item {
                 textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 visible: setPlace.checked && positionField.text.length > 0
-                text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toFixed(5))
+                text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toLocaleString(Qt.locale(), "f", 5))
                                                     .arg(locationDialog.position[0] >= 0 ? qsTr("N") : qsTr("S"))
-                                                    .arg(Math.abs(locationDialog.position[1]).toFixed(5))
+                                                    .arg(Math.abs(locationDialog.position[1]).toLocaleString(Qt.locale(), "f", 5))
                                                     .arg(locationDialog.position[1] >= 0 ? qsTr("E") : qsTr("W"))
                                               : qsTr("Not a position. Paste coordinates from a map, for example from OpenStreetMap.")
                 color: locationDialog.position ? Theme.secondaryText : Theme.danger

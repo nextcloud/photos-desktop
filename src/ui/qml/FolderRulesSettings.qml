@@ -141,6 +141,7 @@ ColumnLayout {
             columnSpacing: Theme.spacingL
             rowSpacing: Theme.spacingM
             Label { text: qsTr("Name:") }
+            //: Placeholder of a field that may stay empty
             TextField { id: nameField; Layout.fillWidth: true; placeholderText: qsTr("Optional") }
             Label { text: qsTr("When photos arrive in:") }
             ComboBox { id: folderBox; Layout.fillWidth: true; editable: true }

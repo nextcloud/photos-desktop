@@ -20,8 +20,11 @@ ColumnLayout {
     ButtonGroup { id: effects }
     Repeater {
         model: [
+            //: Effect of a Live Photo (a photo with a short motion clip): plays the motion as taken
             { effect: "live", title: qsTr("Live"), detail: qsTr("The photo with its motion, as taken.") },
+            //: Effect of a Live Photo: the motion repeats
             { effect: "loop", title: qsTr("Loop"), detail: qsTr("The motion plays over and over.") },
+            //: Effect of a Live Photo: the motion plays forwards and backwards
             { effect: "bounce", title: qsTr("Bounce"), detail: qsTr("The motion plays forwards and back.") },
             { effect: "longExposure", title: qsTr("Long Exposure"), detail: qsTr("Moving water and lights blur, as with a slow shutter.") }
         ]

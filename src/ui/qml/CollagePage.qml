@@ -73,6 +73,7 @@ Page {
     }
 
     header: PageHeader {
+        //: Noun, page title: a greeting card made of photos
         title: page.cardTitle.length > 0 ? qsTr("Card") : qsTr("Collage")
         subtitle: qsTr("%n photo(s)", "", collageModel.fileIds.length)
         showBack: page.StackView.view && page.StackView.view.depth > 1
@@ -274,6 +275,7 @@ Page {
                         model: [{ id: "classic", text: qsTr("Classic"), color: "#ffffff" }, { id: "night", text: qsTr("Night"), color: "#15181c" },
                                 { id: "paper", text: qsTr("Paper"), color: "#f3ead8" }, { id: "ocean", text: qsTr("Ocean"), color: "#0082c9" }]
                         delegate: AbstractButton {
+                        //: A collage layout: photos in rows and columns
                             id: abstractButtonDelegate
                             required property var modelData
                             implicitWidth: 34
@@ -288,6 +290,7 @@ Page {
                                 color: abstractButtonDelegate.modelData.color
                                 border.width: page.collage.theme === abstractButtonDelegate.modelData.id ? 3 : 1
                                 border.color: page.collage.theme === abstractButtonDelegate.modelData.id ? Theme.accent : Theme.separator
+                //: Caption, noun: the collage's shape (square, portrait, landscape)
                             }
                         }
                     }
@@ -295,19 +298,23 @@ Page {
                 }
                 RowLayout {
                     Layout.leftMargin: 16
+                    //: A collage format: as wide as high
                     Layout.rightMargin: 16
                     Label { text: qsTr("Background"); Layout.fillWidth: true }
                     AbstractButton {
                         implicitWidth: 44
                         implicitHeight: 26
                         hoverEnabled: true
+                //: Caption, noun: the collage's colour scheme
                         Accessible.name: qsTr("Background Colour")
                         ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Background Colour")
                         onClicked: colorDialog.open()
                         background: Rectangle {
                             radius: Theme.radius
+                        //: A collage colour theme (white)
                             color: page.collage.background
+                                //: A collage colour theme (cream, like paper)
                             border.color: Theme.separator
                         }
                     }
@@ -335,8 +342,9 @@ Page {
 
                 Caption { text: qsTr("Text") }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
+                    //: The collage's background colour
                     Layout.fillWidth: true
                     placeholderText: qsTr("Title")
                     text: page.collage.title
@@ -371,6 +379,7 @@ Page {
                 }
                 Item { implicitHeight: 12 }
             }
+                //: Caption, noun: the title and subtitle written on the collage
         }
     }
 

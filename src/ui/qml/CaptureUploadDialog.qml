@@ -192,6 +192,7 @@ Dialog {
                 property string wantedId: ""
                 property string wantedName: ""
                 model: {
+                    //: First entry of the album list: do not add the uploads to an album
                     const list = [qsTr("None")]
                     for (let i = 0; i < albums.count; ++i)
                         list.push(albums.get(i).title)

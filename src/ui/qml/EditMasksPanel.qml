@@ -18,6 +18,7 @@ ScrollView {
     property int selected: 0
 
     readonly property var targets: ["subject", "background", "sky", "people"]
+    //: A mask in the photo editor: the main subject of the picture
     readonly property var titles: ({ subject: qsTr("Subject"), background: qsTr("Background"), sky: qsTr("Sky"), people: qsTr("People") })
 
     function title(mask) {

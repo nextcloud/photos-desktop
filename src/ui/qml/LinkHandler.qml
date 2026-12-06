@@ -193,6 +193,7 @@ Item {
         Component.onCompleted: {
             const ok = standardButton(Dialog.Ok)
             if (ok)
+                //: Button, verb: switch to the other account
                 ok.text = qsTr("Switch")
         }
         onAccepted: {

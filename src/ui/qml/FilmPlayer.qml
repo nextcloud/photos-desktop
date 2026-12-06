@@ -476,6 +476,7 @@ FocusScope {
             }
         }
         Repeater {
+            //: Speed of a film: slow
             model: film.mode === "throughTheYears" ? [{ id: "slow", label: qsTr("Slow") }, { id: "normal", label: qsTr("Normal") },
                                                       { id: "fast", label: qsTr("Fast") }] : []
             delegate: MenuItem {
@@ -569,6 +570,7 @@ FocusScope {
                 ViewerButton {
                     large: true
                     iconId: film.playing ? "pause" : "play"
+                    //: Button: pauses the film
                     text: film.playing ? qsTr("Pause") : qsTr("Play")
                     onClicked: film.togglePlaying()
                 }
@@ -594,6 +596,7 @@ FocusScope {
                     to: Math.max(0.1, film.duration)
                     value: film.time
                     focusPolicy: Qt.NoFocus
+                    //: Slider: where in the film the playback is
                     Accessible.name: qsTr("Position")
                     onMoved: film.seek(value)
                 }
@@ -628,7 +631,9 @@ FocusScope {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
-                text: exporter.soundNote + " " + qsTr("The film is saved in your Videos folder.")
+                //: %1 is a whole sentence about the film's sound, such as "The film is saved without sound."
+                text: exporter.soundNote.length > 0 ? qsTr("%1 The film is saved in your Videos folder.").arg(exporter.soundNote)
+                                                    : qsTr("The film is saved in your Videos folder.")
             }
             GridLayout {
                 columns: 2

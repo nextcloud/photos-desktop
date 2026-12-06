@@ -228,6 +228,7 @@ Pane {
                 Label { text: qsTr("Issued by"); color: Theme.secondaryText }
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.issuer || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Expires"); color: Theme.secondaryText }
+                //: Label before a certificate's expiry date
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.expires || "" }
                 Label {
                     text: App.pendingCertificate.changed ? qsTr("New SHA-256") : qsTr("SHA-256")

@@ -224,6 +224,7 @@ Page {
         Keys.onReturnPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
         Keys.onEnterPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
         Accessible.role: Accessible.List
+        //: Name of a list, noun, plural: places photographed again years later
         Accessible.name: qsTr("Spots")
         delegate: Item {
             id: spotCard

@@ -263,6 +263,7 @@ ApplicationWindow {
                 // Map (discover, SPEC §7.8): the tile server.
                 SettingsGroup {
                     visible: settings.page === "privacy" // the tile server is a privacy choice
+                    //: Section heading, noun: settings of the map in Places
                     title: qsTr("Map")
                     section: true
                     Label {
@@ -298,6 +299,7 @@ ApplicationWindow {
                         spacing: Theme.spacingM
                         Button {
                             text: qsTr("Apply")
+                            //: Button: uses the address typed for the map tiles
                             enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
                             onClicked: MapSettings.tileUrl = tileField.text
                         }

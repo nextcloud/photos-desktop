@@ -73,6 +73,7 @@ Page {
         HeaderButton {
             visible: prompts.enabled
             id: moreButton
+            //: Button that opens a menu with further commands
             text: qsTr("More")
             iconId: "more"
             onClicked: moreMenu.popup(moreButton, 0, moreButton.height)

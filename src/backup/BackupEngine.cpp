@@ -112,9 +112,14 @@ void BackupEngine::forgetSource(const QString &sourceId)
 {
     if (deferWhileBusy([this, sourceId] { forgetSource(sourceId); }))
         return;
-    open();
-    m_ledger->removeSource(sourceId);
-    refreshCounts();
+    try {
+        open();
+        m_ledger->removeSource(sourceId);
+        refreshCounts();
+    } catch (const store::SqlError &error) {
+        storageFailed(error.message());
+        return;
+    }
     publish(true);
     Q_EMIT ledgerChanged();
 }
@@ -125,6 +130,20 @@ void BackupEngine::refreshCounts()
     for (const auto &source : m_settings.sources)
         ids.append(source.id);
     m_status.counts = ids.isEmpty() ? BackupLedger::Counts{} : m_ledger->counts(ids);
+}
+
+void BackupEngine::storageFailed(const QString &detail)
+{
+    // The app's own database on this computer (a full disk, a locked or damaged file): nothing the server has to do
+    // with and nothing that is different a moment later. No retry is asked for; the model's periodic pass looks again.
+    qCWarning(lcBackup) << "backup database error:" << detail;
+    m_status.phase = BackupStatus::Phase::Failed;
+    m_status.blocker = u"localStorage"_s;
+    m_status.message = tr("The backup could not save its progress on this computer. Check that the disk is not full.");
+    m_status.retryIn = 0;
+    m_status.currentName.clear();
+    m_status.currentPath.clear();
+    publish(true);
 }
 
 void BackupEngine::publish(bool force)
@@ -348,7 +367,17 @@ void BackupEngine::runPass(bool force)
         return;
     }
     m_busy = true;
-    runPassNow(force);
+    try {
+        runPassNow(force);
+    } catch (const store::SqlError &error) {
+        storageFailed(error.message());
+    }
+    // However the pass ended (an error, new settings), it does not go on saying that it runs. A cancelled engine is on
+    // its way out and says nothing more.
+    if (m_status.isRunning() && !cancelled()) {
+        m_status.phase = BackupStatus::Phase::Idle;
+        publish(true);
+    }
     m_busy = false;
     runDeferred();
 }
@@ -475,12 +504,6 @@ void BackupEngine::runPassNow(bool force)
         Work none;
         handleError(none, error);
         refreshCounts();
-        publish(true);
-        return;
-    } catch (const store::SqlError &error) {
-        qCWarning(lcBackup) << "ledger error:" << error.message();
-        m_status.phase = BackupStatus::Phase::Failed;
-        m_status.message = tr("The backup database could not be written.");
         publish(true);
         return;
     }
@@ -705,16 +728,25 @@ void BackupEngine::importFiles(const ImportRequest &request)
     if (deferWhileBusy([this, request] { importFiles(request); }))
         return;
     m_busy = true;
-    importNow(request);
+    ImportResult result;
+    result.deviceId = request.deviceId;
+    try {
+        importNow(request, result);
+        refreshCounts();
+    } catch (const store::SqlError &error) {
+        // The app's own database (a full disk, a locked file): the import ends here and says so.
+        qCWarning(lcBackup) << "backup database error during an import:" << error.message();
+        result.error = tr("The import could not save its progress on this computer. Check that the disk is not full.");
+    }
+    Q_EMIT ledgerChanged();
+    Q_EMIT importFinished(result);
     m_busy = false;
     runDeferred();
 }
 
-void BackupEngine::importNow(const ImportRequest &request)
+void BackupEngine::importNow(const ImportRequest &request, ImportResult &result)
 {
     open();
-    ImportResult result;
-    result.deviceId = request.deviceId;
     if (request.mtpFiles.empty()) {
         importBatch(request, result);
     } else {
@@ -725,6 +757,8 @@ void BackupEngine::importNow(const ImportRequest &request)
         // The names come from the device: each one is made safe, and the result must lie below the staging folder
         // before anything is created, written or removed (no `..`, separators or links out of it).
         QDir().mkpath(request.root);
+        // Also when the import ends on an error.
+        const auto removeStaging = qScopeGuard([&request] { QDir(request.root).removeRecursively(); });
         for (size_t from = 0; from < request.mtpFiles.size() && !cancelled(); from += batch) {
             ImportRequest part = request;
             part.relativePaths.clear();
@@ -763,17 +797,14 @@ void BackupEngine::importNow(const ImportRequest &request)
                 part.relativePaths.append(file.path);
                 part.localPaths.insert(file.path, local);
             }
-            const bool go = part.relativePaths.isEmpty() || importBatch(part, result);
-            for (const auto &local : staged)
-                QFile::remove(local);
-            if (!go)
+            const auto removeStaged = qScopeGuard([&staged] {
+                for (const auto &local : staged)
+                    QFile::remove(local);
+            });
+            if (!part.relativePaths.isEmpty() && !importBatch(part, result))
                 break;
         }
-        QDir(request.root).removeRecursively();
     }
-    refreshCounts();
-    Q_EMIT ledgerChanged();
-    Q_EMIT importFinished(result);
 }
 
 bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &result)

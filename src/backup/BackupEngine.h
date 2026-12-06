@@ -62,7 +62,8 @@ struct BackupStatus
     qint64 currentSize = 0;
     /// Pause reason or error for the user.
     QString message;
-    /// Problems only the user can fix (the pass stopped): "unauthorized", "insufficientStorage", "forbidden".
+    /// Problems only the user can fix (the pass stopped): "unauthorized", "insufficientStorage", "forbidden",
+    /// "serverTrust", "localStorage" (the app's own database could not be read or written: a full disk).
     QString blocker;
     int uploadedThisPass = 0;
     /// First run summary.
@@ -175,9 +176,11 @@ private:
     void open();
     void publish(bool force = false);
     void runPassNow(bool force);
-    void importNow(const ImportRequest &request);
+    void importNow(const ImportRequest &request, ImportResult &result);
     bool deferWhileBusy(std::function<void()> work);
     void runDeferred();
+    /// The account database failed (`store::SqlError`): the pass ends as failed with the "localStorage" blocker.
+    void storageFailed(const QString &detail);
     std::optional<Work> evaluate(const LocalFile &file, const LedgerEntry *row, const BackupSource &source,
                                  bool *unstable, bool checkStable = true);
     void hashLayer(std::vector<Work> &work);

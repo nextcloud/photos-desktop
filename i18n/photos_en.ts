@@ -1209,6 +1209,20 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n kept on the device because the server copy could not be verified</source>
+        <translation>
+            <numerusform>%n kept on the device because the server copy could not be verified</numerusform>
+            <numerusform>%n kept on the device because the server copy could not be verified</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n kept on the device because it could not be moved to the trash</source>
+        <translation>
+            <numerusform>%n kept on the device because it could not be moved to the trash</numerusform>
+            <numerusform>%n kept on the device because it could not be moved to the trash</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n photo(s) moved to the trash</source>
         <translation>
             <numerusform>%n photo moved to the trash</numerusform>
@@ -1347,10 +1361,27 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n upload(s) for a removed account were dropped.</source>
+        <translation>
+            <numerusform>%n upload for a removed account was dropped.</numerusform>
+            <numerusform>%n uploads for a removed account were dropped.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</source>
         <translation>
             <numerusform>%n photo or video in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>
             <numerusform>%n photos or videos in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::edit::EditLibrary</name>
+    <message numerus="yes">
+        <source>Edits pasted to %n photo(s).</source>
+        <translation>
+            <numerusform>Edits pasted to %n photo.</numerusform>
+            <numerusform>Edits pasted to %n photos.</numerusform>
         </translation>
     </message>
 </context>

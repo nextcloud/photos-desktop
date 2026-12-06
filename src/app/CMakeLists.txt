@@ -28,7 +28,9 @@ install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAK
 file(GLOB NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_*.ts)
 list(REMOVE_ITEM NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts)
 qt_add_translations(nextcloud-photos
-    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos ncp_backup ncp_platform
+    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos ncp_backup ncp_platform ncp_edit ncp_media
+    # The screen saver's target exists on Windows only; its strings are read from the source on every platform.
+    SOURCES ${PROJECT_SOURCE_DIR}/src/screensaver/main.cpp
     TS_FILES ${NCP_TS_FILES}
     PLURALS_TS_FILE ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts
     RESOURCE_PREFIX /i18n

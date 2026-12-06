@@ -7,6 +7,7 @@
 #include "domain/FuzzyMatch.h"
 #include "domain/SmartRule.h" // organize
 #include "SearchModelsShared.h"
+#include "store/SearchStore.h"
 #include "store/Sqlite.h"
 
 #include <QCoreApplication>

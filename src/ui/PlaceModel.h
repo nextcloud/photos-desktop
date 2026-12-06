@@ -7,7 +7,6 @@
 
 #include "core/Session.h"
 #include "SessionBound.h"
-#include "store/AccountStore.h"
 
 #include <QAbstractListModel>
 #include <QPointer>

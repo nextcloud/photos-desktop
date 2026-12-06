@@ -8,6 +8,7 @@
 #include "domain/SmartRule.h" // organize
 #include "SearchModelsShared.h"
 #include "store/Readers.h"
+#include "store/SearchStore.h"
 #include "store/Sqlite.h"
 
 #include <QFile>

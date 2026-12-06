@@ -7,7 +7,6 @@
 
 #include "core/Session.h"
 #include "domain/NaturalSearch.h"
-#include "store/SearchStore.h"
 
 #include <QPointer>
 #include <QTimer>

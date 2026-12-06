@@ -4,9 +4,6 @@
 #include "PersonModel.h"
 
 #include "DiscoverModelsShared.h"
-#include "net/Client.h"
-#include "net/Http.h"
-#include "net/LabelsApi.h"
 #include "store/Sqlite.h"
 
 #include <QLoggingCategory>

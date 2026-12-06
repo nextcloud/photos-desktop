@@ -8,7 +8,6 @@
 #include "core/Discover.h"
 #include "core/Session.h"
 #include "SessionBound.h"
-#include "store/DiscoverStore.h"
 
 #include <QPointer>
 #include <QQmlEngine>

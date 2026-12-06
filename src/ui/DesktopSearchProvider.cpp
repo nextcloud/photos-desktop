@@ -5,6 +5,7 @@
 
 #include "AppLockController.h"
 #include "domain/FuzzyMatch.h"
+#include "store/SearchStore.h"
 
 #ifdef NCP_HAVE_LINUX_DBUS
 #include "platform/linux/DesktopSearch.h"

@@ -3,14 +3,13 @@
 //
 // QML models of Discover (SPEC §7.7, §7.12, Apple §16.2): memories, search with suggestions and chips, smart albums
 // kept on this device, and the command palette. Queries and computations run off the GUI thread and follow the account
-// database's changes, like the models in Models.h.
+// database's changes, like MediaModel.
 
 #pragma once
 
 #include "core/Session.h"
 #include "domain/NaturalSearch.h"
 #include "SessionBound.h"
-#include "store/SearchStore.h"
 #include "VocabularyLoader.h"
 
 #include <QPointer>

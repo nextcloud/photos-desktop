@@ -6,7 +6,6 @@
 #include "core/Policy.h"
 #include "net/Client.h"
 #include "net/Http.h"
-#include "store/Sqlite.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>

@@ -3,9 +3,6 @@
 
 #include "LabelActions.h"
 
-#include "net/LabelsApi.h"
-#include "store/Sqlite.h"
-
 using namespace Qt::StringLiterals;
 
 namespace ncp::ui {

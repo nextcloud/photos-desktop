@@ -10,7 +10,6 @@
 #include "core/Session.h"
 #include "domain/MapClusters.h"
 #include "SessionBound.h"
-#include "store/DiscoverStore.h"
 
 #include <QAbstractListModel>
 #include <QPointer>

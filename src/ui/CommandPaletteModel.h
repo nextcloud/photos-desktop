@@ -9,7 +9,6 @@
 #include "domain/CommandPalette.h"
 #include "domain/NaturalSearch.h"
 #include "SessionBound.h"
-#include "store/SearchStore.h"
 
 #include <QAbstractListModel>
 #include <QPointer>

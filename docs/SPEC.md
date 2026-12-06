@@ -218,8 +218,9 @@ photos-desktop/
 
 `docs/ARCHITECTURE.md` and `docs/TESTING.md` (D0) are **open**.
 
-Modules depend downwards only: `model ← domain ← net/store/media ← backup ← core ← ui ← app`. `platform` is used by
-`core`, `backup` and `ui` through interfaces. `domain` is pure and can be unit-tested without a server or a GUI.
+Modules depend downwards only: `model ← domain ← net ← store ← media ← edit/backup ← core ← platform ← ui ← app`
+(the libraries in `src/CMakeLists.txt` link in this order). `platform` sits on `core` and is used by `ui` and `app`;
+`core` and `backup` do not use it. `domain` is pure and can be unit-tested without a server or a GUI.
 
 ### 4.2 Layers
 

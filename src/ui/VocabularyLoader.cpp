@@ -4,6 +4,7 @@
 #include "VocabularyLoader.h"
 
 #include "store/Readers.h"
+#include "store/SearchStore.h"
 #include "store/Sqlite.h"
 
 #include <QLoggingCategory>

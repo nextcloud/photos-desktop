@@ -3,9 +3,8 @@
 
 #include "MapClusterModel.h"
 
-#include "net/Client.h"
-#include "net/Http.h"
 #include "PreviewUrl.h"
+#include "store/DiscoverStore.h"
 #include "store/Sqlite.h"
 
 #include <cmath>

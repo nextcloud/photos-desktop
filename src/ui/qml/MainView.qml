@@ -238,8 +238,23 @@ Item {
     Component { id: postcardPage; PostcardPage {} }
 
     SplitView {
+        id: split
         anchors.fill: parent
         orientation: Qt.Horizontal
+        // Right-to-left: SplitView does not mirror with the window (LayoutMirroring), so the sidebar (and the Windows
+        // rail in its slot) is moved to the other end: it sits on the right, the page on its left. (`mirrored` is the
+        // control's own: true when the window mirrors.)
+        function placeSidebar() {
+            const wanted = mirrored ? count - 1 : 0
+            for (let i = 0; i < count; ++i) {
+                if (itemAt(i) === sidebarSlot && i !== wanted) {
+                    moveItem(i, wanted)
+                    break
+                }
+            }
+        }
+        Component.onCompleted: placeSidebar()
+        onMirroredChanged: placeSidebar()
 
         handle: Rectangle {
             implicitWidth: 1
@@ -321,13 +336,13 @@ Item {
             // trailing side; another sidebar row's page fades in (Windows: rises a little, as NavigationView's entrance).
             pushEnter: Transition {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing }
-                NumberAnimation { property: "x"; from: Motion.pushDistance; to: 0; duration: Motion.normal; easing.type: Motion.enterEasing }
+                NumberAnimation { property: "x"; from: split.mirrored ? -Motion.pushDistance : Motion.pushDistance; to: 0; duration: Motion.normal; easing.type: Motion.enterEasing }
             }
             pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 } }
             popEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing } }
             popExit: Transition {
                 NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.fast > 0 ? Motion.fast : 100 }
-                NumberAnimation { property: "x"; from: 0; to: Motion.pushDistance; duration: Motion.normal; easing.type: Motion.exitEasing }
+                NumberAnimation { property: "x"; from: 0; to: split.mirrored ? -Motion.pushDistance : Motion.pushDistance; duration: Motion.normal; easing.type: Motion.exitEasing }
             }
             replaceEnter: Transition {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.fade; easing.type: Motion.enterEasing }
@@ -469,4 +484,6 @@ Item {
     }
 
     readonly property alias stack: pages
+    /// The sidebar's place in the window's row (the automation's `layout`).
+    readonly property alias sidebarSlot: sidebarSlot
 }

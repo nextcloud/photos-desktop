@@ -786,6 +786,74 @@ private Q_SLOTS:
         QCOMPARE(dav.count("PUT"), 0);
     }
 
+    void aBrokenLedgerEndsThePassWithAMessage()
+    {
+        qputenv("NCP_DESKTOP_CLIENT_CFG", "/nonexistent/nextcloud.cfg");
+        MockDav dav;
+        dav.addFolder(u"files/alice/Photos"_s);
+        BackupFolder folder;
+        folder.add(u"IMG_0001.JPG"_s, "the oldest photo", 60);
+        backup::BackupStatus last;
+        {
+            // The ledger cannot be written (a full disk) while the pass looks through the folders.
+            backup::BackupEngine engine(folder.database, connectionTo(dav), {}, {});
+            engine.updateSettings(folder.settings());
+            connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                    [&last](const backup::BackupStatus &s) { last = s; });
+            folder.breakLedger(u"INSERT"_s);
+            engine.runPass(false);
+            QCOMPARE(last.phase, backup::BackupStatus::Phase::Failed);
+            QCOMPARE(last.blocker, u"localStorage"_s);
+            QVERIFY(!last.message.isEmpty());
+            QCOMPARE(last.retryIn, 0);
+            QCOMPARE(dav.count("PUT"), 0);
+            // The next pass (the next start) ends the same way, without a crash.
+            engine.runPass(false);
+            QCOMPARE(last.blocker, u"localStorage"_s);
+
+            // An import says so in its result.
+            QSignalSpy finished(&engine, &backup::BackupEngine::importFinished);
+            engine.importFiles(folder.request({u"DCIM/100CANON/IMG_0001.JPG"_s}));
+            QCOMPARE(finished.size(), 1);
+            const auto result = finished.first().first().value<backup::ImportResult>();
+            QVERIFY(!result.error.isEmpty());
+            QCOMPARE(result.uploaded, 0);
+        }
+        {
+            // Forgetting a source cannot remove its rows.
+            BackupFolder other;
+            other.add(u"IMG_0001.JPG"_s, "the oldest photo", 60);
+            backup::BackupEngine engine(other.database, connectionTo(dav), {}, {});
+            auto settings = other.settings();
+            settings.firstRunConfirmed = false;
+            engine.updateSettings(settings);
+            connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                    [&last](const backup::BackupStatus &s) { last = s; });
+            engine.runPass(false);
+            QCOMPARE(last.phase, backup::BackupStatus::Phase::AwaitingConfirmation);
+            other.breakLedger(u"DELETE"_s);
+            engine.forgetSource(BackupFolder::sourceId);
+            QCOMPARE(last.phase, backup::BackupStatus::Phase::Failed);
+            QCOMPARE(last.blocker, u"localStorage"_s);
+        }
+        {
+            // The database cannot be opened at all.
+            backup::BackupEngine engine(folder.dir.filePath(u"card"_s), connectionTo(dav), {}, {});
+            engine.updateSettings(folder.settings());
+            connect(&engine, &backup::BackupEngine::statusChanged, &engine,
+                    [&last](const backup::BackupStatus &s) { last = s; });
+            last = {};
+            engine.runPass(false);
+            QCOMPARE(last.phase, backup::BackupStatus::Phase::Failed);
+            QCOMPARE(last.blocker, u"localStorage"_s);
+            QSignalSpy finished(&engine, &backup::BackupEngine::importFinished);
+            engine.importFiles(folder.request({u"DCIM/100CANON/IMG_0001.JPG"_s}));
+            QCOMPARE(finished.size(), 1);
+            QVERIFY(!finished.first().first().value<backup::ImportResult>().error.isEmpty());
+            engine.forgetSource(BackupFolder::sourceId);
+        }
+    }
+
     // MARK: Folder watching (SPEC §7.17.1)
 
     void watchRelevantNames()

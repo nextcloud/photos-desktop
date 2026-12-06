@@ -106,6 +106,7 @@ PostcardModel::PostcardModel(QObject *parent)
     m_previewTimer.setSingleShot(true);
     m_previewTimer.setInterval(60);
     connect(&m_previewTimer, &QTimer::timeout, this, &PostcardModel::renderPreview);
+    PostcardMail::whenKnown(this, [this] { Q_EMIT canAttachChanged(); });
 }
 
 PostcardModel::~PostcardModel()

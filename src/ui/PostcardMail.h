@@ -26,7 +26,10 @@ enum class Result {
     Failed
 };
 /// Whether this desktop can attach files to a new mail (the Linux portal).
+/// False until the portal has answered whenKnown()'s question.
 bool canAttach();
+/// Asks the portal once, without waiting; `changed` is called when it turns out to be there (`context` ends the wait).
+void whenKnown(QObject *context, std::function<void()> changed);
 /// `portalFailed` is called later when the Linux portal took the mail but found no mail app to give it to (`context`
 /// ends the wait).
 Result compose(const QString &subject, const QString &body, const QStringList &attachments, QObject *context = nullptr,

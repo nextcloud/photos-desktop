@@ -45,7 +45,7 @@ class PostcardModel : public QObject, public SessionBound
     Q_PROPERTY(QString link READ link NOTIFY stateChanged)
     Q_PROPERTY(QString folder READ folder NOTIFY stateChanged)
     /// Whether the mail app can get the pictures attached (Linux portal).
-    Q_PROPERTY(bool canAttach READ canAttach CONSTANT)
+    Q_PROPERTY(bool canAttach READ canAttach NOTIFY canAttachChanged)
 
 public:
     explicit PostcardModel(QObject *parent = nullptr);
@@ -88,6 +88,7 @@ public:
 
 Q_SIGNALS:
     void sessionChanged();
+    void canAttachChanged();
     void photoChanged();
     void contentChanged();
     void previewChanged();

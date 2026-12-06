@@ -11,7 +11,9 @@
 #ifdef NCP_HAVE_LINUX_DBUS
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDBusUnixFileDescriptor>
 #include <QFile>
@@ -85,12 +87,47 @@ QString requestPath(const QString &token)
 } // namespace
 #endif
 
+#ifdef NCP_HAVE_LINUX_DBUS
+namespace {
+enum class PortalState { NotAsked, Asked, There, Missing };
+PortalState portalState = PortalState::NotAsked;
+} // namespace
+#endif
+
 bool canAttach()
 {
 #ifdef NCP_HAVE_LINUX_DBUS
-    return portal()->isValid();
+    return portalState == PortalState::There;
 #else
     return false;
+#endif
+}
+
+void whenKnown(QObject *context, std::function<void()> changed)
+{
+#ifdef NCP_HAVE_LINUX_DBUS
+    if (portalState == PortalState::There || portalState == PortalState::Missing)
+        return;
+    // Asked without waiting: a QDBusInterface introspects the service in its constructor and holds the GUI thread
+    // until D-Bus gives up (25 s) on a session whose portal is activatable but does not answer.
+    portalState = PortalState::Asked;
+    auto ask = QDBusMessage::createMethodCall(u"org.freedesktop.portal.Desktop"_s, u"/org/freedesktop/portal/desktop"_s,
+                                              u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
+    ask << u"org.freedesktop.portal.Email"_s << u"version"_s;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ask), context);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, context,
+                     [changed = std::move(changed)](QDBusPendingCallWatcher *finished) {
+                         finished->deleteLater();
+                         if (portalState == PortalState::There)
+                             return; // another card's question was answered first
+                         const bool there = !finished->isError();
+                         portalState = there ? PortalState::There : PortalState::Missing;
+                         if (there && changed)
+                             changed();
+                     });
+#else
+    Q_UNUSED(context)
+    Q_UNUSED(changed)
 #endif
 }
 
@@ -99,8 +136,9 @@ Result compose(const QString &subject, const QString &body, const QStringList &a
 {
 #ifdef NCP_HAVE_LINUX_DBUS
     qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
-    const auto interface = portal();
-    if (interface->isValid()) {
+    // Only a portal that has answered (whenKnown): asking it here would hold the GUI thread, see there.
+    const auto interface = canAttach() ? portal() : nullptr;
+    if (interface && interface->isValid()) {
         QList<QDBusUnixFileDescriptor> fds;
         for (const auto &path : attachments) {
             const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_CLOEXEC);

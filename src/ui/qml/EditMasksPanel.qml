@@ -109,7 +109,7 @@ ScrollView {
                             text: qsTr("Remove Mask")
                             display: AbstractButton.IconOnly
                             onClicked: panel.model.removeMask(card.index)
-                            ToolTip.visible: hovered
+                            ToolTip.visible: hovered || visualFocus
                             ToolTip.text: text
                         }
                     }

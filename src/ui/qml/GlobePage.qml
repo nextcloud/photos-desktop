@@ -238,7 +238,8 @@ Page {
                             visible: tripRow.highlighted
                             icon.name: Theme.iconName("grid")
                             icon.source: Theme.iconSource("grid")
-                            ToolTip.visible: hovered
+                            ToolTip.visible: hovered || visualFocus
+                            Accessible.name: ToolTip.text
                             ToolTip.text: qsTr("Show Photos")
                             onClicked: page.openPhotos(tripRow.modelData.title, travel.tripItems(tripRow.modelData.id))
                         }

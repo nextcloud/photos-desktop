@@ -199,7 +199,8 @@ Dialog {
                     icon.name: Theme.iconName("close")
                     icon.source: Theme.iconSource("close")
                     ToolTip.text: qsTr("Remove Condition")
-                    ToolTip.visible: hovered
+                    ToolTip.visible: hovered || visualFocus
+                    Accessible.name: ToolTip.text
                     onClicked: builder.removeCondition(row.index)
                 }
             }

@@ -299,7 +299,7 @@ Page {
                         implicitHeight: 26
                         hoverEnabled: true
                         Accessible.name: qsTr("Background Colour")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Background Colour")
                         onClicked: colorDialog.open()
                         background: Rectangle {

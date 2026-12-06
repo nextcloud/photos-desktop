@@ -88,7 +88,7 @@ Pane {
                     display: AbstractButton.IconOnly
                     text: qsTr("Close Info") // d8-quality: the name screen readers say
                     onClicked: panel.closeRequested()
-                    ToolTip.visible: hovered
+                    ToolTip.visible: hovered || visualFocus
                     ToolTip.text: text
                 }
                 CsdWindowControls {

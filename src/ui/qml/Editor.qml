@@ -255,7 +255,8 @@ FocusScope {
                                 checked: editor.tool === modelData
                                 onClicked: editor.tab = index
                                 Accessible.role: Accessible.PageTab
-                                ToolTip.visible: hovered
+                                Accessible.name: text
+                                ToolTip.visible: hovered || visualFocus
                                 ToolTip.delay: 500
                                 ToolTip.text: text
                             }
@@ -350,7 +351,7 @@ FocusScope {
                                     text: qsTr("Rotate Left")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.rotate(false)
-                                    ToolTip.visible: hovered
+                                    ToolTip.visible: hovered || visualFocus
                                     ToolTip.text: text
                                 }
                                 ToolButton {
@@ -359,7 +360,7 @@ FocusScope {
                                     text: qsTr("Rotate Right")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.rotate(true)
-                                    ToolTip.visible: hovered
+                                    ToolTip.visible: hovered || visualFocus
                                     ToolTip.text: text
                                 }
                                 ToolButton {
@@ -368,7 +369,7 @@ FocusScope {
                                     text: qsTr("Flip")
                                     display: AbstractButton.IconOnly
                                     onClicked: editorModel.flip()
-                                    ToolTip.visible: hovered
+                                    ToolTip.visible: hovered || visualFocus
                                     ToolTip.text: text
                                 }
                             }

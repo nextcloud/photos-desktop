@@ -191,7 +191,7 @@ Popup {
                         icon.source: Theme.iconSource("close")
                         display: AbstractButton.IconOnly
                         text: qsTr("Cancel Upload")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.delay: 600
                         ToolTip.text: text
                         onClicked: Uploads.cancel(row.index)
@@ -202,7 +202,7 @@ Popup {
                         icon.source: Theme.iconSource("refresh")
                         display: AbstractButton.IconOnly
                         text: qsTr("Try Again")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.delay: 600
                         ToolTip.text: text
                         onClicked: Uploads.retry(row.index)

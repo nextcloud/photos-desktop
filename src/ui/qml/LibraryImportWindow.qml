@@ -303,7 +303,8 @@ ApplicationWindow {
                         icon.name: Theme.iconName("close")
                         icon.source: Theme.iconSource("close")
                         ToolTip.text: qsTr("Remove")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
+                        Accessible.name: ToolTip.text
                         onClicked: importer.removeSource(index)
                     }
                 }

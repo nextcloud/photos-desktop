@@ -986,7 +986,9 @@ them. Restore, delete permanently, empty (confirmed). Authentication is required
 - Where `metadataEdit` is available and the server extracted no capture time or GPS, PROPPATCH them from the local
   EXIF.
 - **Chunked upload v2** above 10 MB (`X-NC-WebDAV-Auto-Mkcol: 1`, parallel chunks up to
-  `files.chunked_upload.max_parallel_count`). Uploads resume after a restart.
+  `files.chunked_upload.max_parallel_count`). Uploads resume after a restart: the queue is kept per account (table
+  `uploadJob`), unfinished uploads go on when the account opens again, failed ones stay listed for Retry, and a file
+  that is gone by then is a failed upload. Quitting while uploads run asks first.
 - **Name collisions:** " (2)", " (3)" … Never overwrite.
 - **Progress:** in the toolbar and in a Transfers panel (pause, cancel, retry per item). Transfers continue when the
   window is closed to the tray.

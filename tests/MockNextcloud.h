@@ -474,6 +474,15 @@ private:
             albums[to.value(3)].insert(to.value(4));
             return send(socket, 201);
         }
+        if (method == "PUT") {
+            // An upload (whole file). No `OC-FileId` header: the uploader asks for the id.
+            if (!files.contains(parentOf(*path)))
+                return send(socket, 409);
+            if (files.contains(*path) && seen.headers.value("if-none-match") == "*")
+                return send(socket, 412);
+            addFile(*path, nextId++, 0, 1);
+            return send(socket, 201);
+        }
         if (method == "MKCOL") {
             if (files.contains(*path))
                 return send(socket, 405);

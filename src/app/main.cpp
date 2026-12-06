@@ -496,6 +496,13 @@ int main(int argc, char *argv[])
         }
     });
     tray = &trayIcon;
+    // Quit asks first while uploads run (the question is in the main window, which Guest Mode keeps closed).
+    trayIcon.setQuitHandler([&uploads] {
+        if (ncp::ui::GuestModeController::instance()->active())
+            QCoreApplication::quit();
+        else
+            uploads.requestQuit();
+    });
     // delight-a: "Next Wallpaper" while the shuffle is on; Guest Mode leaves Open and Quit only.
     const auto applyAmbientTray = [&trayIcon, wallpaper] {
         trayIcon.setWallpaperShuffle(wallpaper->enabled(), [wallpaper] { wallpaper->nextPicture(); });

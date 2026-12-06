@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QLoggingCategory>
 #include <QSocketNotifier>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <cerrno>
 #include <climits>
@@ -46,6 +47,7 @@ void WatchInotify::stop()
     m_fd = -1;
     m_paths.clear();
     m_limitHit = false;
+    ++m_generation; // walks still on their way belong to the watches that were just removed
 }
 
 bool WatchInotify::watch(const QStringList &roots, const QStringList &excludedRoots)
@@ -59,8 +61,10 @@ bool WatchInotify::watch(const QStringList &roots, const QStringList &excludedRo
         qCWarning(lcWatchInotify) << "inotify_init1 failed:" << std::strerror(errno);
         return false;
     }
+    // The roots themselves at once; the folders below them are listed on a worker thread (`addTreeLater`) and watched
+    // when that is done. The limit running out then is reported with `limitReached`.
     for (const auto &root : roots) {
-        if (!addTree(root)) {
+        if (!addOne(root)) {
             qCInfo(lcWatchInotify) << "the inotify watch limit is reached; rescanning instead";
             stop();
             return false;
@@ -68,6 +72,8 @@ bool WatchInotify::watch(const QStringList &roots, const QStringList &excludedRo
     }
     m_notifier = new QSocketNotifier(m_fd, QSocketNotifier::Read, this);
     connect(m_notifier, &QSocketNotifier::activated, this, &WatchInotify::readEvents);
+    for (const auto &root : roots)
+        addTreeLater(root);
     return true;
 }
 
@@ -85,15 +91,27 @@ bool WatchInotify::addOne(const QString &folder)
     return true;
 }
 
-bool WatchInotify::addTree(const QString &folder)
+void WatchInotify::addTreeLater(const QString &folder)
 {
-    if (!addOne(folder))
-        return false;
-    for (const auto &sub : LocalFiles::folders(folder, m_excluded, INT_MAX)) {
-        if (sub != folder && !addOne(sub))
-            return false;
-    }
-    return true;
+    // Listing a tree reads the disk (slow for big trees and network mounts): on a worker thread, which touches nothing
+    // of this object. The watches are added back on this object's thread, which alone uses `m_fd` and `m_paths`.
+    const quint64 generation = m_generation;
+    QtConcurrent::run([folder, excluded = m_excluded] {
+        return LocalFiles::folders(folder, excluded, INT_MAX);
+    }).then(this, [this, folder, generation](const QStringList &folders) {
+        if (generation != m_generation || m_fd < 0 || m_limitHit)
+            return; // stopped or started anew meanwhile
+        for (const auto &sub : folders) {
+            if (sub != folder && !addOne(sub)) {
+                qCInfo(lcWatchInotify) << "the inotify watch limit is reached; rescanning instead";
+                m_limitHit = true;
+                Q_EMIT limitReached();
+                return;
+            }
+        }
+        // What arrived below these folders while they were listed was not seen by a watch: a pass finds it.
+        Q_EMIT changed();
+    });
 }
 
 void WatchInotify::readEvents()
@@ -123,9 +141,13 @@ void WatchInotify::readEvents()
             if ((event->mask & IN_ISDIR) && (event->mask & (IN_CREATE | IN_MOVED_TO))) {
                 // A new folder (or one moved in): watch it and what is in it already.
                 const QString path = QDir(folder).filePath(name);
-                if (!LocalFiles::isExcludedFolderName(name) && !m_limitHit && !addTree(path)) {
-                    m_limitHit = true;
-                    Q_EMIT limitReached();
+                if (!LocalFiles::isExcludedFolderName(name) && !m_limitHit) {
+                    if (addOne(path)) {
+                        addTreeLater(path);
+                    } else {
+                        m_limitHit = true;
+                        Q_EMIT limitReached();
+                    }
                 }
                 relevant = true;
                 continue;

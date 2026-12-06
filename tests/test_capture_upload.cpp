@@ -1071,6 +1071,35 @@ private Q_SLOTS:
 
     // MARK: Folder watching (SPEC §7.17.1)
 
+    void fallbackWatcherListsFoldersOffItsThread()
+    {
+        // The fallback (QFileSystemWatcher per folder; the Mac's only way): the folders are listed on a worker thread,
+        // so the watches follow `setRoots` a moment later, and new subfolders get theirs after things went quiet.
+        const QByteArray saved = qgetenv("NCP_WATCH");
+        qputenv("NCP_WATCH", "poll");
+        const auto restore =
+            qScopeGuard([&saved] { saved.isNull() ? qunsetenv("NCP_WATCH") : qputenv("NCP_WATCH", saved); });
+        QTemporaryDir dir;
+        const QString root = QDir(dir.path()).canonicalPath();
+        QVERIFY(QDir(root).mkpath(u"Camera/2026"_s));
+        backup::FolderWatcher watcher;
+        QVERIFY(!watcher.isNative());
+        QSignalSpy changed(&watcher, &backup::FolderWatcher::changed);
+        watcher.setRoots({root}, {});
+        QTRY_COMPARE(watcher.watchedFolders().size(), 3);
+        QVERIFY(watcher.watchedFolders().contains(root + u"/Camera/2026"_s));
+        QVERIFY(!watcher.isPolling());
+        QVERIFY(QDir(root).mkpath(u"Camera/2027"_s));
+        QTRY_VERIFY_WITH_TIMEOUT(watcher.watchedFolders().contains(root + u"/Camera/2027"_s), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(changed.count() > 0, 15000);
+        // Other roots while nothing is quiet yet: the last ones asked for are the ones watched.
+        QTemporaryDir otherDir;
+        const QString other = QDir(otherDir.path()).canonicalPath();
+        watcher.setRoots({root, other}, {});
+        watcher.setRoots({other}, {});
+        QTRY_COMPARE(watcher.watchedFolders(), QStringList{other});
+    }
+
     void watchRelevantNames()
     {
         using backup::WatchBackend;

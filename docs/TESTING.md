@@ -11,15 +11,17 @@ scripts\check.ps1                # Windows, from a Developer PowerShell for VS 2
 ```
 
 `check.sh` runs, in this order: clang-format on the changed lines, the build with warnings as errors, clang-tidy on the
-changed `.cpp` files, the qmllint ratchet, the unit tests, REUSE, a well-formedness check of the translation files, and
-the version check. Useful options:
+changed `.cpp` files, the qmllint ratchet, the unit tests, REUSE, a well-formedness check of the translation files, the
+version check, and the layering check (`scripts/check-layering.sh`: no layer of SPEC §4.1 includes a header of one
+above it; the `#include`s of `net/` in `src/ui` are counted against `scripts/layering-baseline` and may only become
+fewer). Useful options:
 
 | Option | Meaning |
 |---|---|
 | `--preset NAME` | A configure preset of `CMakePresets.json` (default `dev-debug`); the build is in `build/<preset>` |
 | `--jobs N` | Parallel build and test jobs. On a shared machine, keep it low |
 | `--base REF` | What "changed" is compared with (default: the merge base with `origin/main`) |
-| `--steps a,b` | Only these steps: `format`, `build`, `tidy`, `qmllint`, `tests`, `reuse`, `translations`, `version` |
+| `--steps a,b` | Only these steps: `format`, `build`, `tidy`, `qmllint`, `tests`, `reuse`, `translations`, `version`, `layering` |
 | `--skip-format`, `--skip-tidy`, `--skip-qmllint`, `--skip-tests`, `--skip-reuse` | Leave a step out |
 | `-- -DNAME=VALUE …` | Extra arguments for the configure step |
 
@@ -77,7 +79,13 @@ build/dev-debug/tests/test_store <function> -v2                         # run on
 - **The mock server:** `tests/MockNextcloud.h` is just enough of a Nextcloud server, in the test's own process
   (files, albums, SEARCH, the Photos user config, system tags). Its `intercept` answers a request with another status
   (423, 503, …) and `before` sees each request first; the sync engine, outbox, offline and label-sync tests use it.
-  Tests of single requests use the canned answers in `tests/fixtures/`.
+  Tests of single requests use the canned answers in `tests/fixtures/`. `enableLogin()` adds what a signing-in app
+  asks for. `tests/TinyHttpServer.h` is a scriptable plain HTTP server (status, headers, an answer that never comes)
+  for tests of the network layer.
+- **UI tests:** `test_qml_components` runs `tests/qml/tst_*.qml` with Qt Quick Test (shared components on their own).
+  `test_app_routes` (label `ui`, never next to another test) starts the built app offscreen as a child process with a
+  profile in a temporary folder, signed in to the mock server, and drives it with `--automation` commands: every route
+  of `MainView.qml`'s route table, the accessibility audit on the core pages, QML errors in its output, a prompt quit.
 - **Windows-only tests** (`test_win_*`) skip themselves elsewhere. Parts that change the system (attach a virtual disk,
   move the mouse, set the screen-reader flag) run only on CI runners, or with `NCP_TEST_CHANGE_SYSTEM=1`.
 
@@ -85,6 +93,7 @@ Environment variables of the tests:
 
 | Variable | Effect |
 |---|---|
+| `NCP_UI_TEST_OUTPUT=<file>` | `test_app_routes` writes what the app printed (its stderr) there |
 | `NCP_REQUIRE_GPU=1` | `test_editgpu`: no GPU API is a failure instead of a skip |
 | `NCP_REQUIRE_MEDIA_BACKEND=1` | `test_poster`, `test_editlive`, `test_film_audio`, `test_film_export`: no video backend is a failure instead of a skip |
 | `NCP_TEST_OUTPUT_DIR=<folder>` | `test_film_export` and `test_editgpu` keep the files they make there |

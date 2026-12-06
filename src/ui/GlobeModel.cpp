@@ -6,10 +6,11 @@
 
 #include "GlobeModel.h"
 
+#include "core/MapServices.h"
 #include "domain/DateText.h"
 #include "MapSettings.h"
 #include "PreviewUrl.h"
-#include "store/AccountStore.h"
+#include "store/Readers.h"
 #include "ThenNowModel.h"
 
 #include <QCoreApplication>
@@ -20,8 +21,6 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSettings>
@@ -41,19 +40,12 @@ namespace ncp::ui {
 namespace {
 
 constexpr int tileZoom = 3;
-constexpr int tileSize = 256;
-constexpr int maximumLookups = 40;
 const QSize textureSize(2048, 1024);
 constexpr double degrees = std::numbers::pi / 180;
 
 QString cacheFolder()
 {
     return MapSettings::cacheDirectory() + u"/globe"_s;
-}
-
-QString countryCacheKey(const domain::GeoCoordinate &coordinate)
-{
-    return u"globe/countries/%1,%2"_s.arg(std::round(coordinate.latitude * 10) / 10, 0, 'f', 1).arg(std::round(coordinate.longitude * 10) / 10, 0, 'f', 1);
 }
 
 QString dateRange(double start, double end)
@@ -198,15 +190,34 @@ QString GlobeModel::continent(const QString &code)
 }
 
 GlobeModel::GlobeModel(QObject *parent)
-    : QObject(parent)
-    , m_network(new QNetworkAccessManager(this))
+    : QObject(parent), m_tiles(new core::MapTileMosaic(this)), m_lookup(new core::CountryLookup(this))
 {
-    m_lookupTimer.setSingleShot(true);
-    m_lookupTimer.setInterval(1500); // Nominatim allows one request per second
-    connect(&m_lookupTimer, &QTimer::timeout, this, &GlobeModel::lookUpNext);
+    connect(m_tiles, &core::MapTileMosaic::loaded, this, [this](const QImage &mosaic, int missing) {
+        // Too many holes: the plain base map instead of a patchwork.
+        const bool usable = missing < 16;
+        QtConcurrent::run([mosaic, usable] {
+            return usable ? equirectangular(mosaic, textureSize) : plainBase();
+        }).then(this, [this](const QImage &base) {
+            m_baseMap = base;
+            renderTexture();
+        });
+    });
+    connect(m_lookup, &core::CountryLookup::runningChanged, this, &GlobeModel::lookupChanged);
+    connect(m_lookup, &core::CountryLookup::finished, this, [this] {
+        if (m_history) {
+            m_history =
+                std::make_shared<domain::GlobeTravel>(m_history->assigningCountries(cachedCountries(*m_history)));
+            rebuild();
+        }
+    });
 }
 
 GlobeModel::~GlobeModel() = default;
+
+bool GlobeModel::lookingUp() const
+{
+    return m_lookup->running();
+}
 
 bool GlobeModel::has3D() const
 {
@@ -224,7 +235,7 @@ void GlobeModel::sessionAssigned()
     m_loading = false;
     m_loadAgain = false;
     m_history.reset();
-    m_lookups.clear();
+    m_lookup->cancel();
     rebuild();
 }
 
@@ -255,7 +266,7 @@ void GlobeModel::reload()
     const QString path = m_session->databasePath();
     QtConcurrent::run([path] {
         try {
-            store::AccountStore store(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &store = store::threadReader(path);
             return std::make_shared<domain::GlobeTravel>(ThenNowModel::readLocated(store));
         } catch (const store::SqlError &error) {
             qCWarning(lcGlobe) << error.message();
@@ -278,9 +289,8 @@ void GlobeModel::reload()
 QHash<int, QString> GlobeModel::cachedCountries(const domain::GlobeTravel &history) const
 {
     QHash<int, QString> codes;
-    QSettings settings;
     for (const auto &place : history.placesWithoutCountry()) {
-        const QString code = settings.value(countryCacheKey(place.coordinate)).toString();
+        const QString code = core::CountryLookup::cached(place.coordinate);
         if (!code.isEmpty())
             codes.insert(place.id, code);
     }
@@ -461,58 +471,7 @@ void GlobeModel::loadBaseMap()
     const QString tileTemplate = MapSettings().tileUrl();
     const QString folder = cacheFolder() + u'/' +
                            QString::fromLatin1(QCryptographicHash::hash(tileTemplate.toUtf8(), QCryptographicHash::Sha1).toHex().left(12));
-    QDir().mkpath(folder);
-    const int count = 1 << tileZoom;
-    auto mosaic = std::make_shared<QImage>(QSize(count * tileSize, count * tileSize), QImage::Format_RGB32);
-    mosaic->fill(QColor(u"#aad3df"_s)); // OSM's water colour where a tile is missing
-    auto remaining = std::make_shared<int>(count * count);
-    auto failures = std::make_shared<int>(0);
-    QPointer<GlobeModel> self(this);
-    auto done = [self, mosaic, failures]() {
-        if (!self)
-            return;
-        const bool usable = *failures < 16;
-        QtConcurrent::run([mosaic, usable] { return usable ? equirectangular(*mosaic, textureSize) : plainBase(); })
-            .then(self, [self](const QImage &base) {
-                self->m_baseMap = base;
-                self->renderTexture();
-            });
-    };
-    for (int x = 0; x < count; ++x) {
-        for (int y = 0; y < count; ++y) {
-            const QString file = folder + u"/%1-%2-%3.png"_s.arg(tileZoom).arg(x).arg(y);
-            auto place = [mosaic, x, y](const QImage &tile) {
-                QPainter painter(mosaic.get());
-                painter.drawImage(QRect(x * tileSize, y * tileSize, tileSize, tileSize), tile);
-            };
-            if (QFile::exists(file)) {
-                place(QImage(file));
-                if (--*remaining == 0)
-                    done();
-                continue;
-            }
-            QString url = tileTemplate;
-            url.replace(u"{z}"_s, QString::number(tileZoom)).replace(u"{x}"_s, QString::number(x)).replace(u"{y}"_s, QString::number(y));
-            QNetworkRequest request{QUrl(url)};
-            request.setHeader(QNetworkRequest::UserAgentHeader, MapSettings::userAgent()); // OSM tile usage policy
-            auto *reply = m_network->get(request);
-            connect(reply, &QNetworkReply::finished, this, [reply, file, place, remaining, failures, done] {
-                reply->deleteLater();
-                const QByteArray data = reply->readAll();
-                QImage tile;
-                if (reply->error() == QNetworkReply::NoError && tile.loadFromData(data)) {
-                    QFile out(file);
-                    if (out.open(QIODevice::WriteOnly))
-                        out.write(data);
-                    place(tile);
-                } else {
-                    ++*failures;
-                }
-                if (--*remaining == 0)
-                    done();
-            });
-        }
-    }
+    m_tiles->load(tileTemplate, tileZoom, folder);
 }
 
 void GlobeModel::renderTexture()
@@ -613,55 +572,10 @@ void GlobeModel::lookUpCountries()
     if (!m_history || lookingUp())
         return;
     QSettings().setValue(u"globe/lookupAllowed"_s, true);
-    int count = 0;
-    for (const auto &place : m_history->placesWithoutCountry()) {
-        if (count++ >= maximumLookups)
-            break;
-        m_lookups.push_back({place.id, place.coordinate});
-    }
-    Q_EMIT lookupChanged();
-    lookUpNext();
-}
-
-void GlobeModel::lookUpNext()
-{
-    if (m_lookups.empty()) {
-        Q_EMIT lookupChanged();
-        if (m_history) {
-            m_history = std::make_shared<domain::GlobeTravel>(m_history->assigningCountries(cachedCountries(*m_history)));
-            rebuild();
-        }
-        return;
-    }
-    const Lookup next = m_lookups.front();
-    m_lookups.pop_front();
-    QSettings settings;
-    if (settings.contains(countryCacheKey(next.coordinate))) {
-        lookUpNext();
-        return;
-    }
-    QUrl url(u"https://nominatim.openstreetmap.org/reverse"_s);
-    QUrlQuery query;
-    query.addQueryItem(u"format"_s, u"jsonv2"_s);
-    query.addQueryItem(u"zoom"_s, u"3"_s);
-    query.addQueryItem(u"lat"_s, QString::number(next.coordinate.latitude, 'f', 2));
-    query.addQueryItem(u"lon"_s, QString::number(next.coordinate.longitude, 'f', 2));
-    url.setQuery(query);
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, MapSettings::userAgent());
-    auto *reply = m_network->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, next] {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::NoError) {
-            const auto json = QJsonDocument::fromJson(reply->readAll()).object();
-            const QString code = json.value(u"address"_s).toObject().value(u"country_code"_s).toString().toUpper();
-            if (code.size() == 2)
-                QSettings().setValue(countryCacheKey(next.coordinate), code);
-        } else {
-            qCInfo(lcGlobe) << "country lookup failed:" << reply->errorString();
-        }
-        m_lookupTimer.start();
-    });
+    QList<core::CountryLookup::Place> places;
+    for (const auto &place : m_history->placesWithoutCountry())
+        places.append(core::CountryLookup::Place{place.id, place.coordinate});
+    m_lookup->start(places);
 }
 
 } // namespace ncp::ui

@@ -851,7 +851,9 @@ private Q_SLOTS:
             engine.runPass(false);
             QCOMPARE(last.phase, backup::BackupStatus::Phase::Failed);
             QCOMPARE(last.blocker, u"localStorage"_s);
-            QVERIFY(!last.message.isEmpty());
+            // Plain words for the user; SQLite's own message is in the diagnostics log only.
+            QCOMPARE(last.message, u"Nextcloud Photos could not write to its database on this computer. Check that the "
+                                   u"disk is not full."_s);
             QCOMPARE(last.retryIn, 0);
             QCOMPARE(dav.count("PUT"), 0);
             // The next pass (the next start) ends the same way, without a crash.

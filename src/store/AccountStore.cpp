@@ -1067,6 +1067,12 @@ void AccountStore::replacePlaceContent(const QString &place, const std::vector<M
 {
     m_db.transaction([&] {
         m_db.run(u"DELETE FROM placeItem WHERE place = ?"_s, {place});
+        // A place opened by its name (a link, the command palette) before the list of places was read, or one the
+        // list does not have yet: the server has photos for it, so it is a place. Its row is what `placeItem` refers
+        // to; the next list of places brings its country and cover, or removes it.
+        if (!items.empty())
+            m_db.run(u"INSERT OR IGNORE INTO place(name, itemCount, coverFileId) VALUES (?, ?, ?)"_s,
+                     {place, qint64(items.size()), items.front().fileId});
         auto insert = m_db.prepare(u"INSERT OR IGNORE INTO placeItem(place, fileId) VALUES (?, ?)"_s);
         for (const auto &item : items) {
             insert.reset();

@@ -164,7 +164,8 @@ void BackupEngine::storageFailed(const QString &detail)
     qCWarning(lcBackup) << "backup database error:" << detail;
     m_status.phase = BackupStatus::Phase::Failed;
     m_status.blocker = u"localStorage"_s;
-    m_status.message = tr("The backup could not save its progress on this computer. Check that the disk is not full.");
+    m_status.message =
+        tr("Nextcloud Photos could not write to its database on this computer. Check that the disk is not full.");
     m_status.retryIn = 0;
     m_status.currentName.clear();
     m_status.currentPath.clear();

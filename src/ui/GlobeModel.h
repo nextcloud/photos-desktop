@@ -30,7 +30,10 @@
 #include <deque>
 #include <memory>
 
-class QNetworkAccessManager;
+namespace ncp::core {
+class CountryLookup;
+class MapTileMosaic;
+} // namespace ncp::core
 
 namespace ncp::ui {
 
@@ -81,7 +84,7 @@ public:
     QString textureSource() const { return m_textureSource; }
     bool has3D() const;
     int placesWithoutCountry() const;
-    bool lookingUp() const { return !m_lookups.empty(); }
+    bool lookingUp() const;
 
     Q_INVOKABLE void reload();
     /// Asks Nominatim for the countries of the places the server has none for (see the class comment).
@@ -109,7 +112,6 @@ private:
     void rebuild();
     void renderTexture();
     void loadBaseMap();
-    void lookUpNext();
     QHash<int, QString> cachedCountries(const domain::GlobeTravel &history) const;
 
     void emitSessionChanged() override { Q_EMIT sessionChanged(); }
@@ -128,14 +130,9 @@ private:
     bool m_baseMapRequested = false;
     QString m_textureSource;
     quint64 m_textureGeneration = 0;
-    QNetworkAccessManager *m_network = nullptr;
-    struct Lookup
-    {
-        int place;
-        domain::GeoCoordinate coordinate;
-    };
-    std::deque<Lookup> m_lookups;
-    QTimer m_lookupTimer;
+    /// The network side (core): the map tiles, and the country lookup the user asks for.
+    core::MapTileMosaic *m_tiles = nullptr;
+    core::CountryLookup *m_lookup = nullptr;
 };
 
 } // namespace ncp::ui

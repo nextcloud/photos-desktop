@@ -17,6 +17,8 @@ target_sources(ncp_core PRIVATE OfflineFiles.h OfflineFiles.cpp)
 target_sources(ncp_core PRIVATE Diagnostics.h Diagnostics.cpp Policy.h Policy.cpp)
 # Discover: the app PIN hash (SPEC §8).
 target_sources(ncp_core PRIVATE PinHash.h PinHash.cpp)
+# leftovers: what a quit would interrupt (uploads, backup, imports), asked before quitting.
+target_sources(ncp_core PRIVATE QuitGuard.h QuitGuard.cpp)
 target_link_libraries(ncp_core PUBLIC ncp_media Qt6::Gui Qt6::Concurrent PRIVATE ncp_settings)
 # Editing (D5)
 target_link_libraries(ncp_core PUBLIC ncp_edit)
@@ -104,3 +106,12 @@ target_sources(ncp_core PRIVATE BatchRenameService.h BatchRenameService.cpp
     FolderRuleRunner.h FolderRuleRunner.cpp
     PhoneUploadService.h PhoneUploadService.cpp
     CleanupScan.h CleanupScan.cpp)
+# leftovers: the notifications list and the notify_push socket (were in ui/NotificationCenter); notify_push when Qt
+# WebSockets is there.
+target_sources(ncp_core PRIVATE NotificationWatcher.h NotificationWatcher.cpp)
+if(TARGET Qt6::WebSockets)
+    target_link_libraries(ncp_core PRIVATE Qt6::WebSockets)
+    target_compile_definitions(ncp_core PRIVATE NCP_HAVE_WEBSOCKETS)
+endif()
+# leftovers: the travel globe's map tiles and the opt-in country lookup (were in ui/GlobeModel).
+target_sources(ncp_core PRIVATE MapServices.h MapServices.cpp)

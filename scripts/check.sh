@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The local check of SPEC §11.1: format, a build with warnings as errors, lint (clang-tidy, qmllint), the unit tests,
-# REUSE, the translation files, the version. CI (.github/workflows/build.yml) runs this script for the same steps, so a step means
+# REUSE, the translation files, the version, the layering of the #includes. CI (.github/workflows/build.yml) runs this script for the same steps, so a step means
 # the same here and there; what only CI does is listed in docs/TESTING.md. Exits non-zero when a step fails.
 #
 #   scripts/check.sh [--preset NAME] [--jobs N] [--base REF] [--steps LIST]
@@ -14,8 +14,8 @@
 # --base     git ref the changes are compared with (default: the merge base with origin/main, else main);
 #            uncommitted changes always count. clang-format checks the changed lines only (git clang-format), because
 #            most of the code predates the checked-in .clang-format; clang-tidy checks the changed .cpp files.
-# --steps    only these steps, comma separated: format,build,tidy,qmllint,tests,reuse,translations,version (default:
-#            all).
+# --steps    only these steps, comma separated: format,build,tidy,qmllint,tests,reuse,translations,version,layering
+#            (default: all).
 #            tidy without build configures the tree and generates the moc files only.
 # --         everything after it goes to the configure step (e.g. -- -DNCP_REQUIRE_ALL_DEPS=ON)
 #
@@ -29,7 +29,7 @@ set -uo pipefail
 preset=dev-debug
 jobs=""
 base=""
-steps="format,build,tidy,qmllint,tests,reuse,translations,version"
+steps="format,build,tidy,qmllint,tests,reuse,translations,version,layering"
 skip_list=""
 cmake_args=()
 
@@ -55,7 +55,7 @@ done
 
 for name in $(echo "$steps" | tr ',' ' '); do
     case "$name" in
-        format|build|tidy|qmllint|tests|reuse|translations|version) ;;
+        format|build|tidy|qmllint|tests|reuse|translations|version|layering) ;;
         *) echo "unknown step: $name" >&2; usage >&2; exit 2 ;;
     esac
 done
@@ -258,6 +258,12 @@ fi
 if has_step version; then
     step "version"
     if scripts/release-version.sh; then pass version; else fail version; fi
+fi
+
+# 9. Layering: no layer includes one above it; the ui → net includes do not grow (scripts/check-layering.sh).
+if has_step layering; then
+    step "layering"
+    if scripts/check-layering.sh; then pass layering; else fail layering; fi
 fi
 
 join() { local first=1 item; for item in "$@"; do [ "$first" = 1 ] || printf '; '; printf '%s' "$item"; first=0; done; }

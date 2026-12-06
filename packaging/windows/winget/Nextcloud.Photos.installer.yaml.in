@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# winget installer manifest: the signed MSI of the GitHub release. InstallerSha256 is the release MSI's SHA-256
-# (`Get-FileHash -Algorithm SHA256`); the placeholder must be replaced before submitting.
+# TEMPLATE of the winget installer manifest: the MSI of the GitHub release. The release workflow fills in the @…@
+# placeholders from the built MSI (scripts/winget-manifests.sh). @DISPLAY_VERSION@ is the version Windows shows for
+# the installed MSI: the same as the package version for a final release, four numeric fields for a pre-release.
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: Nextcloud.Photos
-PackageVersion: 0.1.0
+PackageVersion: "@VERSION@"
 MinimumOSVersion: 10.0.22000.0
 InstallerType: wix
 # The MSI installs per user by default and per machine with ALLUSERS=1 (NextcloudPhotos.wxs).
@@ -12,9 +13,13 @@ Scope: user
 UpgradeBehavior: install
 Protocols:
   - nextcloudphotos
+AppsAndFeaturesEntries:
+  - DisplayName: Nextcloud Photos
+    Publisher: Nextcloud GmbH
+    DisplayVersion: "@DISPLAY_VERSION@"
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/nextcloud/photos-desktop/releases/download/v0.1.0/NextcloudPhotos-0.1.0-x64.msi
+    InstallerUrl: "@INSTALLER_URL@"
     InstallerSha256: "@SHA256@"
 ManifestType: installer
 ManifestVersion: 1.6.0

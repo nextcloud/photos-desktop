@@ -150,3 +150,4 @@ ncp_add_test(test_organize_services ncp_core)
 ncp_add_test(test_phone_upload ncp_core) # ui-cpp: Add from Phone's arrivals (the service was in the dialog's view model)
 ncp_add_test(test_index_queries ncp_core) # ui-cpp: the queries the view models ask the store for (were SQL in src/ui)
 ncp_add_test(test_edit_history ncp_edit) # ui-cpp: the editor's undo history (was inside ui/EditorModel)
+ncp_add_test(test_ui_models ncp_ui) # ui-cpp: the grid models, the search model, the grid's badges

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "SearchModels.h"
+#include "VocabularyLoader.h"
 
 #include <QQmlEngine>
 

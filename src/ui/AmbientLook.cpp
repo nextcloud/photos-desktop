@@ -4,11 +4,11 @@
 #include "AmbientLook.h"
 
 #include "AmbientQueries.h"
-#include "Models.h"
 #include "domain/AmbientKeyPhoto.h"
 #include "domain/AmbientPalette.h"
 #include "media/Decoders.h"
 #include "platform/AmbientDesktop.h"
+#include "PreviewUrl.h"
 #include "store/Sqlite.h"
 
 #include <QGuiApplication>

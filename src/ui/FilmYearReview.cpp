@@ -8,7 +8,7 @@
 #include "domain/Memories.h"
 #include "store/FilmQueries.h"
 #include "store/Readers.h"
-#include "ui/Models.h"
+#include "ui/PreviewUrl.h"
 
 #include <QCoreApplication>
 #include <QRectF>

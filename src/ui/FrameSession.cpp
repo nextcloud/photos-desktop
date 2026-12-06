@@ -4,10 +4,10 @@
 #include "FrameSession.h"
 
 #include "AmbientQueries.h"
-#include "Models.h"
 #include "domain/AmbientRotation.h"
 #include "media/ImagePipeline.h"
 #include "platform/AmbientDesktop.h"
+#include "PreviewUrl.h"
 
 #include <QDateTime>
 #include <QFileInfo>

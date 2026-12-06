@@ -9,8 +9,8 @@
 #pragma once
 
 #include "BlurHashCache.h"
-#include "Models.h"
 #include "domain/Timeline.h"
+#include "MediaModel.h"
 
 #include <QColor>
 #include <QElapsedTimer>

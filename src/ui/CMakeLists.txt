@@ -219,14 +219,16 @@ qt_add_qml_module(ncp_ui
     QML_FILES ${NCP_QML_FILES}
     RESOURCES ${NCP_RESOURCES}
     SOURCES
-        Models.h Models.cpp
+        MediaModel.h MediaModel.cpp AlbumModel.h AlbumModel.cpp PlaceModel.h PlaceModel.cpp
+        PreviewUrl.h PreviewUrl.cpp
         PhotoGrid.h PhotoGrid.cpp
         PreviewProvider.h PreviewProvider.cpp
         # Manual upload, drag and drop, local viewer (feat/qt-upload)
         PhotoDrag.h PhotoDrag.cpp
         LocalViewerModel.h LocalViewerModel.cpp
         # Discover (map, people, tags, folders)
-        DiscoverModels.h DiscoverModels.cpp
+        MapClusterModel.h MapClusterModel.cpp TagModel.h TagModel.cpp PersonModel.h PersonModel.cpp
+        FolderModel.h FolderModel.cpp LabelActions.h LabelActions.cpp MapSettings.h MapSettings.cpp DiscoverModelsShared.h
         # share-offline
         AlbumSharing.h AlbumSharing.cpp
         PublicAlbum.h PublicAlbum.cpp GuardedImageResponse.h
@@ -241,12 +243,14 @@ qt_add_qml_module(ncp_ui
         TrashModel.h TrashModel.cpp
         MetadataEditor.h MetadataEditor.cpp
         CleanupModel.h CleanupModel.cpp
-        SearchModels.h SearchModels.cpp
+        SearchModel.h SearchModel.cpp MemoryModel.h MemoryModel.cpp SmartAlbumModel.h SmartAlbumModel.cpp
+        CommandPaletteModel.h CommandPaletteModel.cpp VocabularyLoader.h VocabularyLoader.cpp SearchModelsShared.h
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
         # photographer: culling, similar photos, Insights, external editors, loupe analysis
-        CullModels.h CullModels.cpp
+        CullActions.h CullActions.cpp SimilarSearch.h SimilarSearch.cpp SimilarShotsModel.h SimilarShotsModel.cpp
+        InsightsModel.h InsightsModel.cpp CullEditorsModel.h CullEditorsModel.cpp CullModelsShared.h
         CullAnalysis.h CullAnalysis.cpp
         # capture: the server folder browser (SPEC-2026-11-27 §8.4)
         CaptureFolderModel.h CaptureFolderModel.cpp

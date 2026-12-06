@@ -9,7 +9,7 @@
 #include "FilmController.h"
 #include "FilmExporter.h"
 #include "media/ThenNowVideo.h"
-#include "Models.h"
+#include "PreviewUrl.h"
 #include "store/AccountStore.h"
 #include "store/IndexQueries.h"
 

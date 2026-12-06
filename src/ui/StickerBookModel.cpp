@@ -6,7 +6,7 @@
 #include "CollageImageLoader.h"
 #include "CollageImageStore.h"
 #include "domain/StickerSubjects.h"
-#include "Models.h"
+#include "PreviewUrl.h"
 #include "store/AccountStore.h"
 #include "store/IndexQueries.h"
 

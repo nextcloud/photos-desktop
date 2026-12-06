@@ -4,7 +4,7 @@
 #include "PhotoOfDayModel.h"
 
 #include "AmbientQueries.h"
-#include "Models.h"
+#include "PreviewUrl.h"
 #include "store/Sqlite.h"
 
 #include <QDateTime>

@@ -4,7 +4,7 @@
 #include "CleanupModel.h"
 
 #include "core/CleanupScan.h"
-#include "Models.h"
+#include "PreviewUrl.h"
 #include "store/Readers.h"
 
 #include <QCoreApplication>

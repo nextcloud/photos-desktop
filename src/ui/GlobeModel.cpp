@@ -6,11 +6,11 @@
 
 #include "GlobeModel.h"
 
-#include "DiscoverModels.h"
-#include "Models.h"
-#include "ThenNowModel.h"
 #include "domain/DateText.h"
+#include "MapSettings.h"
+#include "PreviewUrl.h"
 #include "store/AccountStore.h"
+#include "ThenNowModel.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>

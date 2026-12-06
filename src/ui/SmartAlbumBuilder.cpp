@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SmartAlbumBuilder.h"
+#include "store/Readers.h"
 
 #include "core/InsightsService.h"
 #include "store/OrganizeStore.h"
@@ -9,7 +10,6 @@
 
 #include <QDateTime>
 #include <QLoggingCategory>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcSmartBuilder, "ncp.ui.smartbuilder")
@@ -21,18 +21,6 @@ using ncp::domain::SmartRule;
 namespace ncp::ui {
 
 namespace {
-
-store::AccountStore &reader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
 
 QString isoDate(double seconds)
 {
@@ -81,7 +69,7 @@ void SmartAlbumBuilder::loadVocabulary()
     QtConcurrent::run([path] {
         Loaded loaded;
         try {
-            auto &db = reader(path).db();
+            auto &db = store::threadReader(path).db();
             loaded.vocabulary = store::Discover::vocabulary(db);
             loaded.camera = store::Organize::hasCameraDetails(db);
             loaded.cameras = store::Organize::cameraNames(db, false);
@@ -321,7 +309,7 @@ void SmartAlbumBuilder::recount()
     QtConcurrent::run([path, rule] {
         std::pair<int, QList<FileId>> result{0, {}};
         try {
-            result.first = store::Organize::ruleCount(reader(path).db(), rule, &result.second, 12);
+            result.first = store::Organize::ruleCount(store::threadReader(path).db(), rule, &result.second, 12);
         } catch (const store::SqlError &error) {
             qCWarning(lcSmartBuilder) << error.message();
         }

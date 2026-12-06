@@ -718,6 +718,24 @@ BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception
         m_status.message = description;
         return Outcome::Stop;
     };
+    auto failFile = [&] {
+        if (work.entry.relativePath.isEmpty())
+            return;
+        work.entry.state = LedgerState::Failed;
+        ++work.entry.attempts;
+        work.entry.lastError = description;
+        work.entry.updatedAt = now();
+        m_ledger->upsert(work.entry);
+    };
+    auto waitForServer = [&] {
+        // The whole pass waits; the model starts the next one on a network change or after `retryIn` — as long as the
+        // server asked for (Retry-After), within reason.
+        m_status.phase = BackupStatus::Phase::Paused;
+        m_status.message = tr("Waiting for the server: %1").arg(description);
+        const int asked = error ? error->retryAfter : 0;
+        m_status.retryIn = asked > 0 ? std::clamp(asked, 5, 3600) : 120;
+        return Outcome::Stop;
+    };
     switch (kind) {
     case NetworkError::Kind::Cancelled:
         m_status.phase = BackupStatus::Phase::Idle;
@@ -733,22 +751,29 @@ BackupEngine::Outcome BackupEngine::handleError(Work &work, const std::exception
     case NetworkError::Kind::TimedOut:
     case NetworkError::Kind::Transport:
     case NetworkError::Kind::Maintenance:
-        // The whole pass waits; the model starts the next one on a network change or after a while.
-        m_status.phase = BackupStatus::Phase::Paused;
-        m_status.message = tr("Waiting for the server: %1").arg(description);
-        m_status.retryIn = 120;
-        return Outcome::Stop;
+        return waitForServer();
     default:
         break;
     }
-    // A problem with this file: try it again after its back-off.
-    if (!work.entry.relativePath.isEmpty()) {
-        work.entry.state = LedgerState::Failed;
-        ++work.entry.attempts;
-        work.entry.lastError = description;
-        work.entry.updatedAt = now();
-        m_ledger->upsert(work.entry);
+    if (error && (error->isTransient() || kind == NetworkError::Kind::InvalidResponse)) {
+        // 429, 423, 5xx, an answer that makes no sense: the server is not well, and the next file would fail the same
+        // way. The pass waits instead of marking the whole list failed. This file is marked, so that a file the server
+        // fails on every time is passed by (its back-off) and does not hold up the others for good; being asked to
+        // slow down (429) is not about the file.
+        if (kind != NetworkError::Kind::RateLimited)
+            failFile();
+        return waitForServer();
     }
+    if (work.entry.relativePath.isEmpty()) {
+        // Not about one file (the reconciliation's search): this pass cannot go on, and says so.
+        qCInfo(lcBackup) << "pass failed:" << description;
+        m_status.phase = BackupStatus::Phase::Failed;
+        m_status.message = description;
+        return Outcome::Stop;
+    }
+    // A problem with this file (also one that cannot be read on this computer): try it again after its back-off, and
+    // go on with the next.
+    failFile();
     qCInfo(lcBackup) << "upload failed:" << description;
     return Outcome::Continue;
 }

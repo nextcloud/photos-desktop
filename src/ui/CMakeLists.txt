@@ -305,12 +305,8 @@ target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
 # Discover (map): Qt Location's Map with the OSM plugin.
 target_link_libraries(ncp_ui PUBLIC Qt6::Location Qt6::Positioning)
-# Discover: platform integration and notify_push.
+# Discover: platform integration (notify_push and its WebSocket are in core).
 target_link_libraries(ncp_ui PUBLIC ncp_platform)
-if(TARGET Qt6::WebSockets)
-    target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
-    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
-endif()
 
 # edit2: the GPU renderer of the editor's live preview (when Qt Shader Tools is there).
 if(TARGET ncp_editgpu)

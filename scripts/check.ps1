@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The local check of SPEC §11.1 on Windows: the steps of scripts/check.sh that Windows has (format of the changed
-# lines, clang-tidy on changed files, a build with warnings as errors, the unit tests, REUSE, the translation files;
+# lines, clang-tidy on changed files, a build with warnings as errors, the unit tests, REUSE, the translation files,
+# the layering of the #includes;
 # the qmllint ratchet and the version check are in check.sh only). Run it from a Developer PowerShell for VS 2022
 # (MSVC on PATH), with Qt in CMAKE_PREFIX_PATH and VCPKG_ROOT set: vcpkg installs what vcpkg.json names while CMake
 # configures (SQLite; add -DVCPKG_MANIFEST_FEATURES=release-libs for libheif, LibRaw, Exiv2 and minizip). Exits
@@ -130,6 +131,14 @@ foreach ($ts in Get-ChildItem i18n -Filter *.ts -ErrorAction SilentlyContinue) {
     catch { Fail "translation file $($ts.Name)"; $tsFailed = $true }
 }
 if (-not $tsFailed) { Pass "translation files" }
+
+# 7. Layering: no layer includes one above it (scripts/check-layering.sh, run with Git for Windows' bash)
+if (-not (Have bash)) { Missing "layering" "bash is not installed (Git for Windows has it)" }
+else {
+    Step "layering"
+    bash scripts/check-layering.sh
+    if ($LASTEXITCODE -ne 0) { Fail "layering" } else { Pass "layering" }
+}
 
 Write-Host ""
 if ($passed.Count -gt 0) { Write-Host "passed:  $($passed -join '; ')" }

@@ -138,12 +138,12 @@ jobs:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
-      - name: Format, clang-tidy, translation files, version (scripts/check.sh)
+      - name: Format, clang-tidy, translation files, version, layering (scripts/check.sh)
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"; else base="$(git rev-parse HEAD^ 2>/dev/null || echo HEAD)"; fi
-          scripts/check.sh --preset ci --jobs "$(nproc)" --base "$base" --steps format,tidy,translations,version
+          scripts/check.sh --preset ci --jobs "$(nproc)" --base "$base" --steps format,tidy,translations,version,layering
 
   # AddressSanitizer and UndefinedBehaviorSanitizer over the whole suite (the `asan` preset): several tests only
   # exercise a path (closing while a worker still runs) and rely on the sanitizers to see a use after free.

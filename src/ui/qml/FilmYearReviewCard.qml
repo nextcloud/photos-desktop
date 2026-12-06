@@ -40,7 +40,7 @@ Item {
         property real shown: card.current || card.reduceMotion ? value : 0
         Behavior on shown {
             enabled: !card.reduceMotion
-            NumberAnimation { duration: 900; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.moving(900); easing.type: Easing.OutCubic }
         }
         text: Math.round(shown).toLocaleString(Qt.locale(), "f", 0)
         color: "white"
@@ -199,8 +199,8 @@ Item {
                     anchors.bottom: parent.bottom
                     height: Math.max(3, 120 * modelData / Math.max(1, peak) * (card.current || card.reduceMotion ? 1 : 0))
                     radius: 4
-                    color: modelData === peak ? "white" : Qt.rgba(1, 1, 1, 0.45)
-                    Behavior on height { enabled: !card.reduceMotion; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                    color: modelData === peak ? Theme.overlayText : Qt.rgba(1, 1, 1, 0.45)
+                    Behavior on height { enabled: !card.reduceMotion; NumberAnimation { duration: Motion.moving(700); easing.type: Easing.OutCubic } }
                 }
             }
         }

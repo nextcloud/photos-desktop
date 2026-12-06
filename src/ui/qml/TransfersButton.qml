@@ -46,7 +46,7 @@ HeaderButton {
             height: parent.height
             radius: parent.radius
             color: Theme.accent
-            Behavior on width { NumberAnimation { duration: 150 } }
+            Behavior on width { NumberAnimation { duration: Motion.fast } }
         }
     }
     // Something failed: a red dot.

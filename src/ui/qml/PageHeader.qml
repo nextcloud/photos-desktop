@@ -92,7 +92,7 @@ ToolBar {
             color: header.wash
             topLeftRadius: header.cornerRadius
             topRightRadius: header.cornerRadius
-            Behavior on color { ColorAnimation { duration: 300 } }
+            Behavior on color { ColorAnimation { duration: Motion.fade } }
         }
         Rectangle {
             visible: !Theme.isWindows

@@ -125,7 +125,7 @@ Page {
             onClicked: App.session.syncNow()
             RotationAnimator on rotation {
                 running: !!App.session && App.session.syncing
-                from: 0; to: 360; duration: 1400; loops: Animation.Infinite
+                from: 0; to: 360; duration: Motion.spin; loops: Animation.Infinite
                 onRunningChanged: if (!running) syncButton.rotation = 0
             }
         }

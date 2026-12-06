@@ -50,7 +50,7 @@ Row {
                     radius: 12
                     color: Qt.rgba(controls.color.r, controls.color.g, controls.color.b,
                                    button.down ? 0.28 : button.hovered ? 0.15 : 0.1)
-                    Behavior on color { ColorAnimation { duration: 100 } }
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
                     Icon {
                         anchors.centerIn: parent
                         size: 16

@@ -258,7 +258,7 @@ Page {
                                 radius: 8
                                 color: "white"
                                 scale: hover.hovered ? 1.06 : 1
-                                Behavior on scale { NumberAnimation { duration: 120 } }
+                                Behavior on scale { NumberAnimation { duration: Motion.fast } }
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.margins: 3
@@ -280,7 +280,7 @@ Page {
                                         sourceSize: Qt.size(256, 256)
                                         asynchronous: true
                                         opacity: status === Image.Ready ? 1 : 0
-                                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                                        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
                                     }
                                 }
                             }

@@ -28,7 +28,7 @@ Rectangle {
     border.width: 1
     opacity: shown ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
 
     RowLayout {
         id: row

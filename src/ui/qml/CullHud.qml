@@ -19,7 +19,7 @@ Rectangle {
     color: Qt.rgba(0.1, 0.1, 0.1, 0.82)
     opacity: 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
     Label {
         id: label
         textFormat: Text.PlainText

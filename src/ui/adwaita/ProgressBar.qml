@@ -35,7 +35,7 @@ T.ProgressBar {
                 running: control.indeterminate && control.visible
                 from: 0
                 to: runner.parent.width - runner.width
-                duration: 900
+                duration: AdwTokens.busy
                 loops: Animation.Infinite
                 easing.type: Easing.InOutQuad
             }

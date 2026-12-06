@@ -136,7 +136,7 @@ Page {
                     origin.y: flipper.height / 2
                     axis { x: 0; y: 1; z: 0 }
                     angle: flipper.flipped ? 180 : 0
-                    Behavior on angle { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+                    Behavior on angle { NumberAnimation { duration: Motion.moving(450); easing.type: Easing.InOutCubic } }
                 }
 
                 MouseArea {

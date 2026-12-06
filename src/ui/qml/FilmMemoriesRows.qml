@@ -59,8 +59,8 @@ ColumnLayout {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize: Qt.size(260, 440)
-                    scale: yearCard.hovered ? 1.03 : 1
-                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    scale: yearCard.hovered && Motion.moves ? 1.03 : 1 // not with Reduce Motion, as the memory cards
+                    Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
                 }
                 Rectangle {
                     anchors.fill: parent

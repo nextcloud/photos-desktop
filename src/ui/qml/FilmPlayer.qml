@@ -412,7 +412,7 @@ FocusScope {
         height: 56
         opacity: player.chromeVisible || !film.playing ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) }
             GradientStop { position: 1; color: "transparent" }

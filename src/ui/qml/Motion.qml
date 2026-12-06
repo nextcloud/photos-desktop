@@ -25,6 +25,14 @@ QtObject {
     /// Cross-fades stay with Reduce Motion (they do not move anything), a little shorter.
     readonly property int fade: reduced ? 150 : normal
 
+    /// A duration of its own for something that moves or grows (a flight over the globe, a card that turns, a number
+    /// that counts up): nothing with Reduce Motion.
+    function moving(milliseconds) { return reduced ? 0 : milliseconds }
+    /// A cross-fade longer than `fade` (living covers, the photo frame): it stays with Reduce Motion, short.
+    function fading(milliseconds) { return reduced ? Math.min(150, milliseconds) : milliseconds }
+    /// One turn of a busy indicator. It keeps turning with Reduce Motion: it is how the app says "still working".
+    readonly property int spin: 1400
+
     /// Entering things decelerate; Fluent's decelerate curve is close to OutQuint, libadwaita uses ease-out-cubic.
     readonly property int enterEasing: Theme.isWindows ? Easing.OutQuint : Theme.isKde ? Easing.InOutQuad : Easing.OutCubic
     readonly property int exitEasing: Theme.isWindows ? Easing.InCubic : Theme.isKde ? Easing.InOutQuad : Easing.InCubic

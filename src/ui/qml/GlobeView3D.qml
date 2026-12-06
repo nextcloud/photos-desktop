@@ -33,9 +33,9 @@ Item {
         id: flight
         property real toLatitude
         property real toLongitude
-        NumberAnimation { target: globe; property: "latitude"; to: flight.toLatitude; duration: 900; easing.type: Easing.InOutCubic }
-        NumberAnimation { target: globe; property: "longitude"; to: flight.toLongitude; duration: 900; easing.type: Easing.InOutCubic }
-        NumberAnimation { target: globe; property: "distance"; to: Math.min(globe.distance, 260); duration: 900; easing.type: Easing.InOutCubic }
+        NumberAnimation { target: globe; property: "latitude"; to: flight.toLatitude; duration: Motion.moving(900); easing.type: Easing.InOutCubic }
+        NumberAnimation { target: globe; property: "longitude"; to: flight.toLongitude; duration: Motion.moving(900); easing.type: Easing.InOutCubic }
+        NumberAnimation { target: globe; property: "distance"; to: Math.min(globe.distance, 260); duration: Motion.moving(900); easing.type: Easing.InOutCubic }
     }
 
     View3D {

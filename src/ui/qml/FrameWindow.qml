@@ -114,7 +114,7 @@ Window {
         }
         Behavior on opacity {
             enabled: !AmbientLook.reduceMotion
-            NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
+            NumberAnimation { duration: Motion.fading(1200); easing.type: Easing.InOutQuad }
         }
         // A slow drift while the photo is in front (not with Reduce Motion).
         NumberAnimation on scale {

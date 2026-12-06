@@ -28,7 +28,7 @@ Rectangle {
     color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
     opacity: 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
 
     RowLayout {
         id: row

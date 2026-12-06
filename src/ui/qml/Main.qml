@@ -6,6 +6,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Nextcloud.Photos
+import Nextcloud.Photos.Adwaita as Adwaita
 import Nextcloud.Photos.Core
 
 /// The main window. Its content is Overlays.qml (the pages and what lies over them), its commands AppCommands.qml;
@@ -33,6 +34,8 @@ ApplicationWindow {
     // the header bar; CsdWindowChrome resizes and rounds the frameless window.
     flags: Csd.enabled ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     CsdWindowChrome { id: windowChrome }
+    // The GNOME look's own controls (src/ui/adwaita) get Reduce Motion from the app's one source.
+    Binding { target: Adwaita.AdwTokens; property: "reduceMotion"; value: Motion.reduced }
     CsdTitleBar {
         anchors.left: parent.left
         anchors.right: parent.right

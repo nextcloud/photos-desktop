@@ -167,7 +167,7 @@ Item {
         width: 60
         opacity: flick.moving || scrollBar.pressed ? 1 : 0
         visible: opacity > 0 && grid.sectionHeaders && flick.contentHeight > flick.height * 3
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
         // Year labels that would overlap the one above are left out; the newest and oldest stay.
         function placed() {
             const years = grid.years

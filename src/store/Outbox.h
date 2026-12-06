@@ -95,6 +95,9 @@ private:
         PendingOperation operation;
         int attempts;
         int lockedAttempts;
+        /// Answers of HTTP 5xx so far, and when the first of them came.
+        int serverErrors = 0;
+        std::optional<double> serverErrorSince;
     };
     AccountStore &store();
     /// Sends one operation (on a thread of `m_pool`); throws `NetworkError`.

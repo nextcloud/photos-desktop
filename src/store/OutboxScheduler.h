@@ -18,6 +18,23 @@
 namespace ncp::store::OutboxScheduler {
 
 inline constexpr int maxConcurrent = 5;
+/// A locked file (423) is given up after this many answers.
+inline constexpr int maxLockedAttempts = 8;
+/// An operation the server keeps answering with an error of its own (HTTP 5xx other than 503 maintenance) is given up
+/// after this many such answers, or once they have gone on for `maxServerErrorSeconds` (and were at least
+/// `minServerErrorAttempts`). With the queue's back-off (2 s doubling up to an hour) 20 answers in a row take about ten
+/// hours; an operation that fails while others get through is tried more often and is given up sooner. Being offline,
+/// timeouts and a server in maintenance mode never count: those operations wait for as long as it takes.
+inline constexpr int maxServerErrorAttempts = 20;
+inline constexpr int minServerErrorAttempts = 3;
+inline constexpr double maxServerErrorSeconds = 24 * 3600.0;
+
+/// Whether an operation that got its `serverErrors`-th 5xx answer now is given up; `since` is when the first one came.
+constexpr bool givesUpAfterServerErrors(int serverErrors, double since, double now)
+{
+    return serverErrors >= maxServerErrorAttempts ||
+           (serverErrors >= minServerErrorAttempts && now - since >= maxServerErrorSeconds);
+}
 
 struct Entry
 {

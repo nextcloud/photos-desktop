@@ -434,7 +434,10 @@ private Q_SLOTS:
             return f.store->db().scalar(u"SELECT itemCount FROM album WHERE id = 'own:Trip'"_s).value_or(-1).toInt();
         };
         const auto members = [&f] {
-            return f.store->db().scalar(u"SELECT count(*) FROM albumItem WHERE albumId = 'own:Trip'"_s).value_or(-1).toInt();
+            return f.store->db()
+                .scalar(u"SELECT count(*) FROM albumItem WHERE albumId = 'own:Trip'"_s)
+                .value_or(-1)
+                .toInt();
         };
         QCOMPARE(albumCount(), 1);
         f.outbox->run();

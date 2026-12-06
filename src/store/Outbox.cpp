@@ -126,7 +126,8 @@ void applyOptimistic(AccountStore &store, const PendingOperation &op)
         // not count the photo twice.
         if (auto item = store.anyItem(op.fileId)) {
             const bool member = inAlbum();
-            store.addAlbumItems(albumId, {{*item, QString::number(op.fileId) + u'-' + item->name, u"user"_s, item->path}});
+            store.addAlbumItems(albumId,
+                                {{*item, QString::number(op.fileId) + u'-' + item->name, u"user"_s, item->path}});
             if (!member)
                 db.run(u"UPDATE album SET itemCount = itemCount + 1 WHERE id = ?"_s, {albumId});
         }
@@ -160,7 +161,8 @@ void applyOptimistic(AccountStore &store, const PendingOperation &op)
     }
     case K::AlbumUpdate:
         if (op.payload.contains(u"location"))
-            db.run(u"UPDATE album SET location = ? WHERE id = ?"_s, {op.payload.value(u"location").toString(), albumId});
+            db.run(u"UPDATE album SET location = ? WHERE id = ?"_s,
+                   {op.payload.value(u"location").toString(), albumId});
         if (op.payload.contains(u"description"))
             db.run(u"UPDATE album SET albumDescription = ? WHERE id = ?"_s,
                    {op.payload.value(u"description").toString(), albumId});
@@ -184,13 +186,16 @@ void applyOptimistic(AccountStore &store, const PendingOperation &op)
     case K::Metadata:
         // The place is the server's to compute again; it is cleared until the item is read back.
         if (op.payload.contains(u"capturedAt"))
-            db.run(u"UPDATE media SET capturedAt = ? WHERE fileId = ?"_s, {op.payload.value(u"capturedAt").toDouble(), op.fileId});
+            db.run(u"UPDATE media SET capturedAt = ? WHERE fileId = ?"_s,
+                   {op.payload.value(u"capturedAt").toDouble(), op.fileId});
         if (op.payload.value(u"removeLocation").toBool())
-            db.run(u"UPDATE media SET latitude = NULL, longitude = NULL, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
-                   {op.fileId});
+            db.run(
+                u"UPDATE media SET latitude = NULL, longitude = NULL, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                {op.fileId});
         else if (op.payload.contains(u"latitude"))
-            db.run(u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
-                   {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
+            db.run(
+                u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
         break;
     case K::UserConfig:
         break; // kept by the session (features.json), not in the database
@@ -772,8 +777,8 @@ void Outbox::retryFailed()
         db.transaction([&] {
             std::vector<PendingOperation> failed;
             {
-                auto statement =
-                    db.prepare(u"SELECT kind, payload, fileId, etag FROM operation WHERE state = 'failed' ORDER BY id"_s);
+                auto statement = db.prepare(
+                    u"SELECT kind, payload, fileId, etag FROM operation WHERE state = 'failed' ORDER BY id"_s);
                 while (statement.step()) {
                     const auto kind = PendingOperation::kindFromName(statement.text(0));
                     if (!kind)

@@ -27,7 +27,7 @@ public:
     struct Seen
     {
         QByteArray method;
-        QByteArray target; // path and query as sent
+        QByteArray target;                    // path and query as sent
         QMap<QByteArray, QByteArray> headers; // lower-case names
         QByteArray body;
         qint64 at = 0; // milliseconds since the epoch
@@ -99,8 +99,8 @@ private:
             const auto answer = handler ? handler(seen) : std::optional<Answer>(Answer{});
             if (!answer)
                 continue;
-            QByteArray out = "HTTP/1.1 " + QByteArray::number(answer->status) + " X\r\nContent-Length: " +
-                             QByteArray::number(answer->body.size()) + "\r\n";
+            QByteArray out = "HTTP/1.1 " + QByteArray::number(answer->status) +
+                             " X\r\nContent-Length: " + QByteArray::number(answer->body.size()) + "\r\n";
             for (const auto &[name, value] : answer->headers)
                 out += name + ": " + value + "\r\n";
             out += "\r\n" + answer->body;

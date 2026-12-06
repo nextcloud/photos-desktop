@@ -5,13 +5,13 @@
 // thread waits for (a server that never answers, a long job of many requests, the wait between retries), and the
 // client's own retries wait as long as the server asks with `Retry-After`, up to a limit.
 
-#include "TinyHttpServer.h"
 #include "net/Http.h"
+#include "TinyHttpServer.h"
 
 #include <QElapsedTimer>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QTest>
 #include <QThreadPool>
-#include <QtConcurrent/QtConcurrentRun>
 
 #include <atomic>
 

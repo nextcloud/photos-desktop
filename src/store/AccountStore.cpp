@@ -4,6 +4,7 @@
 #include "AccountStore.h"
 #include "SmartOfflineStore.h" // memory-perf
 #include "SyncFolderTree.h"    // memory-perf
+#include "UploadQueueStore.h"
 
 #include "SearchStore.h"
 #include "CullStore.h" // photographer
@@ -364,6 +365,13 @@ CREATE TABLE IF NOT EXISTS editRecipe (
         if (version < 11) {
             SyncFolderTree::createTables(m_db);
             SmartOfflineStore::createTables(m_db);
+        }
+        // Manual uploads that survive a restart (SPEC §7.16); how often and since when the server answered an outbox
+        // operation with 5xx, so one that never gets through is given up (SPEC §5.4.4).
+        if (version < 12) {
+            UploadQueueStore::createTables(m_db);
+            m_db.exec(u"ALTER TABLE operation ADD COLUMN serverErrors INTEGER NOT NULL DEFAULT 0"_s);
+            m_db.exec(u"ALTER TABLE operation ADD COLUMN serverErrorSince REAL"_s);
         }
         m_db.setUserVersion(schemaVersion);
     });

@@ -104,7 +104,7 @@ Window {
                     textFormat: Text.PlainText
                     visible: GuestMode.message.length > 0
                     text: GuestMode.message
-                    color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                    color: Theme.danger
                 }
                 IconButton {
                     text: qsTr("Slideshow")
@@ -180,7 +180,7 @@ Window {
         anchors.fill: parent
         visible: guest.viewerIndex >= 0
         color: AmbientLook.backdrop(AmbientLook.blurhash(guest.current.fileId || 0))
-        Behavior on color { ColorAnimation { duration: 400 } } // no Motion token this long
+        Behavior on color { ColorAnimation { duration: Motion.fading(400) } }
         focus: visible
         // Every key ends here: nothing behind the viewer reacts.
         Keys.onPressed: event => {

@@ -170,7 +170,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         color: AmbientLook.backdrop(viewer.details.blurhash || "")
-        Behavior on color { ColorAnimation { duration: 400 } } // no Motion token this long
+        Behavior on color { ColorAnimation { duration: Motion.fading(400) } }
     }
 
     RowLayout {
@@ -289,7 +289,7 @@ FocusScope {
                 visible: viewer.filmstripShown && opacity > 0
                 opacity: stage.chromeVisible ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.fade } }
-                color: Qt.rgba(0, 0, 0, 0.55)
+                color: Theme.badgeBackground
                 model: viewer.model
                 current: viewer.currentIndex
                 onActivated: index => {

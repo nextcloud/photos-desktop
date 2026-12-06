@@ -156,7 +156,13 @@ std::optional<BackupEngine::Work> BackupEngine::evaluate(const LocalFile &file, 
                 m_ledger->upsert(skipped);
                 return std::nullopt;
             }
-            return Work{*row, file.absolutePath, file.sidecars};
+            if (!row->sha256.isEmpty())
+                return Work{*row, file.absolutePath, file.sidecars};
+            // Never hashed (the file could not be read): read again below — after its back-off, not in every pass.
+            if (row->state == LedgerState::Failed && !m_retryAll &&
+                !m_prioritized.contains(file.sourceId + u'\n' + file.relativePath) &&
+                now() - row->updatedAt < retryDelay(row->attempts))
+                return std::nullopt;
         }
         if (dateSkip && !row->sha256.isEmpty()) {
             LedgerEntry pending = *row;
@@ -352,6 +358,7 @@ void BackupEngine::runPassNow(bool force)
     if (cancelled())
         return;
     open();
+    m_retryAll = force;
     m_status.uploadedThisPass = 0;
     m_status.retryIn = 0;
     m_status.blocker.clear();
@@ -798,11 +805,20 @@ bool BackupEngine::importBatch(const ImportRequest &request, ImportResult &resul
         file.kind = *kind;
         const auto it = rows.constFind(relative);
         bool unstable = false;
-        const BackupSettings saved = m_settings;
-        m_settings.since.reset();
-        // Cards are written once (and camera clocks put times in the future): no stability wait.
-        auto w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
-        m_settings = saved;
+        std::optional<Work> w;
+        {
+            // No date limit for an import, and what failed before is tried again at once (the user asked). Put back
+            // also when the ledger throws.
+            const BackupSettings saved = m_settings;
+            m_settings.since.reset();
+            m_retryAll = true;
+            const auto restore = qScopeGuard([this, &saved] {
+                m_settings = saved;
+                m_retryAll = false;
+            });
+            // Cards are written once (and camera clocks put times in the future): no stability wait.
+            w = evaluate(file, it == rows.constEnd() ? nullptr : &*it, source, &unstable, false);
+        }
         if (w)
             work.push_back(std::move(*w));
         else if (auto row = m_ledger->entry(sourceId, relative); row && row->isDone())

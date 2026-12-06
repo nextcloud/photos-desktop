@@ -16,10 +16,10 @@ ColumnLayout {
     readonly property var offline: App.session ? App.session.offline : null
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: Theme.spacingL
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         text: qsTr("Available offline")
         font: Theme.sectionFont
     }
@@ -60,7 +60,7 @@ ColumnLayout {
             id: rowDelegate
             required property var modelData
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.spacingL
             Icon {
                 iconId: rowDelegate.modelData.kind === "album" ? "album" : rowDelegate.modelData.kind === "place" ? "place" : "photo"
                 color: Theme.secondaryText
@@ -86,7 +86,7 @@ ColumnLayout {
         }
     }
     RowLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         Button {
             text: qsTr("Remove All Offline Files…")
             enabled: !!section.offline && (section.offline.fileCount > 0 || section.offline.pinned.length > 0)
@@ -101,7 +101,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 12
+        Layout.topMargin: Theme.spacingXl
         text: qsTr("Nextcloud desktop client")
         font: Theme.sectionFont
     }
@@ -118,7 +118,7 @@ ColumnLayout {
             textFormat: Text.PlainText
             required property string modelData
             Layout.fillWidth: true
-            Layout.leftMargin: 12
+            Layout.leftMargin: Theme.spacingXl
             text: modelData
             elide: Text.ElideMiddle
             font: Theme.smallFont

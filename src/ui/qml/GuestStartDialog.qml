@@ -64,7 +64,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
 
         Label {
             Layout.fillWidth: true

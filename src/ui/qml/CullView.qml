@@ -132,9 +132,9 @@ FocusScope {
             color: Theme.stageBackground
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
+                anchors.leftMargin: Theme.spacingL
+                anchors.rightMargin: Theme.spacingL
+                spacing: Theme.spacingM
                 ViewerButton {
                     iconId: "close"
                     text: qsTr("Close Culling View")
@@ -243,7 +243,7 @@ FocusScope {
                 visible: toggles.histogram && cullAnalysis.ready
                 CullHistogramItem {
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: Theme.spacingS
                     analysis: cullAnalysis
                 }
             }
@@ -257,7 +257,7 @@ FocusScope {
                        toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toFixed(1)) : ""]
                       .filter(s => s.length > 0).join("  ·  ")
                 color: Theme.overlayText
-                padding: 6
+                padding: Theme.spacingS
                 background: Rectangle { radius: 6; color: Theme.badgeBackground }
             }
         }
@@ -269,7 +269,7 @@ FocusScope {
             color: Theme.stageBackground
             RowLayout {
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: Theme.spacingS
                 ViewerButton { iconId: "back"; text: qsTr("Previous"); onClicked: view.go(view.currentIndex - 1) }
                 ViewerButton { iconId: "pick"; text: qsTr("Pick (P)"); checked: view.mark.flag === "pick"; onClicked: view.cullKey("p") }
                 ViewerButton { iconId: "reject"; text: qsTr("Reject (X)"); checked: view.mark.flag === "reject"; onClicked: view.cullKey("x") }

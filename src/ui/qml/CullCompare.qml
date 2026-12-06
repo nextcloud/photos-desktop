@@ -68,9 +68,9 @@ FocusScope {
             color: Theme.stageBackground
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
+                anchors.leftMargin: Theme.spacingL
+                anchors.rightMargin: Theme.spacingL
+                spacing: Theme.spacingM
                 ViewerButton { iconId: "close"; text: qsTr("Close Compare"); onClicked: compare.closeRequested() }
                 Label {
                     Layout.fillWidth: true
@@ -125,7 +125,7 @@ FocusScope {
                     CullMarkBadge {
                         anchors.left: parent.left
                         anchors.top: parent.top
-                        anchors.margins: 10
+                        anchors.margins: Theme.spacingL
                         mark: { void AppWindow.cull.actions.revision; return paneLoupe.fileId ? AppWindow.cull.actions.mark(paneLoupe.fileId) : ({}) }
                         size: 14
                     }
@@ -133,11 +133,11 @@ FocusScope {
                         textFormat: Text.PlainText
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 10
+                        anchors.margins: Theme.spacingL
                         text: paneLoupe.details.name || ""
                         color: Theme.overlayText
-                        padding: 4
-                        background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.5) }
+                        padding: Theme.spacingXs
+                        background: Rectangle { radius: Theme.badgeRadius; color: Qt.rgba(0, 0, 0, 0.5) }
                     }
                 }
             }

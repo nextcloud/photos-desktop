@@ -13,7 +13,7 @@ import Nextcloud.Photos.Core
 /// and "Through the years" with the named people (Recognize).
 ColumnLayout {
     id: rows
-    spacing: 12
+    spacing: Theme.spacingXl
 
     readonly property alias reviewModel: review
 
@@ -33,7 +33,7 @@ ColumnLayout {
         Layout.preferredHeight: 230
         visible: review.years.length > 0
         orientation: ListView.Horizontal
-        spacing: 12
+        spacing: Theme.spacingXl
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: true
@@ -84,13 +84,13 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.margins: 10
+                    anchors.margins: Theme.spacingL
                     Text {
                         textFormat: Text.PlainText
                         text: yearCard.modelData.year
                         color: Theme.overlayText
                         font.family: yearFont.serifFamily
-                        font.pixelSize: 30
+                        font.pixelSize: Theme.fontSize(30)
                         font.weight: Font.Bold
                     }
                     Text {
@@ -121,7 +121,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         visible: review.people.length > 0
-        spacing: 16
+        spacing: Theme.spacingXxl
         Repeater {
             model: review.people
             delegate: ItemDelegate {
@@ -135,7 +135,7 @@ ColumnLayout {
                 onClicked: Navigator.playThroughTheYears(modelData.name)
                 background: Item {}
                 contentItem: Column {
-                    spacing: 6
+                    spacing: Theme.spacingS
                     FaceCover {
                         width: 96
                         height: 96

@@ -25,7 +25,7 @@ Rectangle {
         textFormat: Text.PlainText
         anchors.centerIn: parent
         color: Theme.overlayText
-        font.pixelSize: 22
+        font.pixelSize: Theme.fontSize(22)
         font.weight: Font.DemiBold
     }
     Timer { id: hideTimer; interval: 900; onTriggered: hud.opacity = 0 }

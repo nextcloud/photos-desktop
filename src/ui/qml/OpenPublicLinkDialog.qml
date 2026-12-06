@@ -36,7 +36,7 @@ Dialog {
 
     ColumnLayout {
         width: 440
-        spacing: 10
+        spacing: Theme.spacingL
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -53,8 +53,8 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.parsed.valid
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 4
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingXs
             Label { text: qsTr("Server"); color: Theme.secondaryText }
             Label {
                 textFormat: Text.PlainText

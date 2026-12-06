@@ -19,10 +19,10 @@ ScrollView {
     ColumnLayout {
         width: panel.availableWidth - 2 * Theme.margin
         x: Theme.margin
-        spacing: 6
+        spacing: Theme.spacingS
         Item { implicitHeight: 4 }
         EditorSlider { model: panel.model; name: "raw.exposure"; label: qsTr("Exposure"); from: -2; to: 2; unit: "EV" } // d8-quality: in stops (1 showed as +50)
-        Label { text: qsTr("White Balance"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+        Label { text: qsTr("White Balance"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
         EditorSlider {
             model: panel.model; name: "raw.temperature"; label: qsTr("Temperature"); from: 2000; to: 12000; neutral: 5500; unit: "K"
             isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.temperature") }
@@ -33,14 +33,16 @@ ScrollView {
             isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.tint") }
             unsetText: qsTr("As Shot")
         }
-        Label { text: qsTr("Tone"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+        //: Slider group for RAW photos: exposure and tone curve
+        Label { text: qsTr("Tone"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
         Switch {
             text: qsTr("Recover Highlights")
             checked: panel.model.rawHighlightRecovery
             onToggled: panel.model.rawHighlightRecovery = checked
         }
         EditorSlider { model: panel.model; name: "raw.shadowBoost"; label: qsTr("Boost Shadows"); from: 0; to: 1 }
-        Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+        //: Slider group for RAW photos: sharpening and noise reduction
+        Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
         EditorSlider {
             model: panel.model; name: "raw.noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1
             isSet: { void panel.model.revision; return panel.model.rawValueSet("raw.noiseReduction") }
@@ -58,7 +60,7 @@ ScrollView {
         }
         Label {
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: Theme.spacingS
             wrapMode: Text.Wrap
             font: Theme.smallFont
             color: Theme.secondaryText

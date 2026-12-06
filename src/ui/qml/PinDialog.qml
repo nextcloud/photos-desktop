@@ -103,9 +103,9 @@ Dialog {
         RowLayout {
             id: buttons
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: Theme.spacingXl
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Cancel")
                 onClicked: { dialog.close(); dialog.finished(false) }
@@ -121,7 +121,7 @@ Dialog {
 
     ColumnLayout {
         width: dialog.availableWidth
-        spacing: 8
+        spacing: Theme.spacingM
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true

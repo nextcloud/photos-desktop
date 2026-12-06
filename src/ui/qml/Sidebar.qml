@@ -146,7 +146,7 @@ Rectangle {
             CsdWindowControls {
                 id: sidebarStartControls
                 anchors.left: parent.left
-                anchors.leftMargin: 6
+                anchors.leftMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Csd.enabled && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
                 buttons: Csd.startButtons
@@ -154,7 +154,7 @@ Rectangle {
             HeaderButton {
                 id: sidebarMenuButton
                 anchors.right: parent.right
-                anchors.rightMargin: 6
+                anchors.rightMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Main Menu")
                 iconId: "menu"
@@ -170,7 +170,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: Theme.isWindows ? 12 : 10
             Layout.topMargin: Theme.isGnome ? 0 : (Theme.isWindows ? 12 : 10) // linux-polish: below the GNOME header bar
-            Layout.bottomMargin: 6
+            Layout.bottomMargin: Theme.spacingS
             readonly property bool showsSummary: sidebar.searchSummary.length > 0 && sidebar.highlight === "search"
             placeholderText: showsSummary ? sidebar.searchSummary : qsTr("Search")
             placeholderTextColor: showsSummary ? Theme.text : palette.placeholderText
@@ -312,9 +312,9 @@ Rectangle {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: Backup.enabled && text.length > 0
             text: Backup.summaryText
             color: Theme.secondaryText
@@ -331,9 +331,9 @@ Rectangle {
         AbstractButton {
             id: uploadSummary
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingM
+            Layout.rightMargin: Theme.spacingM
+            Layout.bottomMargin: Theme.spacingXs
             visible: Uploads.running || Uploads.failedCount > 0
             hoverEnabled: true
             onClicked: AppWindow.uploadController.showTransfers(uploadSummary)
@@ -343,12 +343,12 @@ Rectangle {
                 color: uploadSummary.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06) : "transparent"
             }
             contentItem: ColumnLayout {
-                spacing: 4
+                spacing: Theme.spacingXs
                 RowLayout {
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 4
-                    Layout.topMargin: 4
-                    spacing: 8
+                    Layout.leftMargin: Theme.spacingM
+                    Layout.rightMargin: Theme.spacingXs
+                    Layout.topMargin: Theme.spacingXs
+                    spacing: Theme.spacingM
                     Icon {
                         iconId: "upload"
                         size: 15
@@ -365,9 +365,9 @@ Rectangle {
                 }
                 ProgressBar {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.bottomMargin: 4
+                    Layout.leftMargin: Theme.spacingM
+                    Layout.rightMargin: Theme.spacingM
+                    Layout.bottomMargin: Theme.spacingXs
                     visible: Uploads.running
                     value: Uploads.fraction
                 }
@@ -378,9 +378,9 @@ Rectangle {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: !!App.session && text.length > 0
             text: App.session ? App.session.syncText : ""
             color: Theme.secondaryText
@@ -389,9 +389,9 @@ Rectangle {
         }
         Label {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: !!App.session && App.session.failedOperations > 0
             text: App.session ? qsTr("%n change(s) couldn't be saved", "", App.session.failedOperations) : ""
             color: Theme.danger
@@ -556,8 +556,8 @@ Rectangle {
         Keys.onEnterPressed: if (collapsible) toggled()
         Rectangle {
             anchors.fill: parent
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
+            anchors.leftMargin: Theme.spacingS
+            anchors.rightMargin: Theme.spacingS
             radius: Theme.radius
             color: "transparent"
             border.width: caption.activeFocus && caption.collapsible ? 2 : 0
@@ -568,7 +568,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: Theme.isWindows ? 16 : 18
-            anchors.rightMargin: 16
+            anchors.rightMargin: Theme.spacingXxl
             y: 5
             height: 1
             color: Theme.separator
@@ -579,7 +579,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.leftMargin: Theme.isWindows ? 16 : 18
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
+            anchors.bottomMargin: Theme.spacingS
             font: Theme.captionFont
             color: Theme.secondaryText
         }
@@ -591,7 +591,7 @@ Rectangle {
             size: 12
             color: Theme.secondaryText
             anchors.right: parent.right
-            anchors.rightMargin: 16
+            anchors.rightMargin: Theme.spacingXxl
             anchors.verticalCenter: label.verticalCenter
         }
         MouseArea {

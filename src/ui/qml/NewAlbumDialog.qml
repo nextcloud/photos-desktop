@@ -20,7 +20,7 @@ Dialog {
     }
 
     ColumnLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         Label { text: qsTr("Name") }
         TextField {
             id: nameField

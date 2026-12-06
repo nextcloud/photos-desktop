@@ -104,14 +104,14 @@ ApplicationWindow {
             if (AppWindow.cull && AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
                 event.accepted = true
         }
-        spacing: 16
+        spacing: Theme.spacingXxl
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
         delegate: ColumnLayout {
             id: columnDelegate
             required property var modelData
             width: days.width
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: columnDelegate.modelData.title
@@ -119,7 +119,7 @@ ApplicationWindow {
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spacingXs
                 Repeater {
                     model: columnDelegate.modelData.items
                     delegate: Item {
@@ -147,7 +147,7 @@ ApplicationWindow {
                             visible: tile.modelData.mark !== "new"
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 20
                             width: markLabel.implicitWidth + 12
                             radius: 10
@@ -165,7 +165,7 @@ ApplicationWindow {
                             visible: tile.modelData.mark === "new"
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 18
                             width: newLabel.implicitWidth + 10
                             radius: 9
@@ -188,7 +188,7 @@ ApplicationWindow {
                             text: markText
                             color: Theme.overlayStar
                             padding: 3
-                            background: Rectangle { radius: 4; color: Theme.scrim }
+                            background: Rectangle { radius: Theme.badgeRadius; color: Theme.scrim }
                         }
                         CheckBox {
                             anchors.right: parent.right
@@ -201,7 +201,7 @@ ApplicationWindow {
                             visible: tile.modelData.isVideo
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 6
+                            anchors.margins: Theme.spacingS
                             iconId: "video"
                             size: 14
                             color: Theme.overlayText
@@ -237,14 +237,15 @@ ApplicationWindow {
         GridLayout {
             id: footerGrid
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.spacingXl
             columns: 4
-            columnSpacing: 10
-            rowSpacing: 6
+            columnSpacing: Theme.spacingL
+            rowSpacing: Theme.spacingS
+            //: Label before the destination folder of an import ("To: /Photos/Camera")
             Label { text: qsTr("To"); color: Theme.secondaryText }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 TextField {
                     id: destination
                     Layout.fillWidth: true

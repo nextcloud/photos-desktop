@@ -76,16 +76,16 @@ Dialog {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingXl
 
         ColumnLayout {
             Layout.preferredWidth: 330
             Layout.maximumWidth: 330
             Layout.fillHeight: true
-            spacing: 8
+            spacing: Theme.spacingM
 
             RowLayout {
-                spacing: 6
+                spacing: Theme.spacingS
                 IconButton {
                     text: qsTr("Add Track…")
                     iconId: "route"
@@ -149,7 +149,7 @@ Dialog {
             }
             GridLayout {
                 columns: 3
-                columnSpacing: 6
+                columnSpacing: Theme.spacingS
                 Label { text: qsTr("Tolerance:") }
                 SpinBox { from: 1; to: 60; editable: true; value: gpx.toleranceMinutes; onValueModified: gpx.toleranceMinutes = value }
                 Label { text: qsTr("min") }
@@ -178,7 +178,7 @@ Dialog {
                     id: rowDelegate
                     required property var modelData
                     width: matchList.width - 12
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Image {
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
@@ -266,7 +266,7 @@ Dialog {
                         sourceItem: Rectangle {
                             width: 18
                             height: 18
-                            radius: 9
+                            radius: height / 2
                             color: "white"
                             border.color: Theme.danger
                             border.width: 3

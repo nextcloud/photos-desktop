@@ -119,7 +119,7 @@ Page {
         onOpened: { nameField.text = page.albumName || page.memoryTitle; nameField.selectAll(); nameField.forceActiveFocus() }
         ColumnLayout {
             width: 360
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

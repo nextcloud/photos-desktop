@@ -11,7 +11,7 @@ import Nextcloud.Photos.Core
 /// check: "Check for Updates", "Download and Install" (MSI; waits for uploads and the backup), the release page.
 ColumnLayout {
     id: page
-    spacing: 10
+    spacing: Theme.spacingL
 
     readonly property bool transfersRunning: Uploads.running || Backup.running || Backup.importRunning
     readonly property bool busy: Updates.state === "checking" || Updates.state === "downloading"
@@ -54,7 +54,7 @@ ColumnLayout {
 
     // The update check (MSI and AppImage only).
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         visible: Updates.supported
         text: qsTr("Updates")
         font: Theme.sectionFont
@@ -89,7 +89,7 @@ ColumnLayout {
     }
     RowLayout {
         visible: Updates.supported
-        spacing: 8
+        spacing: Theme.spacingM
         Button {
             text: qsTr("Download and Install")
             visible: Updates.canInstall
@@ -123,7 +123,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: qsTr("Your photos and videos, from your own Nextcloud. Free software under the GNU General Public License, version 2 or later.")

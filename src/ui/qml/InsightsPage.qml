@@ -77,7 +77,7 @@ Page {
                 visible: insights.loaded && insights.withCameraData === 0
                 Layout.fillWidth: true
                 Layout.topMargin: 60
-                spacing: 10
+                spacing: Theme.spacingL
                 Icon { Layout.alignment: Qt.AlignHCenter; iconId: "insights"; size: 56; color: Theme.tertiaryText }
                 Label {
                     Layout.fillWidth: true
@@ -157,7 +157,7 @@ Page {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                Layout.bottomMargin: 16
+                Layout.bottomMargin: Theme.spacingXxl
                 wrapMode: Text.Wrap
                 color: Theme.tertiaryText
                 font: Theme.smallFont
@@ -182,12 +182,12 @@ Page {
             id: column
             anchors.fill: parent
             anchors.margins: 14
-            spacing: 10
+            spacing: Theme.spacingL
             Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: card.title; font: Theme.sectionFont }
             ColumnLayout {
                 id: body
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
             }
             Label {
                 textFormat: Text.PlainText

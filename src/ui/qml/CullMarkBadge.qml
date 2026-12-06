@@ -22,7 +22,7 @@ Rectangle {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Theme.spacingXs
         Rectangle {
             visible: !!badge.mark && badge.mark.flag !== "none"
             Layout.preferredWidth: badge.size + 2

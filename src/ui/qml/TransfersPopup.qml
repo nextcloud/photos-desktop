@@ -17,8 +17,8 @@ Popup {
     width: 400
     height: Math.min(520, column.implicitHeight + topPadding + bottomPadding)
     padding: 0
-    topPadding: 12
-    bottomPadding: 8
+    topPadding: Theme.spacingXl
+    bottomPadding: Theme.spacingM
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -33,13 +33,13 @@ Popup {
 
     contentItem: ColumnLayout {
         id: column
-        spacing: 8
+        spacing: Theme.spacingM
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 10
-            spacing: 6
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingL
+            spacing: Theme.spacingS
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
@@ -79,8 +79,8 @@ Popup {
 
         ProgressBar {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 16
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXxl
             visible: Uploads.running
             value: Uploads.fraction
         }
@@ -115,9 +115,9 @@ Popup {
                     color: row.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent"
                 }
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Item {
-                        Layout.leftMargin: 4
+                        Layout.leftMargin: Theme.spacingXs
                         implicitWidth: 40
                         implicitHeight: 40
                         Rectangle {
@@ -185,7 +185,7 @@ Popup {
                         iconId: "check"
                         size: 16
                         color: popup.successColor
-                        Layout.rightMargin: 10
+                        Layout.rightMargin: Theme.spacingL
                     }
                     IconToolButton {
                         visible: row.status === Uploads.Waiting || row.status === Uploads.Uploading
@@ -214,7 +214,7 @@ Popup {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.margins: 16
+            Layout.margins: Theme.spacingXxl
             visible: Uploads.count === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap

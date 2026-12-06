@@ -125,7 +125,7 @@ Page {
                         font.pixelSize: parent.height * 0.13
                         font.weight: Font.Black
                         font.letterSpacing: 4
-                        padding: 8
+                        padding: Theme.spacingM
                         background: Rectangle { color: "transparent"; border.color: "#c8302c"; border.width: 5; radius: 6 }
                     }
                 }
@@ -157,7 +157,7 @@ Page {
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
+                anchors.bottomMargin: Theme.spacingM
                 text: qsTr("Click the card to turn it over.")
                 color: Theme.secondaryText
                 font: Theme.smallFont
@@ -183,12 +183,12 @@ Page {
                 Item { implicitHeight: 4 }
                 Caption { text: qsTr("Front") }
                 GridLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     columns: 2
-                    columnSpacing: 6
-                    rowSpacing: 6
+                    columnSpacing: Theme.spacingS
+                    rowSpacing: Theme.spacingS
                     Repeater {
                         model: ["classic", "edgeToEdge", "airmail", "vintage"]
                         delegate: Button {
@@ -203,8 +203,8 @@ Page {
                     }
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("Lettering, e.g. Greetings from Lisbon")
                     text: page.postcard.greeting
@@ -213,8 +213,8 @@ Page {
 
                 Caption { text: qsTr("Message") }
                 ScrollView {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     Layout.preferredHeight: 150
                     TextArea {
@@ -227,8 +227,8 @@ Page {
                 }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
                     font: Theme.smallFont
@@ -236,8 +236,8 @@ Page {
                     text: qsTr("%1 of %2").arg(page.postcard.message.length).arg(page.postcard.maximumMessageLength)
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("To (a name)")
                     text: page.postcard.recipient
@@ -246,10 +246,10 @@ Page {
 
                 Caption { text: qsTr("Stamp") }
                 Flow {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Repeater {
                         model: page.postcard.stampDesigns
                         delegate: Button {
@@ -267,8 +267,8 @@ Page {
                 Caption { text: qsTr("Sharing"); visible: page.postcard.sent }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     visible: page.postcard.sent
                     wrapMode: Text.Wrap
@@ -276,8 +276,8 @@ Page {
                     text: page.postcard.link.length > 0 ? page.postcard.link : qsTr("The card is in your files, without a public link.")
                 }
                 RowLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     visible: page.postcard.sent && page.postcard.link.length > 0
                     IconButton {
                         text: qsTr("Copy Link")
@@ -293,8 +293,8 @@ Page {
                     }
                 }
                 Label {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
@@ -327,8 +327,8 @@ Page {
 
     component Caption: Label {
         textFormat: Text.PlainText
-        Layout.leftMargin: 16
-        Layout.topMargin: 6
+        Layout.leftMargin: Theme.spacingXxl
+        Layout.topMargin: Theme.spacingS
         font: Theme.captionFont
         color: Theme.secondaryText
     }

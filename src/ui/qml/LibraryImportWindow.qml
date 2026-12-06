@@ -113,7 +113,7 @@ ApplicationWindow {
                 Layout.rightMargin: Theme.margin
                 RowLayout {
                     anchors.fill: parent
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Label {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
@@ -159,7 +159,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.leftMargin: Theme.margin
-                spacing: 8
+                spacing: Theme.spacingM
                 Button { text: qsTr("Choose Folder…"); highlighted: true; onClicked: folderDialog.open() }
                 Button { text: qsTr("Choose ZIP Files…"); visible: importer.zipAvailable; onClicked: zipDialog.open() }
             }
@@ -170,7 +170,7 @@ ApplicationWindow {
     ColumnLayout {
         anchors.centerIn: parent
         visible: importer.phase === "scanning"
-        spacing: 12
+        spacing: Theme.spacingXl
         BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
         Label { Layout.alignment: Qt.AlignHCenter; text: qsTr("Reading the exports…"); color: Theme.secondaryText }
     }
@@ -183,7 +183,7 @@ ApplicationWindow {
         contentWidth: availableWidth
         ColumnLayout {
             width: parent.width
-            spacing: 12
+            spacing: Theme.spacingXl
             Item { implicitHeight: 6 }
             Label {
                 textFormat: Text.PlainText
@@ -204,7 +204,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 6
+                spacing: Theme.spacingS
                 Repeater {
                     model: win.plan.sources || []
                     delegate: Rectangle {
@@ -249,7 +249,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 8
+                spacing: Theme.spacingM
                 Label { text: qsTr("Folder:") }
                 TextField {
                     id: destinationField
@@ -322,7 +322,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.margin, 520)
         visible: importer.phase === "running" || importer.phase === "paused"
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
@@ -376,7 +376,7 @@ ApplicationWindow {
         contentWidth: availableWidth
         ColumnLayout {
             width: parent.width
-            spacing: 10
+            spacing: Theme.spacingL
             Item { implicitHeight: 20 }
             // The imported photos fan out like prints.
             Item {
@@ -399,7 +399,7 @@ ApplicationWindow {
                         readonly property var sample: (win.result.samples || [])[index]
                         Image {
                             anchors.fill: parent
-                            anchors.margins: 6
+                            anchors.margins: Theme.spacingS
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             source: parent.sample ? "image://photos/" + parent.sample + "/256"
@@ -438,10 +438,10 @@ ApplicationWindow {
             }
             GridLayout {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 columns: 2
                 columnSpacing: 24
-                rowSpacing: 4
+                rowSpacing: Theme.spacingXs
                 Repeater {
                     model: [
                         [qsTr("Uploaded"), win.result.uploaded || 0],
@@ -457,7 +457,7 @@ ApplicationWindow {
                         id: rowDelegate2
                         required property var modelData
                         Layout.columnSpan: 1
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Label { textFormat: Text.PlainText; text: rowDelegate2.modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
                         Label { textFormat: Text.PlainText; text: String(rowDelegate2.modelData[1]); font.weight: Font.DemiBold }
                     }
@@ -465,7 +465,7 @@ ApplicationWindow {
             }
             Label {
                 Layout.leftMargin: Theme.margin
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 text: qsTr("Left out")
                 font: Theme.sectionFont
                 visible: (win.result.skipped || []).length > 0 || (win.result.failures || []).length > 0
@@ -514,10 +514,10 @@ ApplicationWindow {
         RowLayout {
             id: buttons
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.spacingXl
             anchors.leftMargin: Theme.margin
             anchors.rightMargin: Theme.margin
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Show Report")
                 visible: importer.phase === "done"

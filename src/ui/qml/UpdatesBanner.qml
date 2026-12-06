@@ -33,7 +33,7 @@ Rectangle {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             iconId: "download"
             color: Theme.accent

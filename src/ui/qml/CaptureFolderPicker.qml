@@ -63,8 +63,8 @@ Dialog {
         // Breadcrumb and New Folder
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 4
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingXs
             ToolButton {
                 icon.source: Theme.iconSource("back")
                 icon.name: Theme.iconName("back")
@@ -126,10 +126,10 @@ Dialog {
             id: newFolderRow
             visible: false
             Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 8
-            spacing: 8
+            Layout.leftMargin: Theme.spacingXl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingM
+            spacing: Theme.spacingM
             Icon { iconId: "folder"; size: 18; color: Theme.secondaryText }
             TextField {
                 id: newName
@@ -172,7 +172,7 @@ Dialog {
                 onDoubleClicked: folders.open(modelData.path)
                 Keys.onReturnPressed: folders.open(modelData.path)
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Icon { iconId: "folder"; size: 20; color: Theme.accent }
                     Label {
                         textFormat: Text.PlainText
@@ -210,8 +210,8 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingM
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

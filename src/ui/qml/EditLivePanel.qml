@@ -15,7 +15,7 @@ ColumnLayout {
 
     required property var model
 
-    spacing: 6
+    spacing: Theme.spacingS
     Item { implicitHeight: 2 }
     ButtonGroup { id: effects }
     Repeater {

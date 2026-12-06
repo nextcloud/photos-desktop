@@ -81,7 +81,7 @@ Page {
         anchors.centerIn: parent
         visible: albums.count === 0
         width: Math.min(parent.width - 48, 420)
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: page.kind === "shared" ? "shared" : "album"

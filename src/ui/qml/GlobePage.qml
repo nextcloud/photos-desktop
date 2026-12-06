@@ -147,8 +147,8 @@ Page {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.margins: 16
-                spacing: 4
+                Layout.margins: Theme.spacingXxl
+                spacing: Theme.spacingXs
                 Label {
                     textFormat: Text.PlainText
                     text: travel.year > 0 ? String(travel.year) : qsTr("All Years")
@@ -164,7 +164,8 @@ Page {
                 }
             }
             Label {
-                Layout.leftMargin: 16
+                Layout.leftMargin: Theme.spacingXxl
+                //: Section heading, noun, plural: journeys
                 text: qsTr("Trips")
                 font: Theme.captionFont
                 color: Theme.secondaryText
@@ -190,7 +191,7 @@ Page {
                             globeLoader.item.flyTo(modelData.latitude, modelData.longitude)
                     }
                     contentItem: RowLayout {
-                        spacing: 10
+                        spacing: Theme.spacingL
                         // create-finish: a placeholder while the cover loads or when it could not be loaded, and one more
                         // try after a failure (a cover asked for while many trips' covers load could fail and stay empty).
                         Rectangle {
@@ -269,7 +270,7 @@ Page {
             spacing: Theme.spacing
             ColumnLayout {
                 Layout.margins: Theme.margin
-                spacing: 4
+                spacing: Theme.spacingXs
                 Label {
                     text: qsTr("%n countries", "", travel.countryCount)
                     font: Theme.headingFont
@@ -285,7 +286,7 @@ Page {
                 }
                 Label {
                     visible: travel.placesWithoutCountry > 0
-                    Layout.topMargin: 6
+                    Layout.topMargin: Theme.spacingS
                     color: Theme.secondaryText
                     font: Theme.smallFont
                     text: qsTr("%n place(s) have no country yet.", "", travel.placesWithoutCountry)
@@ -299,7 +300,7 @@ Page {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Label {
                         textFormat: Text.PlainText
                         text: continentBlock.modelData.continent + " · " + continentBlock.modelData.countries.length
@@ -307,7 +308,7 @@ Page {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Repeater {
                             model: continentBlock.modelData.countries
                             delegate: ItemDelegate {
@@ -321,8 +322,8 @@ Page {
                                     color: countryCard.hovered ? Theme.selectionFill : Theme.placeholder
                                 }
                                 contentItem: RowLayout {
-                                    spacing: 10
-                                    Label { textFormat: Text.PlainText; text: countryCard.modelData.flag; font.pixelSize: 30 }
+                                    spacing: Theme.spacingL
+                                    Label { textFormat: Text.PlainText; text: countryCard.modelData.flag; font.pixelSize: Theme.fontSize(30) }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 0

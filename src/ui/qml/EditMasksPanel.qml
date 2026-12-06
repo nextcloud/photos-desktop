@@ -38,14 +38,14 @@ ScrollView {
     ColumnLayout {
         width: panel.availableWidth - 2 * Theme.margin
         x: Theme.margin
-        spacing: 8
+        spacing: Theme.spacingM
 
-        Label { text: qsTr("Add a Mask"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 4 }
+        Label { text: qsTr("Add a Mask"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingXs }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 6
-            rowSpacing: 6
+            columnSpacing: Theme.spacingS
+            rowSpacing: Theme.spacingS
             Repeater {
                 model: panel.targets
                 Button {
@@ -89,7 +89,7 @@ ScrollView {
                     x: 8
                     y: 8
                     width: parent.width - 16
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
@@ -126,7 +126,7 @@ ScrollView {
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: card.open
-                        spacing: 4
+                        spacing: Theme.spacingXs
                         readonly property string prefix: "mask." + card.index + "."
                         EditorSlider { model: panel.model; name: parent.prefix + "exposure"; label: qsTr("Exposure"); from: -2; to: 2 }
                         EditorSlider { model: panel.model; name: parent.prefix + "brightness"; label: qsTr("Brightness"); from: -0.5; to: 0.5 }

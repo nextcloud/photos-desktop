@@ -13,7 +13,7 @@ import Nextcloud.Photos.Core
 /// folders or add them to an album, after each sync, one device at a time; with "Run Rules Now" and the log.
 ColumnLayout {
     id: page
-    spacing: 10
+    spacing: Theme.spacingL
 
     readonly property alias rules: rules
 
@@ -39,7 +39,7 @@ ColumnLayout {
             Layout.fillWidth: true
             RowLayout {
                 anchors.fill: parent
-                spacing: 8
+                spacing: Theme.spacingM
                 Switch {
                     checked: frameDelegate.modelData.enabled
                     onToggled: rules.setEnabled(frameDelegate.modelData.id, checked)
@@ -68,7 +68,7 @@ ColumnLayout {
         text: qsTr("No folder rules yet.")
     }
     RowLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         IconButton {
             text: qsTr("Add Rule…")
             iconId: "add"
@@ -83,7 +83,8 @@ ColumnLayout {
         Label { id: status; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
     }
 
-    Label { Layout.topMargin: 8; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
+    //: Section heading, noun: the list of what the folder rules did
+    Label { Layout.topMargin: Theme.spacingM; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
     Repeater {
         model: rules.log
         delegate: Label {
@@ -137,8 +138,8 @@ ColumnLayout {
         GridLayout {
             anchors.fill: parent
             columns: 2
-            columnSpacing: 10
-            rowSpacing: 8
+            columnSpacing: Theme.spacingL
+            rowSpacing: Theme.spacingM
             Label { text: qsTr("Name:") }
             TextField { id: nameField; Layout.fillWidth: true; placeholderText: qsTr("Optional") }
             Label { text: qsTr("When photos arrive in:") }

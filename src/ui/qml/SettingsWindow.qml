@@ -99,7 +99,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 width: parent.width
-                spacing: 16
+                spacing: Theme.spacingXxl
 
                 Item { implicitHeight: 8 }
 
@@ -111,7 +111,7 @@ ApplicationWindow {
                     SettingsRow { label: qsTr("User"); value: App.session ? App.session.userId : "" }
                     SettingsRow { label: qsTr("Server"); value: App.session ? App.session.serverUrl : "" }
                     RowLayout {
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
                             text: qsTr("Open in Browser")
                             onClicked: App.openUrl(App.session.serverUrl + "/index.php/apps/photos/")
@@ -195,7 +195,7 @@ ApplicationWindow {
                     SettingsRow { label: qsTr("Nextcloud"); value: App.session ? App.session.features.serverVersion || "" : "" }
                     SettingsRow { label: qsTr("Photos app"); value: App.session ? App.session.features.photosAppVersion || qsTr("Unknown") : "" }
                     Label {
-                        Layout.topMargin: 8
+                        Layout.topMargin: Theme.spacingM
                         text: qsTr("Features")
                         font: Theme.sectionFont
                     }
@@ -222,7 +222,7 @@ ApplicationWindow {
                         }
                     }
                     Button {
-                        Layout.topMargin: 8
+                        Layout.topMargin: Theme.spacingM
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
                     }
@@ -295,7 +295,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         visible: !MapSettings.tileUrlManaged
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
                             text: qsTr("Apply")
                             enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
@@ -354,7 +354,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: Theme.spacingXl
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
@@ -376,7 +376,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: Theme.spacingXl
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
@@ -443,7 +443,7 @@ ApplicationWindow {
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
         Layout.topMargin: section ? 8 : 0
-        spacing: 10
+        spacing: Theme.spacingL
         Label {
             textFormat: Text.PlainText
             text: parent.title
@@ -455,7 +455,7 @@ ApplicationWindow {
         property string label
         property string value
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             textFormat: Text.PlainText
             text: parent.label

@@ -148,7 +148,7 @@ ToolBar {
         Row {
             id: leadingRow
             visible: !header.selecting
-            spacing: 4
+            spacing: Theme.spacingXs
             Layout.alignment: Qt.AlignVCenter
         }
 

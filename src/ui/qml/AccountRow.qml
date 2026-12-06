@@ -24,7 +24,7 @@ ItemDelegate {
     }
 
     contentItem: RowLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         Item { implicitWidth: 4 }
         Rectangle {
             implicitWidth: 32
@@ -41,7 +41,7 @@ ItemDelegate {
             }
             Rectangle {
                 visible: !!App.session && App.session.signedOut
-                width: 10; height: 10; radius: 5
+                width: 10; height: 10; radius: height / 2
                 color: Theme.danger
                 border.color: Theme.sidebarBackground
                 border.width: 2

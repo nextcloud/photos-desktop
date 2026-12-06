@@ -190,28 +190,28 @@ FocusScope {
                 Label {
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.topMargin: 6
+                    anchors.topMargin: Theme.spacingS
                     visible: editorModel.showOriginal
                     text: qsTr("Original")
                     color: Theme.overlayText
                     font: Theme.smallFont
-                    padding: 4
-                    leftPadding: 10
-                    rightPadding: 10
+                    padding: Theme.spacingXs
+                    leftPadding: Theme.spacingL
+                    rightPadding: Theme.spacingL
                     background: Rectangle { radius: height / 2; color: Theme.scrim }
                 }
                 // Written by a newer version: editing here replaces that edit.
                 Label {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 8
+                    anchors.bottomMargin: Theme.spacingM
                     width: Math.min(implicitWidth, parent.width - 32)
                     visible: editorModel.newerFormat
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("This photo was edited with a newer version of Nextcloud Photos. You are editing the original; saving replaces that edit.")
                     color: Theme.overlayText
-                    padding: 8
+                    padding: Theme.spacingM
                     background: Rectangle { radius: Theme.radius; color: "#cc000000" }
                 }
             }
@@ -240,7 +240,7 @@ FocusScope {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.margin - 6
                         Layout.rightMargin: Theme.margin - 6
-                        Layout.topMargin: 6
+                        Layout.topMargin: Theme.spacingS
                         spacing: 0
                         Accessible.role: Accessible.PageTabList
                         Repeater {
@@ -267,7 +267,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         Layout.leftMargin: Theme.margin
                         Layout.topMargin: 2
-                        Layout.bottomMargin: 4
+                        Layout.bottomMargin: Theme.spacingXs
                         text: editor.toolTitles[editor.tool]
                         font: Theme.sectionFont
                     }
@@ -289,25 +289,28 @@ FocusScope {
                             ColumnLayout {
                                 width: adjustScroll.availableWidth - 2 * Theme.margin
                                 x: Theme.margin
-                                spacing: 6
+                                spacing: Theme.spacingS
                                 Item { implicitHeight: 4 }
                                 Switch {
                                     text: qsTr("Auto-enhance")
                                     checked: editorModel.autoEnhance
                                     onToggled: editorModel.autoEnhance = checked
                                 }
-                                Label { text: qsTr("Light"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                //: Slider group in the photo editor, noun: brightness, exposure, contrast (not "lightweight")
+                                Label { text: qsTr("Light"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
                                 EditorSlider { model: editorModel; name: "exposure"; label: qsTr("Exposure"); from: -2; to: 2 }
                                 EditorSlider { model: editorModel; name: "brightness"; label: qsTr("Brightness"); from: -0.5; to: 0.5 }
                                 EditorSlider { model: editorModel; name: "contrast"; label: qsTr("Contrast"); from: 0.5; to: 1.5; neutral: 1 }
                                 EditorSlider { model: editorModel; name: "highlights"; label: qsTr("Highlights"); from: 0; to: 1; neutral: 1 }
                                 EditorSlider { model: editorModel; name: "shadows"; label: qsTr("Shadows"); from: -1; to: 1 }
-                                Label { text: qsTr("Color"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                //: Slider group in the photo editor
+                                Label { text: qsTr("Color"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
                                 EditorSlider { model: editorModel; name: "saturation"; label: qsTr("Saturation"); from: 0; to: 2; neutral: 1 }
                                 EditorSlider { model: editorModel; name: "vibrance"; label: qsTr("Vibrance"); from: -1; to: 1 }
                                 EditorSlider { model: editorModel; name: "warmth"; label: qsTr("Warmth"); from: -1; to: 1 }
                                 EditorSlider { model: editorModel; name: "tint"; label: qsTr("Tint"); from: -1; to: 1 }
-                                Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 6 }
+                                //: Slider group in the photo editor: sharpness and noise
+                                Label { text: qsTr("Detail"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingS }
                                 EditorSlider { model: editorModel; name: "sharpness"; label: qsTr("Sharpness"); from: 0; to: 2 }
                                 EditorSlider { model: editorModel; name: "vignette"; label: qsTr("Vignette"); from: 0; to: 2 }
                                 EditorSlider { model: editorModel; name: "noiseReduction"; label: qsTr("Noise Reduction"); from: 0; to: 1 }
@@ -331,7 +334,7 @@ FocusScope {
 
                         // Crop and rotate.
                         ColumnLayout {
-                            spacing: 10
+                            spacing: Theme.spacingL
                             Item { implicitHeight: 4 }
                             EditorSlider {
                                 Layout.leftMargin: Theme.margin
@@ -382,7 +385,7 @@ FocusScope {
                                 Layout.leftMargin: Theme.margin
                                 Layout.rightMargin: Theme.margin
                                 columns: 2
-                                columnSpacing: 12
+                                columnSpacing: Theme.spacingXl
                                 rowSpacing: 0
                                 Repeater {
                                     model: [
@@ -430,7 +433,7 @@ FocusScope {
                             id: filterGrid
                             clip: true
                             leftMargin: Theme.margin - 4
-                            topMargin: 10
+                            topMargin: Theme.spacingL
                             cellWidth: Math.floor((width - leftMargin) / 3)
                             cellHeight: cellWidth + 22
                             model: editorModel.filters
@@ -481,7 +484,7 @@ FocusScope {
 
                         // Curves.
                         ColumnLayout {
-                            spacing: 10
+                            spacing: Theme.spacingL
                             Item { implicitHeight: 2 }
                             ComboBox {
                                 id: channelBox
@@ -523,11 +526,11 @@ FocusScope {
                             readonly property var swatches: ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f"]
                             readonly property var names: [qsTr("Red"), qsTr("Orange"), qsTr("Yellow"), qsTr("Green"), qsTr("Aqua"),
                                                           qsTr("Blue"), qsTr("Purple"), qsTr("Magenta")]
-                            spacing: 10
+                            spacing: Theme.spacingL
                             Item { implicitHeight: 4 }
                             Row {
                                 Layout.leftMargin: Theme.margin
-                                spacing: 6
+                                spacing: Theme.spacingS
                                 Repeater {
                                     model: 8
                                     Rectangle {
@@ -535,7 +538,7 @@ FocusScope {
                                         required property int index
                                         width: 28
                                         height: 28
-                                        radius: 14
+                                        radius: height / 2
                                         color: colorPanel.swatches[index]
                                         border.width: {
                                             void editorModel.revision
@@ -614,7 +617,7 @@ FocusScope {
                         onClicked: editorSettings.historyOpen = !editorSettings.historyOpen
                         background: Rectangle { color: historyToggle.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent" }
                         contentItem: RowLayout {
-                            spacing: 6
+                            spacing: Theme.spacingS
                             Label {
                                 textFormat: Text.PlainText
                                 Layout.leftMargin: Theme.margin
@@ -643,7 +646,7 @@ FocusScope {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 116
                         Layout.minimumHeight: 116
-                        Layout.bottomMargin: 4
+                        Layout.bottomMargin: Theme.spacingXs
                         visible: editorSettings.historyOpen
                         clip: true
                         model: editorModel.history

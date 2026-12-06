@@ -32,11 +32,11 @@ Rectangle {
         model: strip.model
         orientation: ListView.Horizontal
         currentIndex: strip.current
-        spacing: 4
-        leftMargin: 8
-        rightMargin: 8
-        topMargin: 6
-        bottomMargin: 6
+        spacing: Theme.spacingXs
+        leftMargin: Theme.spacingM
+        rightMargin: Theme.spacingM
+        topMargin: Theme.spacingS
+        bottomMargin: Theme.spacingS
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 600

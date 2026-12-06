@@ -51,11 +51,11 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Label { text: qsTr("Name:") }
             TextField {
                 id: nameField
@@ -67,7 +67,7 @@ Dialog {
         }
 
         RowLayout {
-            spacing: 6
+            spacing: Theme.spacingS
             Label { text: qsTr("Include photos that match") }
             ComboBox {
                 id: matchBox
@@ -84,7 +84,7 @@ Dialog {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 6
+            spacing: Theme.spacingS
             model: builder.conditions
             ScrollBar.vertical: ScrollBar {}
             delegate: RowLayout {
@@ -92,7 +92,7 @@ Dialog {
                 required property var modelData
                 required property int index
                 width: conditionList.width - 12
-                spacing: 6
+                spacing: Theme.spacingS
 
                 Label {
                     textFormat: Text.PlainText
@@ -208,7 +208,7 @@ Dialog {
         }
 
         RowLayout {
-            spacing: 8
+            spacing: Theme.spacingM
             IconButton {
                 text: qsTr("Add Condition")
                 iconId: "add"
@@ -248,7 +248,7 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: builder.counting; visible: running }
             Label {
                 text: builder.counting ? qsTr("Counting…") : qsTr("%n matching item(s)", "", builder.count)
@@ -269,7 +269,7 @@ Dialog {
         Row {
             Layout.fillWidth: true
             Layout.preferredHeight: 64
-            spacing: 4
+            spacing: Theme.spacingXs
             clip: true
             Repeater {
                 model: builder.firstIds

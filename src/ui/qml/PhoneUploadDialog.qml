@@ -34,7 +34,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingXl
 
         Label {
             textFormat: Text.PlainText
@@ -55,7 +55,7 @@ Dialog {
             border.color: Theme.separator
             Image {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Theme.spacingXs
                 visible: phoneController.state === "ready"
                 source: phoneController.qrSource
                 fillMode: Image.PreserveAspectFit
@@ -89,7 +89,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: phoneController.state === "ready"
-            spacing: 8
+            spacing: Theme.spacingM
             TextField {
                 Layout.fillWidth: true
                 readOnly: true
@@ -118,7 +118,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: phoneController.state === "ready"
-            spacing: 8
+            spacing: Theme.spacingM
             BusyIndicator {
                 implicitWidth: 20
                 implicitHeight: 20

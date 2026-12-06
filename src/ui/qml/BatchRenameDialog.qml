@@ -52,10 +52,10 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Label { text: qsTr("Pattern:") }
             TextField {
                 id: patternField
@@ -74,7 +74,7 @@ Dialog {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Theme.spacingXs
             Repeater {
                 model: dialog.fixes.tokens
                 delegate: Button {
@@ -106,7 +106,7 @@ Dialog {
                 id: rowDelegate
                 required property var modelData
                 width: list.width - 12
-                spacing: 8
+                spacing: Theme.spacingM
                 Label { textFormat: Text.PlainText; Layout.preferredWidth: (list.width - 40) / 2; elide: Text.ElideMiddle; color: Theme.secondaryText; text: rowDelegate.modelData.oldName }
                 Label { text: "→"; color: Theme.tertiaryText }
                 Label {

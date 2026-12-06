@@ -29,7 +29,7 @@ Dialog {
     onOpened: if (presets) presets.sync()
 
     ColumnLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         width: 360
         Label {
             Layout.fillWidth: true

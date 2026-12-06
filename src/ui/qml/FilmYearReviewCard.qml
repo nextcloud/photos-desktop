@@ -98,7 +98,7 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 28
-        spacing: 10
+        spacing: Theme.spacingL
 
         Text {
             textFormat: Text.PlainText
@@ -132,8 +132,8 @@ Item {
             Layout.preferredHeight: 300
             visible: card.cardData.kind === "intro" || card.cardData.kind === "bestOf"
             columns: 3
-            rowSpacing: 6
-            columnSpacing: 6
+            rowSpacing: Theme.spacingS
+            columnSpacing: Theme.spacingS
             Repeater {
                 model: (card.cardData.kind === "intro" || card.cardData.kind === "bestOf") && card.cardData.pictures ? card.cardData.pictures : []
                 delegate: Picture {
@@ -188,7 +188,7 @@ Item {
         Row {
             Layout.alignment: Qt.AlignHCenter
             visible: card.cardData.kind === "topMonth"
-            spacing: 6
+            spacing: Theme.spacingS
             Layout.preferredHeight: 120
             Repeater {
                 model: card.cardData.kind === "topMonth" ? card.cardData.months : []
@@ -239,11 +239,11 @@ Item {
                     id: columnDelegate2
                     required property var modelData
                     width: 92
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Rectangle {
                         width: 92
                         height: 92
-                        radius: 46
+                        radius: height / 2
                         clip: true
                         color: Qt.rgba(1, 1, 1, 0.15)
                         Image { anchors.fill: parent; source: columnDelegate2.modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }

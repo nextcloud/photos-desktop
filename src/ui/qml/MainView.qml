@@ -277,8 +277,8 @@ Item {
                 Accessible.name: qsTr("Navigation")
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
+                    anchors.topMargin: Theme.spacingM
+                    anchors.bottomMargin: Theme.spacingM
                     spacing: 2
                     RailButton {
                         text: qsTr("Open Navigation")
@@ -386,8 +386,8 @@ Item {
         background: Item {
             Rectangle {
                 anchors.fill: parent
-                anchors.leftMargin: 4
-                anchors.rightMargin: 4
+                anchors.leftMargin: Theme.spacingXs
+                anchors.rightMargin: Theme.spacingXs
                 radius: Theme.radius
                 color: railButton.selected ? Theme.selectionFill
                        : railButton.hovered || railButton.visualFocus ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.04) : "transparent"

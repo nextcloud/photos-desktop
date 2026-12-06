@@ -88,7 +88,7 @@ ItemDelegate {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 12
+                anchors.margins: Theme.spacingXl
                 spacing: 2
                 Label {
                     textFormat: Text.PlainText

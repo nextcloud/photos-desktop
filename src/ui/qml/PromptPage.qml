@@ -95,7 +95,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 480)
         visible: !prompts.enabled
-        spacing: 12
+        spacing: Theme.spacingXl
         Icon { iconId: "prompt"; size: 52; color: Theme.accent; Layout.alignment: Qt.AlignHCenter }
         Label {
             Layout.fillWidth: true
@@ -145,13 +145,13 @@ Page {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.margins: 20
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Label { text: qsTr("This week"); color: "#ddffffff"; font: Theme.captionFont }
-                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: Theme.textOnAccent; font.pixelSize: 34; font.weight: Font.Bold }
+                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: Theme.textOnAccent; font.pixelSize: Theme.fontSize(34); font.weight: Font.Bold }
                     Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: Theme.textOnAccent; wrapMode: Text.Wrap; font: Theme.sectionFont }
                     Label {
                         textFormat: Text.PlainText
-                        Layout.topMargin: 6
+                        Layout.topMargin: Theme.spacingS
                         color: "#eeffffff"
                         text: (prompts.current.dates || "") + " · " + (prompts.current.added > 0
                               ? qsTr("%n photo(s) added", "", prompts.current.added) : qsTr("No photos added yet"))
@@ -218,8 +218,8 @@ Page {
                         visible: tile.picked || tile.added
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: 8
-                        width: 24; height: 24; radius: 12
+                        anchors.margins: Theme.spacingM
+                        width: 24; height: 24; radius: height / 2
                         color: tile.added ? "#808080" : Theme.accent
                         border.color: "white"
                         border.width: 2
@@ -239,7 +239,7 @@ Page {
 
             Label {
                 Layout.leftMargin: Theme.margin
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 visible: prompts.history.length > 0
                 text: qsTr("Past Prompts")
                 font: Theme.sectionFont

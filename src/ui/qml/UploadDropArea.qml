@@ -47,7 +47,7 @@ DropArea {
 
     Rectangle {
         anchors.fill: parent
-        anchors.margins: 6
+        anchors.margins: Theme.spacingS
         visible: area.showOverlay && area.active
         radius: Theme.cardRadius
         color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)
@@ -63,7 +63,7 @@ DropArea {
             RowLayout {
                 id: dropLabel
                 anchors.centerIn: parent
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "upload"; size: 18; color: Theme.textOnAccent }
                 Label {
                     textFormat: Text.PlainText

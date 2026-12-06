@@ -66,7 +66,7 @@ Dialog {
 
     ColumnLayout {
         width: dialog.availableWidth
-        spacing: 10
+        spacing: Theme.spacingL
 
         Label {
             Layout.fillWidth: true
@@ -78,8 +78,8 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.loginState === App.LoginConfirmLink
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 4
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingXs
             Label { text: qsTr("Server"); color: Theme.secondaryText }
             Label {
                 Layout.fillWidth: true
@@ -108,7 +108,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: dialog.following && dialog.busy
-            spacing: 8
+            spacing: Theme.spacingM
             BusyIndicator { running: parent.visible; implicitWidth: 24; implicitHeight: 24 }
             Label { Layout.fillWidth: true; text: qsTr("Connecting…"); wrapMode: Text.Wrap }
         }

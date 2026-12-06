@@ -72,7 +72,7 @@ Dialog {
         // What goes up
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.spacingXl
             Rectangle {
                 implicitWidth: 44
                 implicitHeight: 44
@@ -114,8 +114,8 @@ Dialog {
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 10
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingL
 
             // Account (only when there is a choice)
             Label {
@@ -168,7 +168,7 @@ Dialog {
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
                     textFormat: Text.PlainText

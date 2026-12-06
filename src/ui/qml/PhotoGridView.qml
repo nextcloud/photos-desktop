@@ -93,7 +93,7 @@ Item {
             width: flick.width - (view.scrollRoom ? scrollBar.width : 0)
             height: flick.height
             contentY: flick.contentY
-            topMargin: 4
+            topMargin: Theme.spacingXs
             zoomLevel: AppWindow.zoomLevel
             squareTiles: AppWindow.squareTiles
             spacing: Theme.gridSpacing
@@ -145,7 +145,7 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 4 // where the grid draws its headers
+            anchors.leftMargin: Theme.spacingXs // where the grid draws its headers
             text: grid.stickyTitle
             font: Theme.sectionFont
         }
@@ -194,8 +194,8 @@ Item {
                 text: modelData.year
                 font: Theme.smallFont
                 padding: 3
-                leftPadding: 6
-                rightPadding: 6
+                leftPadding: Theme.spacingS
+                rightPadding: Theme.spacingS
                 background: Rectangle {
                     radius: height / 2
                     color: Qt.rgba(Theme.palette.window.r, Theme.palette.window.g, Theme.palette.window.b, 0.9)
@@ -210,7 +210,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
         visible: !view.loading && grid.model && grid.model.count === 0
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "library"

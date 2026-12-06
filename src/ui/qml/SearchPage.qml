@@ -85,7 +85,7 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.chips.length > 0
-            spacing: 6
+            spacing: Theme.spacingS
             Repeater {
                 model: searchModel.chips
                 delegate: SearchChip {
@@ -117,14 +117,14 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.understood.length > 0
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 text: qsTr("Search for")
                 color: Theme.secondaryText
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 Accessible.name: qsTr("Search for %1").arg(searchModel.understood.map(c => c.label).join(", "))
                 Repeater {
                     model: searchModel.understood
@@ -152,7 +152,7 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.suggestions.length > 0
-            spacing: 6
+            spacing: Theme.spacingS
             Repeater {
                 model: searchModel.suggestions.slice(0, 18)
                 delegate: SearchChip {
@@ -168,7 +168,7 @@ Page {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.topMargin: 10
+            Layout.topMargin: Theme.spacingL
             implicitHeight: 1
             color: Theme.separator
             visible: searchModel.chips.length > 0 || searchModel.suggestions.length > 0 || searchModel.understood.length > 0
@@ -196,7 +196,7 @@ Page {
         onOpened: { nameField.text = searchModel.suggestedName(); nameField.selectAll(); nameField.forceActiveFocus() }
         ColumnLayout {
             width: 360
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

@@ -9,7 +9,7 @@ import Nextcloud.Photos
 /// Settings › Privacy (SPEC §8, Apple §7.25, §8): app lock, lock after, on screen lock, the app PIN, notifications.
 ColumnLayout {
     id: privacy
-    spacing: 10
+    spacing: Theme.spacingL
 
     Label {
         text: qsTr("Privacy")
@@ -55,7 +55,7 @@ ColumnLayout {
     RowLayout {
         Layout.leftMargin: 28
         enabled: AppLock.enabled
-        spacing: 12
+        spacing: Theme.spacingXl
         Label { text: qsTr("Lock after") }
         ComboBox {
             id: timeoutBox
@@ -83,7 +83,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         text: qsTr("App PIN")
         font: Theme.sectionFont
     }
@@ -96,7 +96,7 @@ ColumnLayout {
               : qsTr("Unlocks the app and the Archive on this computer. Stored only as a protected hash in the system's keychain.")
     }
     RowLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         Button {
             text: AppLock.hasPin ? qsTr("Change PIN…") : qsTr("Set PIN…")
             onClicked: pinDialog.openSet(false, false)
@@ -115,7 +115,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         text: qsTr("Notifications")
         font: Theme.sectionFont
     }

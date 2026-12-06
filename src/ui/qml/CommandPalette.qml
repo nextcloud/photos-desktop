@@ -130,8 +130,8 @@ Popup {
         RowLayout {
             id: fieldRow
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingM
             Icon {
                 iconId: "search"
                 size: 18
@@ -162,8 +162,8 @@ Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(contentHeight, 420)
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
+            Layout.topMargin: Theme.spacingXs
+            Layout.bottomMargin: Theme.spacingXs
             clip: true
             model: entries
             highlightMoveDuration: 0
@@ -183,7 +183,7 @@ Popup {
                 onClicked: commandPalette.run(index)
                 Accessible.name: [title, subtitle, kindLabel].filter(s => s.length > 0).join(", ")
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Icon {
                         iconId: entry.iconId
                         size: 16
@@ -214,8 +214,8 @@ Popup {
                 }
                 background: Rectangle {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.rightMargin: Theme.spacingS
                     radius: Theme.radius
                     color: entry.highlighted ? (Theme.isMac ? Theme.accentFill : Theme.selectionFill)
                                              : (entry.hovered ? Theme.placeholder : "transparent")

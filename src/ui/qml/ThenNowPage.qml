@@ -130,7 +130,7 @@ Page {
         padding: 20
         closePolicy: videoExporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         contentItem: ColumnLayout {
-            spacing: 12
+            spacing: Theme.spacingXl
             Label {
                 text: qsTr("Export Video")
                 font: Theme.headingFont
@@ -177,7 +177,7 @@ Page {
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                spacing: 8
+                spacing: Theme.spacingM
                 Button {
                     text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
                     visible: videoExporter.finished
@@ -236,7 +236,7 @@ Page {
             Accessible.onPressAction: thenNow.open(index)
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Theme.spacingXs
                 color: "transparent"
                 radius: Theme.cardRadius
                 border.width: spotCard.GridView.isCurrentItem && spotGrid.activeFocus ? 2 : 0
@@ -244,8 +244,8 @@ Page {
             }
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 8
-                spacing: 6
+                anchors.margins: Theme.spacingM
+                spacing: Theme.spacingS
                 Row {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -281,10 +281,10 @@ Page {
                                 textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
-                                anchors.margins: 8
+                                anchors.margins: Theme.spacingM
                                 text: cellDelegate.modelData.year
                                 color: Theme.overlayText
-                                font.pixelSize: 22
+                                font.pixelSize: Theme.fontSize(22)
                                 font.weight: Font.Bold
                                 style: Text.Raised
                                 styleColor: "#80000000"
@@ -326,7 +326,7 @@ Page {
         anchors.margins: Theme.margin
         visible: page.detail && !compare.visible
         orientation: ListView.Horizontal
-        spacing: 12
+        spacing: Theme.spacingXl
         clip: true
         model: page.years
         ScrollBar.horizontal: ScrollBar {}
@@ -367,12 +367,12 @@ Page {
             Column {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                anchors.margins: 12
+                anchors.margins: Theme.spacingXl
                 Label {
                     textFormat: Text.PlainText
                     text: yearCard.modelData.year
                     color: Theme.overlayText
-                    font.pixelSize: 34
+                    font.pixelSize: Theme.fontSize(34)
                     font.weight: Font.Bold
                     style: Text.Raised
                     styleColor: "#90000000"
@@ -408,7 +408,7 @@ Page {
         visible: false
         ColumnLayout {
             anchors.fill: parent
-            spacing: 10
+            spacing: Theme.spacingL
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 ComboBox {
@@ -524,7 +524,7 @@ Page {
         Label {
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.margins: 16
+            anchors.margins: Theme.spacingXxl
             text: player.paused ? qsTr("Paused · Space to play, Escape to close") : qsTr("Space to pause, Escape to close")
             color: "#c0ffffff"
             font: Theme.smallFont
@@ -539,9 +539,9 @@ Page {
 
     component YearBadge: Label {
         textFormat: Text.PlainText
-        anchors.margins: 12
+        anchors.margins: Theme.spacingXl
         color: Theme.overlayText
-        font.pixelSize: 30
+        font.pixelSize: Theme.fontSize(30)
         font.weight: Font.Bold
         style: Text.Raised
         styleColor: "#90000000"

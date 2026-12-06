@@ -77,7 +77,7 @@ Item {
 
         ColumnLayout {
             width: 420
-            spacing: 10
+            spacing: Theme.spacingL
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -91,7 +91,7 @@ Item {
             RowLayout {
                 Layout.leftMargin: 28
                 enabled: shiftRadio.checked
-                spacing: 6
+                spacing: Theme.spacingS
                 ComboBox { id: sign; model: [qsTr("Later"), qsTr("Earlier")]; implicitWidth: 100 }
                 SpinBox { id: days; from: 0; to: 36500; editable: true; implicitWidth: 90 }
                 Label { text: qsTr("days") }
@@ -107,7 +107,7 @@ Item {
             RowLayout {
                 Layout.leftMargin: 28
                 enabled: setRadio.checked
-                spacing: 6
+                spacing: Theme.spacingS
                 TextField {
                     id: dateField
                     placeholderText: qsTr("YYYY-MM-DD")
@@ -165,7 +165,7 @@ Item {
 
         ColumnLayout {
             width: 480
-            spacing: 10
+            spacing: Theme.spacingL
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

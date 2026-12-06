@@ -24,7 +24,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
@@ -86,15 +86,15 @@ ColumnLayout {
         title: qsTr("Destination on your Nextcloud")
         GridLayout {
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 8
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingM
             Layout.fillWidth: true
 
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
             // capture: the server folder browser instead of a typed path (SPEC §7.17.1, SPEC-2026-11-27 §8.4).
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
                     textFormat: Text.PlainText
@@ -185,7 +185,7 @@ ColumnLayout {
                 id: rowDelegate
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 CheckBox {
                     checked: rowDelegate.modelData.enabled
                     onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "enabled", checked)
@@ -230,7 +230,7 @@ ColumnLayout {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Add Folder…")
                 onClicked: folderDialog.open()
@@ -331,14 +331,14 @@ ColumnLayout {
     component Group: ColumnLayout {
         property string title
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.spacingS
         enabled: Backup.enabled || title === qsTr("Account")
         opacity: enabled ? 1 : 0.55
         Label {
             textFormat: Text.PlainText
             text: parent.title
             font: Theme.sectionFont
-            Layout.topMargin: 6
+            Layout.topMargin: Theme.spacingS
         }
     }
 }

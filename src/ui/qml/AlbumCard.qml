@@ -37,7 +37,7 @@ ItemDelegate {
     background: Item {}
 
     contentItem: ColumnLayout {
-        spacing: 6
+        spacing: Theme.spacingS
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: width
@@ -85,10 +85,10 @@ ItemDelegate {
                 visible: card.offline
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 6
+                anchors.margins: Theme.spacingS
                 width: 24
                 height: 24
-                radius: 12
+                radius: height / 2
                 color: Theme.scrimSoft
                 Icon {
                     anchors.centerIn: parent

@@ -33,7 +33,7 @@ Rectangle {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             id: label
             textFormat: Text.PlainText

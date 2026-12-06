@@ -12,7 +12,7 @@ import Nextcloud.Photos.Core
 /// saver's album, and the photo colours and living covers.
 ColumnLayout {
     id: page
-    spacing: 10
+    spacing: Theme.spacingL
 
     AlbumModel { id: albums; session: App.session; kind: "all" }
     // linux-pass: albums are only synced once the Albums page was shown; the album choice was empty before.
@@ -53,13 +53,13 @@ ColumnLayout {
     GridLayout {
         Layout.leftMargin: 28
         columns: 2
-        columnSpacing: 12
-        rowSpacing: 8
+        columnSpacing: Theme.spacingXl
+        rowSpacing: Theme.spacingM
         enabled: AmbientWallpaper.enabled
 
         Label { text: qsTr("Photos") }
         RowLayout {
-            spacing: 8
+            spacing: Theme.spacingM
             ComboBox {
                 id: sourceBox
                 model: page.sources.map(s => s.title)
@@ -133,7 +133,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.leftMargin: 28
-        spacing: 12
+        spacing: Theme.spacingXl
         Rectangle {
             Layout.preferredWidth: 160
             Layout.preferredHeight: 90
@@ -150,7 +150,7 @@ ColumnLayout {
             }
         }
         ColumnLayout {
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: AmbientWallpaper.statusText
@@ -166,7 +166,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 12
+        Layout.topMargin: Theme.spacingXl
         text: qsTr("Photo Frame")
         font: Theme.sectionFont
     }
@@ -185,7 +185,7 @@ ColumnLayout {
         property bool shuffle: true
     }
     RowLayout {
-        spacing: 12
+        spacing: Theme.spacingXl
         Label { text: qsTr("Each photo for") }
         SpinBox {
             from: 3
@@ -208,14 +208,14 @@ ColumnLayout {
 
     // The Windows screen saver (SPEC-2026-11-27 §8.8): NextcloudPhotos.scr reads the album's cached previews.
     Label {
-        Layout.topMargin: 12
+        Layout.topMargin: Theme.spacingXl
         visible: Theme.isWindows
         text: qsTr("Screen Saver")
         font: Theme.sectionFont
     }
     RowLayout {
         visible: Theme.isWindows
-        spacing: 12
+        spacing: Theme.spacingXl
         Label { text: qsTr("Album") }
         ComboBox {
             id: saverBox
@@ -249,12 +249,13 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 12
+        Layout.topMargin: Theme.spacingXl
+        //: Section heading, noun: how the app looks (appearance)
         text: qsTr("Look")
         font: Theme.sectionFont
     }
     RowLayout {
-        spacing: 12
+        spacing: Theme.spacingXl
         Label { text: qsTr("Viewer background") }
         ComboBox {
             model: [qsTr("Photo colour"), qsTr("Black")]

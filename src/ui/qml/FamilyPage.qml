@@ -145,12 +145,12 @@ Page {
                 onClicked: family.findFolders()
             }
 
-            Label { Layout.leftMargin: Theme.margin; Layout.topMargin: 8; text: qsTr("Family Members"); font: Theme.sectionFont }
+            Label { Layout.leftMargin: Theme.margin; Layout.topMargin: Theme.spacingM; text: qsTr("Family Members"); font: Theme.sectionFont }
             Flow {
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 Repeater {
                     model: family.people
                     delegate: CheckBox {
@@ -176,7 +176,7 @@ Page {
                                                                      : qsTr("Your server has no face recognition; suggestions come from shared days and places.")
             }
 
-            Label { Layout.leftMargin: Theme.margin; Layout.topMargin: 8; text: qsTr("When Sharing Photos"); font: Theme.sectionFont }
+            Label { Layout.leftMargin: Theme.margin; Layout.topMargin: Theme.spacingM; text: qsTr("When Sharing Photos"); font: Theme.sectionFont }
             ButtonGroup { id: modeGroup }
             RadioButton {
                 Layout.leftMargin: Theme.margin
@@ -194,7 +194,7 @@ Page {
             }
             Button {
                 Layout.leftMargin: Theme.margin
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 text: qsTr("Use This Folder")
                 highlighted: enabled
                 enabled: page.chosenFolder.length > 0
@@ -215,7 +215,7 @@ Page {
         contentWidth: availableWidth
         ColumnLayout {
             width: parent.width
-            spacing: 12
+            spacing: Theme.spacingXl
             Item { implicitHeight: 4 }
             Label {
                 Layout.leftMargin: Theme.margin
@@ -250,9 +250,9 @@ Page {
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.margins: 14
-                        spacing: 10
+                        spacing: Theme.spacingL
                         RowLayout {
-                            spacing: 4
+                            spacing: Theme.spacingXs
                             Repeater {
                                 model: card.modelData.previews
                                 delegate: Image {
@@ -275,7 +275,7 @@ Page {
                                                          : qsTr("Copy them to “%1”?").arg(family.folder.split("/").pop())
                         }
                         RowLayout {
-                            spacing: 8
+                            spacing: Theme.spacingM
                             Button {
                                 text: family.mode === "move" ? qsTr("Move %n", "", card.modelData.count) : qsTr("Copy %n", "", card.modelData.count)
                                 highlighted: enabled
@@ -299,7 +299,7 @@ Page {
                 Layout.topMargin: 40
                 Layout.maximumWidth: 460
                 visible: !family.loading && family.suggestions.length === 0
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "family"; size: 48; color: Theme.tertiaryText; Layout.alignment: Qt.AlignHCenter }
                 Label {
                     Layout.fillWidth: true

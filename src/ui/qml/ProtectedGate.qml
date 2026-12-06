@@ -23,7 +23,7 @@ ColumnLayout {
     property string pinTextInDialog
 
     visible: !AppLock.archiveUnlocked
-    spacing: 10
+    spacing: Theme.spacingL
 
     Icon {
         Layout.alignment: Qt.AlignHCenter

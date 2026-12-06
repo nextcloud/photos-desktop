@@ -39,7 +39,7 @@ Pane {
     ColumnLayout {
         anchors.centerIn: parent
         width: Math.min(parent.width - 64, 420)
-        spacing: 16
+        spacing: Theme.spacingXxl
 
         Image {
             Layout.alignment: Qt.AlignHCenter
@@ -65,7 +65,7 @@ Pane {
         // Address
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.spacingL
             visible: page.loginState !== App.LoginWaiting && page.loginState !== App.LoginCertificate && page.loginState !== App.LoginInsecure
             Label { text: qsTr("Server address") }
             TextField {
@@ -105,7 +105,7 @@ Pane {
 
             // Accounts the Nextcloud desktop client knows (SPEC §5.6).
             Label {
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 visible: App.desktopClientAccounts.length > 0
                 text: qsTr("From the Nextcloud desktop client")
                 font: Theme.captionFont
@@ -128,7 +128,7 @@ Pane {
 
             // share-offline: a public album needs no account (SPEC §7.6).
             IconButton {
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 flat: true
                 text: qsTr("Open a Public Album Link…")
                 iconId: "link"
@@ -139,7 +139,7 @@ Pane {
         // Waiting for the browser
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.spacingXl
             visible: page.loginState === App.LoginWaiting
             BusyIndicator {
                 Layout.alignment: Qt.AlignHCenter
@@ -153,7 +153,7 @@ Pane {
             }
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 8
+                spacing: Theme.spacingM
                 Button {
                     text: qsTr("Open Browser Again")
                     onClicked: App.openLoginUrl()
@@ -174,7 +174,7 @@ Pane {
         // An http address: the connection is not encrypted.
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             visible: page.loginState === App.LoginInsecure
             Label {
                 Layout.fillWidth: true
@@ -199,7 +199,7 @@ Pane {
         // An untrusted certificate (SPEC §5.1.4); a changed one gets a stronger warning and both fingerprints.
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             visible: page.loginState === App.LoginCertificate
             readonly property bool changed: !!App.pendingCertificate.changed
             Label {
@@ -222,7 +222,7 @@ Pane {
             }
             GridLayout {
                 columns: 2
-                columnSpacing: 12
+                columnSpacing: Theme.spacingXl
                 Label { text: qsTr("Issued to"); color: Theme.secondaryText }
                 Label { textFormat: Text.PlainText; text: App.pendingCertificate.subject || ""; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: qsTr("Issued by"); color: Theme.secondaryText }
@@ -241,7 +241,7 @@ Pane {
                     Layout.fillWidth: true
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     font.family: "monospace"
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.fontSize(11)
                 }
                 Label {
                     visible: !!App.pendingCertificate.changed
@@ -256,7 +256,7 @@ Pane {
                     Layout.fillWidth: true
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     font.family: "monospace"
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.fontSize(11)
                 }
             }
             RowLayout {
@@ -282,7 +282,7 @@ Pane {
         textFormat: Text.PlainText
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 16
+        anchors.bottomMargin: Theme.spacingXxl
         visible: !page.compact
         text: qsTr("Version %1").arg(App.version)
         color: Theme.tertiaryText

@@ -110,17 +110,40 @@ QtObject {
     readonly property real headerHeight: isWindows ? 56 : isGnome ? 47 : isMac ? 52 : 44
     readonly property real gridSpacing: 2
     readonly property real gridHeaderHeight: isWindows ? 48 : 44
-    readonly property real spacing: isGnome ? 12 : 8
+    // The scale for spacing, margins and padding. Its steps are the values the layouts were written with (4, 6, 8,
+    // 10, 12, 16) in the Windows, KDE and Mac looks; GNOME is airier from `spacingM` up, as libadwaita is (`spacing`
+    // was 12 there from the start). Smaller distances (0–3) and one-off layout constants stay numbers.
+    readonly property real spacingXs: 4
+    readonly property real spacingS: 6
+    readonly property real spacingM: isGnome ? 12 : 8
+    readonly property real spacingL: isGnome ? 14 : 10
+    readonly property real spacingXl: isGnome ? 16 : 12
+    readonly property real spacingXxl: isGnome ? 18 : 16
+    /// The usual distance between things that belong together (`spacingM`).
+    readonly property real spacing: spacingM
+    /// The corners of a small label over a picture or of a key cap (the same in every look).
+    readonly property real badgeRadius: 4
     readonly property real margin: isWindows ? 24 : isGnome ? 18 : 16
+
+    // Text scaling (SPEC §9.1): the system's text size reaches the app as its default font (Windows "Text size", the
+    // Linux font size and DPI). `textScale` is that font against the platform's own default, so a size written in
+    // pixels grows with it: `fontSize(22)` is 22 at 100 %. (Within 4 % it counts as 100 %: font rounding.)
+    readonly property real baseFontPixelSize: Qt.platform.os === "windows" ? 12 : Qt.platform.os === "linux" ? (isKde ? 13 : 15) : 13
+    readonly property real textScale: {
+        const scale = Application.font.pixelSize > 0 ? Application.font.pixelSize / baseFontPixelSize : 1
+        return Math.abs(scale - 1) < 0.04 ? 1 : scale
+    }
+    /// A font size given in pixels at 100 % text size.
+    function fontSize(pixels) { return Math.round(pixels * textScale) }
 
     readonly property font titleFont: Qt.font({
         family: Application.font.family,
-        pixelSize: isWindows ? 20 : isGnome ? 15 : isMac ? 15 : 17,
+        pixelSize: fontSize(isWindows ? 20 : isGnome ? 15 : isMac ? 15 : 17),
         weight: isGnome || isMac ? Font.Bold : Font.DemiBold
     })
     readonly property font headingFont: Qt.font({
         family: Application.font.family,
-        pixelSize: isWindows ? 28 : 24,
+        pixelSize: fontSize(isWindows ? 28 : 24),
         weight: Font.DemiBold
     })
     readonly property font sectionFont: Qt.font({

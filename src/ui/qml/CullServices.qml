@@ -257,7 +257,7 @@ Item {
         visible: editorsModel.sessions.length > 0
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.margins: 16
+        anchors.margins: Theme.spacingXxl
         width: Math.min(420, parent.width - 32)
         height: editColumn.implicitHeight + 20
         radius: Theme.radius + 4
@@ -265,8 +265,8 @@ Item {
         ColumnLayout {
             id: editColumn
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 6
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingS
             Label {
                 text: qsTr("Open in other apps")
                 color: Theme.overlayTextTertiary
@@ -278,7 +278,7 @@ Item {
                     id: rowDelegate
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Theme.spacingM
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0

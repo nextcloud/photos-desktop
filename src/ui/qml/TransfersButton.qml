@@ -37,7 +37,7 @@ HeaderButton {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
         height: 3
         radius: 1.5
         color: Theme.placeholder
@@ -54,10 +54,10 @@ HeaderButton {
         visible: Uploads.failedCount > 0 && !Uploads.running
         width: 8
         height: 8
-        radius: 4
+        radius: height / 2
         color: Theme.danger
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
     }
 }

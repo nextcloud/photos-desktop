@@ -371,7 +371,7 @@ FocusScope {
     // At the end: play again or export.
     Column {
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: film.ended && !exportPanel.visible
         Button {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -419,9 +419,9 @@ FocusScope {
         }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            spacing: 6
+            anchors.leftMargin: Theme.spacingXl
+            anchors.rightMargin: Theme.spacingXl
+            spacing: Theme.spacingS
             ViewerButton {
                 iconId: "close"
                 text: qsTr("Close")
@@ -556,8 +556,8 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 16
-            spacing: 4
+            anchors.margins: Theme.spacingXxl
+            spacing: Theme.spacingXs
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 24
@@ -580,7 +580,7 @@ FocusScope {
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Theme.spacingL
                 Label {
                     textFormat: Text.PlainText
                     text: film.timeText(scrubber.pressed ? scrubber.value : film.time)
@@ -618,7 +618,7 @@ FocusScope {
         closePolicy: exporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: film.pause()
         contentItem: ColumnLayout {
-            spacing: 12
+            spacing: Theme.spacingXl
             Label {
                 text: qsTr("Export Video")
                 font: Theme.headingFont
@@ -666,7 +666,7 @@ FocusScope {
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                spacing: 8
+                spacing: Theme.spacingM
                 Button {
                     text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
                     visible: exporter.finished

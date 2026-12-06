@@ -95,7 +95,7 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: Theme.spacingS
             Item { Layout.fillWidth: true }
             Button {
                 text: qsTr("Get Started")
@@ -114,7 +114,7 @@ Dialog {
         property string action
         signal triggered()
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         Icon {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 2
@@ -124,7 +124,7 @@ Dialog {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Theme.spacingXs
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

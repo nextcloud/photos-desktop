@@ -141,7 +141,7 @@ Page {
 
         Label {
             Layout.fillWidth: true
-            Layout.margins: 8
+            Layout.margins: Theme.spacingM
             Layout.leftMargin: Theme.margin
             visible: folders.error.length > 0
             text: qsTr("Offline: showing the folders known on this computer.")
@@ -154,10 +154,10 @@ Page {
             id: strip
             Layout.fillWidth: true
             Layout.preferredHeight: 190
-            Layout.topMargin: 12
+            Layout.topMargin: Theme.spacingXl
             visible: page.showsPhotos && folders.count > 0
             orientation: ListView.Horizontal
-            spacing: 4
+            spacing: Theme.spacingXs
             leftMargin: Theme.margin - 6
             rightMargin: Theme.margin - 6
             clip: true
@@ -208,7 +208,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
         visible: !folders.loading && folders.count === 0 && !page.showsPhotos && (media.loaded || page.folderPath.length === 0)
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "folder"

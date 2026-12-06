@@ -81,7 +81,7 @@ Pane {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.margin
                 anchors.rightMargin: panel.windowControls ? 12 : Theme.margin - 6
-                spacing: 6
+                spacing: Theme.spacingS
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("Info")
@@ -307,7 +307,7 @@ Pane {
         property var actions: []
         signal titleClicked()
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: title.length > 0
         Icon {
             Layout.alignment: Qt.AlignTop
@@ -433,11 +433,11 @@ Pane {
         property var dot: entry => ""
         signal activated(var entry)
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: model.length > 0
         Icon {
             Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 4
+            Layout.topMargin: Theme.spacingXs
             iconId: chips.iconId
             size: 18
             color: Theme.secondaryText
@@ -445,7 +445,7 @@ Pane {
         Flow {
             id: chipFlow
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spacingS
             Accessible.role: Accessible.List
             Accessible.name: chips.heading
             Repeater {
@@ -483,8 +483,8 @@ Pane {
                             }
                         }
                     }
-                    leftPadding: 10
-                    rightPadding: 10
+                    leftPadding: Theme.spacingL
+                    rightPadding: Theme.spacingL
                     background: Rectangle {
                         radius: height / 2
                         color: chip.down ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22)

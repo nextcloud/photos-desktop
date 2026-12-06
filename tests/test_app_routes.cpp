@@ -156,8 +156,9 @@ class TestAppRoutes : public QObject
         bool clean = true;
         for (const auto &kind : {u"unnamed"_s, u"role"_s, u"keyboard"_s, u"contrast"_s}) {
             if (summary.value(kind).toInt() != 0) {
-                problems.append(
-                    u"%1: audit of %2: %3 %4 finding(s)"_s.arg(label, route).arg(summary.value(kind).toInt()).arg(kind));
+                problems.append(u"%1: audit of %2: %3 %4 finding(s)"_s.arg(label, route)
+                                    .arg(summary.value(kind).toInt())
+                                    .arg(kind));
                 clean = false;
             }
         }

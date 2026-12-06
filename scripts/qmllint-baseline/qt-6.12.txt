@@ -5,5 +5,5 @@
 # after fixing warnings: scripts/qmllint-ratchet.sh --update
 comma 6
 id-shadows-member 18
-missing-property 124
+missing-property 123
 unqualified 26

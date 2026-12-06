@@ -192,8 +192,9 @@ stay (owner, 2026-12-03).
 
 ## Known small issues
 
-- Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
-  the shared editor tab widths; not seen.)
+- (The selected Map segment's text in the Windows look is fixed: it was white on the white pill. The elided "Curves"
+  tab is probably fixed by the shared editor tab widths; not seen.)
+- Right-to-left: the sidebar mirrors; the memories strip's edge fade and the photo grid's order do not yet.
 - Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type. Written up as issues to file in [UPSTREAM.md](UPSTREAM.md).
 - Fixed in round 4: PhotoGrid width binding loop, Travel dialog loop, KDE Undo/Redo dimming, batch-preset button order, GNOME Then and Now icon, Live badge on bright photos, RAW panel wording.
 - Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left

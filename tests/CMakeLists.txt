@@ -192,6 +192,9 @@ target_compile_definitions(test_qml_components PRIVATE QUICK_TEST_SOURCE_DIR="${
 set_target_properties(test_qml_components PROPERTIES WIN32_EXECUTABLE FALSE)
 add_test(NAME test_qml_components COMMAND test_qml_components)
 set_tests_properties(test_qml_components PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Fusion")
+# theme-tokens: the same components in the KDE look (labelled header buttons, the look's colours and spacing).
+add_test(NAME test_qml_components_kde COMMAND test_qml_components)
+set_tests_properties(test_qml_components_kde PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Fusion;NCP_LOOK=kde")
 # leftovers: the built app as a child process against the in-process server: every route of the route table, the
 # accessibility audit on the core pages, QML errors in its output, a prompt quit (SPEC §11.1). Never next to other
 # tests (it starts a process per automation command and waits for a real app).

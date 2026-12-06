@@ -18,6 +18,16 @@ Item {
 
     Component { id: pageHeader; PageHeader { width: 600; title: "Favorites"; subtitle: "12 items" } }
     Component { id: headerButton; HeaderButton { text: "Share"; iconId: "share" } }
+    Component {
+        id: labelledButtons
+        Row {
+            readonly property bool showLabels: true
+            property alias first: firstButton
+            property alias second: secondButton
+            HeaderButton { id: firstButton; text: "Remove from Favorites"; iconId: "favorite" }
+            HeaderButton { id: secondButton; text: "Zoom In"; iconId: "zoom-in" }
+        }
+    }
     Component { id: selectableTile; SelectableTile { width: 160; height: 160; title: "Lisbon"; subtitle: "14 photos" } }
     Component { id: albumCard; AlbumCard { width: 200; cardTitle: "Rome 2021"; cardSubtitle: "40 items" } }
     Component { id: memoryCard; MemoryCard { width: 240; height: 160; cardTitle: "On this day"; cardSubtitle: "2019" } }
@@ -36,16 +46,6 @@ Item {
     } }
     Component { id: editorSlider; EditorSlider { width: 280; name: "exposure"; label: "Exposure" } }
 
-    SignalSpy { id: spy }
-
-    TestCase {
-        name: "Components"
-        when: windowShown
-
-        function make(component, properties) {
-            const object = createTemporaryObject(component, root, properties || {})
-            verify(object, "the component could not be created")
-            return object
     // A white label on white, scrolled out of a clipping view: not drawn, so not a contrast finding.
     Component {
         id: clippedText
@@ -56,6 +56,16 @@ Item {
         }
     }
 
+    SignalSpy { id: spy }
+
+    TestCase {
+        name: "Components"
+        when: windowShown
+
+        function make(component, properties) {
+            const object = createTemporaryObject(component, root, properties || {})
+            verify(object, "the component could not be created")
+            return object
         }
 
         function test_pageHeader() {
@@ -80,6 +90,19 @@ Item {
             compare(spy.count, 1)
             button.text = "Send"
             compare(button.Accessible.name, "Send")
+        }
+
+        // Windows and KDE label a header's buttons while they fit: the width PageHeader adds up is the width the
+        // labelled button really has (run with NCP_LOOK=kde by test_qml_components_kde; other looks never label).
+        function test_headerButtonLabelWidthIsTheLabelledWidth() {
+            if (!Theme.isWindows && !Theme.isKde)
+                skip("this look does not label header buttons")
+            const row = make(labelledButtons)
+            for (const button of [row.first, row.second]) {
+                verify(button.labelled)
+                compare(button.display, AbstractButton.TextBesideIcon)
+                compare(button.labelWidth, Math.ceil(button.implicitWidth), button.text)
+            }
         }
 
         function test_selectableTile() {
@@ -111,29 +134,6 @@ Item {
             compare(card.Accessible.name, "On this day, 2019")
         }
 
-        function test_sidebarRow() {
-            const row = make(sidebarRow)
-            compare(row.Accessible.name, "Favorites, 60")
-            compare(row.Accessible.role, Accessible.ListItem)
-            compare(row.Accessible.selected, false)
-            row.selected = true
-            compare(row.Accessible.selected, true)
-            row.count = ""
-            compare(row.Accessible.name, "Favorites")
-            spy.clear()
-            spy.target = row
-            spy.signalName = "clicked"
-            mouseClick(row)
-            compare(spy.count, 1)
-        }
-
-        function test_searchChip() {
-            const chip = make(searchChip)
-            compare(chip.Accessible.name, "Lisbon, Place")
-            compare(chip.applied, false)
-            chip.removable = true
-            compare(chip.applied, true)
-            chip.kindLabel = ""
         /// The audit's contrast findings in this window (AccessibilityAudit, as `a11y-audit` runs it).
         function contrastFindings() {
             return JSON.parse(AccessibilityAudit.run(root.Window.window, "", false)).contrast
@@ -158,6 +158,29 @@ Item {
             compare(contrastFindings(), 0)
         }
 
+        function test_sidebarRow() {
+            const row = make(sidebarRow)
+            compare(row.Accessible.name, "Favorites, 60")
+            compare(row.Accessible.role, Accessible.ListItem)
+            compare(row.Accessible.selected, false)
+            row.selected = true
+            compare(row.Accessible.selected, true)
+            row.count = ""
+            compare(row.Accessible.name, "Favorites")
+            spy.clear()
+            spy.target = row
+            spy.signalName = "clicked"
+            mouseClick(row)
+            compare(spy.count, 1)
+        }
+
+        function test_searchChip() {
+            const chip = make(searchChip)
+            compare(chip.Accessible.name, "Lisbon, Place")
+            compare(chip.applied, false)
+            chip.removable = true
+            compare(chip.applied, true)
+            chip.kindLabel = ""
             compare(chip.Accessible.name, "Lisbon")
         }
 

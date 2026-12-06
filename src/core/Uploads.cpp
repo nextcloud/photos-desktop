@@ -4,17 +4,20 @@
 #include "Uploads.h"
 
 #include "AppModel.h"
-#include "Session.h"
 #include "backup/LocalFiles.h"
 #include "net/PhotosApi.h"
 #include "net/Uploader.h"
+#include "Session.h"
 #include "store/AccountStore.h"
 #include "store/Outbox.h"
+#include "store/UploadQueueStore.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QSemaphore>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
 
@@ -109,16 +112,132 @@ Uploads::Uploads(AppModel *app, QObject *parent)
     m_thread.setObjectName(u"Uploads"_s);
     m_thread.start();
     if (m_app) {
-        connect(m_app, &AppModel::sessionChanged, this, [this] {
-            // The worker keeps only the open account's database (a closed account's file may be deleted or replaced).
-            Session *session = m_app->session();
-            const QString keep = session ? session->databasePath() : QString();
-            QMetaObject::invokeMethod(m_worker, [worker = m_worker, keep] { worker->dropStores(keep); });
-            flushPending();
-        });
+        connect(m_app, &AppModel::sessionChanged, this, &Uploads::sessionChanged);
         connect(m_app, &AppModel::accountsChanged, this, &Uploads::flushPending);
         connect(m_app, &AppModel::accountRemoving, this, &Uploads::accountRemoving);
+        // An account that is open already: what its queue holds from the last run goes on.
+        restore(m_app->session());
     }
+}
+
+Session *Uploads::openSession() const
+{
+    if (m_ownSession)
+        return m_ownSession;
+    return m_app ? m_app->session() : nullptr;
+}
+
+void Uploads::setSession(Session *session)
+{
+    m_ownSession = session;
+    sessionChanged();
+}
+
+void Uploads::sessionChanged()
+{
+    // The worker keeps only the open account's database (a closed account's file may be deleted or replaced).
+    Session *session = openSession();
+    const QString keep = session ? session->databasePath() : QString();
+    QMetaObject::invokeMethod(m_worker, [worker = m_worker, keep] { worker->dropStores(keep); });
+    restore(session);
+    flushPending();
+}
+
+void Uploads::withQueue(const Job &job, const std::function<void(store::UploadQueueStore &)> &change)
+{
+    if (job.rowId == 0)
+        return;
+    try {
+        if (job.session) {
+            store::UploadQueueStore queue(job.session->store().db());
+            change(queue);
+        } else if (knownAccounts().contains(job.accountId) && QFileInfo::exists(job.databasePath)) {
+            // Its account was closed meanwhile (another one is shown): a connection of its own, as for the album add.
+            store::AccountStore store(job.databasePath);
+            store::UploadQueueStore queue(store.db());
+            change(queue);
+        }
+    } catch (const store::SqlError &error) {
+        // The list on screen is right; only what a restart would bring back may differ.
+        qCWarning(lcUploads) << "could not update the upload queue:" << error.message();
+    }
+}
+
+void Uploads::restore(Session *session)
+{
+    if (!session)
+        return;
+    std::vector<store::UploadQueueStore::Row> rows;
+    try {
+        rows = store::UploadQueueStore(session->store().db()).all();
+    } catch (const store::SqlError &error) {
+        qCWarning(lcUploads) << "could not read the upload queue:" << error.message();
+        return;
+    }
+    const QString databasePath = session->databasePath();
+    std::vector<Job> restored;
+    for (const auto &row : rows) {
+        const auto known = std::find_if(m_jobs.begin(), m_jobs.end(), [&](const Job &job) {
+            return job.rowId == row.id && job.databasePath == databasePath;
+        });
+        if (known != m_jobs.end()) {
+            // In the list already (its account was closed and is open again): it goes on through the new session.
+            Job &job = *known;
+            job.session = session;
+            if (job.state == Failed && !row.failed) {
+                if (activeCount() == 0)
+                    ++m_batch;
+                job.batch = m_batch;
+                job.state = Waiting;
+                job.sent = 0;
+                job.error.clear();
+                job.cancel = std::make_shared<net::CancelToken>();
+                changed(int(known - m_jobs.begin()));
+            }
+            continue;
+        }
+        Job job;
+        job.id = m_nextId++;
+        job.rowId = row.id;
+        job.localPath = row.localPath;
+        job.name = row.name;
+        job.folder = row.folder;
+        job.albumId = row.albumId;
+        job.albumTitle = row.albumTitle;
+        job.isVideo = LocalFiles::isVideo(job.name);
+        job.size = row.size;
+        job.accountId = session->accountId();
+        job.databasePath = databasePath;
+        job.session = session;
+        job.cancel = std::make_shared<net::CancelToken>();
+        if (row.failed) {
+            job.state = Failed;
+            job.error = row.error;
+        } else if (!QFileInfo::exists(job.localPath)) {
+            // Deleted, moved or on a drive that is not connected since it was queued.
+            job.state = Failed;
+            job.error = tr("The file is no longer there.");
+            withQueue(job, [&](store::UploadQueueStore &queue) { queue.setFailed(job.rowId, job.error); });
+        }
+        restored.push_back(std::move(job));
+    }
+    if (restored.empty()) {
+        dispatch();
+        return;
+    }
+    const bool resumes =
+        std::any_of(restored.begin(), restored.end(), [](const Job &job) { return job.state == Waiting; });
+    if (resumes && activeCount() == 0)
+        ++m_batch;
+    beginInsertRows({}, int(m_jobs.size()), int(m_jobs.size() + restored.size()) - 1);
+    for (auto &job : restored) {
+        if (job.state == Waiting)
+            job.batch = m_batch;
+        m_jobs.push_back(std::move(job));
+    }
+    endInsertRows();
+    Q_EMIT summaryChanged();
+    dispatch();
 }
 
 Uploads::~Uploads()
@@ -128,6 +247,8 @@ Uploads::~Uploads()
 
 void Uploads::shutdown()
 {
+    // What is cancelled from here on stays in the account's queue and goes on at the next start.
+    m_shuttingDown = true;
     for (auto &job : m_jobs) {
         if (job.cancel && (job.state == Waiting || job.state == Uploading))
             job.cancel->cancel();
@@ -208,6 +329,8 @@ int Uploads::batchDone() const
 
 double Uploads::fraction() const
 {
+    if (m_preparing > 0 && activeCount() == 0)
+        return 0.0; // the last batch is through; the next one is not known yet
     qint64 total = 0, sent = 0;
     for (const auto &job : m_jobs) {
         if (job.batch != m_batch || job.state == Cancelled)
@@ -221,8 +344,10 @@ double Uploads::fraction() const
 QString Uploads::summary() const
 {
     const int total = batchTotal();
-    if (running())
+    if (activeCount() > 0)
         return tr("Uploading %1 of %2").arg(std::min(batchDone() + 1, total)).arg(total);
+    if (m_preparing > 0)
+        return tr("Preparing uploads…");
     if (const int failed = failedCount())
         return tr("%n upload(s) failed", nullptr, failed);
     const int done = int(std::count_if(m_jobs.begin(), m_jobs.end(), [this](const Job &j) { return j.batch == m_batch && j.state == Done; }));
@@ -254,7 +379,7 @@ int Uploads::upload(const QVariantList &pathsOrUrls, const QString &albumId, con
     QStringList paths;
     for (const auto &value : pathsOrUrls)
         paths.append(value.typeId() == QMetaType::QUrl ? value.toUrl().toString() : value.toString());
-    Session *session = m_app ? m_app->session() : nullptr;
+    Session *session = openSession();
     if (!session || session->signedOut()) {
         m_pending.push_back({paths, albumId, {}, folder, session ? session->accountId() : QString()});
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
@@ -265,7 +390,7 @@ int Uploads::upload(const QVariantList &pathsOrUrls, const QString &albumId, con
 
 int Uploads::uploadToAlbumNamed(const QStringList &paths, const QString &albumName, const QString &folder)
 {
-    Session *session = m_app ? m_app->session() : nullptr;
+    Session *session = openSession();
     if (!session || session->signedOut()) {
         m_pending.push_back({paths, {}, albumName, folder, session ? session->accountId() : QString()});
         Q_EMIT message(tr("Sign in to your Nextcloud to upload."));
@@ -274,15 +399,24 @@ int Uploads::uploadToAlbumNamed(const QStringList &paths, const QString &albumNa
     QString albumId;
     const QString name = albumName.trimmed();
     if (!name.isEmpty()) {
-        for (const auto &album : session->store().albums(AlbumKind::Own)) {
-            if (album.title.compare(name, Qt::CaseInsensitive) == 0 || album.name.compare(name, Qt::CaseInsensitive) == 0) {
-                albumId = album.id();
-                break;
+        try {
+            for (const auto &album : session->store().albums(AlbumKind::Own)) {
+                if (album.title.compare(name, Qt::CaseInsensitive) == 0 ||
+                    album.name.compare(name, Qt::CaseInsensitive) == 0) {
+                    albumId = album.id();
+                    break;
+                }
             }
+        } catch (const store::SqlError &error) {
+            Q_EMIT message(error.message());
+            return 0;
         }
         // A new album is created first; the outbox sends in order, so the adds follow it.
         if (albumId.isEmpty())
             albumId = session->createAlbum(name);
+        // The album could not be created (the session said why): nothing is uploaded to nowhere.
+        if (albumId.isEmpty())
+            return 0;
     }
     return enqueue(session, paths, albumId, folder);
 }
@@ -305,6 +439,8 @@ QStringList Uploads::knownAccounts() const
         for (const auto &account : m_app->accountList())
             ids.append(account.toMap().value(u"id"_s).toString());
     }
+    if (m_ownSession)
+        ids.append(m_ownSession->accountId());
     return ids;
 }
 
@@ -312,7 +448,7 @@ void Uploads::flushPending()
 {
     if (m_pending.empty())
         return;
-    Session *session = m_app ? m_app->session() : nullptr;
+    Session *session = openSession();
     const QString open = session ? session->accountId() : QString();
     const bool signedIn = session && !session->signedOut();
     const QStringList accounts = knownAccounts();
@@ -356,6 +492,7 @@ void Uploads::accountRemoving(const QString &accountId)
             job.cancel->cancel();
         }
         job.session = nullptr;
+        job.rowId = 0; // its queue goes with the account's database (a new one would count from 1 again)
     }
     std::erase_if(m_pending, [&](const Request &request) { return request.accountId == accountId; });
     // Its database is deleted next: the worker closes its connections first (Windows cannot delete an open file; on
@@ -372,17 +509,56 @@ void Uploads::accountRemoving(const QString &accountId)
         qCWarning(lcUploads) << "the upload worker did not close the removed account's database in time";
 }
 
-int Uploads::enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder)
+Uploads::Prepared Uploads::prepare(const QStringList &paths)
 {
-    auto sources = LocalFiles::expandForUpload(paths);
+    Prepared prepared;
+    prepared.sources = LocalFiles::expandForUpload(paths);
     // server-verify: files in a folder the Nextcloud desktop client syncs are its to upload, never this app's (SPEC §5.6).
     const QStringList syncFolders = backup::DesktopClient::syncFolders();
-    const auto synced = std::erase_if(sources, [&](const LocalFiles::UploadSource &source) {
+    prepared.synced = int(std::erase_if(prepared.sources, [&](const LocalFiles::UploadSource &source) {
         return !backup::DesktopClient::syncFolderOf(source.path, syncFolders).isEmpty();
+    }));
+    return prepared;
+}
+
+int Uploads::enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder)
+{
+    // Files only: nothing to walk, queued at once (callers show how many).
+    if (!LocalFiles::hasFolder(paths))
+        return addJobs(session, prepare(paths), albumId, folder);
+    // A folder can hold tens of thousands of files: it is walked on a worker thread while the queue says "preparing";
+    // the window stays usable.
+    ++m_preparing;
+    Q_EMIT summaryChanged();
+    const QPointer<Session> guard(session);
+    const QString accountId = session->accountId();
+    QtConcurrent::run([paths] { return prepare(paths); }).then(this, [=, this](const Prepared &prepared) {
+        --m_preparing;
+        Session *open = guard;
+        if (!open || open->signedOut()) {
+            // Its account was closed meanwhile: asked again when that account is open (never into another one).
+            m_pending.push_back({paths, albumId, {}, folder, accountId});
+            Q_EMIT summaryChanged();
+            flushPending();
+            return;
+        }
+        const int count = addJobs(open, prepared, albumId, folder);
+        Q_EMIT summaryChanged();
+        if (count > 0)
+            Q_EMIT message(tr("Uploading %n item(s)…", nullptr, count));
     });
+    return 0;
+}
+
+int Uploads::addJobs(Session *session, const Prepared &prepared, const QString &albumId, const QString &folder)
+{
+    const auto &sources = prepared.sources;
+    const int synced = prepared.synced;
     if (synced > 0)
-        Q_EMIT message(tr("%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the "
-                          "desktop client uploads them.", "", int(synced)));
+        Q_EMIT message(
+            tr("%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the "
+               "desktop client uploads them.",
+               "", synced));
     if (sources.empty()) {
         if (synced == 0)
             Q_EMIT message(tr("There are no photos or videos to upload."));
@@ -403,19 +579,42 @@ int Uploads::enqueue(Session *session, const QStringList &paths, const QString &
     // A new batch when nothing runs (the summary counts "3 of 10" per batch).
     if (activeCount() == 0)
         ++m_batch;
-    beginInsertRows({}, int(m_jobs.size()), int(m_jobs.size() + sources.size()) - 1);
+    // Into the account's queue first, so a quit or a crash from here on loses none of them (SPEC §7.16).
+    std::vector<store::UploadQueueStore::Row> rows;
+    rows.reserve(sources.size());
     for (const auto &source : sources) {
         const QFileInfo info(source.path);
+        store::UploadQueueStore::Row row;
+        row.localPath = source.path;
+        row.name = info.fileName();
+        row.folder = source.subfolder.isEmpty() ? base : net::Uploader::joinPath(base, source.subfolder);
+        row.albumId = albumId;
+        row.albumTitle = albumTitle;
+        row.size = info.size();
+        rows.push_back(std::move(row));
+    }
+    try {
+        store::UploadQueueStore(session->store().db()).add(rows);
+    } catch (const store::SqlError &error) {
+        // They are still uploaded now; only a restart would not know them (their rows keep id 0).
+        qCWarning(lcUploads) << "could not store the upload queue:" << error.message();
+        Q_EMIT message(tr("The uploads could not be saved for later (%1). They are lost if the app is closed before "
+                          "they finish.")
+                           .arg(error.message()));
+    }
+    beginInsertRows({}, int(m_jobs.size()), int(m_jobs.size() + rows.size()) - 1);
+    for (const auto &row : rows) {
         Job job;
         job.id = m_nextId++;
+        job.rowId = row.id;
         job.batch = m_batch;
-        job.localPath = source.path;
-        job.name = info.fileName();
-        job.folder = source.subfolder.isEmpty() ? base : net::Uploader::joinPath(base, source.subfolder);
+        job.localPath = row.localPath;
+        job.name = row.name;
+        job.folder = row.folder;
         job.albumId = albumId;
         job.albumTitle = albumTitle;
         job.isVideo = LocalFiles::isVideo(job.name);
-        job.size = info.size();
+        job.size = row.size;
         job.accountId = session->accountId();
         job.databasePath = session->databasePath();
         job.session = session;
@@ -492,20 +691,31 @@ void Uploads::onFinished(int id, qint64 fileId, const QString &remotePath, bool 
     const int row = rowOf(id);
     if (row >= 0) {
         Job &job = m_jobs[size_t(row)];
+        const auto forget = [&] {
+            withQueue(job, [&](store::UploadQueueStore &queue) { queue.remove({job.rowId}); });
+            job.rowId = 0;
+        };
         if (cancelled) {
             job.state = Cancelled;
+            // The user's cancel takes it out of the queue; a quit (or a closed account) leaves it for the next start.
+            if (job.cancelledByUser && !m_shuttingDown)
+                forget();
         } else if (!error.isEmpty()) {
             job.state = Failed;
             job.error = error;
+            withQueue(job, [&](store::UploadQueueStore &queue) { queue.setFailed(job.rowId, error); });
         } else {
             job.state = Done;
             job.sent = job.size;
             job.fileId = fileId;
             job.remotePath = remotePath;
+            // The album add goes into the outbox before the upload leaves the queue: a crash in between sends the
+            // file again (the uploader finds it there) rather than losing the add.
             if (!job.albumId.isEmpty() && job.session)
                 addToAlbum(job.session, job.albumId, fileId, remotePath);
             else if (!job.albumId.isEmpty())
                 addToAlbumLater(job, fileId, remotePath);
+            forget();
             Q_EMIT uploaded(job.localPath, fileId);
         }
         changed(row);
@@ -521,8 +731,8 @@ void Uploads::onFinished(int id, qint64 fileId, const QString &remotePath, bool 
         if (done + failed > 0)
             Q_EMIT batchFinished(done, failed);
         // Pick up what the server derived from the new files (places, previews) soon.
-        if (done > 0 && m_app && m_app->session())
-            QMetaObject::invokeMethod(m_app->session(), "syncRequested", Q_ARG(int, int(store::SyncEngine::Reconcile::IfDue)));
+        if (Session *open = openSession(); done > 0 && open)
+            QMetaObject::invokeMethod(open, "syncRequested", Q_ARG(int, int(store::SyncEngine::Reconcile::IfDue)));
     }
     dispatch();
 }
@@ -530,8 +740,13 @@ void Uploads::onFinished(int id, qint64 fileId, const QString &remotePath, bool 
 void Uploads::addToAlbum(Session *session, const QString &albumId, FileId fileId, const QString &remotePath)
 {
     // In the index (the upload folder is a timeline folder, the usual case): the session's own path.
-    if (session->store().item(fileId)) {
-        session->addToAlbum(albumId, {fileId});
+    try {
+        if (session->store().item(fileId)) {
+            session->addToAlbum(albumId, {fileId});
+            return;
+        }
+    } catch (const store::SqlError &error) {
+        Q_EMIT message(error.message());
         return;
     }
     store::PendingOperation op;
@@ -575,10 +790,21 @@ void Uploads::cancel(int row)
     Job &job = m_jobs[size_t(row)];
     if (job.state == Waiting) {
         job.state = Cancelled;
+        withQueue(job, [&](store::UploadQueueStore &queue) { queue.remove({job.rowId}); });
+        job.rowId = 0;
         changed(row);
     } else if (job.state == Uploading && job.cancel) {
+        job.cancelledByUser = true;
         job.cancel->cancel(); // the worker reports it as cancelled
     }
+}
+
+void Uploads::requestQuit()
+{
+    if (running())
+        Q_EMIT quitConfirmationRequested();
+    else
+        QCoreApplication::quit();
 }
 
 void Uploads::retry(int row)
@@ -595,9 +821,10 @@ void Uploads::retry(int row)
     job.sent = 0;
     job.error.clear();
     job.cancel = std::make_shared<net::CancelToken>();
+    job.cancelledByUser = false;
     // Only into the account the file was meant for: when another one is open now, it waits for a switch back.
-    if (!job.session && m_app) {
-        Session *open = m_app->session();
+    if (!job.session) {
+        Session *open = openSession();
         if (open && !open->signedOut() && open->accountId() == job.accountId) {
             job.session = open;
         } else {
@@ -607,6 +834,24 @@ void Uploads::retry(int row)
                             : tr("The account of this upload was removed.");
             changed(row);
             return;
+        }
+    }
+    // Back in the account's queue (a cancelled one left it).
+    if (job.rowId != 0) {
+        withQueue(job, [&](store::UploadQueueStore &queue) { queue.setWaiting(job.rowId); });
+    } else if (job.session) {
+        try {
+            std::vector<store::UploadQueueStore::Row> rows(1);
+            rows[0].localPath = job.localPath;
+            rows[0].name = job.name;
+            rows[0].folder = job.folder;
+            rows[0].albumId = job.albumId;
+            rows[0].albumTitle = job.albumTitle;
+            rows[0].size = job.size;
+            store::UploadQueueStore(job.session->store().db()).add(rows);
+            job.rowId = rows[0].id;
+        } catch (const store::SqlError &error) {
+            qCWarning(lcUploads) << "could not store the upload queue:" << error.message();
         }
     }
     changed(row);
@@ -632,6 +877,8 @@ void Uploads::clearFinished()
     for (int row = int(m_jobs.size()) - 1; row >= 0; --row) {
         const State state = m_jobs[size_t(row)].state;
         if (state == Done || state == Failed || state == Cancelled) {
+            const Job &job = m_jobs[size_t(row)];
+            withQueue(job, [&](store::UploadQueueStore &queue) { queue.remove({job.rowId}); });
             beginRemoveRows({}, row, row);
             m_jobs.erase(m_jobs.begin() + row);
             endRemoveRows();

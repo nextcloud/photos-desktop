@@ -5,6 +5,9 @@
 // summary while uploads run) and the worker thread that sends one file at a time with `net::Uploader`. Destination:
 // the Photos upload folder (`photosLocation`), or that folder and then an album. After an upload the new file goes into
 // the local index (its properties fetched by file id), so it shows up before the next sync.
+// The queue is kept in the account's database (`store::UploadQueueStore`): what was not sent when the app quit or
+// crashed is read again when the account's session opens and goes on; failed uploads stay in the list for Retry.
+// Dropped folders are walked on a worker thread ("preparing"), never on the GUI thread.
 // Ported in spirit from photos-apple: PhotosCore/Uploads/UploadQueue.swift and TransfersIndicatorState.swift.
 
 #pragma once
@@ -16,11 +19,13 @@
 #include <QPointer>
 #include <QThread>
 
+#include <functional>
 #include <memory>
 
 namespace ncp::store {
 class AccountStore;
-}
+class UploadQueueStore;
+} // namespace ncp::store
 
 namespace ncp::core {
 
@@ -67,6 +72,8 @@ class Uploads : public QAbstractListModel
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY summaryChanged)
     Q_PROPERTY(bool running READ running NOTIFY summaryChanged)
+    /// Dropped folders are being read; their files are not in the list yet.
+    Q_PROPERTY(bool preparing READ preparing NOTIFY summaryChanged)
     Q_PROPERTY(int activeCount READ activeCount NOTIFY summaryChanged)
     Q_PROPERTY(int failedCount READ failedCount NOTIFY summaryChanged)
     Q_PROPERTY(int batchTotal READ batchTotal NOTIFY summaryChanged)
@@ -96,7 +103,8 @@ public:
     ~Uploads() override;
 
     int count() const { return int(m_jobs.size()); }
-    bool running() const { return activeCount() > 0; }
+    bool running() const { return activeCount() > 0 || m_preparing > 0; }
+    bool preparing() const { return m_preparing > 0; }
     int activeCount() const;
     int failedCount() const;
     int batchTotal() const;
@@ -109,7 +117,8 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     /// Uploads files and folders (paths or `file:` URLs) into the upload folder (or `folder`), then adds them to the
-    /// album `albumId` when one is given. Returns how many files were queued.
+    /// album `albumId` when one is given. Returns how many files were queued; 0 when a folder is among them: its files
+    /// are found on a worker thread and queued when that is done (`preparing`, then a `message` with their number).
     Q_INVOKABLE int upload(const QVariantList &pathsOrUrls, const QString &albumId = {}, const QString &folder = {});
     /// The same with an album named by the user (command line `--album NAME`): an own album with this title, created
     /// when there is none.
@@ -122,8 +131,12 @@ public:
     Q_INVOKABLE void clearFinished();
     /// Whether a local file is waiting or being uploaded.
     Q_INVOKABLE bool isQueued(const QString &localPath) const;
+    /// Quits the app, after asking (`quitConfirmationRequested`) while uploads run: they go on at the next start.
+    Q_INVOKABLE void requestQuit();
 
     void shutdown();
+    /// Without an `AppModel` (tests): the session uploads go through, as when the app opens an account.
+    void setSession(Session *session);
 
     /// Where an upload asked for while another account (or none) was open goes when the open account changes.
     enum class Route { Send, Keep, Drop };
@@ -138,6 +151,8 @@ Q_SIGNALS:
     /// Every file of a batch is through; `failed` of them did not make it.
     void batchFinished(int done, int failed);
     void message(const QString &text);
+    /// Uploads are running and the user asked to quit: ask "Uploads are still running…" (Quit / Cancel).
+    void quitConfirmationRequested();
     // To the worker
     void runRequested();
 
@@ -145,6 +160,9 @@ private:
     struct Job
     {
         int id = 0;
+        /// Its row in the account's `uploadJob` table; 0 when it has none (done, cancelled, or it could not be
+        /// written).
+        qint64 rowId = 0;
         int batch = 0;
         QString localPath;
         QString name;
@@ -163,7 +181,18 @@ private:
         QString databasePath;
         QPointer<Session> session;
         net::CancelTokenPtr cancel;
+        /// The user cancelled it while it was being sent (as opposed to a quit or a removed account).
+        bool cancelledByUser = false;
     };
+
+    /// What dropped files and folders come to (found on a worker thread when a folder is among them).
+    struct Prepared
+    {
+        std::vector<LocalFiles::UploadSource> sources;
+        /// Files left out because the Nextcloud desktop client syncs their folder.
+        int synced = 0;
+    };
+    static Prepared prepare(const QStringList &paths);
 
     struct Request
     {
@@ -176,6 +205,14 @@ private:
     };
 
     int enqueue(Session *session, const QStringList &paths, const QString &albumId, const QString &folder);
+    int addJobs(Session *session, const Prepared &prepared, const QString &albumId, const QString &folder);
+    Session *openSession() const;
+    void sessionChanged();
+    /// Reads the account's unfinished uploads from its database into the list (once per row) and sends them on.
+    void restore(Session *session);
+    /// Runs `change` on the job's account queue: through its session, or a connection of its own when the session
+    /// is closed. Database errors are logged, never thrown.
+    void withQueue(const Job &job, const std::function<void(store::UploadQueueStore &)> &change);
     void dispatch();
     void onProgress(int id, qint64 sent, qint64 total);
     void onFinished(int id, qint64 fileId, const QString &remotePath, bool indexed, const QString &error, bool cancelled);
@@ -189,6 +226,9 @@ private:
     void changed(int row);
 
     QPointer<AppModel> m_app;
+    QPointer<Session> m_ownSession; // setSession()
+    int m_preparing = 0;
+    bool m_shuttingDown = false;
     std::vector<Job> m_jobs;
     std::vector<Request> m_pending;
     QThread m_thread;

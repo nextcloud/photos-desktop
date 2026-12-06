@@ -16,6 +16,8 @@ ncp_add_test(test_timeline ncp_domain)
 ncp_add_test(test_store ncp_store)
 # Manual upload, local files, file-manager integration (feat/qt-upload)
 ncp_add_test(test_upload ncp_core)
+# The upload queue that survives a restart, folders read off the GUI thread.
+ncp_add_test(test_upload_queue ncp_core)
 # Discover (map, people, tags, folders)
 ncp_add_test(test_discover ncp_store)
 # Backup (D3)

@@ -67,7 +67,7 @@ Last update: 2026-12-03 (rewritten against the 2026-11-30 spec's milestones; the
 | Sharing: collaborators, public link (merge with the server's list) | ✅ | Local server, second user |
 | Public album window without an account | ✅ | |
 | Deep links `nextcloudphotos://`, web links | 🟡 | Parser ✅; routing via automation; Windows registration in the MSI template only |
-| Manual upload (PUT, chunked v2, checksum, never overwrite, folders, into album) | ✅ | 26 MB chunked, collisions, cancel/retry |
+| Manual upload (PUT, chunked v2, checksum, never overwrite, folders, into album) | ✅ | 26 MB chunked, collisions, cancel/retry; the queue survives a restart (unit-tested against the in-process server; requests made while signed out are still kept in memory only) |
 | Transfers view, header indicator, sidebar summary | ✅ | |
 | Drag and drop in/out | 🟡 | Out: local copies directly, Windows virtual files (download on drop), also from the viewers; data unit-tested and checked by automation; real mouse drops not run |
 | Offline albums, places, selections; badges; Settings › Storage | ✅ / 🟡 | Downloads wait for an unmetered connection; metered and power-saving paths not exercised |

@@ -33,7 +33,12 @@ Tray::Tray(core::BackupModel *backup, std::function<void()> showWindow, QObject 
     m_nextWallpaper = m_menu->addAction(tr("Next Wallpaper"));
     m_nextWallpaper->setVisible(false);
     m_menu->addSeparator();
-    m_menu->addAction(tr("Quit Nextcloud Photos"), qApp, &QCoreApplication::quit);
+    m_menu->addAction(tr("Quit Nextcloud Photos"), this, [this] {
+        if (m_quit)
+            m_quit();
+        else
+            QCoreApplication::quit();
+    });
 
     m_icon = new QSystemTrayIcon(QApplication::windowIcon(), this);
     m_icon->setContextMenu(m_menu);

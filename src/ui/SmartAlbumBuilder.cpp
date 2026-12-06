@@ -9,6 +9,7 @@
 #include "store/SearchStore.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QLoggingCategory>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -349,7 +350,8 @@ QString SmartAlbumBuilder::cameraNote() const
     auto *insights = core::InsightsService::of(m_session);
     if (!insights || insights->total() <= 0 || insights->read() >= insights->total())
         return {};
-    return tr("Camera details are read from your server: %1 of %2 photos so far.").arg(insights->read()).arg(insights->total());
+    return tr("Camera details are read from your server: %1 of %2 photos so far.")
+        .arg(QLocale().toString(insights->read()), QLocale().toString(insights->total()));
 }
 
 } // namespace ncp::ui

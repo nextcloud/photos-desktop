@@ -180,7 +180,8 @@ void BackupModel::attach()
     });
     connect(m_engine, &backup::BackupEngine::importProgress, this,
             [this](const QString &, int done, int total, const QString &name) {
-                m_importProgressText = tr("Importing %1 of %2: %3").arg(done + 1).arg(total).arg(name);
+                m_importProgressText =
+                    tr("Importing %1 of %2: %3").arg(QLocale().toString(done + 1), QLocale().toString(total), name);
                 Q_EMIT importChanged();
             });
     connect(m_engine, &backup::BackupEngine::importFinished, this, [this](const backup::ImportResult &result) {
@@ -755,7 +756,9 @@ QString BackupModel::stateText() const
     if (p == u"confirm")
         return tr("Ready to back up");
     if (p == u"uploading")
-        return tr("Uploading %1 of %2").arg(std::min(m_status.done + 1, std::max(1, m_status.total))).arg(std::max(1, m_status.total));
+        return tr("Uploading %1 of %2")
+            .arg(QLocale().toString(std::min(m_status.done + 1, std::max(1, m_status.total))),
+                 QLocale().toString(std::max(1, m_status.total)));
     if (p == u"upToDate")
         return tr("Up to date");
     if (p == u"incomplete")

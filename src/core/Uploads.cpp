@@ -21,6 +21,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QLoggingCategory>
 #include <QSaveFile>
 #include <QSemaphore>
@@ -360,7 +361,8 @@ QString Uploads::summary() const
 {
     const int total = batchTotal();
     if (activeCount() > 0)
-        return tr("Uploading %1 of %2").arg(std::min(batchDone() + 1, total)).arg(total);
+        return tr("Uploading %1 of %2")
+            .arg(QLocale().toString(std::min(batchDone() + 1, total)), QLocale().toString(total));
     if (m_preparing > 0)
         return tr("Preparing uploads…");
     if (const int failed = failedCount())

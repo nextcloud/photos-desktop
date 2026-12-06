@@ -22,8 +22,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    readonly property color errorColor: Theme.isWindows ? "#c42b1c" : "#e01b24"
-    readonly property color successColor: Theme.dark ? "#57e389" : "#26a269"
+    readonly property color errorColor: Theme.danger
+    readonly property color successColor: Theme.success
 
     background: Rectangle {
         color: Theme.palette.window

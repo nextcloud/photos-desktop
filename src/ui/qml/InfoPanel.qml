@@ -146,7 +146,7 @@ Pane {
                             Accessible.name: text
                             contentItem: Label {
                                 text: star.filled ? "★" : "☆"
-                                color: star.filled ? (Theme.dark ? "#f6d32d" : "#e5a50a")
+                                color: star.filled ? Theme.star
                                                    : (star.hovered ? Theme.text : Theme.tertiaryText)
                                 font.pixelSize: 20
                                 horizontalAlignment: Text.AlignHCenter
@@ -171,7 +171,7 @@ Pane {
                         iconId: "reject"
                         text: qsTr("Reject")
                         checked: panel.mark.flag === "reject"
-                        tint: "#e01b24"
+                        tint: Theme.dangerFill
                         onClicked: panel.cullActions.flag([panel.fileId], checked ? "none" : "reject")
                     }
                 }
@@ -410,7 +410,7 @@ Pane {
                 anchors.centerIn: parent
                 iconId: flag.iconId
                 size: 16
-                color: flag.checked ? "white" : Theme.secondaryText
+                color: flag.checked ? Theme.textOnAccent : Theme.secondaryText
             }
         }
         background: Rectangle {

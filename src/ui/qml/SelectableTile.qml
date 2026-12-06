@@ -63,12 +63,12 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: 6
             text: tile.badge.length > 0 ? tile.badge : "▶"
-            color: "white"
+            color: Theme.overlayText
             font: Theme.smallFont
             padding: 3
             leftPadding: 6
             rightPadding: 6
-            background: Rectangle { radius: height / 2; color: Qt.rgba(0, 0, 0, 0.55) }
+            background: Rectangle { radius: height / 2; color: Theme.badgeBackground }
         }
         Rectangle {
             anchors.fill: parent
@@ -95,7 +95,7 @@ Item {
             height: 22
             radius: 11
             color: Theme.accentFill // d8-quality: contrast of the tick
-            Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: "white" }
+            Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: Theme.textOnAccent }
         }
     }
     ColumnLayout {

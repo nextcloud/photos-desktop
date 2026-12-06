@@ -129,8 +129,8 @@ Page {
                             iconId: Backup.phase === "upToDate" ? "check" : Backup.phase === "paused" ? "pause"
                                     : Backup.phase === "failed" || Backup.phase === "incomplete" ? "info" : "upload"
                             size: 22
-                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? (Theme.isWindows ? "#c42b1c" : "#e01b24")
-                                   : Backup.phase === "upToDate" ? (Theme.dark ? "#57e389" : "#26a269") : Theme.accent
+                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? Theme.danger
+                                   : Backup.phase === "upToDate" ? Theme.success : Theme.accent
                         }
                         ColumnLayout {
                             spacing: 2
@@ -456,7 +456,7 @@ Page {
                 textFormat: Text.PlainText
                 text: fileRow.detail
                 visible: fileRow.detail.length > 0
-                color: fileRow.warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                color: fileRow.warning ? Theme.danger : Theme.secondaryText
                 font: Theme.smallFont
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -496,12 +496,12 @@ Page {
             width: 22
             height: 22
             radius: 11
-            color: localTile.entry && localTile.entry.attempts > 0 ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Qt.rgba(0, 0, 0, 0.55)
+            color: localTile.entry && localTile.entry.attempts > 0 ? Theme.dangerFill : Theme.badgeBackground
             Icon {
                 anchors.centerIn: parent
                 iconId: localTile.entry && localTile.entry.attempts > 0 ? "info" : "upload"
                 size: 13
-                color: "white"
+                color: Theme.overlayText
             }
         }
         Icon {
@@ -511,7 +511,7 @@ Page {
             anchors.margins: 5
             iconId: "video"
             size: 14
-            color: "white"
+            color: Theme.overlayText
         }
         ToolTip.visible: tileMouse.containsMouse
         ToolTip.delay: 500

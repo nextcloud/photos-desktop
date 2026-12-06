@@ -270,7 +270,7 @@ Page {
         Layout.rightMargin: Theme.margin
         implicitHeight: column.implicitHeight + 28
         radius: Theme.cardRadius
-        color: Theme.isWindows ? (Theme.dark ? "#2d2d2d" : "#ffffff") : Theme.placeholder
+        color: Theme.cardBackground
         border.color: Theme.separator
         // Explicitly, so the section's own items do not go into `content`.
         children: ColumnLayout {

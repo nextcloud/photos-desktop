@@ -242,7 +242,7 @@ Item {
                                                     .arg(Math.abs(locationDialog.position[1]).toFixed(5))
                                                     .arg(locationDialog.position[1] >= 0 ? qsTr("E") : qsTr("W"))
                                               : qsTr("Not a position. Paste coordinates from a map, for example from OpenStreetMap.")
-                color: locationDialog.position ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                color: locationDialog.position ? Theme.secondaryText : Theme.danger
                 font: Theme.smallFont
             }
             CheckBox {

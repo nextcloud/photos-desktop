@@ -147,8 +147,8 @@ Page {
                     anchors.margins: 20
                     spacing: 4
                     Label { text: qsTr("This week"); color: "#ddffffff"; font: Theme.captionFont }
-                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: "white"; font.pixelSize: 34; font.weight: Font.Bold }
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: "white"; wrapMode: Text.Wrap; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: Theme.textOnAccent; font.pixelSize: 34; font.weight: Font.Bold }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: Theme.textOnAccent; wrapMode: Text.Wrap; font: Theme.sectionFont }
                     Label {
                         textFormat: Text.PlainText
                         Layout.topMargin: 6
@@ -223,7 +223,7 @@ Page {
                         color: tile.added ? "#808080" : Theme.accent
                         border.color: "white"
                         border.width: 2
-                        Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: "white" }
+                        Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: Theme.textOnAccent }
                     }
                     MouseArea {
                         anchors.fill: parent

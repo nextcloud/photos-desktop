@@ -201,7 +201,7 @@ FocusScope {
                         centerX: titleCard.width / 2; centerY: titleCard.height / 2
                         focalX: centerX; focalY: centerY
                         centerRadius: titleCard.h * 0.8
-                        GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.45) }
+                        GradientStop { position: 0; color: Theme.scrimSoft }
                         GradientStop { position: 1; color: "transparent" }
                     }
                     PathRectangle { width: titleCard.width; height: titleCard.height }
@@ -230,7 +230,7 @@ FocusScope {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: Math.max(8, Math.round(titleCard.h * 0.0375))
                     text: film.title
-                    color: "white"
+                    color: Theme.overlayText
                     font.family: film.serifFamily
                     font.pixelSize: Math.max(8, Math.round(titleCard.h * 0.075))
                     font.weight: Font.Bold
@@ -242,7 +242,7 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     text: film.mode === "throughTheYears" ? qsTr("Through the years").toUpperCase() + (film.subtitle ? " · " + film.subtitle : "")
                                                           : film.subtitle.toUpperCase()
-                    color: "white"
+                    color: Theme.overlayText
                     font.pixelSize: Math.max(6, Math.round(titleCard.h * 0.026))
                     font.weight: Font.DemiBold
                     font.letterSpacing: titleCard.h * 0.004
@@ -253,7 +253,7 @@ FocusScope {
                     visible: text.length > 0 && text !== film.title
                     horizontalAlignment: Text.AlignHCenter
                     text: film.place
-                    color: "white"
+                    color: Theme.overlayText
                     font.family: film.serifFamily
                     font.italic: true
                     font.pixelSize: Math.max(6, Math.round(titleCard.h * 0.03))
@@ -277,7 +277,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 text: info.kind === "flight" ? info.caption
                       : face ? [face.caption, face.age].filter(s => s && s.length > 0).join(" · ") : ""
-                color: "white"
+                color: Theme.overlayText
                 style: Text.Raised
                 styleColor: Qt.rgba(0, 0, 0, 0.5)
                 font.family: film.serifFamily
@@ -363,7 +363,7 @@ FocusScope {
         visible: film.problem.length > 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        color: "white"
+        color: Theme.overlayText
         text: film.problem
         font: Theme.titleFont
     }
@@ -431,7 +431,7 @@ FocusScope {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: film.title
-                color: "white"
+                color: Theme.overlayText
                 elide: Text.ElideRight
                 font.weight: Font.DemiBold
             }
@@ -584,7 +584,7 @@ FocusScope {
                 Label {
                     textFormat: Text.PlainText
                     text: film.timeText(scrubber.pressed ? scrubber.value : film.time)
-                    color: "white"
+                    color: Theme.overlayText
                     font: Theme.smallFont
                 }
                 Slider {
@@ -600,7 +600,7 @@ FocusScope {
                 Label {
                     textFormat: Text.PlainText
                     text: film.timeText(film.duration)
-                    color: "white"
+                    color: Theme.overlayText
                     font: Theme.smallFont
                 }
             }
@@ -659,7 +659,7 @@ FocusScope {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
-                color: exporter.error.length > 0 ? "#d33" : Theme.secondaryText
+                color: exporter.error.length > 0 ? Theme.danger : Theme.secondaryText
                 text: exporter.error.length > 0 ? exporter.error
                       : exporter.running ? exporter.phase
                       : exporter.finished ? qsTr("Saved as “%1”.").arg(exporter.outputPath.split("/").pop()) : ""

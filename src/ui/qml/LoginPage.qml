@@ -99,7 +99,7 @@ Pane {
                 visible: page.loginState === App.LoginFailed && App.loginError.length > 0
                 textFormat: Text.PlainText
                 text: App.loginError
-                color: "#e01b24"
+                color: Theme.danger
                 wrapMode: Text.Wrap
             }
 
@@ -206,7 +206,7 @@ Pane {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.weight: Font.DemiBold
-                color: parent.changed ? "#e01b24" : Theme.text
+                color: parent.changed ? Theme.danger : Theme.text
                 textFormat: Text.PlainText
                 text: parent.changed
                       ? qsTr("The certificate of %1 has changed.").arg(App.pendingCertificate.host || "")

@@ -151,7 +151,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             visible: text.length > 0 || AppLock.lockoutRemaining > 0
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            color: Theme.danger
             text: ""
         }
         Label {

@@ -17,7 +17,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 16
     implicitHeight: Math.max(row.implicitHeight + 4, size + 8)
     radius: height / 2
-    color: Qt.rgba(0, 0, 0, 0.55)
+    color: Theme.badgeBackground
 
     RowLayout {
         id: row
@@ -33,7 +33,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: badge.mark && badge.mark.flag === "pick" ? "✓" : "✕"
-                color: "white"
+                color: Theme.overlayText
                 font.pixelSize: badge.size - 2
                 font.bold: true
             }
@@ -42,7 +42,7 @@ Rectangle {
             textFormat: Text.PlainText
             visible: badge.showStars && !!badge.mark && badge.mark.rating > 0
             text: badge.mark ? badge.mark.stars || "" : ""
-            color: "#ffcc00"
+            color: Theme.overlayStar
             font.pixelSize: badge.size
         }
     }

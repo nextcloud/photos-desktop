@@ -92,7 +92,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Theme.smallFont
-            color: modelData.error ? "#c9302c" : Theme.secondaryText
+            color: modelData.error ? Theme.danger : Theme.secondaryText
             text: new Date(modelData.ranAt * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) + " · "
                   + (modelData.error ? modelData.error
                                      : qsTr("%1: %n item(s)", "", modelData.count).arg(modelData.ruleName))

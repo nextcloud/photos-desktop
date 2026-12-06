@@ -270,7 +270,7 @@ ApplicationWindow {
                 Layout.rightMargin: Theme.margin
                 visible: importer.outsideTimeline
                 wrapMode: Text.Wrap
-                color: "#c9302c"
+                color: Theme.danger
                 text: qsTr("This folder is not one of your timeline folders: the photos will not show in the library.")
             }
             Label {
@@ -363,7 +363,7 @@ ApplicationWindow {
             visible: importer.error.length > 0
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: "#c9302c"
+            color: Theme.danger
             text: importer.error
         }
     }
@@ -432,7 +432,7 @@ ApplicationWindow {
             Label {
                 Layout.alignment: Qt.AlignHCenter
                 font: Theme.sectionFont
-                color: (win.result.notImported || 0) > 0 ? "#c9302c" : Theme.accent
+                color: (win.result.notImported || 0) > 0 ? Theme.danger : Theme.accent
                 text: (win.result.notImported || 0) > 0 ? qsTr("%n not imported — see below", "", win.result.notImported)
                                                         : qsTr("Nothing lost")
             }
@@ -493,7 +493,7 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     wrapMode: Text.Wrap
-                    color: "#c9302c"
+                    color: Theme.danger
                     text: modelData
                 }
             }

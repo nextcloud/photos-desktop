@@ -187,13 +187,13 @@ Popup {
                     Icon {
                         iconId: entry.iconId
                         size: 16
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.title
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.text
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.text
                         Layout.fillWidth: entry.subtitle.length === 0
                     }
                     Label {
@@ -201,14 +201,14 @@ Popup {
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText // d8-quality: contrast on the selection
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText // d8-quality: contrast on the selection
                         font: Theme.smallFont
                         Layout.fillWidth: true
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.kindLabel
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.tertiaryText
                         font: Theme.smallFont
                     }
                 }

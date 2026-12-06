@@ -43,7 +43,7 @@ Item {
             NumberAnimation { duration: Motion.moving(900); easing.type: Easing.OutCubic }
         }
         text: Math.round(shown).toLocaleString(Qt.locale(), "f", 0)
-        color: "white"
+        color: Theme.overlayText
         font.family: card.serifFamily
         font.pixelSize: 84
         font.weight: Font.Bold
@@ -90,7 +90,7 @@ Item {
             anchors.fill: parent
             gradient: Gradient {
                 GradientStop { position: 0.35; color: "transparent" }
-                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
+                GradientStop { position: 1; color: Theme.scrimStrong }
             }
         }
     }
@@ -104,7 +104,7 @@ Item {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            color: Qt.rgba(1, 1, 1, 0.8)
+            color: Theme.overlayTextSecondary
             font.pixelSize: 15
             font.weight: Font.DemiBold
             font.letterSpacing: 2
@@ -153,7 +153,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: card.cardData.kind === "intro"
             text: card.cardData.year || ""
-            color: "white"
+            color: Theme.overlayText
             font.family: card.serifFamily
             font.pixelSize: 96
             font.weight: Font.Bold
@@ -248,8 +248,8 @@ Item {
                         color: Qt.rgba(1, 1, 1, 0.15)
                         Image { anchors.fill: parent; source: columnDelegate2.modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
-                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: columnDelegate2.modelData.name }
-                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; text: qsTr("%n photo(s)", "", columnDelegate2.modelData.count) }
+                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: Theme.overlayText; font.pixelSize: 15; text: columnDelegate2.modelData.name }
+                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.overlayTextTertiary; font.pixelSize: 13; text: qsTr("%n photo(s)", "", columnDelegate2.modelData.count) }
                 }
             }
         }

@@ -108,14 +108,14 @@ Dialog {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: gpx.error.length > 0
-                color: "#c9302c"
+                color: Theme.danger
                 text: gpx.error
             }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: !gpx.available
-                color: "#c9302c"
+                color: Theme.danger
                 text: qsTr("This server cannot change locations (Nextcloud 35 or later is needed).")
             }
 
@@ -224,7 +224,7 @@ Dialog {
                 zoomLevel: 2
                 minimumZoomLevel: 1.5
                 maximumZoomLevel: 19
-                color: Theme.dark ? "#1f2326" : "#e9eef2"
+                color: Theme.mapBackground
                 function useCustomMapType() {
                     for (let i = 0; i < supportedMapTypes.length; ++i) {
                         if (supportedMapTypes[i].style === MapType.CustomMap) {
@@ -268,7 +268,7 @@ Dialog {
                             height: 18
                             radius: 9
                             color: "white"
-                            border.color: "#c9302c"
+                            border.color: Theme.danger
                             border.width: 3
                         }
                     }

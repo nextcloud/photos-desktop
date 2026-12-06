@@ -82,7 +82,7 @@ Dialog {
             visible: phoneController.state === "failed"
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            color: Theme.danger
             text: phoneController.error
         }
 

@@ -65,7 +65,7 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 52
-            color: "#161616"
+            color: Theme.stageBackground
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
@@ -75,7 +75,7 @@ FocusScope {
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("Compare %n photo(s)", "", media.count)
-                    color: "white"
+                    color: Theme.overlayText
                     font.weight: Font.DemiBold
                 }
                 ViewerButton {
@@ -135,7 +135,7 @@ FocusScope {
                         anchors.top: parent.top
                         anchors.margins: 10
                         text: paneLoupe.details.name || ""
-                        color: "white"
+                        color: Theme.overlayText
                         padding: 4
                         background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.5) }
                     }

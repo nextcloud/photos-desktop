@@ -261,7 +261,7 @@ Item {
         width: Math.min(420, parent.width - 32)
         height: editColumn.implicitHeight + 20
         radius: Theme.radius + 4
-        color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+        color: Theme.toastBackground
         ColumnLayout {
             id: editColumn
             anchors.fill: parent
@@ -269,7 +269,7 @@ Item {
             spacing: 6
             Label {
                 text: qsTr("Open in other apps")
-                color: Qt.rgba(1, 1, 1, 0.7)
+                color: Theme.overlayTextTertiary
                 font: Theme.smallFont
             }
             Repeater {
@@ -286,14 +286,14 @@ Item {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: rowDelegate.modelData.editor ? qsTr("%1 in %2").arg(rowDelegate.modelData.name).arg(rowDelegate.modelData.editor) : rowDelegate.modelData.name
-                            color: "white"
+                            color: Theme.overlayText
                             elide: Text.ElideMiddle
                         }
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: rowDelegate.modelData.state
-                            color: Qt.rgba(1, 1, 1, 0.7)
+                            color: Theme.overlayTextTertiary
                             font: Theme.smallFont
                             elide: Text.ElideRight
                         }

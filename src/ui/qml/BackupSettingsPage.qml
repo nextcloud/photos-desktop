@@ -121,7 +121,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
-                    color: Theme.isWindows ? "#9d5d00" : "#c64600"
+                    color: Theme.warning
                     text: qsTr("This folder is not one of your timeline folders (%1), so backed-up photos would not show up in your library.").arg(Backup.timelineFolders.join(", "))
                 }
                 Button {
@@ -198,7 +198,7 @@ ColumnLayout {
                     Label {
                         textFormat: Text.PlainText
                         text: rowDelegate.modelData.exists ? rowDelegate.modelData.path : qsTr("%1 (not found)").arg(rowDelegate.modelData.path)
-                        color: rowDelegate.modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                        color: rowDelegate.modelData.exists ? Theme.secondaryText : Theme.danger
                         font: Theme.smallFont
                         Layout.fillWidth: true
                         elide: Text.ElideMiddle

@@ -352,7 +352,7 @@ Rectangle {
                     Icon {
                         iconId: "upload"
                         size: 15
-                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.accent
+                        color: Uploads.failedCount > 0 && !Uploads.running ? Theme.danger : Theme.accent
                     }
                     Label {
                         textFormat: Text.PlainText
@@ -360,7 +360,7 @@ Rectangle {
                         text: Uploads.summary
                         font: Theme.smallFont
                         elide: Text.ElideRight
-                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.text
+                        color: Uploads.failedCount > 0 && !Uploads.running ? Theme.danger : Theme.text
                     }
                 }
                 ProgressBar {
@@ -394,7 +394,7 @@ Rectangle {
             Layout.bottomMargin: 4
             visible: !!App.session && App.session.failedOperations > 0
             text: App.session ? qsTr("%n change(s) couldn't be saved", "", App.session.failedOperations) : ""
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            color: Theme.danger
             font: Theme.smallFont
             elide: Text.ElideRight
             MouseArea {

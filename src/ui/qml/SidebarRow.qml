@@ -95,7 +95,7 @@ AbstractButton {
         Icon {
             iconId: row.iconId
             size: Theme.isMac ? 16 : 17
-            color: row.macSelected ? "white" : (Theme.isMac || Theme.isKde ? Theme.accent : Theme.text)
+            color: row.macSelected ? Theme.textOnAccent : (Theme.isMac || Theme.isKde ? Theme.accent : Theme.text)
             visible: row.iconId.length > 0
         }
         Label {
@@ -110,7 +110,7 @@ AbstractButton {
             textFormat: Text.PlainText
             text: row.count
             visible: row.count.length > 0
-            color: row.macSelected ? "white" : Theme.secondaryText // d8-quality: 5:1 on the selection (0.8 was 3.8:1)
+            color: row.macSelected ? Theme.textOnAccent : Theme.secondaryText // d8-quality: 5:1 on the selection (0.8 was 3.8:1)
             font: Theme.smallFont
         }
         Item { implicitWidth: 8 }

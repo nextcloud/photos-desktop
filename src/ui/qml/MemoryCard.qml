@@ -81,7 +81,7 @@ ItemDelegate {
                     // d8-quality: darker where the text is (white text keeps 4.5:1 even over a white photo).
                     GradientStop { position: 0; color: "transparent" }
                     GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.5) }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
+                    GradientStop { position: 1; color: Theme.scrimStrong }
                 }
             }
             Column {
@@ -94,7 +94,7 @@ ItemDelegate {
                     textFormat: Text.PlainText
                     width: parent.width
                     text: card.cardTitle
-                    color: "white"
+                    color: Theme.overlayText
                     font.pixelSize: Math.round(Application.font.pixelSize * 1.25)
                     font.weight: Font.Bold
                     elide: Text.ElideRight

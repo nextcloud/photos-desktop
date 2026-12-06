@@ -60,7 +60,7 @@ Item {
             minimumZoomLevel: 1.5
             maximumZoomLevel: 19
             center: root.hasPosition ? QtPositioning.coordinate(root.latitude, root.longitude) : QtPositioning.coordinate(30, 10)
-            color: Theme.dark ? "#1f2326" : "#e9eef2"
+            color: Theme.mapBackground
             function useCustomMapType() {
                 for (let i = 0; i < supportedMapTypes.length; ++i) {
                     if (supportedMapTypes[i].style === MapType.CustomMap) {

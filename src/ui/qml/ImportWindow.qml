@@ -151,12 +151,12 @@ ApplicationWindow {
                             height: 20
                             width: markLabel.implicitWidth + 12
                             radius: 10
-                            color: Qt.rgba(0, 0, 0, 0.6)
+                            color: Theme.scrim
                             Label {
                                 id: markLabel
                                 textFormat: Text.PlainText
                                 anchors.centerIn: parent
-                                color: "white"
+                                color: Theme.overlayText
                                 font: Theme.smallFont
                                 text: tile.modelData.mark === "importedBefore" ? qsTr("Imported before") : qsTr("On your Nextcloud")
                             }
@@ -170,7 +170,7 @@ ApplicationWindow {
                             width: newLabel.implicitWidth + 10
                             radius: 9
                             color: Theme.accentFill // d8-quality: contrast
-                            Label { id: newLabel; anchors.centerIn: parent; color: "white"; font: Theme.smallFont; text: qsTr("New") }
+                            Label { id: newLabel; anchors.centerIn: parent; color: Theme.textOnAccent; font: Theme.smallFont; text: qsTr("New") }
                         }
                         // photographer: the culling mark given here.
                         Label {
@@ -186,9 +186,9 @@ ApplicationWindow {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 28
                             text: markText
-                            color: "#ffcc00"
+                            color: Theme.overlayStar
                             padding: 3
-                            background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.6) }
+                            background: Rectangle { radius: 4; color: Theme.scrim }
                         }
                         CheckBox {
                             anchors.right: parent.right
@@ -204,7 +204,7 @@ ApplicationWindow {
                             anchors.margins: 6
                             iconId: "video"
                             size: 14
-                            color: "white"
+                            color: Theme.overlayText
                         }
                         MouseArea {
                             anchors.fill: parent

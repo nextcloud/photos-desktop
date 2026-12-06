@@ -33,6 +33,56 @@ QtObject {
     readonly property color accentFill: dark ? "#1a73b8" : "#0071b0"
     /// d8-quality: the accent for text on the window's background: Nextcloud blue is 4.2:1 on white, this 5.9:1.
     readonly property color accentText: dark ? accent : "#00679e"
+    /// White text and symbols on `accentFill`.
+    readonly property color textOnAccent: "#ffffff"
+
+    // Meaning colours, per look and scheme. The first of each pair is for text, icons and marks on the window's own
+    // backgrounds (4.5:1 or more against the look's window, content and sidebar colours, light and dark); the `…Fill`
+    // is a fill behind white text or symbols (`textOnDanger`; 4.5:1 or more against white).
+    /// Errors, failures, destructive things. Fluent's critical red on Windows, Adwaita's destructive red on GNOME (and
+    /// on the Mac), Breeze's negative red on KDE; text takes the darker step of each where the fill is too light.
+    readonly property color danger: isWindows ? (dark ? "#ff99a4" : "#c42b1c")
+                                   : isKde ? (dark ? "#ed8089" : "#bf0303")
+                                   : isMac ? (dark ? "#ff6961" : "#c01c28")
+                                   : (dark ? "#ff7b63" : "#c01c28")
+    readonly property color dangerFill: isWindows ? "#c42b1c"
+                                       : isKde ? "#c0392b"
+                                       : isMac ? "#e01b24"
+                                       : (dark ? "#c01c28" : "#e01b24")
+    readonly property color textOnDanger: "#ffffff"
+    /// Done, up to date, available.
+    readonly property color success: isWindows ? (dark ? "#6ccb5f" : "#0f7b0f") : (dark ? "#57e389" : "#18794a")
+    /// Something needs a look but nothing failed.
+    readonly property color warning: isWindows ? (dark ? "#fce100" : "#9d5d00") : (dark ? "#ffc252" : "#905300")
+
+    // Over photos and other media (the same in every look and scheme: the picture is the background).
+    /// The translucent black over photos and behind what is laid over them (the crop's outside, labels on tiles).
+    readonly property color scrim: Qt.rgba(0, 0, 0, 0.6)
+    /// A lighter and a darker step: a hint of shade (hover, the top of a caption's gradient) and the foot of a caption.
+    readonly property color scrimSoft: Qt.rgba(0, 0, 0, 0.45)
+    readonly property color scrimStrong: Qt.rgba(0, 0, 0, 0.75)
+    /// The pill behind a badge on a tile (duration, marks, "not backed up").
+    readonly property color badgeBackground: Qt.rgba(0, 0, 0, 0.55)
+    /// Text and symbols over a scrim, a badge or a dark stage; the dimmer steps for what matters less.
+    readonly property color overlayText: "#ffffff"
+    readonly property color overlayTextSecondary: Qt.rgba(1, 1, 1, 0.8)
+    readonly property color overlayTextTertiary: Qt.rgba(1, 1, 1, 0.7)
+    /// The soft shadow under text that lies on a picture without a scrim (the photo frame's clock).
+    readonly property color overlayTextShadow: Qt.rgba(0, 0, 0, 0.35)
+    /// Rating stars over a picture or a dark stage, and on the window's background.
+    readonly property color overlayStar: "#ffcc00"
+    readonly property color star: dark ? "#f6d32d" : "#e5a50a"
+    /// The dark stage behind a photo that is looked at closely (culling, comparing).
+    readonly property color stageBackground: "#161616"
+    /// A message that floats over the page (the banner, "Preparing…"): dark in both schemes, with `overlayText`.
+    readonly property color toastBackground: dark ? "#3a3a3c" : "#2c2c2e"
+    /// The action's label on a toast (a light accent: 8:1 on the toast).
+    readonly property color toastAction: "#8fd0ff"
+    /// A card that groups facts on a page (Insights, Clean Up): Fluent's card fill on Windows, a hint of shade elsewhere.
+    readonly property color cardBackground: isWindows ? (dark ? "#2d2d2d" : "#ffffff") : placeholder
+    /// Behind map tiles while they load.
+    readonly property color mapBackground: dark ? "#1f2326" : "#e9eef2"
+
     readonly property color text: palette.windowText
     readonly property color secondaryText: Qt.rgba(text.r, text.g, text.b, 0.62)
     // d8-quality: 0.55 (was 0.42) so that text in it keeps 4.5:1 in light mode too (it was 3:1).

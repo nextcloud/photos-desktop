@@ -35,14 +35,14 @@ ItemDelegate {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: App.session ? App.session.initials : "?"
-                color: "white"
+                color: Theme.textOnAccent
                 font.weight: Font.DemiBold
                 font.pixelSize: 13
             }
             Rectangle {
                 visible: !!App.session && App.session.signedOut
                 width: 10; height: 10; radius: 5
-                color: "#e01b24"
+                color: Theme.danger
                 border.color: Theme.sidebarBackground
                 border.width: 2
                 anchors.right: parent.right
@@ -64,7 +64,7 @@ ItemDelegate {
                 Layout.fillWidth: true
                 text: App.session ? (App.session.signedOut ? qsTr("Signed out – sign in again") : App.session.host) : ""
                 elide: Text.ElideMiddle
-                color: App.session && App.session.signedOut ? "#e01b24" : Theme.secondaryText
+                color: App.session && App.session.signedOut ? Theme.danger : Theme.secondaryText
                 font: Theme.smallFont
             }
         }

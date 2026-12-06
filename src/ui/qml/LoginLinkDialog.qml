@@ -101,7 +101,7 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.loginState === App.LoginConfirmLink && !!App.pendingLink.insecure
             wrapMode: Text.Wrap
-            color: "#e01b24"
+            color: Theme.danger
             text: qsTr("The connection to this server is not encrypted: your password and your photos would travel unprotected, and anyone on the network can read and change them.")
         }
 
@@ -117,7 +117,7 @@ Dialog {
             visible: dialog.following && dialog.loginState === App.LoginFailed
             textFormat: Text.PlainText
             text: App.loginError
-            color: "#e01b24"
+            color: Theme.danger
             wrapMode: Text.Wrap
         }
     }

@@ -24,7 +24,7 @@ Rectangle {
         id: label
         textFormat: Text.PlainText
         anchors.centerIn: parent
-        color: "white"
+        color: Theme.overlayText
         font.pixelSize: 22
         font.weight: Font.DemiBold
     }

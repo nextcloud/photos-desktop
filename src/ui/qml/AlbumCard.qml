@@ -89,12 +89,12 @@ ItemDelegate {
                 width: 24
                 height: 24
                 radius: 12
-                color: Qt.rgba(0, 0, 0, 0.45)
+                color: Theme.scrimSoft
                 Icon {
                     anchors.centerIn: parent
                     iconId: "available-offline"
                     size: 16
-                    color: "white"
+                    color: Theme.overlayText
                 }
                 Accessible.name: qsTr("Available offline")
             }

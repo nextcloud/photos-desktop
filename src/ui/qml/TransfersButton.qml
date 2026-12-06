@@ -55,7 +55,7 @@ HeaderButton {
         width: 8
         height: 8
         radius: 4
-        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+        color: Theme.danger
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 4

@@ -65,7 +65,7 @@ ColumnLayout {
         visible: Updates.supported && text.length > 0
         wrapMode: Text.Wrap
         text: Updates.statusText
-        color: Updates.state === "failed" ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.text
+        color: Updates.state === "failed" ? Theme.danger : Theme.text
     }
     ProgressBar {
         Layout.fillWidth: true

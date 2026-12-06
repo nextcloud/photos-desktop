@@ -72,7 +72,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: fill.visible
-            color: Qt.rgba(0, 0, 0, 0.45)
+            color: Theme.scrimSoft
         }
         Item {
             id: placed

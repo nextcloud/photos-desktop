@@ -255,12 +255,12 @@ Item {
         width: prepareLabel.implicitWidth + 32
         height: 36
         radius: 18
-        color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+        color: Theme.toastBackground
         Label {
             id: prepareLabel
             textFormat: Text.PlainText
             anchors.centerIn: parent
-            color: "white"
+            color: Theme.overlayText
             text: qsTr("Downloading %1 of %2 for the drop…").arg(Math.min(PhotoDrag.prepared + 1, PhotoDrag.total)).arg(PhotoDrag.total)
         }
     }

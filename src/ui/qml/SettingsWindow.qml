@@ -217,7 +217,7 @@ ApplicationWindow {
                             Label {
                                 readonly property bool on: App.session && App.session.features[rowDelegate.modelData[0]] === true
                                 text: on ? qsTr("Available") : qsTr("Not available")
-                                color: on ? (Theme.dark ? "#57e389" : "#26a269") : Theme.tertiaryText
+                                color: on ? Theme.success : Theme.tertiaryText
                             }
                         }
                     }
@@ -283,7 +283,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         visible: tileField.text.length > 0 && !MapSettings.isValidTileUrl(tileField.text)
                         text: qsTr("Enter an http or https address with {z}, {x} and {y}.")
-                        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                        color: Theme.danger
                         font: Theme.smallFont
                     }
                     Label { // server-verify: policy map_tile_url

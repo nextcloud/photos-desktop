@@ -193,12 +193,12 @@ FocusScope {
                     anchors.topMargin: 6
                     visible: editorModel.showOriginal
                     text: qsTr("Original")
-                    color: "white"
+                    color: Theme.overlayText
                     font: Theme.smallFont
                     padding: 4
                     leftPadding: 10
                     rightPadding: 10
-                    background: Rectangle { radius: height / 2; color: "#99000000" }
+                    background: Rectangle { radius: height / 2; color: Theme.scrim }
                 }
                 // Written by a newer version: editing here replaces that edit.
                 Label {
@@ -210,7 +210,7 @@ FocusScope {
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("This photo was edited with a newer version of Nextcloud Photos. You are editing the original; saving replaces that edit.")
-                    color: "white"
+                    color: Theme.overlayText
                     padding: 8
                     background: Rectangle { radius: Theme.radius; color: "#cc000000" }
                 }

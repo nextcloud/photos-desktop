@@ -21,15 +21,15 @@ Item {
     property bool dragging: false
 
     // The darkened outside.
-    Rectangle { x: overlay.painted.x; y: overlay.painted.y; width: overlay.painted.width; height: overlay.frame.y - overlay.painted.y; color: "#99000000" }
+    Rectangle { x: overlay.painted.x; y: overlay.painted.y; width: overlay.painted.width; height: overlay.frame.y - overlay.painted.y; color: Theme.scrim }
     Rectangle {
         x: overlay.painted.x; y: overlay.frame.y + overlay.frame.height
-        width: overlay.painted.width; height: overlay.painted.y + overlay.painted.height - y; color: "#99000000"
+        width: overlay.painted.width; height: overlay.painted.y + overlay.painted.height - y; color: Theme.scrim
     }
-    Rectangle { x: overlay.painted.x; y: overlay.frame.y; width: overlay.frame.x - overlay.painted.x; height: overlay.frame.height; color: "#99000000" }
+    Rectangle { x: overlay.painted.x; y: overlay.frame.y; width: overlay.frame.x - overlay.painted.x; height: overlay.frame.height; color: Theme.scrim }
     Rectangle {
         x: overlay.frame.x + overlay.frame.width; y: overlay.frame.y
-        width: overlay.painted.x + overlay.painted.width - x; height: overlay.frame.height; color: "#99000000"
+        width: overlay.painted.x + overlay.painted.width - x; height: overlay.frame.height; color: Theme.scrim
     }
 
     // The frame, with thirds while dragging.

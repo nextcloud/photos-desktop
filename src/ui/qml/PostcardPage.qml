@@ -232,7 +232,7 @@ Page {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
                     font: Theme.smallFont
-                    color: page.postcard.message.length > page.postcard.maximumMessageLength ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                    color: page.postcard.message.length > page.postcard.maximumMessageLength ? Theme.danger : Theme.secondaryText
                     text: qsTr("%1 of %2").arg(page.postcard.message.length).arg(page.postcard.maximumMessageLength)
                 }
                 TextField {

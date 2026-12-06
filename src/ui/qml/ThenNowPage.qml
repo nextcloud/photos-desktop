@@ -170,7 +170,7 @@ Page {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
-                color: videoExporter.error.length > 0 ? "#d33" : Theme.secondaryText
+                color: videoExporter.error.length > 0 ? Theme.danger : Theme.secondaryText
                 text: videoExporter.error.length > 0 ? videoExporter.error
                       : videoExporter.running ? videoExporter.phase
                       : videoExporter.finished ? qsTr("Saved as “%1”.").arg(videoExporter.outputPath.split("/").pop()) : ""
@@ -283,7 +283,7 @@ Page {
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 8
                                 text: cellDelegate.modelData.year
-                                color: "white"
+                                color: Theme.overlayText
                                 font.pixelSize: 22
                                 font.weight: Font.Bold
                                 style: Text.Raised
@@ -371,7 +371,7 @@ Page {
                 Label {
                     textFormat: Text.PlainText
                     text: yearCard.modelData.year
-                    color: "white"
+                    color: Theme.overlayText
                     font.pixelSize: 34
                     font.weight: Font.Bold
                     style: Text.Raised
@@ -379,7 +379,7 @@ Page {
                 }
                 Label {
                     text: qsTr("%n photo(s)", "", yearCard.modelData.count)
-                    color: "white"
+                    color: Theme.overlayText
                     style: Text.Raised
                     styleColor: "#90000000"
                 }
@@ -515,7 +515,7 @@ Page {
             anchors.bottom: parent.bottom
             anchors.margins: 32
             text: page.years.length > 0 ? page.years[player.moment.captioned].year : ""
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.max(40, parent.height * 0.1)
             font.weight: Font.Bold
             style: Text.Raised
@@ -540,7 +540,7 @@ Page {
     component YearBadge: Label {
         textFormat: Text.PlainText
         anchors.margins: 12
-        color: "white"
+        color: Theme.overlayText
         font.pixelSize: 30
         font.weight: Font.Bold
         style: Text.Raised

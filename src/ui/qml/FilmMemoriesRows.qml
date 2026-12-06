@@ -68,7 +68,7 @@ ColumnLayout {
                     gradient: Gradient {
                         GradientStop { position: 0.3; color: "transparent" }
                         GradientStop { position: 0.65; color: Qt.rgba(0, 0, 0, 0.55) } // d8-quality: contrast of the text
-                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
+                        GradientStop { position: 1; color: Theme.scrimStrong }
                     }
                 }
                 Rectangle {
@@ -88,7 +88,7 @@ ColumnLayout {
                     Text {
                         textFormat: Text.PlainText
                         text: yearCard.modelData.year
-                        color: "white"
+                        color: Theme.overlayText
                         font.family: yearFont.serifFamily
                         font.pixelSize: 30
                         font.weight: Font.Bold

@@ -59,15 +59,15 @@ DropArea {
             width: dropLabel.implicitWidth + 40
             height: dropLabel.implicitHeight + 24
             radius: height / 2
-            color: Theme.accent
+            color: Theme.accentFill // white on it keeps 4.5:1 (on `accent` it is 4.2:1)
             RowLayout {
                 id: dropLabel
                 anchors.centerIn: parent
                 spacing: 8
-                Icon { iconId: "upload"; size: 18; color: "white" }
+                Icon { iconId: "upload"; size: 18; color: Theme.textOnAccent }
                 Label {
                     textFormat: Text.PlainText
-                    color: "white"
+                    color: Theme.textOnAccent
                     font.weight: Font.DemiBold
                     text: area.albumTitle.length > 0 ? qsTr("Upload to “%1”").arg(area.albumTitle)
                                                      : qsTr("Upload to your Nextcloud")

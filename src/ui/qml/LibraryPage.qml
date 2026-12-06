@@ -59,6 +59,7 @@ Page {
 
         HeaderButton {
             id: filterButton
+            //: Button that opens the filter menu: which photos the library shows
             text: qsTr("Show")
             iconId: "filter"
             primary: true
@@ -75,9 +76,11 @@ Page {
                 Menu {
                     title: qsTr("Ratings and Flags")
                     MenuItem { text: qsTr("All Items"); checkable: true; checked: page.cullFilter === "all"; onTriggered: page.cullFilter = "all" }
+                    //: Filter: only photos marked as picks (keepers)
                     MenuItem { text: qsTr("Picks"); checkable: true; checked: page.cullFilter === "picks"; onTriggered: page.cullFilter = "picks" }
                     MenuItem { text: qsTr("Unflagged"); checkable: true; checked: page.cullFilter === "unflagged"; onTriggered: page.cullFilter = "unflagged" }
                     MenuItem { text: qsTr("Hide Rejected"); checkable: true; checked: page.cullFilter === "notRejected"; onTriggered: page.cullFilter = "notRejected" }
+                    //: Filter: only photos marked as rejected
                     MenuItem { text: qsTr("Rejected"); checkable: true; checked: page.cullFilter === "rejected"; onTriggered: page.cullFilter = "rejected" }
                     MenuSeparator {}
                     Repeater {
@@ -125,7 +128,7 @@ Page {
             onClicked: App.session.syncNow()
             RotationAnimator on rotation {
                 running: !!App.session && App.session.syncing
-                from: 0; to: 360; duration: 1400; loops: Animation.Infinite
+                from: 0; to: 360; duration: Motion.spin; loops: Animation.Infinite
                 onRunningChanged: if (!running) syncButton.rotation = 0
             }
         }

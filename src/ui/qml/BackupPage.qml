@@ -87,7 +87,7 @@ Page {
                 Layout.topMargin: 48
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 12
+                spacing: Theme.spacingXl
                 Icon {
                     Layout.alignment: Qt.AlignHCenter
                     iconId: "upload"
@@ -120,17 +120,17 @@ Page {
                 visible: Backup.enabled
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 8
+                    anchors.margins: Theme.spacingXxl
+                    spacing: Theme.spacingM
                     RowLayout {
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Layout.fillWidth: true
                         Icon {
                             iconId: Backup.phase === "upToDate" ? "check" : Backup.phase === "paused" ? "pause"
                                     : Backup.phase === "failed" || Backup.phase === "incomplete" ? "info" : "upload"
                             size: 22
-                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? (Theme.isWindows ? "#c42b1c" : "#e01b24")
-                                   : Backup.phase === "upToDate" ? (Theme.dark ? "#57e389" : "#26a269") : Theme.accent
+                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? Theme.danger
+                                   : Backup.phase === "upToDate" ? Theme.success : Theme.accent
                         }
                         ColumnLayout {
                             spacing: 2
@@ -160,7 +160,7 @@ Page {
                     }
                     RowLayout {
                         visible: Backup.phase === "uploading" && Backup.currentPath.length > 0
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Image {
                             Layout.preferredWidth: 40
                             Layout.preferredHeight: 40
@@ -203,8 +203,8 @@ Page {
                 accent: true
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 10
+                    anchors.margins: Theme.spacingXxl
+                    spacing: Theme.spacingL
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Already on your server: %1 · Will upload: %2")
@@ -221,7 +221,7 @@ Page {
                         text: qsTr("Photos that the Nextcloud apps, the web or another computer already uploaded are recognised by their capture time, size and name, and are not uploaded again.")
                     }
                     RowLayout {
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
                             text: qsTr("Start Backup")
                             highlighted: true
@@ -243,7 +243,7 @@ Page {
                 count: (Backup.counts.pending || 0) + (Backup.counts.failed || 0)
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Repeater {
                         model: Backup.failed.concat(Backup.waiting).slice(0, 120)
                         delegate: LocalTile {
@@ -271,6 +271,7 @@ Page {
 
             Section {
                 visible: Backup.enabled && page.showDetails && Backup.waiting.length > 0
+                //: Section title: files that wait to be uploaded
                 title: qsTr("Waiting")
                 count: Backup.counts.pending || 0
                 Repeater {
@@ -339,7 +340,7 @@ Page {
                         id: rowDelegate
                         required property var modelData
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Icon { iconId: "device"; size: 20; color: Theme.secondaryText }
                         ColumnLayout {
                             spacing: 0
@@ -388,10 +389,10 @@ Page {
         Layout.fillWidth: true
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
-        spacing: 8
+        spacing: Theme.spacingM
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: section.title
@@ -410,6 +411,7 @@ Page {
                 icon.height: 14
                 rotation: section.collapsed ? 0 : 90
                 onClicked: section.collapsed = !section.collapsed
+                //: Verb: expands a collapsed section (the opposite is "Hide")
                 Accessible.name: section.collapsed ? qsTr("Show") : qsTr("Hide")
                 ToolTip.visible: hovered || visualFocus
                 ToolTip.delay: 600
@@ -439,7 +441,7 @@ Page {
         property string detail
         property bool warning: false
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Theme.spacingL
         Image {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
@@ -456,7 +458,7 @@ Page {
                 textFormat: Text.PlainText
                 text: fileRow.detail
                 visible: fileRow.detail.length > 0
-                color: fileRow.warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                color: fileRow.warning ? Theme.danger : Theme.secondaryText
                 font: Theme.smallFont
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -492,16 +494,16 @@ Page {
         Rectangle {
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 4
+            anchors.margins: Theme.spacingXs
             width: 22
             height: 22
-            radius: 11
-            color: localTile.entry && localTile.entry.attempts > 0 ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Qt.rgba(0, 0, 0, 0.55)
+            radius: height / 2
+            color: localTile.entry && localTile.entry.attempts > 0 ? Theme.dangerFill : Theme.badgeBackground
             Icon {
                 anchors.centerIn: parent
                 iconId: localTile.entry && localTile.entry.attempts > 0 ? "info" : "upload"
                 size: 13
-                color: "white"
+                color: Theme.overlayText
             }
         }
         Icon {
@@ -511,7 +513,7 @@ Page {
             anchors.margins: 5
             iconId: "video"
             size: 14
-            color: "white"
+            color: Theme.overlayText
         }
         ToolTip.visible: tileMouse.containsMouse
         ToolTip.delay: 500

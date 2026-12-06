@@ -41,7 +41,7 @@ Item {
         minimumZoomLevel: 1.2
         zoomLevel: 2
         center: QtPositioning.coordinate(30, 10)
-        color: Theme.dark ? "#1f2326" : "#e9eef2"
+        color: Theme.mapBackground
         function useCustomMapType() {
             for (let i = 0; i < supportedMapTypes.length; ++i) {
                 if (supportedMapTypes[i].style === MapType.CustomMap) {
@@ -104,9 +104,9 @@ Item {
     Text {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
         text: "© OpenStreetMap contributors"
-        font.pixelSize: 10
+        font.pixelSize: Theme.fontSize(10)
         color: "#555"
     }
 }

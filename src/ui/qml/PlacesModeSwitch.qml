@@ -23,6 +23,7 @@ Rectangle {
     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
     border.color: Theme.separator
     Accessible.role: Accessible.PageTabList
+    //: Name of the switch between map and grid, noun
     Accessible.name: qsTr("View")
 
     Row {
@@ -35,21 +36,27 @@ Rectangle {
                 { mode: "grid", text: qsTr("Grid"), icon: "grid" }
             ]
             delegate: IconToolButton {
+                id: segment
                 required property var modelData
+                readonly property bool current: control.mode === modelData.mode
                 text: modelData.text
                 iconId: modelData.icon
                 icon.width: 16
                 icon.height: 16
                 display: AbstractButton.TextBesideIcon
-                checkable: true
-                checked: control.mode === modelData.mode
+                // Windows: Fluent draws a checked tool button's label for its accent fill (white, black in the dark
+                // scheme), which is white on the white pill here; the segment says which one is current by its pill
+                // and to screen readers, and stays unchecked for the style.
+                checkable: !Theme.isWindows
+                checked: !Theme.isWindows && current
+                Accessible.selected: current
                 focusPolicy: Qt.TabFocus
                 implicitHeight: 28
                 Accessible.role: Accessible.PageTab
                 background: Rectangle {
                     radius: Theme.radius
-                    color: parent.checked ? Theme.contentBackground : "transparent"
-                    border.color: parent.checked ? Theme.separator : "transparent"
+                    color: segment.current ? Theme.contentBackground : "transparent"
+                    border.color: segment.current ? Theme.separator : "transparent"
                 }
                 onClicked: {
                     if (modelData.mode === control.mode)

@@ -257,19 +257,19 @@ Item {
         visible: editorsModel.sessions.length > 0
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.margins: 16
+        anchors.margins: Theme.spacingXxl
         width: Math.min(420, parent.width - 32)
         height: editColumn.implicitHeight + 20
         radius: Theme.radius + 4
-        color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+        color: Theme.toastBackground
         ColumnLayout {
             id: editColumn
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 6
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingS
             Label {
                 text: qsTr("Open in other apps")
-                color: Qt.rgba(1, 1, 1, 0.7)
+                color: Theme.overlayTextTertiary
                 font: Theme.smallFont
             }
             Repeater {
@@ -278,7 +278,7 @@ Item {
                     id: rowDelegate
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Theme.spacingM
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
@@ -286,14 +286,14 @@ Item {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: rowDelegate.modelData.editor ? qsTr("%1 in %2").arg(rowDelegate.modelData.name).arg(rowDelegate.modelData.editor) : rowDelegate.modelData.name
-                            color: "white"
+                            color: Theme.overlayText
                             elide: Text.ElideMiddle
                         }
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: rowDelegate.modelData.state
-                            color: Qt.rgba(1, 1, 1, 0.7)
+                            color: Theme.overlayTextTertiary
                             font: Theme.smallFont
                             elide: Text.ElideRight
                         }

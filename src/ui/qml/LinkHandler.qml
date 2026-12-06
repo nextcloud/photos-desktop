@@ -174,7 +174,7 @@ Item {
         standardButtons: Dialog.Cancel | Dialog.Ok
         ColumnLayout {
             width: 380
-            spacing: 10
+            spacing: Theme.spacingL
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -193,6 +193,7 @@ Item {
         Component.onCompleted: {
             const ok = standardButton(Dialog.Ok)
             if (ok)
+                //: Button, verb: switch to the other account
                 ok.text = qsTr("Switch")
         }
         onAccepted: {

@@ -45,6 +45,7 @@ Page {
         }
         HeaderButton {
             id: shareButton
+            //: Button, verb: share the year in review
             text: qsTr("Share")
             iconId: "share"
             enabled: review.cards.length > 0 && !cardExporter.running && !capture.running
@@ -109,7 +110,7 @@ Page {
     PageIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
+        anchors.bottomMargin: Theme.spacingM
         count: pages.count
         currentIndex: pages.currentIndex
         interactive: true
@@ -185,7 +186,7 @@ Page {
         padding: 20
         closePolicy: cardExporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape
         contentItem: ColumnLayout {
-            spacing: 10
+            spacing: Theme.spacingL
             Label { text: qsTr("Export Video"); font: Theme.headingFont }
             ProgressBar { Layout.fillWidth: true; value: cardExporter.progress }
             Label {

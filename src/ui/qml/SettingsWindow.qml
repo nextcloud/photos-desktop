@@ -99,7 +99,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 width: parent.width
-                spacing: 16
+                spacing: Theme.spacingXxl
 
                 Item { implicitHeight: 8 }
 
@@ -111,7 +111,7 @@ ApplicationWindow {
                     SettingsRow { label: qsTr("User"); value: App.session ? App.session.userId : "" }
                     SettingsRow { label: qsTr("Server"); value: App.session ? App.session.serverUrl : "" }
                     RowLayout {
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
                             text: qsTr("Open in Browser")
                             onClicked: App.openUrl(App.session.serverUrl + "/index.php/apps/photos/")
@@ -195,7 +195,7 @@ ApplicationWindow {
                     SettingsRow { label: qsTr("Nextcloud"); value: App.session ? App.session.features.serverVersion || "" : "" }
                     SettingsRow { label: qsTr("Photos app"); value: App.session ? App.session.features.photosAppVersion || qsTr("Unknown") : "" }
                     Label {
-                        Layout.topMargin: 8
+                        Layout.topMargin: Theme.spacingM
                         text: qsTr("Features")
                         font: Theme.sectionFont
                     }
@@ -217,12 +217,12 @@ ApplicationWindow {
                             Label {
                                 readonly property bool on: App.session && App.session.features[rowDelegate.modelData[0]] === true
                                 text: on ? qsTr("Available") : qsTr("Not available")
-                                color: on ? (Theme.dark ? "#57e389" : "#26a269") : Theme.tertiaryText
+                                color: on ? Theme.success : Theme.tertiaryText
                             }
                         }
                     }
                     Button {
-                        Layout.topMargin: 8
+                        Layout.topMargin: Theme.spacingM
                         text: qsTr("Check Again")
                         onClicked: App.session.detectFeatures()
                     }
@@ -263,6 +263,7 @@ ApplicationWindow {
                 // Map (discover, SPEC §7.8): the tile server.
                 SettingsGroup {
                     visible: settings.page === "privacy" // the tile server is a privacy choice
+                    //: Section heading, noun: settings of the map in Places
                     title: qsTr("Map")
                     section: true
                     Label {
@@ -275,6 +276,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: MapSettings.tileUrl
                         placeholderText: MapSettings.defaultTileUrl
+                        Accessible.name: qsTr("Address of the map tiles")
                         selectByMouse: true
                         readOnly: MapSettings.tileUrlManaged // server-verify: policy map_tile_url
                         onAccepted: if (MapSettings.isValidTileUrl(text)) MapSettings.tileUrl = text
@@ -283,7 +285,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         visible: tileField.text.length > 0 && !MapSettings.isValidTileUrl(tileField.text)
                         text: qsTr("Enter an http or https address with {z}, {x} and {y}.")
-                        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                        color: Theme.danger
                         font: Theme.smallFont
                     }
                     Label { // server-verify: policy map_tile_url
@@ -295,8 +297,9 @@ ApplicationWindow {
                     }
                     RowLayout {
                         visible: !MapSettings.tileUrlManaged
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
+                            //: Button: uses the address typed for the map tiles
                             text: qsTr("Apply")
                             enabled: MapSettings.isValidTileUrl(tileField.text) && tileField.text !== MapSettings.tileUrl
                             onClicked: MapSettings.tileUrl = tileField.text
@@ -354,7 +357,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: Theme.spacingXl
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
@@ -376,7 +379,7 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: Theme.spacingXl
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
@@ -443,7 +446,7 @@ ApplicationWindow {
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
         Layout.topMargin: section ? 8 : 0
-        spacing: 10
+        spacing: Theme.spacingL
         Label {
             textFormat: Text.PlainText
             text: parent.title
@@ -455,7 +458,7 @@ ApplicationWindow {
         property string label
         property string value
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             textFormat: Text.PlainText
             text: parent.label

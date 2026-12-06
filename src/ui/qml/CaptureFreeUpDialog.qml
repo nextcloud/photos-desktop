@@ -33,11 +33,11 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingXl
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.spacingXl
             Rectangle {
                 implicitWidth: 44
                 implicitHeight: 44

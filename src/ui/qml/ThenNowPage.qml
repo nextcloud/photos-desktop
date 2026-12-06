@@ -130,7 +130,7 @@ Page {
         padding: 20
         closePolicy: videoExporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         contentItem: ColumnLayout {
-            spacing: 12
+            spacing: Theme.spacingXl
             Label {
                 text: qsTr("Export Video")
                 font: Theme.headingFont
@@ -170,14 +170,14 @@ Page {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
-                color: videoExporter.error.length > 0 ? "#d33" : Theme.secondaryText
+                color: videoExporter.error.length > 0 ? Theme.danger : Theme.secondaryText
                 text: videoExporter.error.length > 0 ? videoExporter.error
                       : videoExporter.running ? videoExporter.phase
                       : videoExporter.finished ? qsTr("Saved as “%1”.").arg(videoExporter.outputPath.split("/").pop()) : ""
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                spacing: 8
+                spacing: Theme.spacingM
                 Button {
                     text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
                     visible: videoExporter.finished
@@ -224,6 +224,7 @@ Page {
         Keys.onReturnPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
         Keys.onEnterPressed: if (currentIndex >= 0) thenNow.open(currentIndex)
         Accessible.role: Accessible.List
+        //: Name of a list, noun, plural: places photographed again years later
         Accessible.name: qsTr("Spots")
         delegate: Item {
             id: spotCard
@@ -236,7 +237,7 @@ Page {
             Accessible.onPressAction: thenNow.open(index)
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Theme.spacingXs
                 color: "transparent"
                 radius: Theme.cardRadius
                 border.width: spotCard.GridView.isCurrentItem && spotGrid.activeFocus ? 2 : 0
@@ -244,8 +245,8 @@ Page {
             }
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 8
-                spacing: 6
+                anchors.margins: Theme.spacingM
+                spacing: Theme.spacingS
                 Row {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -281,10 +282,10 @@ Page {
                                 textFormat: Text.PlainText
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
-                                anchors.margins: 8
+                                anchors.margins: Theme.spacingM
                                 text: cellDelegate.modelData.year
-                                color: "white"
-                                font.pixelSize: 22
+                                color: Theme.overlayText
+                                font.pixelSize: Theme.fontSize(22)
                                 font.weight: Font.Bold
                                 style: Text.Raised
                                 styleColor: "#80000000"
@@ -326,7 +327,7 @@ Page {
         anchors.margins: Theme.margin
         visible: page.detail && !compare.visible
         orientation: ListView.Horizontal
-        spacing: 12
+        spacing: Theme.spacingXl
         clip: true
         model: page.years
         ScrollBar.horizontal: ScrollBar {}
@@ -367,19 +368,19 @@ Page {
             Column {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                anchors.margins: 12
+                anchors.margins: Theme.spacingXl
                 Label {
                     textFormat: Text.PlainText
                     text: yearCard.modelData.year
-                    color: "white"
-                    font.pixelSize: 34
+                    color: Theme.overlayText
+                    font.pixelSize: Theme.fontSize(34)
                     font.weight: Font.Bold
                     style: Text.Raised
                     styleColor: "#90000000"
                 }
                 Label {
                     text: qsTr("%n photo(s)", "", yearCard.modelData.count)
-                    color: "white"
+                    color: Theme.overlayText
                     style: Text.Raised
                     styleColor: "#90000000"
                 }
@@ -408,7 +409,7 @@ Page {
         visible: false
         ColumnLayout {
             anchors.fill: parent
-            spacing: 10
+            spacing: Theme.spacingL
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 ComboBox {
@@ -515,7 +516,7 @@ Page {
             anchors.bottom: parent.bottom
             anchors.margins: 32
             text: page.years.length > 0 ? page.years[player.moment.captioned].year : ""
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.max(40, parent.height * 0.1)
             font.weight: Font.Bold
             style: Text.Raised
@@ -524,11 +525,15 @@ Page {
         Label {
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.margins: 16
+            anchors.margins: Theme.spacingXxl
             text: player.paused ? qsTr("Paused · Space to play, Escape to close") : qsTr("Space to pause, Escape to close")
             color: "#c0ffffff"
             font: Theme.smallFont
         }
+        // The whole stage pauses and plays: a button for screen readers; the keyboard has Space (and Escape to close).
+        Accessible.role: Accessible.Button
+        Accessible.name: player.paused ? qsTr("Play Then and Now") : qsTr("Pause Then and Now")
+        Accessible.onPressAction: player.paused = !player.paused
         MouseArea {
             anchors.fill: parent
             onClicked: player.paused = !player.paused
@@ -539,9 +544,9 @@ Page {
 
     component YearBadge: Label {
         textFormat: Text.PlainText
-        anchors.margins: 12
-        color: "white"
-        font.pixelSize: 30
+        anchors.margins: Theme.spacingXl
+        color: Theme.overlayText
+        font.pixelSize: Theme.fontSize(30)
         font.weight: Font.Bold
         style: Text.Raised
         styleColor: "#90000000"

@@ -40,10 +40,10 @@ Item {
         property real shown: card.current || card.reduceMotion ? value : 0
         Behavior on shown {
             enabled: !card.reduceMotion
-            NumberAnimation { duration: 900; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.moving(900); easing.type: Easing.OutCubic }
         }
         text: Math.round(shown).toLocaleString(Qt.locale(), "f", 0)
-        color: "white"
+        color: Theme.overlayText
         font.family: card.serifFamily
         font.pixelSize: 84
         font.weight: Font.Bold
@@ -90,7 +90,7 @@ Item {
             anchors.fill: parent
             gradient: Gradient {
                 GradientStop { position: 0.35; color: "transparent" }
-                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
+                GradientStop { position: 1; color: Theme.scrimStrong }
             }
         }
     }
@@ -98,13 +98,13 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 28
-        spacing: 10
+        spacing: Theme.spacingL
 
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            color: Qt.rgba(1, 1, 1, 0.8)
+            color: Theme.overlayTextSecondary
             font.pixelSize: 15
             font.weight: Font.DemiBold
             font.letterSpacing: 2
@@ -132,8 +132,8 @@ Item {
             Layout.preferredHeight: 300
             visible: card.cardData.kind === "intro" || card.cardData.kind === "bestOf"
             columns: 3
-            rowSpacing: 6
-            columnSpacing: 6
+            rowSpacing: Theme.spacingS
+            columnSpacing: Theme.spacingS
             Repeater {
                 model: (card.cardData.kind === "intro" || card.cardData.kind === "bestOf") && card.cardData.pictures ? card.cardData.pictures : []
                 delegate: Picture {
@@ -153,7 +153,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: card.cardData.kind === "intro"
             text: card.cardData.year || ""
-            color: "white"
+            color: Theme.overlayText
             font.family: card.serifFamily
             font.pixelSize: 96
             font.weight: Font.Bold
@@ -188,7 +188,7 @@ Item {
         Row {
             Layout.alignment: Qt.AlignHCenter
             visible: card.cardData.kind === "topMonth"
-            spacing: 6
+            spacing: Theme.spacingS
             Layout.preferredHeight: 120
             Repeater {
                 model: card.cardData.kind === "topMonth" ? card.cardData.months : []
@@ -199,8 +199,8 @@ Item {
                     anchors.bottom: parent.bottom
                     height: Math.max(3, 120 * modelData / Math.max(1, peak) * (card.current || card.reduceMotion ? 1 : 0))
                     radius: 4
-                    color: modelData === peak ? "white" : Qt.rgba(1, 1, 1, 0.45)
-                    Behavior on height { enabled: !card.reduceMotion; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                    color: modelData === peak ? Theme.overlayText : Qt.rgba(1, 1, 1, 0.45)
+                    Behavior on height { enabled: !card.reduceMotion; NumberAnimation { duration: Motion.moving(700); easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -239,17 +239,17 @@ Item {
                     id: columnDelegate2
                     required property var modelData
                     width: 92
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Rectangle {
                         width: 92
                         height: 92
-                        radius: 46
+                        radius: height / 2
                         clip: true
                         color: Qt.rgba(1, 1, 1, 0.15)
                         Image { anchors.fill: parent; source: columnDelegate2.modelData.cover; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
-                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: "white"; font.pixelSize: 15; text: columnDelegate2.modelData.name }
-                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; text: qsTr("%n photo(s)", "", columnDelegate2.modelData.count) }
+                    Text { textFormat: Text.PlainText; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: Theme.overlayText; font.pixelSize: 15; text: columnDelegate2.modelData.name }
+                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.overlayTextTertiary; font.pixelSize: 13; text: qsTr("%n photo(s)", "", columnDelegate2.modelData.count) }
                 }
             }
         }

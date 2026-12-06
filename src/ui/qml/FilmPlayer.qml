@@ -201,7 +201,7 @@ FocusScope {
                         centerX: titleCard.width / 2; centerY: titleCard.height / 2
                         focalX: centerX; focalY: centerY
                         centerRadius: titleCard.h * 0.8
-                        GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.45) }
+                        GradientStop { position: 0; color: Theme.scrimSoft }
                         GradientStop { position: 1; color: "transparent" }
                     }
                     PathRectangle { width: titleCard.width; height: titleCard.height }
@@ -230,7 +230,7 @@ FocusScope {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: Math.max(8, Math.round(titleCard.h * 0.0375))
                     text: film.title
-                    color: "white"
+                    color: Theme.overlayText
                     font.family: film.serifFamily
                     font.pixelSize: Math.max(8, Math.round(titleCard.h * 0.075))
                     font.weight: Font.Bold
@@ -242,7 +242,7 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     text: film.mode === "throughTheYears" ? qsTr("Through the years").toUpperCase() + (film.subtitle ? " · " + film.subtitle : "")
                                                           : film.subtitle.toUpperCase()
-                    color: "white"
+                    color: Theme.overlayText
                     font.pixelSize: Math.max(6, Math.round(titleCard.h * 0.026))
                     font.weight: Font.DemiBold
                     font.letterSpacing: titleCard.h * 0.004
@@ -253,7 +253,7 @@ FocusScope {
                     visible: text.length > 0 && text !== film.title
                     horizontalAlignment: Text.AlignHCenter
                     text: film.place
-                    color: "white"
+                    color: Theme.overlayText
                     font.family: film.serifFamily
                     font.italic: true
                     font.pixelSize: Math.max(6, Math.round(titleCard.h * 0.03))
@@ -277,7 +277,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 text: info.kind === "flight" ? info.caption
                       : face ? [face.caption, face.age].filter(s => s && s.length > 0).join(" · ") : ""
-                color: "white"
+                color: Theme.overlayText
                 style: Text.Raised
                 styleColor: Qt.rgba(0, 0, 0, 0.5)
                 font.family: film.serifFamily
@@ -363,7 +363,7 @@ FocusScope {
         visible: film.problem.length > 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        color: "white"
+        color: Theme.overlayText
         text: film.problem
         font: Theme.titleFont
     }
@@ -371,7 +371,7 @@ FocusScope {
     // At the end: play again or export.
     Column {
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: film.ended && !exportPanel.visible
         Button {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -412,16 +412,16 @@ FocusScope {
         height: 56
         opacity: player.chromeVisible || !film.playing ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) }
             GradientStop { position: 1; color: "transparent" }
         }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            spacing: 6
+            anchors.leftMargin: Theme.spacingXl
+            anchors.rightMargin: Theme.spacingXl
+            spacing: Theme.spacingS
             ViewerButton {
                 iconId: "close"
                 text: qsTr("Close")
@@ -431,7 +431,7 @@ FocusScope {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: film.title
-                color: "white"
+                color: Theme.overlayText
                 elide: Text.ElideRight
                 font.weight: Font.DemiBold
             }
@@ -476,6 +476,7 @@ FocusScope {
             }
         }
         Repeater {
+            //: Speed of a film: slow
             model: film.mode === "throughTheYears" ? [{ id: "slow", label: qsTr("Slow") }, { id: "normal", label: qsTr("Normal") },
                                                       { id: "fast", label: qsTr("Fast") }] : []
             delegate: MenuItem {
@@ -556,8 +557,8 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 16
-            spacing: 4
+            anchors.margins: Theme.spacingXxl
+            spacing: Theme.spacingXs
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 24
@@ -569,6 +570,7 @@ FocusScope {
                 ViewerButton {
                     large: true
                     iconId: film.playing ? "pause" : "play"
+                    //: Button: pauses the film
                     text: film.playing ? qsTr("Pause") : qsTr("Play")
                     onClicked: film.togglePlaying()
                 }
@@ -580,11 +582,11 @@ FocusScope {
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Theme.spacingL
                 Label {
                     textFormat: Text.PlainText
                     text: film.timeText(scrubber.pressed ? scrubber.value : film.time)
-                    color: "white"
+                    color: Theme.overlayText
                     font: Theme.smallFont
                 }
                 Slider {
@@ -594,13 +596,14 @@ FocusScope {
                     to: Math.max(0.1, film.duration)
                     value: film.time
                     focusPolicy: Qt.NoFocus
+                    //: Slider: where in the film the playback is
                     Accessible.name: qsTr("Position")
                     onMoved: film.seek(value)
                 }
                 Label {
                     textFormat: Text.PlainText
                     text: film.timeText(film.duration)
-                    color: "white"
+                    color: Theme.overlayText
                     font: Theme.smallFont
                 }
             }
@@ -618,7 +621,7 @@ FocusScope {
         closePolicy: exporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: film.pause()
         contentItem: ColumnLayout {
-            spacing: 12
+            spacing: Theme.spacingXl
             Label {
                 text: qsTr("Export Video")
                 font: Theme.headingFont
@@ -628,7 +631,9 @@ FocusScope {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
-                text: exporter.soundNote + " " + qsTr("The film is saved in your Videos folder.")
+                //: %1 is a whole sentence about the film's sound, such as "The film is saved without sound."
+                text: exporter.soundNote.length > 0 ? qsTr("%1 The film is saved in your Videos folder.").arg(exporter.soundNote)
+                                                    : qsTr("The film is saved in your Videos folder.")
             }
             GridLayout {
                 columns: 2
@@ -659,14 +664,14 @@ FocusScope {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.Wrap
-                color: exporter.error.length > 0 ? "#d33" : Theme.secondaryText
+                color: exporter.error.length > 0 ? Theme.danger : Theme.secondaryText
                 text: exporter.error.length > 0 ? exporter.error
                       : exporter.running ? exporter.phase
                       : exporter.finished ? qsTr("Saved as “%1”.").arg(exporter.outputPath.split("/").pop()) : ""
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                spacing: 8
+                spacing: Theme.spacingM
                 Button {
                     text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
                     visible: exporter.finished
@@ -716,6 +721,7 @@ FocusScope {
                 id: birthdayField
                 Layout.fillWidth: true
                 placeholderText: qsTr("YYYY-MM-DD")
+                Accessible.name: qsTr("Birthday (year-month-day)")
                 onAccepted: birthdayDialog.accept()
             }
         }

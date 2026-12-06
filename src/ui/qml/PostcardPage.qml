@@ -125,7 +125,7 @@ Page {
                         font.pixelSize: parent.height * 0.13
                         font.weight: Font.Black
                         font.letterSpacing: 4
-                        padding: 8
+                        padding: Theme.spacingM
                         background: Rectangle { color: "transparent"; border.color: "#c8302c"; border.width: 5; radius: 6 }
                     }
                 }
@@ -136,7 +136,7 @@ Page {
                     origin.y: flipper.height / 2
                     axis { x: 0; y: 1; z: 0 }
                     angle: flipper.flipped ? 180 : 0
-                    Behavior on angle { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+                    Behavior on angle { NumberAnimation { duration: Motion.moving(450); easing.type: Easing.InOutCubic } }
                 }
 
                 MouseArea {
@@ -146,6 +146,21 @@ Page {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Turns the card over")
+                Accessible.onPressAction: flipper.flipped = !flipper.flipped
+                // The keyboard turns it too: a Tab stop, Space or Return.
+                activeFocusOnTab: true
+                Keys.onSpacePressed: flipper.flipped = !flipper.flipped
+                Keys.onReturnPressed: flipper.flipped = !flipper.flipped
+                Keys.onEnterPressed: flipper.flipped = !flipper.flipped
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    z: -1
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.width: flipper.activeFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
             }
 
             BusyIndicator {
@@ -157,7 +172,7 @@ Page {
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
+                anchors.bottomMargin: Theme.spacingM
                 text: qsTr("Click the card to turn it over.")
                 color: Theme.secondaryText
                 font: Theme.smallFont
@@ -181,14 +196,15 @@ Page {
                 spacing: Theme.spacing
 
                 Item { implicitHeight: 4 }
+                //: Caption, noun: the picture side of a postcard
                 Caption { text: qsTr("Front") }
                 GridLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     columns: 2
-                    columnSpacing: 6
-                    rowSpacing: 6
+                    columnSpacing: Theme.spacingS
+                    rowSpacing: Theme.spacingS
                     Repeater {
                         model: ["classic", "edgeToEdge", "airmail", "vintage"]
                         delegate: Button {
@@ -203,23 +219,26 @@ Page {
                     }
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("Lettering, e.g. Greetings from Lisbon")
+                    Accessible.name: placeholderText
                     text: page.postcard.greeting
                     onTextEdited: { page.postcard.greeting = text; flipper.flipped = false }
                 }
 
+                //: Caption: the text written on the postcard's back
                 Caption { text: qsTr("Message") }
                 ScrollView {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     Layout.preferredHeight: 150
                     TextArea {
                         id: messageArea
                         placeholderText: qsTr("Write something nice…")
+                        Accessible.name: placeholderText
                         wrapMode: TextEdit.Wrap
                         text: page.postcard.message
                         onTextChanged: if (text !== page.postcard.message) { page.postcard.message = text; flipper.flipped = true }
@@ -227,29 +246,31 @@ Page {
                 }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
                     font: Theme.smallFont
-                    color: page.postcard.message.length > page.postcard.maximumMessageLength ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                    color: page.postcard.message.length > page.postcard.maximumMessageLength ? Theme.danger : Theme.secondaryText
                     text: qsTr("%1 of %2").arg(page.postcard.message.length).arg(page.postcard.maximumMessageLength)
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("To (a name)")
+                    Accessible.name: placeholderText
                     text: page.postcard.recipient
                     onTextEdited: { page.postcard.recipient = text; flipper.flipped = true }
                 }
 
+                //: Caption, noun: the postage stamp drawn on the postcard
                 Caption { text: qsTr("Stamp") }
                 Flow {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Repeater {
                         model: page.postcard.stampDesigns
                         delegate: Button {
@@ -267,8 +288,8 @@ Page {
                 Caption { text: qsTr("Sharing"); visible: page.postcard.sent }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     visible: page.postcard.sent
                     wrapMode: Text.Wrap
@@ -276,8 +297,8 @@ Page {
                     text: page.postcard.link.length > 0 ? page.postcard.link : qsTr("The card is in your files, without a public link.")
                 }
                 RowLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     visible: page.postcard.sent && page.postcard.link.length > 0
                     IconButton {
                         text: qsTr("Copy Link")
@@ -293,8 +314,8 @@ Page {
                     }
                 }
                 Label {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
@@ -327,8 +348,8 @@ Page {
 
     component Caption: Label {
         textFormat: Text.PlainText
-        Layout.leftMargin: 16
-        Layout.topMargin: 6
+        Layout.leftMargin: Theme.spacingXxl
+        Layout.topMargin: Theme.spacingS
         font: Theme.captionFont
         color: Theme.secondaryText
     }

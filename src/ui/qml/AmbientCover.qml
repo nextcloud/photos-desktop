@@ -29,7 +29,7 @@ Item {
         asynchronous: true
         sourceSize: Qt.size(256, 256)
         opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
     }
     Image {
         id: living
@@ -38,7 +38,7 @@ Item {
         asynchronous: true
         sourceSize: Qt.size(256, 256)
         opacity: cover.moving && cover.step % 2 === 1 && status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 1600; easing.type: Easing.InOutSine } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fading(1600); easing.type: Easing.InOutSine } }
     }
     Timer {
         // A slightly different pace per album, so the grid does not change in lockstep.

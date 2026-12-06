@@ -41,7 +41,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: Theme.spacingM
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -66,8 +66,8 @@ Dialog {
                 text: section
                 font: Theme.captionFont
                 color: Theme.secondaryText
-                topPadding: 10
-                bottomPadding: 4
+                topPadding: Theme.spacingL
+                bottomPadding: Theme.spacingXs
                 Accessible.role: Accessible.Heading
             }
             ScrollBar.vertical: ScrollBar {}
@@ -93,7 +93,7 @@ Dialog {
                 }
                 onClicked: ListView.view.currentIndex = index
                 contentItem: RowLayout {
-                    spacing: 6
+                    spacing: Theme.spacingS
                     CheckBox {
                         id: show
                         checked: rowDelegate.shown

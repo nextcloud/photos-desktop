@@ -74,6 +74,7 @@ Page {
             if (page.album.location)
                 parts.push(page.album.location)
             if (page.album.collaborators && page.album.collaborators.length > 0)
+                //: Adjective in an album's subtitle: this album is shared with others
                 parts.push(qsTr("Shared"))
             if (page.isOffline)
                 parts.push(qsTr("Available offline"))

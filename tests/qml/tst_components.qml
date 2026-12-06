@@ -18,6 +18,16 @@ Item {
 
     Component { id: pageHeader; PageHeader { width: 600; title: "Favorites"; subtitle: "12 items" } }
     Component { id: headerButton; HeaderButton { text: "Share"; iconId: "share" } }
+    Component {
+        id: labelledButtons
+        Row {
+            readonly property bool showLabels: true
+            property alias first: firstButton
+            property alias second: secondButton
+            HeaderButton { id: firstButton; text: "Remove from Favorites"; iconId: "favorite" }
+            HeaderButton { id: secondButton; text: "Zoom In"; iconId: "zoom-in" }
+        }
+    }
     Component { id: selectableTile; SelectableTile { width: 160; height: 160; title: "Lisbon"; subtitle: "14 photos" } }
     Component { id: albumCard; AlbumCard { width: 200; cardTitle: "Rome 2021"; cardSubtitle: "40 items" } }
     Component { id: memoryCard; MemoryCard { width: 240; height: 160; cardTitle: "On this day"; cardSubtitle: "2019" } }
@@ -35,6 +45,16 @@ Item {
         function isSet(name) { return values[name] !== undefined }
     } }
     Component { id: editorSlider; EditorSlider { width: 280; name: "exposure"; label: "Exposure" } }
+
+    // A white label on white, scrolled out of a clipping view: not drawn, so not a contrast finding.
+    Component {
+        id: clippedText
+        Item {
+            width: 100; height: 40; clip: true
+            Rectangle { anchors.fill: parent; color: "white" }
+            Label { x: 300; y: 10; text: "Out of sight"; color: "white" }
+        }
+    }
 
     SignalSpy { id: spy }
 
@@ -72,6 +92,19 @@ Item {
             compare(button.Accessible.name, "Send")
         }
 
+        // Windows and KDE label a header's buttons while they fit: the width PageHeader adds up is the width the
+        // labelled button really has (run with NCP_LOOK=kde by test_qml_components_kde; other looks never label).
+        function test_headerButtonLabelWidthIsTheLabelledWidth() {
+            if (!Theme.isWindows && !Theme.isKde)
+                skip("this look does not label header buttons")
+            const row = make(labelledButtons)
+            for (const button of [row.first, row.second]) {
+                verify(button.labelled)
+                compare(button.display, AbstractButton.TextBesideIcon)
+                compare(button.labelWidth, Math.ceil(button.implicitWidth), button.text)
+            }
+        }
+
         function test_selectableTile() {
             const tile = make(selectableTile)
             compare(tile.Accessible.name, "Lisbon, 14 photos")
@@ -99,6 +132,30 @@ Item {
         function test_memoryCard() {
             const card = make(memoryCard)
             compare(card.Accessible.name, "On this day, 2019")
+        }
+
+        /// The audit's contrast findings in this window (AccessibilityAudit, as `a11y-audit` runs it).
+        function contrastFindings() {
+            return JSON.parse(AccessibilityAudit.run(root.Window.window, "", false)).contrast
+        }
+
+        // The card's white text keeps 4.5:1 without a cover (while it loads, or a memory that has none), at every
+        // size the strip and the Memories page give it.
+        function test_memoryCardTextContrastWithoutCover() {
+            const sizes = [[240, 160], [200, 120], [320, 220], [160, 100]]
+            for (const size of sizes) {
+                const card = make(memoryCard, { width: size[0], height: size[1] })
+                waitForRendering(card)
+                compare(contrastFindings(), 0, "a card of " + size[0] + "×" + size[1])
+                card.destroy()
+                wait(0)
+            }
+        }
+
+        function test_clippedTextIsNotAContrastFinding() {
+            const item = make(clippedText)
+            waitForRendering(item)
+            compare(contrastFindings(), 0)
         }
 
         function test_sidebarRow() {

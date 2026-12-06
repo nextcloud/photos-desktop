@@ -50,6 +50,7 @@ Popup {
             { id: "places", title: qsTr("Places"), icon: "place", keywords: [qsTr("map"), qsTr("locations")] },
             { id: "albums", title: qsTr("Albums"), icon: "album", keywords: [] },
             { id: "shared", title: qsTr("Shared Albums"), icon: "shared", keywords: [] },
+            //: Noun: the Archive page (a destination to go to)
             { id: "archive", title: qsTr("Archive"), icon: "archive", keywords: [qsTr("hidden")] },
             { id: "search", title: qsTr("Search"), icon: "search", keywords: [qsTr("find")] }
         ]
@@ -130,8 +131,8 @@ Popup {
         RowLayout {
             id: fieldRow
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingM
             Icon {
                 iconId: "search"
                 size: 18
@@ -162,8 +163,8 @@ Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(contentHeight, 420)
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
+            Layout.topMargin: Theme.spacingXs
+            Layout.bottomMargin: Theme.spacingXs
             clip: true
             model: entries
             highlightMoveDuration: 0
@@ -183,17 +184,17 @@ Popup {
                 onClicked: commandPalette.run(index)
                 Accessible.name: [title, subtitle, kindLabel].filter(s => s.length > 0).join(", ")
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Icon {
                         iconId: entry.iconId
                         size: 16
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.title
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.text
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.text
                         Layout.fillWidth: entry.subtitle.length === 0
                     }
                     Label {
@@ -201,21 +202,21 @@ Popup {
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText // d8-quality: contrast on the selection
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText // d8-quality: contrast on the selection
                         font: Theme.smallFont
                         Layout.fillWidth: true
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.kindLabel
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.tertiaryText
                         font: Theme.smallFont
                     }
                 }
                 background: Rectangle {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.rightMargin: Theme.spacingS
                     radius: Theme.radius
                     color: entry.highlighted ? (Theme.isMac ? Theme.accentFill : Theme.selectionFill)
                                              : (entry.hovered ? Theme.placeholder : "transparent")

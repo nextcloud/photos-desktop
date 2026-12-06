@@ -57,7 +57,7 @@ Page {
 
         ColumnLayout {
             width: scroll.availableWidth
-            spacing: 8
+            spacing: Theme.spacingM
 
             Item { implicitHeight: Theme.margin - 8 }
 
@@ -65,7 +65,7 @@ Page {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 12
+                spacing: Theme.spacingXl
                 Repeater {
                     model: named
                     delegate: PersonTile {}
@@ -94,7 +94,7 @@ Page {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 12
+                spacing: Theme.spacingXl
                 Repeater {
                     model: unnamed
                     delegate: PersonTile { coverSize: 88 }
@@ -109,7 +109,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 440)
         visible: !scroll.visible && !busy.running
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "people"
@@ -172,7 +172,7 @@ Page {
         Keys.onReturnPressed: page.openPerson(name, isNamed)
 
         contentItem: ColumnLayout {
-            spacing: 4
+            spacing: Theme.spacingXs
             FaceCover {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: tile.coverSize
@@ -231,6 +231,7 @@ Page {
             id: nameField
             width: 320
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: renameDialog.accept()
         }
         onAccepted: actions.renamePerson(personName, nameField.text)

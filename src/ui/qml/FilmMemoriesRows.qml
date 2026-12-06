@@ -13,7 +13,7 @@ import Nextcloud.Photos.Core
 /// and "Through the years" with the named people (Recognize).
 ColumnLayout {
     id: rows
-    spacing: 12
+    spacing: Theme.spacingXl
 
     readonly property alias reviewModel: review
 
@@ -33,7 +33,7 @@ ColumnLayout {
         Layout.preferredHeight: 230
         visible: review.years.length > 0
         orientation: ListView.Horizontal
-        spacing: 12
+        spacing: Theme.spacingXl
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: true
@@ -59,8 +59,8 @@ ColumnLayout {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize: Qt.size(260, 440)
-                    scale: yearCard.hovered ? 1.03 : 1
-                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    scale: yearCard.hovered && Motion.moves ? 1.03 : 1 // not with Reduce Motion, as the memory cards
+                    Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.enterEasing } }
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -68,7 +68,7 @@ ColumnLayout {
                     gradient: Gradient {
                         GradientStop { position: 0.3; color: "transparent" }
                         GradientStop { position: 0.65; color: Qt.rgba(0, 0, 0, 0.55) } // d8-quality: contrast of the text
-                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.75) }
+                        GradientStop { position: 1; color: Theme.scrimStrong }
                     }
                 }
                 Rectangle {
@@ -84,13 +84,13 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.margins: 10
+                    anchors.margins: Theme.spacingL
                     Text {
                         textFormat: Text.PlainText
                         text: yearCard.modelData.year
-                        color: "white"
+                        color: Theme.overlayText
                         font.family: yearFont.serifFamily
-                        font.pixelSize: 30
+                        font.pixelSize: Theme.fontSize(30)
                         font.weight: Font.Bold
                     }
                     Text {
@@ -121,7 +121,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         visible: review.people.length > 0
-        spacing: 16
+        spacing: Theme.spacingXxl
         Repeater {
             model: review.people
             delegate: ItemDelegate {
@@ -135,7 +135,7 @@ ColumnLayout {
                 onClicked: Navigator.playThroughTheYears(modelData.name)
                 background: Item {}
                 contentItem: Column {
-                    spacing: 6
+                    spacing: Theme.spacingS
                     FaceCover {
                         width: 96
                         height: 96

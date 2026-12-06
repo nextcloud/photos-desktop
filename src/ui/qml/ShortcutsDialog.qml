@@ -15,6 +15,7 @@ Dialog {
     standardButtons: Dialog.Close
 
     readonly property var groups: [
+        //: Heading of a group of keyboard shortcuts
         { title: qsTr("General"), rows: [
             [qsTr("Search"), "Ctrl+F"], [qsTr("Settings"), "Ctrl+,"], [qsTr("Sync now"), "Ctrl+Shift+R"], [qsTr("Photo frame"), "F5"],
             [qsTr("Show or hide the sidebar"), "F9"], [qsTr("Full screen"), "F11"], [qsTr("Quit"), "Ctrl+Q"]] },
@@ -39,7 +40,7 @@ Dialog {
                     id: columnDelegate
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Label { textFormat: Text.PlainText; text: columnDelegate.modelData.title; font: Theme.sectionFont }
                     Repeater {
                         model: columnDelegate.modelData.rows
@@ -55,7 +56,7 @@ Dialog {
                                 leftPadding: 7
                                 rightPadding: 7
                                 font: Theme.smallFont
-                                background: Rectangle { radius: 4; color: Theme.placeholder; border.color: Theme.separator }
+                                background: Rectangle { radius: Theme.badgeRadius; color: Theme.placeholder; border.color: Theme.separator }
                             }
                         }
                     }

@@ -103,9 +103,9 @@ Dialog {
         RowLayout {
             id: buttons
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: Theme.spacingXl
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Cancel")
                 onClicked: { dialog.close(); dialog.finished(false) }
@@ -121,7 +121,7 @@ Dialog {
 
     ColumnLayout {
         width: dialog.availableWidth
-        spacing: 8
+        spacing: Theme.spacingM
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
@@ -135,6 +135,7 @@ Dialog {
             Layout.fillWidth: true
             echoMode: TextInput.Password
             placeholderText: dialog.mode === "set" ? qsTr("New PIN") : qsTr("App PIN")
+            Accessible.name: placeholderText
             enabled: AppLock.lockoutRemaining === 0
             onAccepted: dialog.mode === "set" ? second.forceActiveFocus() : dialog.submit()
         }
@@ -144,6 +145,7 @@ Dialog {
             visible: dialog.mode === "set"
             echoMode: TextInput.Password
             placeholderText: qsTr("Repeat the PIN")
+            Accessible.name: placeholderText
             onAccepted: dialog.submit()
         }
         Label {
@@ -151,7 +153,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             visible: text.length > 0 || AppLock.lockoutRemaining > 0
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            color: Theme.danger
             text: ""
         }
         Label {

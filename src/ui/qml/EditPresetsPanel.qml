@@ -20,7 +20,7 @@ ColumnLayout {
     readonly property var presets: App.session && App.session.edits ? App.session.edits.presets : null
 
     onActiveChanged: if (active) { panel.model.renderPresetThumbnails(); if (presets) presets.sync() }
-    spacing: 6
+    spacing: Theme.spacingS
 
     Connections {
         target: panel.presets
@@ -34,7 +34,7 @@ ColumnLayout {
         clip: true
         leftMargin: Theme.margin - 4
         rightMargin: Theme.margin - 4
-        topMargin: 6
+        topMargin: Theme.spacingS
         cellWidth: Math.floor((width - leftMargin - rightMargin) / 3)
         cellHeight: cellWidth + 34
         model: panel.presets ? panel.presets.presets : []
@@ -96,7 +96,7 @@ ColumnLayout {
     }
     Button {
         Layout.leftMargin: Theme.margin
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: Theme.spacingM
         text: qsTr("Save Look as Preset…")
         enabled: !panel.model.isOriginal
         onClicked: { nameDialog.renaming = ""; nameDialog.text = ""; nameDialog.open() }
@@ -104,7 +104,7 @@ ColumnLayout {
     Label {
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: Theme.spacingM
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         font: Theme.smallFont
@@ -126,6 +126,7 @@ ColumnLayout {
             id: nameField
             implicitWidth: 300
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: nameDialog.accept()
         }
         onAccepted: {

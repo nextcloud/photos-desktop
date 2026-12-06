@@ -50,7 +50,7 @@ Page {
             x: Theme.margin
             y: Theme.margin
             width: flick.width - 2 * Theme.margin
-            spacing: 12
+            spacing: Theme.spacingXl
 
             // delight-a: the photo of the day (SPEC-2026-11-27 §7.1 row §15.8.4).
             PhotoOfDayCard {
@@ -74,7 +74,7 @@ Page {
                     id: section
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Theme.spacingM
                     visible: memories.count >= 0 && memories.countOf(modelData.kind) > 0
                     Label {
                         textFormat: Text.PlainText
@@ -84,7 +84,7 @@ Page {
                     Flow {
                         id: flow
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: Theme.spacingXl
                         readonly property int columns: Math.max(1, Math.floor((width + spacing) / (section.modelData.wide ? 340 : 250)))
                         readonly property real cardWidth: Math.floor((width - (columns - 1) * spacing) / columns)
                         Repeater {
@@ -118,7 +118,7 @@ Page {
         anchors.centerIn: parent
         visible: memories.loaded && memories.count === 0 && !photoOfDay.visible
         width: Math.min(parent.width - 48, 420)
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "memories"

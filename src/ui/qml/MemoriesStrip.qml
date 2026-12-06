@@ -42,8 +42,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: 8
-        spacing: 6
+        anchors.topMargin: Theme.spacingM
+        spacing: Theme.spacingS
 
         RowLayout {
             Layout.fillWidth: true
@@ -69,7 +69,7 @@ Item {
                 id: list
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                spacing: 10
+                spacing: Theme.spacingL
                 leftMargin: Theme.margin
                 rightMargin: Theme.margin
                 clip: true
@@ -112,8 +112,8 @@ Item {
             NumberAnimation { id: pageScroll; target: list; property: "contentX"; duration: Motion.normal; easing.type: Motion.enterEasing }
             EdgeFade { anchors.left: parent.left; shown: !list.atXBeginning; mirrored: true }
             EdgeFade { anchors.right: parent.right; shown: !list.atXEnd }
-            StripArrow { anchors.left: parent.left; anchors.leftMargin: 6; shown: !list.atXBeginning; iconId: "back"; direction: -1; text: qsTr("Earlier Memories") }
-            StripArrow { anchors.right: parent.right; anchors.rightMargin: 6; shown: !list.atXEnd; iconId: "forward"; direction: 1; text: qsTr("More Memories") }
+            StripArrow { anchors.left: parent.left; anchors.leftMargin: Theme.spacingS; shown: !list.atXBeginning; iconId: "back"; direction: -1; text: qsTr("Earlier Memories") }
+            StripArrow { anchors.right: parent.right; anchors.rightMargin: Theme.spacingS; shown: !list.atXEnd; iconId: "forward"; direction: 1; text: qsTr("More Memories") }
         }
     }
 
@@ -123,7 +123,7 @@ Item {
         property bool mirrored: false
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: Theme.spacingL
         width: 56
         visible: shown
         gradient: Gradient {

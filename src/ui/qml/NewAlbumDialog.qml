@@ -20,12 +20,13 @@ Dialog {
     }
 
     ColumnLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         Label { text: qsTr("Name") }
         TextField {
             id: nameField
             Layout.preferredWidth: 340
             placeholderText: qsTr("Summer holidays")
+            Accessible.name: qsTr("Name")
             onAccepted: if (text.trim().length > 0) dialog.accept()
         }
         Label {

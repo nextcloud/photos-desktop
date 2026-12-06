@@ -33,7 +33,12 @@ mode). The audit then takes them as reachable; the doc string says how.
 
 The tour used for D8 opens every sidebar page (Library … Backup, Search, a memory), the viewer with and without the
 info panel, the editor, the command palette, Edit Sidebar…, the tags dialog, the culling view and every Settings page,
-and audits each (all open windows each time).
+and audits each (all open windows each time). Since the improvement round of 2026-12-06 it also opens the pages of
+Create and Explore — Collage, Postcard, Sticker Book, Travel (the globe), Family Library, Then and Now and Weekly
+Prompts — and runs in all four looks (`NCP_LOOK=windows|gnome|kde` and the Mac's own), light and dark
+(`NCP_COLOR_SCHEME`): colours, styles and spacing differ per look, and so do the findings. The route test
+(`tests/test_app_routes.cpp`) audits the core pages in the platform's look and again in the GNOME and KDE looks
+(the KDE pass right-to-left); offscreen these are the light scheme only.
 
 On macOS the default "Keyboard navigation: off" keeps buttons out of the Tab chain (only text fields take Tab); the audit
 counts controls whose `focusPolicy` includes `Qt.TabFocus` as reachable, as Windows and Linux put them in the chain.
@@ -55,7 +60,9 @@ role or keyboard findings (the GNOME header bar's window buttons declare the win
 not in the Tab order either). Remaining contrast findings there:
 
 - Memory cards: Qt 6.10 does not hand the audit the cards' gradient scrims (an empty `QJSValue`), so their white text
-  is measured against the scrim's default white: a false finding (the same cards pass on the Mac's Qt 6.12).
+  is measured against the scrim's default white: a false finding (the same cards pass on the Mac's Qt 6.12). (Round of
+  2026-12-06: the shade is tied to the text and 60 % black or more under it, with or without a cover; cards scrolled
+  out of the strip are no longer judged.)
 - KDE: Breeze's placeholder text in the sidebar's search field is 3.7:1 (the platform style's colour).
 
 ### Not run

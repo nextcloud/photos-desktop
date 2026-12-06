@@ -73,6 +73,7 @@ Page {
         HeaderButton {
             visible: prompts.enabled
             id: moreButton
+            //: Button that opens a menu with further commands
             text: qsTr("More")
             iconId: "more"
             onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
@@ -95,7 +96,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 480)
         visible: !prompts.enabled
-        spacing: 12
+        spacing: Theme.spacingXl
         Icon { iconId: "prompt"; size: 52; color: Theme.accent; Layout.alignment: Qt.AlignHCenter }
         Label {
             Layout.fillWidth: true
@@ -145,21 +146,41 @@ Page {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.margins: 20
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Label { text: qsTr("This week"); color: "#ddffffff"; font: Theme.captionFont }
-                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: "white"; font.pixelSize: 34; font.weight: Font.Bold }
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: "white"; wrapMode: Text.Wrap; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; text: prompts.current.title || ""; color: Theme.textOnAccent; font.pixelSize: Theme.fontSize(34); font.weight: Font.Bold }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: prompts.current.hint || ""; color: Theme.textOnAccent; wrapMode: Text.Wrap; font: Theme.sectionFont }
                     Label {
                         textFormat: Text.PlainText
-                        Layout.topMargin: 6
+                        Layout.topMargin: Theme.spacingS
                         color: "#eeffffff"
                         text: (prompts.current.dates || "") + " · " + (prompts.current.added > 0
                               ? qsTr("%n photo(s) added", "", prompts.current.added) : qsTr("No photos added yet"))
                     }
                 }
+                // The card opens this week's album once photos are in it: a button for the keyboard and screen
+                // readers too (a Tab stop, Return or Space, a focus ring).
+                id: themeCard
+                readonly property bool opensAlbum: prompts.current.added > 0
+                activeFocusOnTab: opensAlbum
+                Accessible.role: opensAlbum ? Accessible.Button : Accessible.Grouping
+                Accessible.name: opensAlbum ? qsTr("Open the album of “%1”").arg(prompts.current.title || "")
+                                            : qsTr("This week: %1").arg(prompts.current.title || "")
+                Accessible.onPressAction: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onReturnPressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onEnterPressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Keys.onSpacePressed: if (opensAlbum) page.openAlbum(prompts.current)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    radius: parent.radius + 3
+                    color: "transparent"
+                    border.width: themeCard.activeFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
                 MouseArea {
                     anchors.fill: parent
-                    enabled: prompts.current.added > 0
+                    enabled: themeCard.opensAlbum
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: page.openAlbum(prompts.current)
                 }
@@ -218,12 +239,28 @@ Page {
                         visible: tile.picked || tile.added
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: 8
-                        width: 24; height: 24; radius: 12
+                        anchors.margins: Theme.spacingM
+                        width: 24; height: 24; radius: height / 2
                         color: tile.added ? "#808080" : Theme.accent
                         border.color: "white"
                         border.width: 2
-                        Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: "white" }
+                        Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: Theme.textOnAccent }
+                    }
+                    // A photo to choose: a check box for the keyboard (Tab, Space) and screen readers.
+                    activeFocusOnTab: !tile.added
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: tile.added ? qsTr("Photo %1, already added").arg(tile.index + 1) : qsTr("Photo %1").arg(tile.index + 1)
+                    Accessible.checkable: !tile.added
+                    Accessible.checked: tile.picked || tile.added
+                    Accessible.onToggleAction: if (!tile.added) page.toggle(tile.fileId)
+                    Accessible.onPressAction: if (!tile.added) page.toggle(tile.fileId)
+                    Keys.onSpacePressed: if (!tile.added) page.toggle(tile.fileId)
+                    Keys.onReturnPressed: if (!tile.added) page.toggle(tile.fileId)
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "transparent"
+                        border.width: tile.activeFocus ? 2 : 0
+                        border.color: Theme.accent
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -239,7 +276,7 @@ Page {
 
             Label {
                 Layout.leftMargin: Theme.margin
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 visible: prompts.history.length > 0
                 text: qsTr("Past Prompts")
                 font: Theme.sectionFont

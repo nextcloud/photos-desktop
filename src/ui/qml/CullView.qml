@@ -32,7 +32,7 @@ FocusScope {
             id: toggleLabel
             textFormat: Text.PlainText
             text: toggle.text
-            color: "white"
+            color: Theme.overlayText
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -129,12 +129,12 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 52
-            color: "#161616"
+            color: Theme.stageBackground
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
+                anchors.leftMargin: Theme.spacingL
+                anchors.rightMargin: Theme.spacingL
+                spacing: Theme.spacingM
                 ViewerButton {
                     iconId: "close"
                     text: qsTr("Close Culling View")
@@ -147,7 +147,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: view.details.name || ""
-                        color: "white"
+                        color: Theme.overlayText
                         font.weight: Font.DemiBold
                         elide: Text.ElideMiddle
                     }
@@ -157,7 +157,7 @@ FocusScope {
                         text: [view.details.timestamp ? App.formatDate(view.details.timestamp, true) : "",
                                view.model ? qsTr("%1 of %2").arg(view.currentIndex + 1).arg(view.model.count) : "",
                                cullAnalysis.exposureLine].filter(s => s.length > 0).join("  ·  ")
-                        color: Qt.rgba(1, 1, 1, 0.7)
+                        color: Theme.overlayTextTertiary
                         font: Theme.smallFont
                         elide: Text.ElideRight
                     }
@@ -168,7 +168,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     visible: cullAnalysis.ready
                     text: cullAnalysis.focusText
-                    color: cullAnalysis.focus === "soft" ? "#ff9f0a" : cullAnalysis.focus === "sharp" ? "#30d158" : Qt.rgba(1, 1, 1, 0.8)
+                    color: cullAnalysis.focus === "soft" ? "#ff9f0a" : cullAnalysis.focus === "sharp" ? "#30d158" : Theme.overlayTextSecondary
                     font: Theme.smallFont
                     ToolTip.visible: focusHover.hovered
                     ToolTip.text: qsTr("Sharpness %1 (variance of the Laplacian of the preview)").arg(Math.round(cullAnalysis.sharpness))
@@ -178,7 +178,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     visible: cullAnalysis.ready
                     text: cullAnalysis.exposureText
-                    color: cullAnalysis.exposureWarning ? "#ff9f0a" : Qt.rgba(1, 1, 1, 0.8)
+                    color: cullAnalysis.exposureWarning ? "#ff9f0a" : Theme.overlayTextSecondary
                     font: Theme.smallFont
                 }
                 ViewerButton {
@@ -239,11 +239,11 @@ FocusScope {
                 width: 268
                 height: 122
                 radius: 8
-                color: Qt.rgba(0, 0, 0, 0.55)
+                color: Theme.badgeBackground
                 visible: toggles.histogram && cullAnalysis.ready
                 CullHistogramItem {
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: Theme.spacingS
                     analysis: cullAnalysis
                 }
             }
@@ -253,12 +253,12 @@ FocusScope {
                 anchors.bottom: parent.bottom
                 anchors.margins: 14
                 visible: (toggles.peaking || toggles.clipping) && cullAnalysis.ready
-                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((cullAnalysis.peakingCoverage * 100).toFixed(1)) : "",
-                       toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toFixed(1)) : ""]
+                text: [toggles.peaking ? qsTr("Peaking %1 %").arg((cullAnalysis.peakingCoverage * 100).toLocaleString(Qt.locale(), "f", 1)) : "",
+                       toggles.clipping ? qsTr("Clipped %1 %").arg((cullAnalysis.clippingCoverage * 100).toLocaleString(Qt.locale(), "f", 1)) : ""]
                       .filter(s => s.length > 0).join("  ·  ")
-                color: "white"
-                padding: 6
-                background: Rectangle { radius: 6; color: Qt.rgba(0, 0, 0, 0.55) }
+                color: Theme.overlayText
+                padding: Theme.spacingS
+                background: Rectangle { radius: 6; color: Theme.badgeBackground }
             }
         }
 
@@ -266,10 +266,10 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 50
-            color: "#161616"
+            color: Theme.stageBackground
             RowLayout {
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: Theme.spacingS
                 ViewerButton { iconId: "back"; text: qsTr("Previous"); onClicked: view.go(view.currentIndex - 1) }
                 ViewerButton { iconId: "pick"; text: qsTr("Pick (P)"); checked: view.mark.flag === "pick"; onClicked: view.cullKey("p") }
                 ViewerButton { iconId: "reject"; text: qsTr("Reject (X)"); checked: view.mark.flag === "reject"; onClicked: view.cullKey("x") }
@@ -288,7 +288,7 @@ FocusScope {
                         Accessible.name: text
                         contentItem: Label {
                             text: abstractButtonDelegate.index < (view.mark.rating || 0) ? "★" : "☆"
-                            color: abstractButtonDelegate.index < (view.mark.rating || 0) ? "#ffcc00" : (parent.hovered ? "white" : Qt.rgba(1, 1, 1, 0.6))
+                            color: abstractButtonDelegate.index < (view.mark.rating || 0) ? Theme.overlayStar : (parent.hovered ? Theme.overlayText : Qt.rgba(1, 1, 1, 0.6))
                             font.pixelSize: 22
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter

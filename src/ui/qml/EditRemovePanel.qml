@@ -15,7 +15,7 @@ ColumnLayout {
     /// The brush's radius as a fraction of the photo's shorter side.
     property real radius: 0.03
 
-    spacing: 10
+    spacing: Theme.spacingL
     Item { implicitHeight: 2 }
     Label {
         Layout.leftMargin: Theme.margin

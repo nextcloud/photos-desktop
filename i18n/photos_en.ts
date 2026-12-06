@@ -1381,6 +1381,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n file(s) that waited for an upload are no longer on this computer and were left out.</source>
+        <translation>
+            <numerusform>%n file that waited for an upload is no longer on this computer and was left out.</numerusform>
+            <numerusform>%n files that waited for an upload are no longer on this computer and were left out.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</source>
         <translation>
             <numerusform>%n photo or video in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>

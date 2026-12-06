@@ -48,7 +48,7 @@ T.Button {
         color: !control.enabled
                ? AdwTokens.fg(control.flat && !control.highlighted ? 0 : 0.1)
                : control.highlighted
-               ? (control.down ? AdwTokens.accentPressed : control.hovered ? Qt.lighter(AdwTokens.accent, 1.08) : AdwTokens.accent)
+               ? (control.down ? AdwTokens.accentPressed : control.hovered ? AdwTokens.accentFillHovered : AdwTokens.accentFill)
                : control.flat
                  ? AdwTokens.fg(control.down ? 0.16 : control.checked ? 0.1 : control.hovered ? 0.07 : 0)
                  : AdwTokens.fg(control.down ? 0.28 : control.checked ? (control.hovered ? 0.35 : 0.3) : control.hovered ? 0.15 : 0.1)

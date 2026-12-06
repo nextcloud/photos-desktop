@@ -62,6 +62,18 @@ QtObject {
             return JSON.stringify({ x: p.x, y: p.y, w: AppWindow.activeGrid.width, h: AppWindow.activeGrid.height, columns: AppWindow.activeGrid.columns,
                                     window: [mainWindow.width, mainWindow.height] })
         },
+        // Where the sidebar (or the Windows rail in its place) and the page are in the window: right-to-left puts the
+        // sidebar on the right.
+        "layout": argument => {
+            const view = AppWindow.mainView
+            if (!view)
+                return "no main view"
+            const slot = view.sidebarSlot.mapToItem(null, 0, 0)
+            const page = view.stack.mapToItem(null, 0, 0)
+            return JSON.stringify({ rightToLeft: Application.layoutDirection === Qt.RightToLeft, sidebarShown: view.sidebarSlot.visible,
+                                    sidebar: [Math.round(slot.x), Math.round(view.sidebarSlot.width)],
+                                    page: [Math.round(page.x), Math.round(view.stack.width)], window: mainWindow.width })
+        },
         // Manual upload and the local viewer (feat/qt-upload).
         "upload": argument => String(AppWindow.uploadController.uploadUrls(argument.split("|"), AppWindow.uploadController.currentAlbumId())),
         "upload-album": argument => { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) },
@@ -215,6 +227,10 @@ QtObject {
             else if (parts[0] === "covers") AmbientLook.livingCovers = parts[1] === "on"
             return JSON.stringify({ viewer: AmbientLook.viewerBackground, headers: AmbientLook.tintHeaders, covers: AmbientLook.livingCovers,
                                     reduceMotion: AmbientLook.reduceMotion, increaseContrast: AmbientLook.increaseContrast,
+                                    desktop: Theme.desktop, rightToLeft: Application.layoutDirection === Qt.RightToLeft,
+                                    // What the platform says; "unknown" (the offscreen platform) is light for Theme.
+                                    colorScheme: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark ? "dark"
+                                                 : Qt.styleHints.colorScheme === Qt.ColorScheme.Light ? "light" : "unknown",
                                     revision: AmbientLook.coverRevision })
         },
         "guest": argument => {
@@ -341,8 +357,13 @@ QtObject {
             if (!column) return "no sidebar"
             for (let i = 0; i < column.children.length; ++i) {
                 const child = column.children[i]
-                if (child.rowId === parts[0] && child.dragger)
-                    return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(AppWindow.mainView.sidebar.layout.toJson()) })
+                if (child.rowId !== parts[0] || !child.dragger)
+                    continue
+                if (!child.visible)
+                    return "error: the row \"" + parts[0] + "\" is not shown (open More first: d8-sidebar utilities on)"
+                if (isNaN(parseInt(parts[1])))
+                    return "error: sidebar-drag <row> <places>"
+                return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(AppWindow.mainView.sidebar.layout.toJson()) })
             }
             return "no such row"
         },

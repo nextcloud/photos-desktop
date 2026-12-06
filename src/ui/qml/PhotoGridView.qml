@@ -93,7 +93,7 @@ Item {
             width: flick.width - (view.scrollRoom ? scrollBar.width : 0)
             height: flick.height
             contentY: flick.contentY
-            topMargin: 4
+            topMargin: Theme.spacingXs
             zoomLevel: AppWindow.zoomLevel
             squareTiles: AppWindow.squareTiles
             spacing: Theme.gridSpacing
@@ -145,7 +145,7 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 4 // where the grid draws its headers
+            anchors.leftMargin: Theme.spacingXs // where the grid draws its headers
             text: grid.stickyTitle
             font: Theme.sectionFont
         }
@@ -167,7 +167,7 @@ Item {
         width: 60
         opacity: flick.moving || scrollBar.pressed ? 1 : 0
         visible: opacity > 0 && grid.sectionHeaders && flick.contentHeight > flick.height * 3
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
         // Year labels that would overlap the one above are left out; the newest and oldest stay.
         function placed() {
             const years = grid.years
@@ -194,8 +194,8 @@ Item {
                 text: modelData.year
                 font: Theme.smallFont
                 padding: 3
-                leftPadding: 6
-                rightPadding: 6
+                leftPadding: Theme.spacingS
+                rightPadding: Theme.spacingS
                 background: Rectangle {
                     radius: height / 2
                     color: Qt.rgba(Theme.palette.window.r, Theme.palette.window.g, Theme.palette.window.b, 0.9)
@@ -210,7 +210,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
         visible: !view.loading && grid.model && grid.model.count === 0
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "library"
@@ -255,12 +255,12 @@ Item {
         width: prepareLabel.implicitWidth + 32
         height: 36
         radius: 18
-        color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+        color: Theme.toastBackground
         Label {
             id: prepareLabel
             textFormat: Text.PlainText
             anchors.centerIn: parent
-            color: "white"
+            color: Theme.overlayText
             text: qsTr("Downloading %1 of %2 for the drop…").arg(Math.min(PhotoDrag.prepared + 1, PhotoDrag.total)).arg(PhotoDrag.total)
         }
     }
@@ -277,6 +277,7 @@ Item {
         property int localSelected: 0
         onAboutToShow: localSelected = Backup.library.localCount(grid.selectedFileIds())
         MenuItem {
+            //: Menu entry, verb: opens the photo in the viewer
             text: qsTr("Open")
             visible: contextMenu.index >= 0
             height: visible ? implicitHeight : 0

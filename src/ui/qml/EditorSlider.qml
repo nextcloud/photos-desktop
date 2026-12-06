@@ -50,10 +50,10 @@ ColumnLayout {
                 if (row.unit === "K")
                     return Math.round(row.current) + " K"
                 if (row.unit === "°")
-                    return (row.current > 0 ? "+" : "") + row.current.toFixed(1) + "°"
+                    return (row.current > 0 ? "+" : "") + row.current.toLocaleString(Qt.locale(), "f", 1) + "°"
                 // d8-quality: exposure in stops ("+1.0 EV"), as cameras and RAW developers show it.
                 if (row.unit === "EV")
-                    return Math.abs(row.current) < 0.05 ? "0 EV" : (row.current > 0 ? "+" : "−") + Math.abs(row.current).toFixed(1) + " EV"
+                    return Math.abs(row.current) < 0.05 ? "0 EV" : (row.current > 0 ? "+" : "−") + Math.abs(row.current).toLocaleString(Qt.locale(), "f", 1) + " EV"
                 const v = Math.round((row.current - row.neutral) / row.span * 100)
                 return v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v)
             }

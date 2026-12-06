@@ -14,7 +14,7 @@ ColumnLayout {
 
     property real cardWidth: 340
     readonly property alias model: photo
-    spacing: 8
+    spacing: Theme.spacingM
     visible: photo.available
 
     PhotoOfDayModel {

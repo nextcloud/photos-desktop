@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 
@@ -17,9 +19,23 @@ IconToolButton {
     /// Whether the row this button is in (a page header's) labels its buttons; not in such a row: the primary ones.
     readonly property bool labelled: (Theme.isWindows || Theme.isKde) && text.length > 0
                                      && (parent && parent.showLabels !== undefined ? parent.showLabels : primary)
-    /// The room the button takes with its label (PageHeader adds these up to see whether labels fit).
-    readonly property real labelWidth: Math.ceil(labelMetrics.advanceWidth) + icon.width + 30
-    TextMetrics { id: labelMetrics; font: button.font; text: button.text }
+    /// The room the button takes with its label (PageHeader adds these up to see whether labels fit): the implicit
+    /// width of a button like this one that shows its label, in the style that draws it (an estimate from the text's
+    /// width was up to 10 px short per button on KDE, so a header that was full kept its labels).
+    readonly property real labelWidth: labelProbe.item ? Math.ceil(labelProbe.item.implicitWidth) : 0
+    Loader {
+        id: labelProbe
+        active: (Theme.isWindows || Theme.isKde) && button.text.length > 0
+        sourceComponent: IconToolButton {
+            visible: false
+            text: button.text
+            iconId: button.iconId
+            font: button.font
+            icon.width: button.icon.width
+            icon.height: button.icon.height
+            display: AbstractButton.TextBesideIcon
+        }
+    }
     display: labelled ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
     Accessible.name: text
     focusPolicy: Qt.TabFocus

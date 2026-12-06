@@ -107,7 +107,7 @@ Page {
                 y: 8
                 width: 14
                 height: 14
-                radius: 7
+                radius: height / 2
                 color: tagCard.tagColor.length > 0 ? tagCard.tagColor : "transparent"
                 border.color: "white"
                 border.width: 2
@@ -119,7 +119,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
         visible: tags.count === 0 && !busy.running
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "tag"

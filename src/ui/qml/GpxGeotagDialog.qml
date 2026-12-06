@@ -76,21 +76,22 @@ Dialog {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingXl
 
         ColumnLayout {
             Layout.preferredWidth: 330
             Layout.maximumWidth: 330
             Layout.fillHeight: true
-            spacing: 8
+            spacing: Theme.spacingM
 
             RowLayout {
-                spacing: 6
+                spacing: Theme.spacingS
                 IconButton {
                     text: qsTr("Add Track…")
                     iconId: "route"
                     onClicked: fileDialog.open()
                 }
+                //: Button: removes the loaded GPS tracks from the list
                 Button { text: qsTr("Clear"); enabled: gpx.pointCount > 0; onClicked: gpx.clear() }
                 BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: gpx.loading; visible: running }
             }
@@ -108,14 +109,14 @@ Dialog {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: gpx.error.length > 0
-                color: "#c9302c"
+                color: Theme.danger
                 text: gpx.error
             }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: !gpx.available
-                color: "#c9302c"
+                color: Theme.danger
                 text: qsTr("This server cannot change locations (Nextcloud 35 or later is needed).")
             }
 
@@ -149,7 +150,7 @@ Dialog {
             }
             GridLayout {
                 columns: 3
-                columnSpacing: 6
+                columnSpacing: Theme.spacingS
                 Label { text: qsTr("Tolerance:") }
                 SpinBox { from: 1; to: 60; editable: true; value: gpx.toleranceMinutes; onValueModified: gpx.toleranceMinutes = value }
                 Label { text: qsTr("min") }
@@ -178,7 +179,7 @@ Dialog {
                     id: rowDelegate
                     required property var modelData
                     width: matchList.width - 12
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Image {
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
@@ -196,7 +197,7 @@ Dialog {
                             font: Theme.smallFont
                             color: Theme.secondaryText
                             text: Qt.formatTime(new Date(rowDelegate.modelData.time * 1000), "HH:mm") + " · "
-                                  + (rowDelegate.modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(rowDelegate.modelData.minutes.toFixed(1)))
+                                  + (rowDelegate.modelData.interpolated ? qsTr("between two points") : qsTr("%1 min from a point").arg(rowDelegate.modelData.minutes.toLocaleString(Qt.locale(), "f", 1)))
                         }
                     }
                 }
@@ -224,7 +225,7 @@ Dialog {
                 zoomLevel: 2
                 minimumZoomLevel: 1.5
                 maximumZoomLevel: 19
-                color: Theme.dark ? "#1f2326" : "#e9eef2"
+                color: Theme.mapBackground
                 function useCustomMapType() {
                     for (let i = 0; i < supportedMapTypes.length; ++i) {
                         if (supportedMapTypes[i].style === MapType.CustomMap) {
@@ -266,9 +267,9 @@ Dialog {
                         sourceItem: Rectangle {
                             width: 18
                             height: 18
-                            radius: 9
+                            radius: height / 2
                             color: "white"
-                            border.color: "#c9302c"
+                            border.color: Theme.danger
                             border.width: 3
                         }
                     }

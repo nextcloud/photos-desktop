@@ -92,7 +92,7 @@ ToolBar {
             color: header.wash
             topLeftRadius: header.cornerRadius
             topRightRadius: header.cornerRadius
-            Behavior on color { ColorAnimation { duration: 300 } }
+            Behavior on color { ColorAnimation { duration: Motion.fade } }
         }
         Rectangle {
             visible: !Theme.isWindows
@@ -131,6 +131,7 @@ ToolBar {
         HeaderButton {
             id: backButton
             visible: header.showBack && !header.selecting
+            //: Button: goes back to the page before
             text: qsTr("Back")
             iconId: "back"
             onClicked: header.backClicked()
@@ -148,7 +149,7 @@ ToolBar {
         Row {
             id: leadingRow
             visible: !header.selecting
-            spacing: 4
+            spacing: Theme.spacingXs
             Layout.alignment: Qt.AlignVCenter
         }
 
@@ -205,6 +206,7 @@ ToolBar {
                     readonly property var view: header.pageGrid ? header.pageGrid.gridView : null
                     spacing: trailing.spacing
                     Accessible.role: Accessible.ToolBar
+                    //: Name of the toolbar with the commands for the selected photos
                     Accessible.name: qsTr("Selection")
                     HeaderButton {
                         text: Commands.all.favorite.text

@@ -32,7 +32,7 @@ Dialog {
 
     ColumnLayout {
         width: 440
-        spacing: 10
+        spacing: Theme.spacingL
 
         // MARK: People
         Label {
@@ -43,6 +43,7 @@ Dialog {
             id: searchField
             Layout.fillWidth: true
             placeholderText: qsTr("Add people or groups…")
+            Accessible.name: placeholderText
             onTextChanged: share.search(text)
             Keys.onDownPressed: if (results.count > 0) { results.currentIndex = 0; results.forceActiveFocus() }
             onAccepted: if (share.results.length > 0 && !share.results[0].added) dialog.addSharee(share.results[0])
@@ -66,7 +67,7 @@ Dialog {
                     enabled: !modelData.added
                     highlighted: ListView.isCurrentItem && results.activeFocus
                     contentItem: RowLayout {
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Icon { iconId: rowDelegate.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                         ColumnLayout {
                             spacing: 0
@@ -75,6 +76,7 @@ Dialog {
                             Label {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
+                                //: Noun: a group of users an album is shared with (not "to group")
                                 text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
@@ -84,6 +86,7 @@ Dialog {
                         }
                         Label {
                             visible: rowDelegate.modelData.added
+                            //: Beside a person or group: already one of the people the album is shared with
                             text: qsTr("Added")
                             color: Theme.tertiaryText
                             font: Theme.smallFont
@@ -97,7 +100,7 @@ Dialog {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: results.count === 0
-                padding: 8
+                padding: Theme.spacingM
                 text: share.searching ? qsTr("Searching…")
                                       : share.searchError.length > 0 ? share.searchError : qsTr("No one found")
                 color: Theme.secondaryText
@@ -110,7 +113,7 @@ Dialog {
                 id: rowDelegate2
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Theme.spacingL
                 Icon { iconId: rowDelegate2.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                 Label {
                     textFormat: Text.PlainText
@@ -119,6 +122,7 @@ Dialog {
                     elide: Text.ElideRight
                 }
                 Label {
+                    //: Noun: a group of users an album is shared with (not "to group")
                     text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
                     color: Theme.secondaryText
                     font: Theme.smallFont
@@ -147,7 +151,7 @@ Dialog {
             color: Theme.secondaryText
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Theme.separator }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.spacingXs; implicitHeight: 1; color: Theme.separator }
 
         // MARK: Public link
         RowLayout {
@@ -203,7 +207,7 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: Theme.spacingXs
             wrapMode: Text.Wrap
             font: Theme.smallFont
             color: Theme.tertiaryText

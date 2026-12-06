@@ -36,7 +36,7 @@ Dialog {
 
     ColumnLayout {
         width: 440
-        spacing: 10
+        spacing: Theme.spacingL
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -46,6 +46,7 @@ Dialog {
             id: field
             Layout.fillWidth: true
             placeholderText: "https://cloud.example.com/index.php/apps/photos/public/…"
+            Accessible.name: qsTr("Link of the shared album")
             selectByMouse: true
             onAccepted: if (dialog.parsed.valid) dialog.accept()
         }
@@ -53,8 +54,8 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.parsed.valid
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 4
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingXs
             Label { text: qsTr("Server"); color: Theme.secondaryText }
             Label {
                 textFormat: Text.PlainText
@@ -63,6 +64,7 @@ Dialog {
                 font.weight: Font.DemiBold
                 elide: Text.ElideMiddle
             }
+            //: Label before the name of the server a link opens ("Opens: cloud.example.com")
             Label { text: qsTr("Opens"); color: Theme.secondaryText }
             Label {
                 Layout.fillWidth: true

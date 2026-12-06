@@ -136,7 +136,7 @@ Popup {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                color: Theme.danger
                 text: AppLock.lockoutRemaining > 0
                       ? qsTr("Too many wrong PINs. Try again in %n second(s).", "", AppLock.lockoutRemaining)
                       : AppLock.message

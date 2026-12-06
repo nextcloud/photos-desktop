@@ -34,7 +34,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingXl
 
         Label {
             textFormat: Text.PlainText
@@ -55,7 +55,7 @@ Dialog {
             border.color: Theme.separator
             Image {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Theme.spacingXs
                 visible: phoneController.state === "ready"
                 source: phoneController.qrSource
                 fillMode: Image.PreserveAspectFit
@@ -82,14 +82,14 @@ Dialog {
             visible: phoneController.state === "failed"
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+            color: Theme.danger
             text: phoneController.error
         }
 
         RowLayout {
             Layout.fillWidth: true
             visible: phoneController.state === "ready"
-            spacing: 8
+            spacing: Theme.spacingM
             TextField {
                 Layout.fillWidth: true
                 readOnly: true
@@ -112,13 +112,16 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.secondaryText
             font: Theme.smallFont
-            text: phoneController.expiresText + " " + qsTr("Anyone with the link can upload, nobody can see or download what is there.")
+            //: %1 is a whole sentence that says when the link ends, such as "The link works until 18:30."
+            text: phoneController.expiresText.length > 0
+                  ? qsTr("%1 Anyone with the link can upload, nobody can see or download what is there.").arg(phoneController.expiresText)
+                  : qsTr("Anyone with the link can upload, nobody can see or download what is there.")
         }
 
         RowLayout {
             Layout.fillWidth: true
             visible: phoneController.state === "ready"
-            spacing: 8
+            spacing: Theme.spacingM
             BusyIndicator {
                 implicitWidth: 20
                 implicitHeight: 20

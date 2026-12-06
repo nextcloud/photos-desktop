@@ -114,7 +114,7 @@ Window {
         }
         Behavior on opacity {
             enabled: !AmbientLook.reduceMotion
-            NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
+            NumberAnimation { duration: Motion.fading(1200); easing.type: Easing.InOutQuad }
         }
         // A slow drift while the photo is in front (not with Reduce Motion).
         NumberAnimation on scale {
@@ -137,7 +137,7 @@ Window {
     Label {
         anchors.centerIn: parent
         visible: session.ready && session.count === 0
-        color: "white"
+        color: Theme.overlayText
         text: qsTr("There are no photos to show.")
         font: Theme.titleFont
     }
@@ -152,19 +152,19 @@ Window {
         Label {
             id: clockLabel
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.round(frame.height / 10)
             font.weight: Font.Light
             style: Text.Raised
-            styleColor: Qt.rgba(0, 0, 0, 0.35)
+            styleColor: Theme.overlayTextShadow
         }
         Label {
             id: dateLabel
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.round(frame.height / 40)
             style: Text.Raised
-            styleColor: Qt.rgba(0, 0, 0, 0.35)
+            styleColor: Theme.overlayTextShadow
         }
         Timer {
             interval: 1000
@@ -184,10 +184,11 @@ Window {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 32
-        color: "white"
+        color: Theme.overlayText
+        //: Shown while the photo frame (slideshow) is paused
         text: qsTr("Paused")
         style: Text.Raised
-        styleColor: Qt.rgba(0, 0, 0, 0.35)
+        styleColor: Theme.overlayTextShadow
     }
 
     // The pointer hides while nothing moves; a click ends the frame.

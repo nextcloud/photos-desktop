@@ -51,23 +51,24 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Label { text: qsTr("Name:") }
             TextField {
                 id: nameField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Smart album name")
+                Accessible.name: placeholderText
                 text: builder.name
                 onTextEdited: builder.name = text
             }
         }
 
         RowLayout {
-            spacing: 6
+            spacing: Theme.spacingS
             Label { text: qsTr("Include photos that match") }
             ComboBox {
                 id: matchBox
@@ -84,7 +85,7 @@ Dialog {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 6
+            spacing: Theme.spacingS
             model: builder.conditions
             ScrollBar.vertical: ScrollBar {}
             delegate: RowLayout {
@@ -92,7 +93,7 @@ Dialog {
                 required property var modelData
                 required property int index
                 width: conditionList.width - 12
-                spacing: 6
+                spacing: Theme.spacingS
 
                 Label {
                     textFormat: Text.PlainText
@@ -145,6 +146,7 @@ Dialog {
                     visible: ["folder", "name", "text"].indexOf(row.modelData.type) >= 0
                     Layout.fillWidth: true
                     placeholderText: row.modelData.type === "folder" ? "/Photos/Camera" : ""
+                    Accessible.name: row.modelData.type === "folder" ? qsTr("Folder") : qsTr("Value")
                     text: row.modelData.value
                     onEditingFinished: if (text !== row.modelData.value) builder.setConditionField(row.index, "value", text)
                 }
@@ -160,6 +162,7 @@ Dialog {
                     visible: row.modelData.type === "dateRange"
                     Layout.preferredWidth: 110
                     placeholderText: "2024-01-01"
+                    Accessible.name: qsTr("Date")
                     text: row.modelData.date
                     inputMask: "9999-99-99"
                     onEditingFinished: builder.setConditionField(row.index, "date", text)
@@ -169,6 +172,7 @@ Dialog {
                     visible: row.modelData.type === "dateRange"
                     Layout.preferredWidth: 110
                     placeholderText: "2024-12-31"
+                    Accessible.name: qsTr("End date")
                     text: row.modelData.dateTo
                     inputMask: "9999-99-99"
                     onEditingFinished: builder.setConditionField(row.index, "dateTo", text)
@@ -208,7 +212,7 @@ Dialog {
         }
 
         RowLayout {
-            spacing: 8
+            spacing: Theme.spacingM
             IconButton {
                 text: qsTr("Add Condition")
                 iconId: "add"
@@ -248,7 +252,7 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             BusyIndicator { implicitWidth: 20; implicitHeight: 20; running: builder.counting; visible: running }
             Label {
                 text: builder.counting ? qsTr("Counting…") : qsTr("%n matching item(s)", "", builder.count)
@@ -269,7 +273,7 @@ Dialog {
         Row {
             Layout.fillWidth: true
             Layout.preferredHeight: 64
-            spacing: 4
+            spacing: Theme.spacingXs
             clip: true
             Repeater {
                 model: builder.firstIds

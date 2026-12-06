@@ -104,14 +104,14 @@ ApplicationWindow {
             if (AppWindow.cull && AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
                 event.accepted = true
         }
-        spacing: 16
+        spacing: Theme.spacingXxl
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
         delegate: ColumnLayout {
             id: columnDelegate
             required property var modelData
             width: days.width
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: columnDelegate.modelData.title
@@ -119,7 +119,7 @@ ApplicationWindow {
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spacingXs
                 Repeater {
                     model: columnDelegate.modelData.items
                     delegate: Item {
@@ -147,16 +147,16 @@ ApplicationWindow {
                             visible: tile.modelData.mark !== "new"
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 20
                             width: markLabel.implicitWidth + 12
                             radius: 10
-                            color: Qt.rgba(0, 0, 0, 0.6)
+                            color: Theme.scrim
                             Label {
                                 id: markLabel
                                 textFormat: Text.PlainText
                                 anchors.centerIn: parent
-                                color: "white"
+                                color: Theme.overlayText
                                 font: Theme.smallFont
                                 text: tile.modelData.mark === "importedBefore" ? qsTr("Imported before") : qsTr("On your Nextcloud")
                             }
@@ -165,12 +165,12 @@ ApplicationWindow {
                             visible: tile.modelData.mark === "new"
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 18
                             width: newLabel.implicitWidth + 10
                             radius: 9
                             color: Theme.accentFill // d8-quality: contrast
-                            Label { id: newLabel; anchors.centerIn: parent; color: "white"; font: Theme.smallFont; text: qsTr("New") }
+                            Label { id: newLabel; anchors.centerIn: parent; color: Theme.textOnAccent; font: Theme.smallFont; text: qsTr("New") }
                         }
                         // photographer: the culling mark given here.
                         Label {
@@ -186,9 +186,9 @@ ApplicationWindow {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 28
                             text: markText
-                            color: "#ffcc00"
+                            color: Theme.overlayStar
                             padding: 3
-                            background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.6) }
+                            background: Rectangle { radius: Theme.badgeRadius; color: Theme.scrim }
                         }
                         CheckBox {
                             anchors.right: parent.right
@@ -201,10 +201,10 @@ ApplicationWindow {
                             visible: tile.modelData.isVideo
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 6
+                            anchors.margins: Theme.spacingS
                             iconId: "video"
                             size: 14
-                            color: "white"
+                            color: Theme.overlayText
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -237,14 +237,15 @@ ApplicationWindow {
         GridLayout {
             id: footerGrid
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.spacingXl
             columns: 4
-            columnSpacing: 10
-            rowSpacing: 6
+            columnSpacing: Theme.spacingL
+            rowSpacing: Theme.spacingS
+            //: Label before the destination folder of an import ("To: /Photos/Camera")
             Label { text: qsTr("To"); color: Theme.secondaryText }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 TextField {
                     id: destination
                     Layout.fillWidth: true
@@ -265,7 +266,9 @@ ApplicationWindow {
             TextField {
                 id: album
                 Layout.fillWidth: true
+                //: Placeholder: no album chosen
                 placeholderText: qsTr("None")
+                Accessible.name: placeholderText
                 selectByMouse: true
             }
             CheckBox {

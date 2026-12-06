@@ -12,7 +12,7 @@ import Nextcloud.Photos.Core
 ColumnLayout {
     id: section
     Layout.fillWidth: true
-    spacing: 8
+    spacing: Theme.spacingM
 
     CacheSettingsModel {
         id: cache
@@ -20,14 +20,14 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         text: qsTr("Previews")
         font: Theme.sectionFont
         Accessible.role: Accessible.Heading
     }
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             id: limitLabel
             Layout.fillWidth: true

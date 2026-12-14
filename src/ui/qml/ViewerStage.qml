@@ -488,7 +488,16 @@ Item {
         onTapped: stage.backRequested()
     }
     HoverHandler {
-        onPointChanged: stage.showChrome()
+        // Only a real move brings the controls back: Qt Quick sends the hover again, at the same place, when what is
+        // under the pointer changes (the controls fading out), and that would show them again and again.
+        property point lastPosition: Qt.point(-1, -1)
+        onPointChanged: {
+            const position = point.scenePosition
+            if (position.x === lastPosition.x && position.y === lastPosition.y)
+                return
+            lastPosition = position
+            stage.showChrome()
+        }
     }
     // Drag the photo out as a file (a file manager, a mail, another app) when not zoomed in (SPEC §6.4).
     DragHandler {

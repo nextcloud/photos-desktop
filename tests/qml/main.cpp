@@ -12,8 +12,8 @@
 #include "core/ShellIntegration.h"
 #include "core/Updates.h"
 #include "core/Uploads.h"
-#include "ui/PreviewProvider.h"
 #include "ui/coreqml/CoreTypes.h"
+#include "ui/PreviewProvider.h"
 
 #include <QQmlEngine>
 #include <QQmlError>

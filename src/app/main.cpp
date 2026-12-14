@@ -6,20 +6,20 @@
 #include "GuardedApplication.h"
 
 #include "core/AppModel.h"
-#include "core/ShellIntegration.h"
-#include "core/Uploads.h"
-#include "core/CaptureUploadRouter.h" // capture
 #include "core/BackupModel.h"
-#include "core/Updates.h" // packaging
-#include "core/ShellInstance.h" // win-shell
+#include "core/CaptureUploadRouter.h" // capture
+#include "core/ShellInstance.h"       // win-shell
+#include "core/ShellIntegration.h"
 #include "core/ShellUploadBatcher.h"
-#include "platform/ShellShareTarget.h"
+#include "core/Updates.h" // packaging
+#include "core/Uploads.h"
 #include "platform/Autostart.h"
 #include "platform/DesktopNotifier.h"
+#include "platform/ShellShareTarget.h"
 #include "platform/Tray.h"
-#include "ui/MtpImageProvider.h" // capture
 #include "ui/coreqml/CoreTypes.h"
 #include "ui/CsdController.h"
+#include "ui/MtpImageProvider.h" // capture
 #include "ui/PreviewProvider.h"
 #include "ui/PublicAlbum.h"
 #include "ui/TrashModel.h"

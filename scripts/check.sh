@@ -178,8 +178,17 @@ if wanted tidy clang-tidy; then
                 cmake --build "$build_dir" --parallel "$jobs" --target autogen || fail autogen
             fi
         fi
+        # Only the files this build compiles: a platform's own files (ShellWinDrag.cpp on Linux, *.mm off macOS) are
+        # not in its compile database, and clang-tidy cannot read them without their system headers.
+        if [ -f "$build_dir/compile_commands.json" ]; then
+            tidy_files="$(echo "$tidy_files" | while IFS= read -r file; do
+                [ -n "$file" ] && grep -qF "\"file\": \"$PWD/$file\"" "$build_dir/compile_commands.json" && echo "$file"
+            done)"
+        fi
         if [ "$configured" != 1 ] || has_failed build || has_failed autogen; then
             skip clang-tidy "no built tree"
+        elif [ -z "$tidy_files" ]; then
+            pass "clang-tidy (no changed file is compiled on this platform)"
         else
             step "clang-tidy on $(echo "$tidy_files" | wc -l | tr -d ' ') changed file(s)"
             # Findings are warnings (.clang-tidy has no WarningsAsErrors); a non-zero exit means clang-tidy itself failed.

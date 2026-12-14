@@ -274,6 +274,16 @@ private Q_SLOTS:
         QVERIFY(routes.contains(u"library"_s) && routes.contains(u"album"_s) && routes.contains(u"backup"_s));
         QCOMPARE(automation(u"navigate no-such-page"_s), u"ok no such page"_s);
 
+        // The accessibility audit, unless the app runs in the Windows look on a platform that reports no colour scheme
+        // (offscreen on Windows CI): FluentWinUI3 then draws for the dark scheme on the app's light colours, which no
+        // Windows user sees (corePagesAreCleanInEveryLook skips that look for the same reason). Routes and QML errors
+        // are checked all the same.
+        const auto appLook = QJsonDocument::fromJson(automation(u"look"_s).mid(3).toUtf8()).object();
+        const bool audit = !(appLook.value(u"desktop"_s).toString() == u"windows" &&
+                             appLook.value(u"colorScheme"_s).toString() == u"unknown");
+        if (!audit)
+            qInfo("no accessibility audit in the default look: the Windows look without a colour scheme");
+
         QStringList problems;
         for (const auto &route : routes) {
             const QString answer = automation(navigateCommand(route));
@@ -285,7 +295,7 @@ private Q_SLOTS:
                 problems.append(u"the app ended at route "_s + route);
                 break;
             }
-            if (corePages.contains(route))
+            if (audit && corePages.contains(route))
                 problems += auditRoute(route, u"default look"_s);
         }
         // Settings and back to the start, as the self-test does.

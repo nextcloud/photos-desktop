@@ -80,6 +80,8 @@ class TestAppRoutes : public QObject
         env.insert(u"NCP_AUTOMATION"_s, u"1"_s);
         env.insert(u"NCP_DEV_SECRETS"_s, u"1"_s);
         env.insert(u"QT_QPA_PLATFORM"_s, u"offscreen"_s);
+        // Windows: a GUI program's messages (QML errors among them) go to the debugger unless forced to stderr.
+        env.insert(u"QT_FORCE_STDERR_LOGGING"_s, u"1"_s);
         // The profile's data, cache and settings below the temporary folder (Linux: XDG; macOS: the user's home as
         // Foundation sees it). Windows has no such switch: there the profile's folders are removed at the end.
         env.insert(u"XDG_DATA_HOME"_s, m_home.filePath(u"data"_s));
@@ -125,6 +127,11 @@ class TestAppRoutes : public QObject
         if (m_app.state() != QProcess::Running || !up) {
             qWarning().noquote() << "the app's output:\n" << QString::fromUtf8(m_stderr).right(4000);
             *problem = u"the app did not come up signed in: "_s + state;
+            if (m_app.state() == QProcess::NotRunning)
+                *problem += u" (it ended: %1, exit code %2 = 0x%3)"_s
+                                .arg(m_app.exitStatus() == QProcess::CrashExit ? u"crashed"_s : u"normally"_s)
+                                .arg(m_app.exitCode())
+                                .arg(static_cast<quint32>(m_app.exitCode()), 8, 16, QChar(u'0'));
             return false;
         }
         return true;

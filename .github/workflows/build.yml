@@ -240,9 +240,23 @@ jobs:
           $arguments = @()
           if (Test-Path $pkgconf) { $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"; $arguments += "-DPKG_CONFIG_EXECUTABLE=$pkgconf" }
           cmake --preset ci -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR="$($env:VCPKG_INSTALLED -replace '\\', '/')" -DVCPKG_MANIFEST_INSTALL=OFF @arguments
+            -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR="$($env:VCPKG_INSTALLED -replace '\\', '/')" -DVCPKG_MANIFEST_INSTALL=OFF @arguments `
+            "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO" `
+            "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO"
       - name: Build
         run: cmake --build build/ci
+      # A program that crashes leaves a minidump (Windows Error Reporting); "Failed tests" prints its stack. The build
+      # carries symbols (/Z7, /DEBUG above) for that.
+      - name: Crash dumps on
+        shell: pwsh
+        run: |
+          $dumps = Join-Path $env:RUNNER_TEMP "dumps"
+          New-Item -ItemType Directory -Force $dumps | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Force $key | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpFolder -PropertyType ExpandString -Value $dumps | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpType -PropertyType DWord -Value 1 | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpCount -PropertyType DWord -Value 10 | Out-Null
       - name: Unit tests
         run: ctest --test-dir build/ci --output-on-failure -E "^test_(win_|film_export|editgpu|poster|editlive|film_audio)"
       # win-verify: the Windows-only code on the runner's desktop (folder and device watching, registry policies, screen
@@ -320,6 +334,16 @@ jobs:
                 if ($code -ne 0) { Write-Host ("  {0}: exit code {1} (0x{1:X8})" -f $function, $code); Get-Content $log | Select-Object -Last 30 }
               }
             }
+          }
+          # The stack of each crash (Windows Error Reporting's minidumps, read with the SDK's cdb).
+          $cdb = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\Debuggers\x64\cdb.exe"
+          $symbols = (@("srv*$env:RUNNER_TEMP\symbols*https://msdl.microsoft.com/download/symbols", "$env:QT_ROOT_DIR\bin") +
+                      @(Get-ChildItem -Recurse -Path build/ci -Filter "*.pdb" | ForEach-Object { $_.DirectoryName } | Sort-Object -Unique)) -join ";"
+          foreach ($dump in Get-ChildItem (Join-Path $env:RUNNER_TEMP "dumps") -Filter *.dmp -ErrorAction SilentlyContinue) {
+            Write-Host "::group::crash: $($dump.Name)"
+            if (Test-Path $cdb) { & $cdb -z $dump.FullName -y $symbols -lines -c ".ecxr; kn 60; q" 2>&1 | Write-Host }
+            else { Write-Host "no cdb at $cdb" }
+            Write-Host "::endgroup::"
           }
       - name: Deploy (windeployqt)
         shell: pwsh

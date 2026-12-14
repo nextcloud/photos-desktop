@@ -84,8 +84,10 @@ baseline=""
 [ -f "$baseline_file" ] && baseline="$(grep -E '^ui-net=' "$baseline_file" | head -n 1 | cut -d= -f2)"
 if [ "$update" = 1 ]; then
     {
-        echo "# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors"
-        echo "# SPDX-License-Identifier: GPL-2.0-or-later"
+        # Split so that REUSE does not read these two lines as this script's own header.
+        spdx="SPDX"
+        echo "# ${spdx}-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors"
+        echo "# ${spdx}-License-Identifier: GPL-2.0-or-later"
         echo "#"
         echo "# The number of #include lines in src/ui that name a header of src/net (scripts/check-layering.sh)."
         echo "# It may only go down: lower it with scripts/check-layering.sh --update-baseline."

@@ -32,14 +32,15 @@ VideoController::~VideoController()
     stop();
 }
 
-void VideoController::setSession(core::Session *session)
+void VideoController::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     for (const auto &connection : std::as_const(m_sessionConnections))
         disconnect(connection);
     m_sessionConnections.clear();
-    m_session = session;
+}
+
+void VideoController::sessionAssigned()
+{
     if (m_session) {
         m_sessionConnections.append(connect(m_session, &core::Session::originalReady, this, [this](qint64 id, const QString &path) {
             if (id == m_fileId && m_status == u"loading")
@@ -56,7 +57,10 @@ void VideoController::setSession(core::Session *session)
                 setStatus(u"failed"_s, text);
         }));
     }
-    Q_EMIT sessionChanged();
+}
+
+void VideoController::sessionBound()
+{
     restart();
 }
 

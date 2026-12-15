@@ -18,19 +18,34 @@ set(CMAKE_AUTOMOC ON)
 # SPEC §3.1: every warning in the app's own code is an error. Turn it off only for a local experiment.
 option(NCP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(NCP_BUILD_TESTS "Build the unit tests" ON)
-# Release builds: QtKeychain, libheif, LibRaw and Exiv2 must be there (a missing one fails the configure step instead of
-# switching a part of the app off silently). The `release-all-deps` preset turns it on.
-option(NCP_REQUIRE_ALL_DEPS "Fail when QtKeychain, libheif, LibRaw or Exiv2 is missing" OFF)
+# Release builds: every optional library and Qt module of the platform must be there (a missing one fails the configure
+# step instead of switching a part of the app off silently): QtKeychain, libheif, LibRaw, Exiv2, minizip, Qt Shader
+# Tools, Quick 3D, WebSockets and Print Support everywhere; libgphoto2 and Qt D-Bus on Linux. The `release-all-deps`
+# preset and the release workflow turn it on.
+option(NCP_REQUIRE_ALL_DEPS "Fail when an optional library or Qt module of this platform is missing" OFF)
+# Exploit mitigations of the compiler and linker for the app's own code (Linux: GCC/Clang; Windows: MSVC release builds).
+option(NCP_HARDENING "Build with the compiler's and linker's hardening options" ON)
+# Sanitizers for a test build (GCC/Clang), e.g. "address,undefined": the `asan` preset. Every target of the project is
+# built with them; Qt and the other libraries are not, so reports come from the app's own code and its tests.
+set(NCP_SANITIZE "" CACHE STRING "Sanitizers to build with, e.g. address,undefined (GCC/Clang; the asan preset)")
 
 # SPEC §3.1: Qt 6.10 is the minimum (what CI, the Flatpak runtime and the release builds use).
 find_package(Qt6 6.10 REQUIRED COMPONENTS
     Core Gui Widgets Quick QuickControls2 Qml Network Concurrent Svg Multimedia Positioning Location Test QuickTest LinguistTools)
+if(NCP_REQUIRE_ALL_DEPS)
+    # The modules found QUIET below (and Shader Tools in src/edit), each of which switches a part of the app on.
+    set(_ncp_qt_modules Quick3D WebSockets PrintSupport ShaderTools)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        list(APPEND _ncp_qt_modules DBus) # portals, tray, UDisks2, the desktops' search providers
+    endif()
+    find_package(Qt6 6.10 REQUIRED COMPONENTS ${_ncp_qt_modules})
+endif()
 find_package(Qt6 6.10 QUIET COMPONENTS DBus Quick3D)
 # Discover: notify_push (SPEC-2026-11-27 §5.5) when Qt WebSockets is there; polling otherwise.
 find_package(Qt6 6.10 QUIET COMPONENTS WebSockets)
 # create-finish: printing collages (QPrintDialog) when Qt Print Support is there.
 find_package(Qt6 6.10 QUIET COMPONENTS PrintSupport)
-qt_standard_project_setup(REQUIRES 6.8)
+qt_standard_project_setup(REQUIRES 6.10)
 qt_policy(SET QTP0004 NEW)
 
 find_package(SQLite3 REQUIRED)
@@ -53,6 +68,7 @@ if(PkgConfig_FOUND)
     pkg_check_modules(LIBRAW ${NCP_OPTIONAL_PC} IMPORTED_TARGET libraw_r)
     pkg_check_modules(EXIV2 ${NCP_OPTIONAL_PC} IMPORTED_TARGET exiv2)
 endif()
+# minizip and libgphoto2 are looked up in src/backup/CMakeLists.txt, under the same rule.
 
 message(STATUS "QtKeychain: ${Qt6Keychain_FOUND}  libheif: ${LIBHEIF_FOUND}  LibRaw: ${LIBRAW_FOUND}  Exiv2: ${EXIV2_FOUND}")
 
@@ -74,6 +90,40 @@ else()
         target_compile_options(ncp_settings INTERFACE -Werror)
     endif()
 endif()
+
+# Hardening (NCP_HARDENING). GCC and Clang on Linux: bounds checks in libstdc++'s containers, stack protector, checked
+# libc calls (_FORTIFY_SOURCE needs optimisation, so not in Debug builds, and it does not go with the sanitizers),
+# position-independent executables (ASLR), read-only relocations with immediate binding. Level 3 of _FORTIFY_SOURCE
+# is what Ubuntu 24.04 and the Flatpak SDK use by default; setting 2 here would lower it there. MSVC release builds:
+# Control Flow Guard, CET shadow stack compatibility and high-entropy ASLR. /Qspectre is left out: it wants the
+# Spectre-mitigated runtime libraries, a separate Visual Studio component.
+if(NCP_HARDENING AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT MSVC)
+    target_compile_definitions(ncp_settings INTERFACE _GLIBCXX_ASSERTIONS)
+    target_compile_options(ncp_settings INTERFACE -fstack-protector-strong)
+    if(NOT NCP_SANITIZE)
+        target_compile_options(ncp_settings INTERFACE
+            "$<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=3>")
+    endif()
+    target_link_options(ncp_settings INTERFACE "LINKER:-z,relro,-z,now")
+    include(CheckPIESupported)
+    check_pie_supported(LANGUAGES CXX)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+elseif(NCP_HARDENING AND MSVC)
+    target_compile_options(ncp_settings INTERFACE "$<$<NOT:$<CONFIG:Debug>>:/guard:cf>")
+    target_link_options(ncp_settings INTERFACE
+        "$<$<NOT:$<CONFIG:Debug>>:/guard:cf;/CETCOMPAT;/DYNAMICBASE;/HIGHENTROPYVA>")
+endif()
+message(STATUS "Hardening: ${NCP_HARDENING}  Sanitizers: ${NCP_SANITIZE}")
+
+# Sanitizers (NCP_SANITIZE) for every target below, the tests included. Frame pointers for readable stacks.
+if(NCP_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "NCP_SANITIZE is for GCC and Clang")
+    endif()
+    add_compile_options(-fsanitize=${NCP_SANITIZE} -fno-omit-frame-pointer -fno-optimize-sibling-calls)
+    add_link_options(-fsanitize=${NCP_SANITIZE})
+endif()
+
 # packaging: release builds pass the full version (SemVer, e.g. 0.2.0-beta.1) from the release workflow.
 set(NCP_VERSION_STRING "${PROJECT_VERSION}" CACHE STRING "Version shown by the app and compared by the updater")
 target_compile_definitions(ncp_settings INTERFACE NCP_VERSION="${NCP_VERSION_STRING}")

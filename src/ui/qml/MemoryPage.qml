@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -21,6 +23,26 @@ Page {
 
     background: Rectangle { color: Theme.contentBackground }
 
+    // A memory opened by its id alone (a link from outside): its title and photos come from the memories.
+    Loader {
+        active: page.memoryId.length > 0 && page.fileIds.length === 0
+        sourceComponent: MemoryModel {
+            session: App.session
+            function fill() {
+                const found = memory(page.memoryId)
+                if (!found.fileIds)
+                    return
+                page.memoryTitle = found.title || ""
+                page.memorySubtitle = found.subtitle || ""
+                page.memoryKind = found.kind || ""
+                page.albumName = albumName(page.memoryId)
+                page.fileIds = found.fileIds
+            }
+            onCountChanged: fill()
+            Component.onCompleted: fill()
+        }
+    }
+
     MediaModel {
         id: media
         session: App.session
@@ -39,7 +61,7 @@ Page {
             iconId: "film"
             primary: true
             enabled: media.count > 0
-            onClicked: window.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
+            onClicked: Navigator.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle,
                                          kind: page.memoryKind, fileIds: page.fileIds })
         }
         // create-finish: a card of the memory (Apple §15.8.3): its best photos with its title and dates.
@@ -80,7 +102,7 @@ Page {
 
     // create-finish: "Create Card…", also for the automation hook ("page card").
     function createCard() {
-        return window.openDelightPage("CollagePage.qml", { fileIds: page.fileIds.split(",").map(s => Number(s)),
+        return Navigator.openDelightPage("CollagePage.qml", { fileIds: page.fileIds.split(",").map(s => Number(s)),
                                                           cardTitle: page.memoryTitle, cardSubtitle: page.memorySubtitle })
     }
     function automation(argument) {
@@ -97,7 +119,7 @@ Page {
         onOpened: { nameField.text = page.albumName || page.memoryTitle; nameField.selectAll(); nameField.forceActiveFocus() }
         ColumnLayout {
             width: 360
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -116,7 +138,7 @@ Page {
             const id = App.session.createAlbum(name)
             const ids = page.fileIds.split(",").map(s => Number(s))
             App.session.addToAlbum(id, ids)
-            window.showMessage(qsTr("Saved “%1” as an album.").arg(name))
+            Notifier.showMessage(qsTr("Saved “%1” as an album.").arg(name))
         }
     }
 }

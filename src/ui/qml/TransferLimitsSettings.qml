@@ -10,12 +10,12 @@ import QtQuick.Layouts
 /// value in KB/s.
 ColumnLayout {
     id: root
-    spacing: 6
+    spacing: Theme.spacingS
 
     Label {
         text: qsTr("Bandwidth")
         font: Theme.sectionFont
-        Layout.topMargin: 6
+        Layout.topMargin: Theme.spacingS
     }
 
     LimitRow {
@@ -52,7 +52,7 @@ ColumnLayout {
         property int automatic
         signal modeChosen(string value)
         signal limitChosen(int value)
-        spacing: 8
+        spacing: Theme.spacingM
         Label { textFormat: Text.PlainText; text: row.label; color: Theme.secondaryText; Layout.preferredWidth: 110 }
         ComboBox {
             id: modeBox

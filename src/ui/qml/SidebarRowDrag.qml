@@ -52,6 +52,8 @@ Item {
         column.ensurePolished() // where the rows are now, also in a window that has not been drawn since
         const rows = groupRows()
         const from = rows.indexOf(row)
+        if (from < 0)
+            return false // the row is not shown (More is closed): nothing to drag
         const to = Math.max(0, Math.min(rows.length - 1, from + places))
         const y = rows[to].y + rows[to].height / 2 + Math.sign(places) * rows[to].height / 4
         slot = slotAt(y)

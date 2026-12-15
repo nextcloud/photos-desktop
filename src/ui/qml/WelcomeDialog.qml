@@ -61,7 +61,7 @@ Dialog {
             text: Backup.enabled ? qsTr("Backup is on.")
                                  : qsTr("Upload new photos from folders you choose, such as your Pictures folder or a camera's. Photos already on your Nextcloud are never uploaded twice.")
             action: Backup.enabled ? "" : qsTr("Set Up Backup…")
-            onTriggered: { dialog.close(); window.openSettingsPage("backup") }
+            onTriggered: { dialog.close(); Navigator.openSettingsPage("backup") }
         }
         Step {
             visible: App.session && App.session.desktopClientFolders.length > 0
@@ -77,7 +77,7 @@ Dialog {
             title: qsTr("Space on this computer")
             text: qsTr("Previews are kept up to a size that fits this computer. Make albums or places available offline from their menu, or let smart offline keep the photos you are likely to open next.")
             action: qsTr("Storage Settings…")
-            onTriggered: { dialog.close(); window.openSettingsPage("storage") }
+            onTriggered: { dialog.close(); Navigator.openSettingsPage("storage") }
         }
         Step {
             visible: dialog.featuresKnown && dialog.missingApps.length > 0
@@ -95,7 +95,7 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: Theme.spacingS
             Item { Layout.fillWidth: true }
             Button {
                 text: qsTr("Get Started")
@@ -114,7 +114,7 @@ Dialog {
         property string action
         signal triggered()
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         Icon {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 2
@@ -124,7 +124,7 @@ Dialog {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Theme.spacingXs
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

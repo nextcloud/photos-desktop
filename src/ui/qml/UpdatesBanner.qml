@@ -28,12 +28,12 @@ Rectangle {
     border.width: 1
     opacity: shown ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
 
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             iconId: "download"
             color: Theme.accent

@@ -9,8 +9,9 @@
 #include "FilmController.h"
 #include "FilmExporter.h"
 #include "media/ThenNowVideo.h"
-#include "Models.h"
-#include "store/AccountStore.h"
+#include "PreviewUrl.h"
+#include "store/IndexQueries.h"
+#include "store/Readers.h"
 
 #include <QCoreApplication>
 #include <QLoggingCategory>
@@ -40,53 +41,11 @@ struct Computed
     QHash<qint64, MediaItem> covers;
 };
 
-/// The box of the index around a coordinate (a little larger than `radius`), as in TravelQueries.swift.
-QString nearCondition(const domain::GeoCoordinate &center, double radius, QList<store::SqlValue> &args)
-{
-    const double latitudeReach = radius / 111'195;
-    const double scale = std::max(std::cos(std::min(89.9, std::abs(center.latitude) + latitudeReach) * std::numbers::pi / 180), 1e-3);
-    const double longitudeReach = std::min(180.0, latitudeReach / scale);
-    args << std::max(-90.0, center.latitude - latitudeReach) << std::min(90.0, center.latitude + latitudeReach);
-    const double west = center.longitude - longitudeReach;
-    const double east = center.longitude + longitudeReach;
-    QString longitudes;
-    if (longitudeReach >= 180) {
-        longitudes = u"1"_s;
-    } else if (west < -180) {
-        longitudes = u"(longitude >= ? OR longitude <= ?)"_s;
-        args << west + 360 << east;
-    } else if (east > 180) {
-        longitudes = u"(longitude >= ? OR longitude <= ?)"_s;
-        args << west << east - 360;
-    } else {
-        longitudes = u"(longitude >= ? AND longitude <= ?)"_s;
-        args << west << east;
-    }
-    return u"latitude >= ? AND latitude <= ? AND "_s + longitudes;
-}
-
-const QString locatedSql = u"SELECT fileId, timestamp, latitude, longitude, place, placeCountry, isFavorite FROM media "
-                           u"WHERE isLivePhotoVideo = 0 AND isArchived = 0 AND latitude IS NOT NULL AND longitude IS NOT NULL"_s;
-
-std::vector<domain::LocatedItem> fetchLocated(store::AccountStore &store, const QString &sql, const QList<store::SqlValue> &args)
-{
-    std::vector<domain::LocatedItem> result;
-    auto statement = store.db().prepare(sql);
-    statement.bindAll(args);
-    while (statement.step()) {
-        auto item = domain::LocatedItem::make(statement.int64(0), statement.real(1), statement.real(2), statement.real(3),
-                                              statement.text(4), statement.text(5), statement.boolean(6));
-        if (item.coordinate.isValid())
-            result.push_back(item);
-    }
-    return result;
-}
-
 } // namespace
 
 std::vector<domain::LocatedItem> ThenNowModel::readLocated(store::AccountStore &store)
 {
-    return fetchLocated(store, locatedSql, {});
+    return store::IndexQueries::locatedItems(store.db());
 }
 
 QList<float> ThenNowModel::signature(const QImage &image)
@@ -131,12 +90,8 @@ ThenNowModel::ThenNowModel(QObject *parent)
 {
 }
 
-void ThenNowModel::setSession(core::Session *session)
+void ThenNowModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 
@@ -158,7 +113,7 @@ void ThenNowModel::reload()
     QtConcurrent::run([path] {
         Computed computed;
         try {
-            store::AccountStore store(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &store = store::threadReader(path);
             computed.spots = domain::ThenNow::spots(readLocated(store));
             QList<qint64> covers;
             for (const auto &spot : computed.spots) {
@@ -263,9 +218,8 @@ bool ThenNowModel::hasSpotAround(qint64 fileId)
     if (!item || !item->latitude || !item->longitude)
         return false;
     const domain::LocatedItem located = domain::LocatedItem::make(item->fileId, item->timestamp(), *item->latitude, *item->longitude);
-    QList<store::SqlValue> args;
-    const QString condition = nearCondition(located.coordinate, domain::ThenNow::radius, args);
-    const auto nearby = fetchLocated(m_session->store(), locatedSql + u" AND "_s + condition, args);
+    const auto nearby =
+        store::IndexQueries::locatedItemsNear(m_session->store().db(), located.coordinate, domain::ThenNow::radius);
     return domain::ThenNow::spotAround(located, nearby).has_value();
 }
 
@@ -278,9 +232,9 @@ bool ThenNowModel::openAround(qint64 fileId)
         return false;
     const auto located = domain::LocatedItem::make(item->fileId, item->timestamp(), *item->latitude, *item->longitude, item->place,
                                                    item->placeCountry, item->isFavorite);
-    QList<store::SqlValue> args;
-    const QString condition = nearCondition(located.coordinate, domain::ThenNow::radius, args);
-    const auto spot = domain::ThenNow::spotAround(located, fetchLocated(m_session->store(), locatedSql + u" AND "_s + condition, args));
+    const auto spot = domain::ThenNow::spotAround(
+        located,
+        store::IndexQueries::locatedItemsNear(m_session->store().db(), located.coordinate, domain::ThenNow::radius));
     if (!spot)
         return false;
     setCurrent(spot, QDateTime::fromSecsSinceEpoch(qint64(item->timestamp())).date().year());

@@ -14,11 +14,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QLoggingCategory>
-#include <QSettings>
-#include <QUuid>
 #include <QNetworkInformation>
+#include <QSettings>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QUuid>
 
 Q_LOGGING_CATEGORY(lcOffline, "ncp.offline")
 
@@ -495,7 +496,7 @@ void OfflineFiles::requestPass(bool full)
 
 void OfflineFiles::onProgress(int done, int total, const QString &)
 {
-    m_status = tr("Downloading for offline use… %1 of %2").arg(done).arg(total);
+    m_status = tr("Downloading for offline use… %1 of %2").arg(QLocale().toString(done), QLocale().toString(total));
     Q_EMIT progressChanged();
 }
 

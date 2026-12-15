@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// Rename… (SPEC-2026-11-27 §7.1 row §16.4.2, Apple §16.4.2): a pattern with token buttons and a start number, the new names
 /// previewed before anything changes.
@@ -51,10 +52,10 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Label { text: qsTr("Pattern:") }
             TextField {
                 id: patternField
@@ -73,7 +74,7 @@ Dialog {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Theme.spacingXs
             Repeater {
                 model: dialog.fixes.tokens
                 delegate: Button {
@@ -102,17 +103,18 @@ Dialog {
             model: dialog.preview
             ScrollBar.vertical: ScrollBar {}
             delegate: RowLayout {
+                id: rowDelegate
                 required property var modelData
                 width: list.width - 12
-                spacing: 8
-                Label { textFormat: Text.PlainText; Layout.preferredWidth: (list.width - 40) / 2; elide: Text.ElideMiddle; color: Theme.secondaryText; text: modelData.oldName }
+                spacing: Theme.spacingM
+                Label { textFormat: Text.PlainText; Layout.preferredWidth: (list.width - 40) / 2; elide: Text.ElideMiddle; color: Theme.secondaryText; text: rowDelegate.modelData.oldName }
                 Label { text: "→"; color: Theme.tertiaryText }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
-                    text: modelData.newName
-                    font.weight: modelData.changed ? Font.DemiBold : Font.Normal
+                    text: rowDelegate.modelData.newName
+                    font.weight: rowDelegate.modelData.changed ? Font.DemiBold : Font.Normal
                 }
             }
         }

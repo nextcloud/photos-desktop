@@ -151,6 +151,7 @@ void Session::start()
     connect(m_outbox, &store::Outbox::albumChanged, this, [this](const QString &id) { refreshAlbum(id, true); });
     connect(m_outbox, &store::Outbox::albumsChanged, this, [this] { refreshAlbums(true); });
     connect(m_outbox, &store::Outbox::userConfigRefused, this, &Session::detectFeatures);
+    connect(m_outbox, &store::Outbox::userConfigRetried, this, &Session::detectFeatures);
     connect(m_outbox, &store::Outbox::filesChanged, this, [this] {
         // Give the server a moment, then pick up what changed.
         QTimer::singleShot(1500, this, [this] { Q_EMIT syncRequested(int(store::SyncEngine::Reconcile::IfDue)); });

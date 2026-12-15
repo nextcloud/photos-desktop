@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -22,7 +24,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
@@ -84,15 +86,15 @@ ColumnLayout {
         title: qsTr("Destination on your Nextcloud")
         GridLayout {
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 8
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingM
             Layout.fillWidth: true
 
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
             // capture: the server folder browser instead of a typed path (SPEC §7.17.1, SPEC-2026-11-27 §8.4).
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
                     textFormat: Text.PlainText
@@ -110,7 +112,7 @@ ColumnLayout {
                 }
             }
 
-            Item { width: 1; height: 1; visible: !Backup.folderInTimeline }
+            Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1; visible: !Backup.folderInTimeline }
             RowLayout {
                 visible: !Backup.folderInTimeline
                 Layout.fillWidth: true
@@ -119,7 +121,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
-                    color: Theme.isWindows ? "#9d5d00" : "#c64600"
+                    color: Theme.warning
                     text: qsTr("This folder is not one of your timeline folders (%1), so backed-up photos would not show up in your library.").arg(Backup.timelineFolders.join(", "))
                 }
                 Button {
@@ -134,7 +136,9 @@ ColumnLayout {
                 textRole: "text"
                 valueRole: "value"
                 model: [
+                    //: How backed-up photos are sorted into subfolders: not at all
                     { value: "none", text: qsTr("None") },
+                    //: How backed-up photos are sorted into subfolders: one folder per year
                     { value: "year", text: qsTr("Year") },
                     { value: "yearMonth", text: qsTr("Year and month") },
                     { value: "yearMonthDay", text: qsTr("Year, month and day") }
@@ -156,7 +160,7 @@ ColumnLayout {
                 onActivated: Backup.setOption("naming", currentValue)
             }
 
-            Item { width: 1; height: 1; visible: Backup.naming === "filesApp" }
+            Item { Layout.preferredWidth: 1; Layout.preferredHeight: 1; visible: Backup.naming === "filesApp" }
             CheckBox {
                 visible: Backup.naming === "filesApp"
                 text: qsTr("Start names with “Photo” or “Video”")
@@ -164,6 +168,7 @@ ColumnLayout {
                 onToggled: Backup.setOption("typePrefix", checked)
             }
 
+            //: Label before an example of a folder path
             Label { text: qsTr("Example"); color: Theme.secondaryText }
             Label {
                 textFormat: Text.PlainText
@@ -180,43 +185,44 @@ ColumnLayout {
         Repeater {
             model: Backup.sources
             delegate: RowLayout {
+                id: rowDelegate
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 CheckBox {
-                    checked: modelData.enabled
-                    onToggled: Backup.setSourceOption(modelData.id, "enabled", checked)
-                    Accessible.name: modelData.label
+                    checked: rowDelegate.modelData.enabled
+                    onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "enabled", checked)
+                    Accessible.name: rowDelegate.modelData.label
                 }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
-                    Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label {
                         textFormat: Text.PlainText
-                        text: modelData.exists ? modelData.path : qsTr("%1 (not found)").arg(modelData.path)
-                        color: modelData.exists ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                        text: rowDelegate.modelData.exists ? rowDelegate.modelData.path : qsTr("%1 (not found)").arg(rowDelegate.modelData.path)
+                        color: rowDelegate.modelData.exists ? Theme.secondaryText : Theme.danger
                         font: Theme.smallFont
                         Layout.fillWidth: true
                         elide: Text.ElideMiddle
                     }
                     CheckBox {
                         text: qsTr("Download online-only files to back them up")
-                        checked: modelData.allowOnlineOnly
+                        checked: rowDelegate.modelData.allowOnlineOnly
                         font: Theme.smallFont
-                        onToggled: Backup.setSourceOption(modelData.id, "allowOnlineOnly", checked)
+                        onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "allowOnlineOnly", checked)
                     }
                     // capture: free up space (SPEC-2026-11-27 §8.1.6)
                     CheckBox {
                         text: qsTr("May be cleaned up (backed-up photos can be moved to the trash)")
-                        checked: modelData.mayCleanUp
+                        checked: rowDelegate.modelData.mayCleanUp
                         font: Theme.smallFont
-                        onToggled: Backup.setSourceOption(modelData.id, "mayCleanUp", checked)
+                        onToggled: Backup.setSourceOption(rowDelegate.modelData.id, "mayCleanUp", checked)
                     }
                 }
                 Button {
                     text: qsTr("Remove")
-                    onClicked: Backup.removeSource(modelData.id)
+                    onClicked: Backup.removeSource(rowDelegate.modelData.id)
                 }
             }
         }
@@ -227,7 +233,7 @@ ColumnLayout {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Add Folder…")
                 onClicked: folderDialog.open()
@@ -328,14 +334,14 @@ ColumnLayout {
     component Group: ColumnLayout {
         property string title
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Theme.spacingS
         enabled: Backup.enabled || title === qsTr("Account")
         opacity: enabled ? 1 : 0.55
         Label {
             textFormat: Text.PlainText
             text: parent.title
             font: Theme.sectionFont
-            Layout.topMargin: 6
+            Layout.topMargin: Theme.spacingS
         }
     }
 }

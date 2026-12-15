@@ -11,7 +11,9 @@
 #include <QJsonObject>
 #include <QJSValue>
 #include <QPalette>
+#include <QQmlContext>
 #include <QQmlListReference>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -144,6 +146,12 @@ bool covers(const QQuickItem *item, const QPointF &scenePoint)
 bool isPictureItem(const QQuickItem *item)
 {
     const QString type = typeName(item);
+    // A photo grid without photos draws nothing: its empty-state text stands on the page, not on a picture.
+    if (type == u"PhotoGrid"_s) {
+        const QObject *model = item->property("model").value<QObject *>();
+        if (!model || model->property("count").toInt() == 0)
+            return false;
+    }
     return type == u"Image"_s || type == u"AnimatedImage"_s || type == u"PhotoGrid"_s || type == u"VideoOutput"_s
            || type.startsWith(u"AmbientCover"_s) || type == u"ShaderEffectSource"_s;
 }
@@ -247,7 +255,11 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             auto *item = qobject_cast<QQuickItem *>(iface->object());
             const bool shown = !item || effectivelyVisible(item);
             if (shown && item && !state.disabled && item->isEnabled()) {
-                const QString name = iface->text(QAccessible::Name).trimmed();
+                QString name = iface->text(QAccessible::Name).trimmed();
+                // Qt 6.10 clears the name of a password field, whatever Accessible.name says (6.12 keeps it), and
+                // gives its placeholder as the description: that is what a screen reader has to go by there.
+                if (name.isEmpty() && role == QAccessible::EditableText)
+                    name = iface->text(QAccessible::Description).trimmed();
                 if ((isInteractive(role) || state.focusable) && name.isEmpty() && role != QAccessible::ScrollBar
                     && role != QAccessible::StaticText
                     && role != QAccessible::Window && role != QAccessible::Dialog)
@@ -314,6 +326,9 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             if (text.isEmpty() || item->property("color").metaType().id() != QMetaType::QColor)
                 continue;
             const QPointF centre = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            // Scrolled out of a clipping view (a card past the edge of a list): not drawn, nothing to read.
+            if (!covers(item, centre))
+                continue;
             QList<QColor> layers;
             bool overPicture = false;
             // A Label's own background (drawn under it, but its child in the item tree).
@@ -393,7 +408,10 @@ QString AccessibilityAudit::run(QQuickWindow *mainWindow, const QString &path, b
             for (const QColor &layer : std::as_const(layers))
                 background = background.alpha() == 0 ? layer : blend(layer, background);
             QColor foreground = item->property("color").value<QColor>();
-            foreground.setAlphaF(float(foreground.alphaF() * effectiveOpacity(item)));
+            const double shown = effectiveOpacity(item);
+            if (shown < 0.9) // fading in or out (a banner, a page transition): judged when it is there
+                continue;
+            foreground.setAlphaF(float(foreground.alphaF() * shown));
             const QFont font = item->property("font").value<QFont>();
             const double pixels = font.pixelSize() > 0 ? font.pixelSize() : font.pointSizeF() * 96.0 / 72.0;
             const bool large = pixels >= 24 || (pixels >= 18.66 && font.weight() >= QFont::Bold);

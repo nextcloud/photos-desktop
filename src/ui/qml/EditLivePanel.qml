@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,32 +15,36 @@ ColumnLayout {
 
     required property var model
 
-    spacing: 6
+    spacing: Theme.spacingS
     Item { implicitHeight: 2 }
     ButtonGroup { id: effects }
     Repeater {
         model: [
+            //: Effect of a Live Photo (a photo with a short motion clip): plays the motion as taken
             { effect: "live", title: qsTr("Live"), detail: qsTr("The photo with its motion, as taken.") },
+            //: Effect of a Live Photo: the motion repeats
             { effect: "loop", title: qsTr("Loop"), detail: qsTr("The motion plays over and over.") },
+            //: Effect of a Live Photo: the motion plays forwards and backwards
             { effect: "bounce", title: qsTr("Bounce"), detail: qsTr("The motion plays forwards and back.") },
             { effect: "longExposure", title: qsTr("Long Exposure"), detail: qsTr("Moving water and lights blur, as with a slow shutter.") }
         ]
         ColumnLayout {
+            id: columnDelegate
             required property var modelData
             Layout.leftMargin: Theme.margin
             Layout.rightMargin: Theme.margin
             spacing: 0
             RadioButton {
-                text: modelData.title
+                text: columnDelegate.modelData.title
                 ButtonGroup.group: effects
-                checked: panel.model.liveEffect === modelData.effect
-                onClicked: panel.model.liveEffect = modelData.effect
+                checked: panel.model.liveEffect === columnDelegate.modelData.effect
+                onClicked: panel.model.liveEffect = columnDelegate.modelData.effect
             }
             Label {
                 textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 Layout.fillWidth: true
-                text: modelData.detail
+                text: columnDelegate.modelData.detail
                 wrapMode: Text.Wrap
                 font: Theme.smallFont
                 color: Theme.secondaryText

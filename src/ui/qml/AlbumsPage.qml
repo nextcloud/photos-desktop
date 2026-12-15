@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -29,7 +31,7 @@ Page {
             text: qsTr("New Album")
             iconId: "add"
             primary: true
-            onClicked: { newAlbumDialog.pendingFileIds = []; newAlbumDialog.open() }
+            onClicked: Navigator.newAlbum([])
         }
         // Uploads while they run (feat/qt-upload)
         TransfersButton {}
@@ -71,7 +73,7 @@ Page {
             livingAlbumId: albumId // delight-a: living covers
             placeholderIcon: isShared ? "shared" : "album"
             offline: !!App.session && App.session.offline.pinned.indexOf("album:" + albumId) >= 0 // share-offline
-            onOpened: window.navigate("album", { albumId: albumId, title: title })
+            onOpened: Navigator.navigate("album", { albumId: albumId, title: title })
         }
     }
 
@@ -79,7 +81,7 @@ Page {
         anchors.centerIn: parent
         visible: albums.count === 0
         width: Math.min(parent.width - 48, 420)
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: page.kind === "shared" ? "shared" : "album"
@@ -107,7 +109,7 @@ Page {
             visible: page.kind === "own"
             text: qsTr("New Album")
             highlighted: true
-            onClicked: { newAlbumDialog.pendingFileIds = []; newAlbumDialog.open() }
+            onClicked: Navigator.newAlbum([])
         }
     }
 

@@ -10,10 +10,11 @@
 #include "media/FilmAudio.h" // media-finish
 #include "media/FilmFrameRenderer.h"
 #include "media/FilmScoreSynth.h"
-#include "store/AccountStore.h"
-#include "ui/Models.h"
-#include "ui/VideoController.h"
 #include "platform/AmbientDesktop.h" // d8-quality
+#include "store/FilmQueries.h"
+#include "store/Readers.h"
+#include "ui/PreviewUrl.h"
+#include "ui/VideoController.h"
 
 #include <QAccessible>
 #include <QCryptographicHash>
@@ -26,7 +27,6 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 #ifdef Q_OS_MACOS
@@ -47,84 +47,6 @@ using namespace ncp::domain;
 namespace ncp::ui {
 
 namespace {
-
-/// One read connection per worker thread and database file.
-store::AccountStore &filmReader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
-
-std::optional<FilmCrop> boxFromJson(const QString &json)
-{
-    const auto array = QJsonDocument::fromJson(json.toUtf8()).array();
-    if (array.size() != 4)
-        return std::nullopt;
-    return FilmCrop{array[0].toDouble(), array[1].toDouble(), array[2].toDouble(), array[3].toDouble()};
-}
-
-struct Loaded
-{
-    std::vector<FilmShot> shots;
-    std::vector<FilmShotSource> sources;
-    QHash<qint64, std::vector<FilmCrop>> faces;
-};
-
-/// The shots of a memory, in the order taken; archived items are left out (also when archived after the memory was
-/// computed), and so are a Live Photo's hidden video halves.
-Loaded loadShots(const QString &databasePath, const QList<qint64> &ids)
-{
-    Loaded result;
-    if (ids.isEmpty())
-        return result;
-    auto &db = filmReader(databasePath).db();
-    auto s = db.prepare(u"SELECT fileId, kind, mimeType, name, etag, hasPreview, width, height, coalesce(capturedAt, modifiedAt), "
-                        u"isFavorite, latitude, longitude, place, duration, livePhotoPeer FROM media "
-                        u"WHERE isArchived = 0 AND isLivePhotoVideo = 0 AND fileId IN ("_s
-                        + store::idList(ids) + u") ORDER BY coalesce(capturedAt, modifiedAt), fileId"_s);
-    while (s.step()) {
-        FilmShot shot;
-        FilmShotSource source;
-        shot.fileId = source.fileId = s.int64(0);
-        const bool video = s.text(1) == u"video";
-        source.mimeType = s.text(2);
-        source.name = s.text(3);
-        source.etag = s.text(4);
-        source.hasPreview = s.boolean(5);
-        source.width = s.isNull(6) ? 0 : s.integer(6);
-        source.height = s.isNull(7) ? 0 : s.integer(7);
-        shot.date = source.date = s.real(8);
-        shot.isFavorite = s.boolean(9);
-        shot.location = filmGeoPoint(s.isNull(10) ? std::nullopt : std::optional(s.real(10)),
-                                     s.isNull(11) ? std::nullopt : std::optional(s.real(11)));
-        shot.place = source.place = s.text(12);
-        source.livePeer = s.isNull(14) ? 0 : s.int64(14);
-        if (source.width > 0 && source.height > 0)
-            shot.aspectRatio = double(source.width) / source.height;
-        if (video && VideoController::canPlay(source.mimeType, source.name)) {
-            shot.kind = FilmShot::Kind::Video;
-            shot.clip = s.isNull(13) ? FilmPlan::longestClip : s.real(13);
-        } else if (!video && source.livePeer > 0) {
-            shot.kind = FilmShot::Kind::LivePhoto;
-            shot.clip = FilmPlan::liveMotion;
-        }
-        result.shots.push_back(shot);
-        result.sources.push_back(source);
-    }
-    // Recognize's face boxes: where the camera should look.
-    auto f = db.prepare(u"SELECT fileId, box FROM personItem WHERE box IS NOT NULL AND fileId IN ("_s + store::idList(ids) + u')');
-    while (f.step()) {
-        if (const auto box = boxFromJson(f.text(1)))
-            result.faces[f.int64(0)].push_back(*box);
-    }
-    return result;
-}
 
 /// The faces to frame: the larger ones (tiny faces in the background would pull the camera away), with room around them.
 std::optional<FilmCrop> focusOf(const std::vector<FilmCrop> &faces)
@@ -176,14 +98,6 @@ FilmController::FilmController(QObject *parent)
 {
 }
 
-void FilmController::setSession(core::Session *session)
-{
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
-}
-
 bool FilmController::systemReducesMotion()
 {
     // d8-quality: one source of truth for Reduce Motion (also Motion.qml, living covers, Then and Now).
@@ -223,12 +137,12 @@ void FilmController::loadMemory(const QVariantMap &memory)
     const auto generation = ++m_generation;
     QtConcurrent::run([path = m_session->databasePath(), ids] {
         try {
-            return loadShots(path, ids);
+            return store::FilmQueries::memoryShots(store::threadReader(path).db(), ids, &VideoController::canPlay);
         } catch (const store::SqlError &error) {
             qCWarning(lcFilm) << "film:" << error.message();
-            return Loaded{};
+            return store::FilmQueries::MemoryShots{};
         }
-    }).then(this, [this, generation](Loaded loaded) {
+    }).then(this, [this, generation](store::FilmQueries::MemoryShots loaded) {
         if (generation != m_generation)
             return;
         m_shots = std::move(loaded.shots);
@@ -280,41 +194,7 @@ void FilmController::loadThroughTheYears(const QString &person)
     QtConcurrent::run([path = m_session->databasePath(), person] {
         std::vector<FilmShotSource> faces;
         try {
-            auto &db = filmReader(path).db();
-            auto s = db.prepare(u"SELECT m.fileId, m.etag, m.mimeType, m.name, m.hasPreview, m.width, m.height, "
-                                u"coalesce(m.capturedAt, m.modifiedAt), m.isFavorite, p.box FROM personItem p "
-                                u"JOIN media m ON m.fileId = p.fileId WHERE p.person = ? AND m.isArchived = 0 "
-                                u"AND m.kind = 'image' AND m.isLivePhotoVideo = 0"_s);
-            s.bind(1, person);
-            std::vector<ThroughTheYears::Sample> samples;
-            QHash<qint64, FilmShotSource> byId;
-            while (s.step()) {
-                FilmShotSource source;
-                source.fileId = s.int64(0);
-                source.etag = s.text(1);
-                source.mimeType = s.text(2);
-                source.name = s.text(3);
-                source.hasPreview = s.boolean(4);
-                source.width = s.isNull(5) ? 0 : s.integer(5);
-                source.height = s.isNull(6) ? 0 : s.integer(6);
-                source.date = s.real(7);
-                source.face = boxFromJson(s.text(9));
-                const double aspect = source.width > 0 && source.height > 0 ? double(source.width) / source.height : 4.0 / 3;
-                samples.push_back({source.fileId, source.date, source.face, s.boolean(8), aspect});
-                byId.insert(source.fileId, source);
-            }
-            // Within a period the best face that can be lined up: without landmarks, a box wide enough to estimate the
-            // eyes from.
-            for (const auto &group : ThroughTheYears::candidates(samples)) {
-                for (const auto &pick : group) {
-                    const auto &source = byId[pick.sample.fileId];
-                    if (source.face && source.face->width >= ThroughTheYears::smallestEstimatedFace && source.width > 0
-                        && source.height > 0) {
-                        faces.push_back(source);
-                        break;
-                    }
-                }
-            }
+            faces = store::FilmQueries::throughTheYearsFaces(store::threadReader(path).db(), person);
         } catch (const store::SqlError &error) {
             qCWarning(lcFilm) << "through the years:" << error.message();
         }

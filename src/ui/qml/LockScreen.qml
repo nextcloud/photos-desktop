@@ -94,14 +94,13 @@ Popup {
                                         : qsTr("Unlock with %1.").arg(AppLock.systemAuthName))
                       : qsTr("Enter your app PIN to unlock.")
             }
-            Button {
+            IconButton {
                 Layout.alignment: Qt.AlignHCenter
                 visible: AppLock.systemAuthAvailable
                 enabled: !AppLock.authenticating
                 highlighted: !AppLock.hasPin
                 text: qsTr("Unlock")
-                icon.name: Theme.iconName("lock")
-                icon.source: Theme.iconSource("lock")
+                iconId: "lock"
                 onClicked: AppLock.unlock()
             }
             TextField {
@@ -137,7 +136,7 @@ Popup {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                color: Theme.danger
                 text: AppLock.lockoutRemaining > 0
                       ? qsTr("Too many wrong PINs. Try again in %n second(s).", "", AppLock.lockoutRemaining)
                       : AppLock.message

@@ -6,7 +6,6 @@
 
 import QtQuick
 import QtQuick.Templates as T
-import QtQuick.Controls.impl
 import QtQuick.Effects
 
 T.Dialog {
@@ -27,11 +26,11 @@ T.Dialog {
     spacing: 6
 
     enter: Transition {
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
-        NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: 200; easing.type: Easing.OutCubic }
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: AdwTokens.fading(150); easing.type: Easing.OutCubic }
+        NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: AdwTokens.moving(200); easing.type: Easing.OutCubic }
     }
     exit: Transition {
-        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 }
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: AdwTokens.fading(120) }
     }
 
     background: Item {
@@ -59,7 +58,7 @@ T.Dialog {
         wrapMode: Text.Wrap
         maximumLineCount: 2
         font.bold: true
-        font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.2)
+        font.pixelSize: Math.round(Application.font.pixelSize * 1.2)
         topPadding: 22
         bottomPadding: 6
         leftPadding: 24
@@ -73,7 +72,7 @@ T.Dialog {
 
     T.Overlay.modal: Rectangle {
         color: Qt.rgba(0, 0, 0, AdwTokens.dark ? 0.45 : 0.25)
-        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Behavior on opacity { NumberAnimation { duration: AdwTokens.fading(150) } }
     }
 
     T.Overlay.modeless: Rectangle {

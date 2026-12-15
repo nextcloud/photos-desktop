@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The number of #include lines in src/ui that name a header of src/net (scripts/check-layering.sh).
+# It may only go down: lower it with scripts/check-layering.sh --update-baseline.
+ui-net=14

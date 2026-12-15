@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtLocation
@@ -58,7 +60,7 @@ Item {
             minimumZoomLevel: 1.5
             maximumZoomLevel: 19
             center: root.hasPosition ? QtPositioning.coordinate(root.latitude, root.longitude) : QtPositioning.coordinate(30, 10)
-            color: Theme.dark ? "#1f2326" : "#e9eef2"
+            color: Theme.mapBackground
             function useCustomMapType() {
                 for (let i = 0; i < supportedMapTypes.length; ++i) {
                     if (supportedMapTypes[i].style === MapType.CustomMap) {
@@ -117,14 +119,14 @@ Item {
                         anchors.centerIn: parent
                         width: 22
                         height: 22
-                        radius: 11
+                        radius: height / 2
                         color: Qt.rgba(0, 0, 0, 0.18) // a soft halo, so the pin reads on light and dark tiles
                     }
                     Rectangle {
                         anchors.centerIn: parent
                         width: 16
                         height: 16
-                        radius: 8
+                        radius: height / 2
                         color: Theme.accent
                         border.width: 3
                         border.color: "white"
@@ -167,7 +169,7 @@ Item {
         rightPadding: 5
         textFormat: Text.RichText
         text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
-        font.pixelSize: 10
+        font.pixelSize: Theme.fontSize(10)
         color: "#333333"
         linkColor: "#1a5fb4"
         background: Rectangle { color: Qt.rgba(1, 1, 1, 0.8) }
@@ -180,11 +182,12 @@ Item {
         visible: root.interactive
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 8
-        spacing: 4
+        anchors.margins: Theme.spacingM
+        spacing: Theme.spacingXs
         Repeater {
             model: [{ label: "+", step: 1, tip: qsTr("Zoom In") }, { label: "−", step: -1, tip: qsTr("Zoom Out") }]
             delegate: AbstractButton {
+                id: abstractButtonDelegate
                 required property var modelData
                 width: 28
                 height: 28
@@ -194,7 +197,7 @@ Item {
                 Accessible.name: text
                 contentItem: Label {
                     textFormat: Text.PlainText
-                    text: modelData.label
+                    text: abstractButtonDelegate.modelData.label
                     color: "#222222"
                     font.pixelSize: 18
                     horizontalAlignment: Text.AlignHCenter

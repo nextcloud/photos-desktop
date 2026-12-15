@@ -18,6 +18,7 @@
 
 #include "core/Session.h"
 #include "domain/GlobeTravel.h"
+#include "SessionBound.h"
 
 #include <QImage>
 #include <QObject>
@@ -29,11 +30,14 @@
 #include <deque>
 #include <memory>
 
-class QNetworkAccessManager;
+namespace ncp::core {
+class CountryLookup;
+class MapTileMosaic;
+} // namespace ncp::core
 
 namespace ncp::ui {
 
-class GlobeModel : public QObject
+class GlobeModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -64,8 +68,6 @@ public:
     explicit GlobeModel(QObject *parent = nullptr);
     ~GlobeModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     int year() const { return m_year; }
     void setYear(int year);
@@ -82,7 +84,7 @@ public:
     QString textureSource() const { return m_textureSource; }
     bool has3D() const;
     int placesWithoutCountry() const;
-    bool lookingUp() const { return !m_lookups.empty(); }
+    bool lookingUp() const;
 
     Q_INVOKABLE void reload();
     /// Asks Nominatim for the countries of the places the server has none for (see the class comment).
@@ -110,10 +112,11 @@ private:
     void rebuild();
     void renderTexture();
     void loadBaseMap();
-    void lookUpNext();
     QHash<int, QString> cachedCountries(const domain::GlobeTravel &history) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
+    void sessionBound() override;
     bool m_loading = false;
     /// A reload asked for while one runs: runs again once it is done (its data may be stale).
     bool m_loadAgain = false;
@@ -127,14 +130,9 @@ private:
     bool m_baseMapRequested = false;
     QString m_textureSource;
     quint64 m_textureGeneration = 0;
-    QNetworkAccessManager *m_network = nullptr;
-    struct Lookup
-    {
-        int place;
-        domain::GeoCoordinate coordinate;
-    };
-    std::deque<Lookup> m_lookups;
-    QTimer m_lookupTimer;
+    /// The network side (core): the map tiles, and the country lookup the user asks for.
+    core::MapTileMosaic *m_tiles = nullptr;
+    core::CountryLookup *m_lookup = nullptr;
 };
 
 } // namespace ncp::ui

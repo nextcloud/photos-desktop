@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -16,7 +17,7 @@
 
 namespace ncp::ui {
 
-class PhotoOfDayModel : public QObject
+class PhotoOfDayModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -31,8 +32,6 @@ class PhotoOfDayModel : public QObject
 
 public:
     explicit PhotoOfDayModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool available() const { return m_fileId > 0; }
     qint64 fileId() const { return m_fileId; }
     QString etag() const { return m_etag; }
@@ -47,7 +46,8 @@ Q_SIGNALS:
     void changed();
 
 private:
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     qint64 m_fileId = 0;
     QString m_etag;
     QString m_mimeType;

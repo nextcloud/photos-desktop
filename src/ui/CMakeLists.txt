@@ -3,6 +3,18 @@
 
 set(NCP_QML_FILES
     qml/Main.qml
+    # The main window's parts and the singletons through which other files reach them (qml-structure).
+    qml/AppCommands.qml
+    qml/SelectionState.qml
+    qml/Overlays.qml
+    qml/AppWindowParts.qml
+    qml/Commands.qml
+    qml/AppWindow.qml
+    qml/Navigator.qml
+    qml/Notifier.qml
+    qml/IconAction.qml
+    qml/IconButton.qml
+    qml/IconToolButton.qml
     qml/Theme.qml
     qml/Icon.qml
     qml/AppMenuBar.qml
@@ -23,6 +35,10 @@ set(NCP_QML_FILES
     qml/LoginLinkDialog.qml
     qml/Viewer.qml
     qml/ViewerButton.qml
+    # The photo stage the four viewers share (viewer-stage), its buttons, and its automation command.
+    qml/ViewerStage.qml
+    qml/StageButton.qml
+    qml/ViewerStages.js
     qml/InfoPanel.qml
     qml/MessageBanner.qml
     qml/NewAlbumDialog.qml
@@ -48,7 +64,10 @@ set(NCP_QML_FILES
     qml/BackupPage.qml
     qml/BackupSettingsPage.qml
     qml/ImportWindow.qml)
-list(APPEND NCP_QML_FILES qml/Automation.qml) # the automation commands of Main.qml (screenshots, UI smoke tests)
+# The automation commands (screenshots, UI smoke tests): the registry, and the command tables that are loaded only when
+# automation is on.
+list(APPEND NCP_QML_FILES qml/AutomationRegistry.qml qml/Automation.qml qml/OverlaysAutomation.qml)
+set_source_files_properties(qml/AutomationRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # share-offline: album sharing, public albums, deep links, offline files (SPEC §7.6, §4.8, §7.19).
 list(APPEND NCP_QML_FILES
     qml/AlbumShareDialog.qml
@@ -74,6 +93,7 @@ list(APPEND NCP_QML_FILES
     qml/MemoryPage.qml
     qml/SearchPage.qml
     qml/SearchChip.qml
+    qml/TextLineButton.qml
     qml/SmartAlbumPage.qml
     qml/CommandPalette.qml
     qml/LockScreen.qml
@@ -194,6 +214,8 @@ set(NCP_D8_SOURCES
     PerfProbe.h PerfProbe.cpp
     SmartOfflineModel.h SmartOfflineModel.cpp) # memory-perf: smart offline (Apple §15.8.1)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Commands.qml qml/AppWindow.qml qml/Navigator.qml qml/Notifier.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(file ${NCP_QML_FILES})
     get_filename_component(name ${file} NAME)
     set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
@@ -219,19 +241,22 @@ qt_add_qml_module(ncp_ui
     QML_FILES ${NCP_QML_FILES}
     RESOURCES ${NCP_RESOURCES}
     SOURCES
-        Models.h Models.cpp
-        PhotoGrid.h PhotoGrid.cpp
+        SessionBound.h SessionBound.cpp
+        MediaModel.h MediaModel.cpp AlbumModel.h AlbumModel.cpp PlaceModel.h PlaceModel.cpp
+        PreviewUrl.h PreviewUrl.cpp
+        PhotoGrid.h PhotoGrid.cpp PhotoGridBadges.h PhotoGridBadges.cpp
         PreviewProvider.h PreviewProvider.cpp
         # Manual upload, drag and drop, local viewer (feat/qt-upload)
         PhotoDrag.h PhotoDrag.cpp
         LocalViewerModel.h LocalViewerModel.cpp
         # Discover (map, people, tags, folders)
-        DiscoverModels.h DiscoverModels.cpp
+        MapClusterModel.h MapClusterModel.cpp TagModel.h TagModel.cpp PersonModel.h PersonModel.cpp
+        FolderModel.h FolderModel.cpp LabelActions.h LabelActions.cpp MapSettings.h MapSettings.cpp DiscoverModelsShared.h
         # share-offline
         AlbumSharing.h AlbumSharing.cpp
         PublicAlbum.h PublicAlbum.cpp GuardedImageResponse.h
         LinkRouter.h LinkRouter.cpp
-        EditorModel.h EditorModel.cpp
+        EditorModel.h EditorModel.cpp EditorCanvas.h EditorCanvas.cpp
         # edit2: the long exposure of Live Photos, presets' thumbnails
         EditLiveFrames.h EditLiveFrames.cpp
         # core-finish: video, blurhash, diagnostics, trash, clean up, metadata editing
@@ -241,12 +266,14 @@ qt_add_qml_module(ncp_ui
         TrashModel.h TrashModel.cpp
         MetadataEditor.h MetadataEditor.cpp
         CleanupModel.h CleanupModel.cpp
-        SearchModels.h SearchModels.cpp
+        SearchModel.h SearchModel.cpp MemoryModel.h MemoryModel.cpp SmartAlbumModel.h SmartAlbumModel.cpp
+        CommandPaletteModel.h CommandPaletteModel.cpp VocabularyLoader.h VocabularyLoader.cpp SearchModelsShared.h
         AppLockController.h AppLockController.cpp
         NotificationCenter.h NotificationCenter.cpp
         DesktopSearchProvider.h DesktopSearchProvider.cpp
         # photographer: culling, similar photos, Insights, external editors, loupe analysis
-        CullModels.h CullModels.cpp
+        CullActions.h CullActions.cpp SimilarSearch.h SimilarSearch.cpp SimilarShotsModel.h SimilarShotsModel.cpp
+        InsightsModel.h InsightsModel.cpp CullEditorsModel.h CullEditorsModel.cpp CullModelsShared.h
         CullAnalysis.h CullAnalysis.cpp
         # capture: the server folder browser (SPEC-2026-11-27 §8.4)
         CaptureFolderModel.h CaptureFolderModel.cpp
@@ -277,17 +304,14 @@ qt_add_qml_module(ncp_ui
         ${NCP_D8_SOURCES} # d8-quality
         ${NCP_VIEWER_SOURCES} # viewer: the info panel's facts
     IMPORTS QtQuick QtQuick.Controls QtQuick.Layouts
+    DEPENDENCIES Nextcloud.Photos.Core
     NO_PLUGIN_OPTIONAL)
 target_include_directories(ncp_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ncp_ui PUBLIC ncp_core Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia PRIVATE ncp_settings)
 # Discover (map): Qt Location's Map with the OSM plugin.
 target_link_libraries(ncp_ui PUBLIC Qt6::Location Qt6::Positioning)
-# Discover: platform integration and notify_push.
+# Discover: platform integration (notify_push and its WebSocket are in core).
 target_link_libraries(ncp_ui PUBLIC ncp_platform)
-if(TARGET Qt6::WebSockets)
-    target_link_libraries(ncp_ui PRIVATE Qt6::WebSockets)
-    target_compile_definitions(ncp_ui PRIVATE NCP_HAVE_WEBSOCKETS)
-endif()
 
 # edit2: the GPU renderer of the editor's live preview (when Qt Shader Tools is there).
 if(TARGET ncp_editgpu)
@@ -296,15 +320,13 @@ endif()
 
 # linux-polish: the GNOME look's libadwaita-style controls (a QML style that falls back to Fusion).
 add_subdirectory(adwaita)
+# The QML module Nextcloud.Photos.Core (App, Uploads, Backup, …), which the QML files of this module import.
+add_subdirectory(coreqml)
+target_link_libraries(ncp_ui PUBLIC ncp_coreqml)
 # Films: Reduce Motion is read from the system's accessibility settings on the Mac; the video export writes with
 # AVFoundation there (Qt's Darwin backend takes no frames from the app).
 if(APPLE)
     enable_language(OBJCXX)
-    target_sources(ncp_ui PRIVATE FilmAssetWriter.h macos/FilmAssetWriterMac.mm)
-    set_source_files_properties(macos/FilmAssetWriterMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-    # testdata: video frames for the export's clips and the long exposure (Darwin gives a QVideoSink no frames).
-    target_sources(ncp_ui PRIVATE FilmClipReader.h macos/FilmClipReaderMac.mm)
-    set_source_files_properties(macos/FilmClipReaderMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(ncp_ui PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
 endif()

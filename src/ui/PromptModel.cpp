@@ -9,6 +9,7 @@
 #include "domain/DateText.h"
 #include "platform/DesktopNotifier.h"
 #include "store/FamilyStore.h"
+#include "store/IndexQueries.h"
 
 #include <QCryptographicHash>
 #include <QSettings>
@@ -41,13 +42,14 @@ QString PromptModel::key(const QString &name) const
            u'/' + name;
 }
 
-void PromptModel::setSession(core::Session *session)
+void PromptModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
-    m_session = session;
+}
+
+void PromptModel::sessionAssigned()
+{
     if (m_session) {
         // Albums change when the photos were added (here or in the Apple app): counts again.
         connect(m_session, &core::Session::syncChanged, this, [this] {
@@ -55,7 +57,10 @@ void PromptModel::setSession(core::Session *session)
                 reload();
         });
     }
-    Q_EMIT sessionChanged();
+}
+
+void PromptModel::sessionBound()
+{
     reload();
     // linux-pass: QML may set remindersHere before the session (and the session comes after the sign-in): a due
     // reminder waited for the first 15-minute check.
@@ -166,11 +171,9 @@ void PromptModel::reload()
         m_weekItems = ids.join(u',');
         m_weekCount = int(ids.size());
         if (!albumId.isEmpty()) {
-            auto statement = m_session->store().db().prepare(u"SELECT fileId FROM albumItem WHERE albumId = ?"_s);
-            statement.bind(1, albumId);
-            while (statement.step()) {
-                if (week.contains(statement.int64(0)))
-                    m_addedIds.append(statement.int64(0));
+            for (const qint64 id : store::IndexQueries::albumFileIds(m_session->store().db(), albumId)) {
+                if (week.contains(id))
+                    m_addedIds.append(id);
             }
         }
         const QDateTime since = QSettings().value(key(u"since"_s), now).toDateTime();

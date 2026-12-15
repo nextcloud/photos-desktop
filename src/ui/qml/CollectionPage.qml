@@ -3,7 +3,6 @@
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -75,6 +74,7 @@ Page {
             if (page.album.location)
                 parts.push(page.album.location)
             if (page.album.collaborators && page.album.collaborators.length > 0)
+                //: Adjective in an album's subtitle: this album is shared with others
                 parts.push(qsTr("Shared"))
             if (page.isOffline)
                 parts.push(qsTr("Available offline"))
@@ -89,14 +89,14 @@ Page {
             text: qsTr("Upload to Album…")
             iconId: "upload"
             visible: page.albumId.length > 0 && !page.album.isShared
-            onClicked: window.uploadController.chooseFiles(page.albumId)
+            onClicked: AppWindow.uploadController.chooseFiles(page.albumId)
         }
         // delight-a: Add from Phone (SPEC-2026-11-27 §8.9)
         HeaderButton {
             text: qsTr("Add from Phone…")
             iconId: "phone"
-            visible: page.albumId.length > 0 && !page.album.isShared && window.commands.addFromPhone.enabled
-            onClicked: window.commands.addFromPhone.trigger()
+            visible: page.albumId.length > 0 && !page.album.isShared && Commands.all.addFromPhone.enabled
+            onClicked: Commands.all.addFromPhone.trigger()
         }
         // share-offline
         HeaderButton {
@@ -124,7 +124,7 @@ Page {
                 const indices = []
                 for (let i = 0; i < media.count; ++i)
                     indices.push(i)
-                window.openDelightPage("CollagePage.qml", { fileIds: media.fileIds(indices), cardTitle: page.album.title || page.title })
+                Navigator.openDelightPage("CollagePage.qml", { fileIds: media.fileIds(indices), cardTitle: page.album.title || page.title })
             }
         }
         HeaderButton {
@@ -224,7 +224,7 @@ Page {
             if (page.StackView.view && page.StackView.view.depth > 1)
                 page.StackView.view.pop()
             else
-                window.navigate("albums")
+                Navigator.navigate("albums")
         }
     }
 }

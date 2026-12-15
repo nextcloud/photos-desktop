@@ -32,7 +32,7 @@ T.Switch {
                                : AdwTokens.fg(control.down ? 0.3 : control.hovered ? 0.2 : 0.15)
         border.width: control.visualFocus ? 2 : 0
         border.color: AdwTokens.tint(AdwTokens.accent, 0.5)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: AdwTokens.fading(120) } }
 
         Rectangle {
             width: 20
@@ -46,7 +46,7 @@ T.Switch {
             border.color: Qt.rgba(0, 0, 0, 0.12)
             Behavior on x {
                 enabled: !control.down
-                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: AdwTokens.moving(120); easing.type: Easing.OutCubic }
             }
         }
     }

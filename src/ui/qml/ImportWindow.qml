@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,7 +15,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: importWindow
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 980
     height: 720
@@ -80,9 +82,9 @@ ApplicationWindow {
     // P and 1–5 select it, X deselects it; the marks are given to the files once they are on the server.
     property string cullPath: ""
     function cullKey(text) {
-        if (cullPath.length === 0 || !window.cull)
+        if (cullPath.length === 0 || !AppWindow.cull)
             return false
-        const mark = window.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
+        const mark = AppWindow.cull.actions.importKey(Backup.importDeviceId, cullPath, text)
         const key = text.toLowerCase()
         if (key === "x")
             Backup.setImportSelected(cullPath, false)
@@ -99,26 +101,27 @@ ApplicationWindow {
         clip: true
         focus: true
         Keys.onPressed: event => {
-            if (window.cull && window.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
+            if (AppWindow.cull && AppWindow.cull.actions.isCullingKey(event.text, event.modifiers) && importWindow.cullKey(event.text))
                 event.accepted = true
         }
-        spacing: 16
+        spacing: Theme.spacingXxl
         model: Backup.importDays
         ScrollBar.vertical: ScrollBar {}
         delegate: ColumnLayout {
+            id: columnDelegate
             required property var modelData
             width: days.width
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
-                text: modelData.title
+                text: columnDelegate.modelData.title
                 font: Theme.sectionFont
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Theme.spacingXs
                 Repeater {
-                    model: modelData.items
+                    model: columnDelegate.modelData.items
                     delegate: Item {
                         id: tile
                         required property var modelData
@@ -144,16 +147,16 @@ ApplicationWindow {
                             visible: tile.modelData.mark !== "new"
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 20
                             width: markLabel.implicitWidth + 12
                             radius: 10
-                            color: Qt.rgba(0, 0, 0, 0.6)
+                            color: Theme.scrim
                             Label {
                                 id: markLabel
                                 textFormat: Text.PlainText
                                 anchors.centerIn: parent
-                                color: "white"
+                                color: Theme.overlayText
                                 font: Theme.smallFont
                                 text: tile.modelData.mark === "importedBefore" ? qsTr("Imported before") : qsTr("On your Nextcloud")
                             }
@@ -162,26 +165,30 @@ ApplicationWindow {
                             visible: tile.modelData.mark === "new"
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.margins: 4
+                            anchors.margins: Theme.spacingXs
                             height: 18
                             width: newLabel.implicitWidth + 10
                             radius: 9
                             color: Theme.accentFill // d8-quality: contrast
-                            Label { id: newLabel; anchors.centerIn: parent; color: "white"; font: Theme.smallFont; text: qsTr("New") }
+                            Label { id: newLabel; anchors.centerIn: parent; color: Theme.textOnAccent; font: Theme.smallFont; text: qsTr("New") }
                         }
                         // photographer: the culling mark given here.
                         Label {
                             textFormat: Text.PlainText
-                            readonly property string markText: window.cull
-                                ? (window.cull.actions.revision, window.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)) : ""
+                            readonly property string markText: {
+                                if (!AppWindow.cull)
+                                    return ""
+                                void AppWindow.cull.actions.revision
+                                return AppWindow.cull.actions.importMarkText(Backup.importDeviceId, tile.modelData.relativePath)
+                            }
                             visible: markText.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 28
                             text: markText
-                            color: "#ffcc00"
+                            color: Theme.overlayStar
                             padding: 3
-                            background: Rectangle { radius: 4; color: Qt.rgba(0, 0, 0, 0.6) }
+                            background: Rectangle { radius: Theme.badgeRadius; color: Theme.scrim }
                         }
                         CheckBox {
                             anchors.right: parent.right
@@ -194,10 +201,10 @@ ApplicationWindow {
                             visible: tile.modelData.isVideo
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 6
+                            anchors.margins: Theme.spacingS
                             iconId: "video"
                             size: 14
-                            color: "white"
+                            color: Theme.overlayText
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -230,14 +237,15 @@ ApplicationWindow {
         GridLayout {
             id: footerGrid
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.spacingXl
             columns: 4
-            columnSpacing: 10
-            rowSpacing: 6
+            columnSpacing: Theme.spacingL
+            rowSpacing: Theme.spacingS
+            //: Label before the destination folder of an import ("To: /Photos/Camera")
             Label { text: qsTr("To"); color: Theme.secondaryText }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 TextField {
                     id: destination
                     Layout.fillWidth: true
@@ -258,7 +266,9 @@ ApplicationWindow {
             TextField {
                 id: album
                 Layout.fillWidth: true
+                //: Placeholder: no album chosen
                 placeholderText: qsTr("None")
+                Accessible.name: placeholderText
                 selectByMouse: true
             }
             CheckBox {
@@ -310,8 +320,8 @@ ApplicationWindow {
 
     onClosing: {
         Backup.closeImport()
-        if (window.cull)
-            window.cull.actions.applyPendingMarks() // photographer
+        if (AppWindow.cull)
+            AppWindow.cull.actions.applyPendingMarks() // photographer
     }
 
     CaptureFolderPicker {
@@ -321,6 +331,17 @@ ApplicationWindow {
         acceptText: qsTr("Import Here")
         timelineFolders: Backup.timelineFolders
         onChosen: path => destination.text = path
+    }
+
+    // Messages about this window show in it (Notifier.qml).
+    MessageBanner {
+        id: windowBanner
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        Component.onCompleted: Notifier.add(windowBanner)
+        Component.onDestruction: Notifier.remove(windowBanner)
     }
 
     // Reachable from the tray while the app is locked: the lock screen covers this window too (SPEC §8).

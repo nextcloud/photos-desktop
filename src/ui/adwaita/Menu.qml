@@ -5,7 +5,6 @@
 
 import QtQuick
 import QtQuick.Templates as T
-import QtQuick.Controls.impl
 import QtQuick.Effects
 import QtQuick.Window
 
@@ -24,10 +23,10 @@ T.Menu {
     delegate: MenuItem { }
 
     enter: Transition {
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: AdwTokens.fading(120) }
     }
     exit: Transition {
-        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 100 }
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: AdwTokens.fading(100) }
     }
 
     contentItem: ListView {

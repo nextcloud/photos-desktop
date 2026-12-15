@@ -43,19 +43,19 @@ PhotoFacts::PhotoFacts(QObject *parent) : QObject(parent)
             });
 }
 
-void PhotoFacts::setSession(core::Session *session)
+void PhotoFacts::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     disconnect(m_facts);
-    if (auto *insights = core::InsightsService::of(session)) {
+    if (auto *insights = core::InsightsService::of(m_session)) {
         m_facts = connect(insights, &core::InsightsService::factsChanged, this, [this](FileId fileId) {
             if (fileId == m_fileId)
                 reload();
         });
     }
-    Q_EMIT sessionChanged();
+}
+
+void PhotoFacts::sessionBound()
+{
     reload();
 }
 

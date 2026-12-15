@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -23,7 +25,7 @@ Page {
         id: trash
         session: AppLock.archiveUnlocked ? App.session : null
         onCountChanged: page.selection = ({})
-        onFinished: message => window.showMessage(message)
+        onFinished: message => Notifier.showMessage(message)
     }
 
     function select(row, modifiers) {
@@ -64,6 +66,7 @@ Page {
         }
         HeaderButton {
             id: moreButton
+            //: Button that opens a menu with further commands
             text: qsTr("More")
             iconId: "more"
             visible: AppLock.archiveUnlocked
@@ -156,7 +159,7 @@ Page {
         Label {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottomMargin: 10
+            anchors.bottomMargin: Theme.spacingL
             visible: trash.count > 0
             text: qsTr("Items in the trash bin are deleted for good after a while, as your server is set up.")
             color: Theme.tertiaryText
@@ -167,7 +170,7 @@ Page {
             anchors.centerIn: parent
             visible: !trash.loading && trash.count === 0
             width: Math.min(parent.width - 48, 420)
-            spacing: 10
+            spacing: Theme.spacingL
             Icon { Layout.alignment: Qt.AlignHCenter; iconId: "trash"; size: 56; color: Theme.tertiaryText }
             Label {
                 Layout.fillWidth: true

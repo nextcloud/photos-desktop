@@ -123,7 +123,7 @@ Page {
                         required property var modelData
                         readonly property var keep: page.keeperOf(modelData)
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Theme.spacingS
                         Label {
                             textFormat: Text.PlainText
                             text: qsTr("%n copies", "", setView.modelData.copies.length) + " · " + App.formatBytes(setView.modelData.wasted)
@@ -132,7 +132,7 @@ Page {
                         }
                         Flow {
                             Layout.fillWidth: true
-                            spacing: 12
+                            spacing: Theme.spacingXl
                             Repeater {
                                 model: setView.modelData.copies
                                 delegate: SelectableTile {
@@ -223,7 +223,7 @@ Page {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                Layout.bottomMargin: 16
+                Layout.bottomMargin: Theme.spacingXxl
                 wrapMode: Text.Wrap
                 color: Theme.tertiaryText
                 font: Theme.smallFont
@@ -254,7 +254,7 @@ Page {
         onAccepted: {
             cleanup.deleteFiles(ids)
             similarShots.model.reload() // photographer
-            window.showMessage(qsTr("Deleted %n item(s).", "", ids.length))
+            Notifier.showMessage(qsTr("Deleted %n item(s).", "", ids.length))
         }
     }
 
@@ -270,17 +270,17 @@ Page {
         Layout.rightMargin: Theme.margin
         implicitHeight: column.implicitHeight + 28
         radius: Theme.cardRadius
-        color: Theme.isWindows ? (Theme.dark ? "#2d2d2d" : "#ffffff") : Theme.placeholder
+        color: Theme.cardBackground
         border.color: Theme.separator
         // Explicitly, so the section's own items do not go into `content`.
         children: ColumnLayout {
             id: column
             anchors.fill: parent
             anchors.margins: 14
-            spacing: 12
+            spacing: Theme.spacingXl
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: Theme.spacingXl
                 Icon { iconId: section.iconId; size: 22; color: Theme.accent }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -298,7 +298,7 @@ Page {
             ColumnLayout {
                 id: body
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: Theme.spacingXl
             }
         }
     }
@@ -310,7 +310,7 @@ Page {
         signal toggled(var fileId)
         Layout.fillWidth: true
         visible: items.length > 0
-        spacing: 12
+        spacing: Theme.spacingXl
         Repeater {
             model: flow.items
             delegate: SelectableTile {
@@ -335,7 +335,7 @@ Page {
         signal deleteSelected()
         readonly property var chosen: page.selected(items, selection)
         visible: items.length > 0
-        spacing: 8
+        spacing: Theme.spacingM
         Button { text: qsTr("Select All"); onClicked: buttons.selectAll() }
         Button {
             text: qsTr("Delete %n Item(s)…", "", buttons.chosen.ids.length) + (buttons.chosen.ids.length > 0 ? " (" + App.formatBytes(buttons.chosen.bytes) + ")" : "")

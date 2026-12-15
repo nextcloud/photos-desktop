@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -49,12 +51,12 @@ Page {
             iconId: "free-up"
             visible: Backup.enabled && Backup.canFreeUp
             enabled: !Backup.freeUpBusy
-            onClicked: window.uploadController.showFreeUp()
+            onClicked: AppWindow.uploadController.showFreeUp()
         }
         HeaderButton {
             text: qsTr("Backup Settings")
             iconId: "settings"
-            onClicked: window.openSettingsPage("backup")
+            onClicked: Navigator.openSettingsPage("backup")
         }
         HeaderButton {
             visible: Theme.isWindows // linux-polish: GNOME's primary menu is in the sidebar's header bar
@@ -85,7 +87,7 @@ Page {
                 Layout.topMargin: 48
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 12
+                spacing: Theme.spacingXl
                 Icon {
                     Layout.alignment: Qt.AlignHCenter
                     iconId: "upload"
@@ -109,7 +111,7 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     text: qsTr("Set Up Backup…")
                     highlighted: true
-                    onClicked: window.openSettingsPage("backup")
+                    onClicked: Navigator.openSettingsPage("backup")
                 }
             }
 
@@ -118,17 +120,17 @@ Page {
                 visible: Backup.enabled
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 8
+                    anchors.margins: Theme.spacingXxl
+                    spacing: Theme.spacingM
                     RowLayout {
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Layout.fillWidth: true
                         Icon {
                             iconId: Backup.phase === "upToDate" ? "check" : Backup.phase === "paused" ? "pause"
                                     : Backup.phase === "failed" || Backup.phase === "incomplete" ? "info" : "upload"
                             size: 22
-                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? (Theme.isWindows ? "#c42b1c" : "#e01b24")
-                                   : Backup.phase === "upToDate" ? (Theme.dark ? "#57e389" : "#26a269") : Theme.accent
+                            color: Backup.phase === "failed" || Backup.phase === "incomplete" ? Theme.danger
+                                   : Backup.phase === "upToDate" ? Theme.success : Theme.accent
                         }
                         ColumnLayout {
                             spacing: 2
@@ -158,7 +160,7 @@ Page {
                     }
                     RowLayout {
                         visible: Backup.phase === "uploading" && Backup.currentPath.length > 0
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Image {
                             Layout.preferredWidth: 40
                             Layout.preferredHeight: 40
@@ -201,8 +203,8 @@ Page {
                 accent: true
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 10
+                    anchors.margins: Theme.spacingXxl
+                    spacing: Theme.spacingL
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Already on your server: %1 · Will upload: %2")
@@ -219,7 +221,7 @@ Page {
                         text: qsTr("Photos that the Nextcloud apps, the web or another computer already uploaded are recognised by their capture time, size and name, and are not uploaded again.")
                     }
                     RowLayout {
-                        spacing: 8
+                        spacing: Theme.spacingM
                         Button {
                             text: qsTr("Start Backup")
                             highlighted: true
@@ -241,7 +243,7 @@ Page {
                 count: (Backup.counts.pending || 0) + (Backup.counts.failed || 0)
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     Repeater {
                         model: Backup.failed.concat(Backup.waiting).slice(0, 120)
                         delegate: LocalTile {
@@ -269,6 +271,7 @@ Page {
 
             Section {
                 visible: Backup.enabled && page.showDetails && Backup.waiting.length > 0
+                //: Section title: files that wait to be uploaded
                 title: qsTr("Waiting")
                 count: Backup.counts.pending || 0
                 Repeater {
@@ -334,19 +337,20 @@ Page {
                 Repeater {
                     model: Backup.devices
                     delegate: RowLayout {
+                        id: rowDelegate
                         required property var modelData
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: Theme.spacingL
                         Icon { iconId: "device"; size: 20; color: Theme.secondaryText }
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Label { textFormat: Text.PlainText; text: modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.root; color: Theme.secondaryText; font: Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideMiddle }
                         }
                         Button {
                             text: qsTr("Import…")
-                            onClicked: Backup.openImport(modelData.id)
+                            onClicked: Backup.openImport(rowDelegate.modelData.id)
                         }
                     }
                 }
@@ -385,10 +389,10 @@ Page {
         Layout.fillWidth: true
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
-        spacing: 8
+        spacing: Theme.spacingM
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: section.title
@@ -401,14 +405,17 @@ Page {
                 color: Theme.secondaryText
             }
             Item { Layout.fillWidth: true }
-            ToolButton {
-                icon.name: Theme.iconName("forward")
-                icon.source: Theme.iconSource("forward")
+            IconToolButton {
+                iconId: "forward"
                 icon.width: 14
                 icon.height: 14
                 rotation: section.collapsed ? 0 : 90
                 onClicked: section.collapsed = !section.collapsed
+                //: Verb: expands a collapsed section (the opposite is "Hide")
                 Accessible.name: section.collapsed ? qsTr("Show") : qsTr("Hide")
+                ToolTip.visible: hovered || visualFocus
+                ToolTip.delay: 600
+                ToolTip.text: Accessible.name
             }
         }
         Label {
@@ -429,47 +436,49 @@ Page {
     }
 
     component FileRow: RowLayout {
+        id: fileRow
         property var entry
         property string detail
         property bool warning: false
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Theme.spacingL
         Image {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(64, 64)
-            source: entry && entry.url ? entry.url + "?max=64" : ""
+            source: fileRow.entry && fileRow.entry.url ? fileRow.entry.url + "?max=64" : ""
         }
         ColumnLayout {
             spacing: 0
             Layout.fillWidth: true
-            Label { textFormat: Text.PlainText; text: entry ? entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            Label { textFormat: Text.PlainText; text: fileRow.entry ? fileRow.entry.name : ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
             Label {
                 textFormat: Text.PlainText
-                text: detail
-                visible: detail.length > 0
-                color: warning ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
+                text: fileRow.detail
+                visible: fileRow.detail.length > 0
+                color: fileRow.warning ? Theme.danger : Theme.secondaryText
                 font: Theme.smallFont
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
             }
         }
-        ToolButton {
-            icon.name: Theme.iconName("folder")
-            icon.source: Theme.iconSource("folder")
+        IconToolButton {
+            iconId: "folder"
             icon.width: 16
             icon.height: 16
-            visible: entry && entry.path.length > 0
-            onClicked: Backup.openLocalFolder(entry.path)
-            ToolTip.visible: hovered
+            visible: fileRow.entry && fileRow.entry.path.length > 0
+            onClicked: Backup.openLocalFolder(fileRow.entry.path)
+            ToolTip.visible: hovered || visualFocus
+            Accessible.name: ToolTip.text
             ToolTip.delay: 600
             ToolTip.text: Theme.isWindows ? qsTr("Show in Explorer") : Theme.isMac ? qsTr("Show in Finder") : qsTr("Show in File Manager")
         }
     }
 
     component LocalTile: Item {
+        id: localTile
         property var entry
         width: 112
         height: 112
@@ -479,32 +488,32 @@ Page {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(224, 224)
-            source: entry && entry.url ? entry.url + "?max=256" : ""
+            source: localTile.entry && localTile.entry.url ? localTile.entry.url + "?max=256" : ""
         }
         // "Not backed up" badge (Apple §21.1.1: icloud.slash), or the failure mark.
         Rectangle {
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 4
+            anchors.margins: Theme.spacingXs
             width: 22
             height: 22
-            radius: 11
-            color: entry && entry.attempts > 0 ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Qt.rgba(0, 0, 0, 0.55)
+            radius: height / 2
+            color: localTile.entry && localTile.entry.attempts > 0 ? Theme.dangerFill : Theme.badgeBackground
             Icon {
                 anchors.centerIn: parent
-                iconId: entry && entry.attempts > 0 ? "info" : "upload"
+                iconId: localTile.entry && localTile.entry.attempts > 0 ? "info" : "upload"
                 size: 13
-                color: "white"
+                color: Theme.overlayText
             }
         }
         Icon {
-            visible: entry && entry.isVideo
+            visible: localTile.entry && localTile.entry.isVideo
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: 5
             iconId: "video"
             size: 14
-            color: "white"
+            color: Theme.overlayText
         }
         ToolTip.visible: tileMouse.containsMouse
         ToolTip.delay: 500
@@ -513,7 +522,7 @@ Page {
             id: tileMouse
             anchors.fill: parent
             hoverEnabled: true
-            onDoubleClicked: Qt.openUrlExternally(App.fileUrl(entry.path))
+            onDoubleClicked: Qt.openUrlExternally(App.fileUrl(localTile.entry.path))
         }
         Accessible.name: entry ? entry.name + ", " + qsTr("Not backed up") : ""
     }

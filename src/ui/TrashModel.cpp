@@ -23,12 +23,8 @@ TrashModel::TrashModel(QObject *parent)
 {
 }
 
-void TrashModel::setSession(core::Session *session)
+void TrashModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

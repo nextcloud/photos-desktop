@@ -17,32 +17,32 @@ Last update: 2026-12-03 (rewritten against the 2026-11-30 spec's milestones; the
 
 | Platform | Build | Tests | Run |
 |---|---|---|---|
-| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ 61/61 suites (`-Werror`, `scripts/check.sh`) | ✅ against the local test server (all pages below seen via the automation interface) |
-| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings; CI (Ubuntu 24.04, Qt 6.10.1) on every push | ✅ all 61 suites in CI with `-Werror`; on devel 47/47 suites on 2026-11-28, before the round-2 merges (with GPU, FFmpeg, gphoto2, minizip, Quick 3D) | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; also real GNOME Shell 50 and KWin 6 Wayland sessions (headless) |
+| macOS 27 (dev) | ✅ Homebrew Qt 6.12 | ✅ every suite registered in `tests/CMakeLists.txt` (67 on 2026-12-06; `ctest -N` counts them), `-Werror`, `scripts/check.sh`; also under ASan/UBSan (`asan` preset) | ✅ against the local test server (all pages below seen via the automation interface) |
+| Linux | ✅ devel server, Ubuntu 26.04, Qt 6.10.2, GCC 15, no warnings; CI (Ubuntu 24.04, Qt 6.10.1) on every push | ✅ all suites in CI with `-Werror`; on devel 47/47 suites on 2026-11-28, before the round-2 merges (with GPU, FFmpeg, gphoto2, minizip, Quick 3D) | ✅ under Xvfb: every round-1 and round-2 page in the GNOME (light/dark) and KDE looks; also real GNOME Shell 50 and KWin 6 Wayland sessions (headless) |
 | Windows 11 | ✅ CI (MSVC 2022, Qt 6.10.1; release builds with libheif/LibRaw/Exiv2/QtKeychain) | ✅ all suites in CI, plus Windows-only tests on a real desktop session (watching, policies, platform layer, screensaver, D3D11/WARP GPU, FFmpeg exports) and an installed-app job (MSI install, `.scr`, tray, self-upgrade to a newer MSI) | 🟡 never run by a person (owner's choice) |
 
 ## D0 — Foundation
 
 | Item | Status | Notes |
 |---|---|---|
-| Repo, CMake, presets, licences, REUSE, CI (Linux/Windows/macOS + REUSE), `scripts/check.sh` / `check.ps1` | ✅ | Warnings are errors on Linux, macOS and Windows (C4702 from Qt headers off); `NCP_WARNINGS_AS_ERRORS` on by default; `CMakePresets.json` (`dev-debug`, `release`, `release-all-deps`); a conservative `.clang-tidy` |
-| `vcpkg.json` with a pinned baseline (SPEC §3.1) | ⬜ | CI and the release workflow install vcpkg packages in classic mode |
+| Repo, CMake, presets, licences, REUSE, CI (Linux/Windows/macOS + REUSE), `scripts/check.sh` / `check.ps1` | ✅ | Warnings are errors on Linux, macOS and Windows (C4702 from Qt headers off); `NCP_WARNINGS_AS_ERRORS` on by default; `CMakePresets.json` (`dev-debug`, `release`, `ci`, `asan`, `release-all-deps`); a conservative `.clang-tidy`; hardening options (`NCP_HARDENING`); CI also has lint, sanitizer and `--self-test` steps and a qmllint ratchet (2026-12-06: written, not yet run on GitHub) |
+| `vcpkg.json` with a pinned baseline (SPEC §3.1) | 🟡 | Manifest with vcpkg's 2026.10.16 baseline; CI and the release workflow install from it (2026-12-06: resolved with `vcpkg install --dry-run` on the Mac, not yet run on Windows) |
 | `Brand` type (SPEC §4.9) | ⬜ | Branding values are still written where they are used |
 | Networking, DAV/OCS, Photos API, initial-state scraper, feature detection | ✅ | Unit tests + local servers |
 | Login Flow v2 in the browser, pasted links, desktop-client accounts, certificates | ✅ | Browser flow end to end (headless Chromium), trust dialog over a self-signed HTTPS front, desktop client 4.x accounts offered |
 | Accounts (add, switch, remove with revocation, remote wipe) | ✅ | Revocation and remote wipe verified on :8089 (wipe locally, then confirm) |
-| Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store |
+| Secrets in the keychain (QtKeychain) | 🟡 | Mac debug builds use a file store; a release package (`NCP_DEV_OVERRIDES=OFF`) cannot be built without QtKeychain and never uses the file store |
 | Store, migrations (v11), change notifications | ✅ | Unit tests incl. 100k items |
 | Diagnostics: redacted rotating log, export | ✅ | Mac |
 | Policies (registry / policy.json) | ✅ | `policy.json` on Linux, all keys enforced; registry (HKCU/HKLM, any case, machine over user) verified on Windows CI |
 | Single instance, command line (`--minimized`, `--upload`, `--self-test`, links and files) | ✅ | Five launches at once → one instance (Windows CI) |
-| Automation interface (SPEC §11.3) | ✅ | Debug builds; release builds with `NCP_AUTOMATION=1` (CI's installed-app job); commands in `src/ui/qml/Automation.qml` |
+| Automation interface (SPEC §11.3) | ✅ | Debug builds; release builds with `NCP_AUTOMATION=1` (CI's installed-app job); commands in `src/ui/qml/Automation.qml` and `OverlaysAutomation.qml` |
 | Platform looks, menus, icons | ✅ / 🟡 | macOS ✅; Linux ✅ under Xvfb: GNOME header bar with client-side decorations (button layout from GNOME's setting, rounded corners), libadwaita-style controls (`Nextcloud.Photos.Adwaita` on top of Fusion), KDE Show Menubar (Ctrl+M), theme icons checked against Adwaita 50 / Breeze 6; Windows look not seen |
 | Mica backdrop on Windows (SPEC §6.3) | ⬜ | |
 | PhotoGrid (custom `QQuickItem`, 100k items) | ✅ | See D1 and [PERFORMANCE.md](PERFORMANCE.md) |
-| QML tests (SPEC §11.1) | ⬜ | Screens are checked through the automation interface |
+| QML tests (SPEC §11.1) | 🟡 | `test_qml_components` (shared components, Qt Quick Test) and `test_app_routes` (the built app: every route, QML errors, the accessibility audit on the core pages); no tests of the screens' logic yet |
 | Integration tests `NCP_IT_*` (SPEC §11.1) | ⬜ | Checked by hand against the local test servers so far |
-| `docs/ARCHITECTURE.md`, `docs/TESTING.md` | ⬜ | |
+| `docs/ARCHITECTURE.md`, `docs/TESTING.md` | 🟡 | [TESTING.md](TESTING.md) ✅ (the VM set-up of SPEC §11.2 is not in it); `ARCHITECTURE.md` ⬜ |
 
 ## D1 — Browse and view
 
@@ -120,13 +120,13 @@ Last update: 2026-12-03 (rewritten against the 2026-11-30 spec's milestones; the
 
 | Item | Status | Notes |
 |---|---|---|
-| MSI (WiX) and winget manifests | 🟡 | MSI built, installed, upgraded and uninstalled in CI; winget multi-file manifests (version, installer, default locale) in `packaging/windows/winget/`; unsigned until code signing (SPEC §15) |
-| Flatpak for Flathub | 🟡 | Built and started in CI by the release workflow; `--device=all` explained in the manifest; the git source for Flathub as a commented alternative to the local `dir` source; libheif with x265 for HEIC encoding; submission ⬜ |
+| MSI (WiX) and winget manifests | 🟡 | MSI built, installed, upgraded and uninstalled in CI; pre-releases of one version replace each other (`AllowSameVersionUpgrades`); winget multi-file manifests generated per release from the templates in `packaging/windows/winget/`; unsigned until code signing (SPEC §15) |
+| Flatpak for Flathub | 🟡 | Built and started in CI by the release workflow; `--device=all`, sound, UDisks2 and removable media (read only) explained in the manifest; screenshots in the metainfo; the git source for Flathub as a commented alternative to the local `dir` source; libheif with x265 for HEIC encoding; submission ⬜ |
 | Translations | 🟡 | English source with plurals (`tools/fill-english-plurals.py` after `update_translations`); `.tx/config` with a placeholder project; the Transifex resource and bot ⬜ |
 | Accessibility pass | 🟡 | Built-in audit (`a11y-audit`): 0 unnamed/role/keyboard findings on the Mac and in the Linux looks; Orca's AT-SPI tree checked on Linux; Narrator/NVDA not run — [ACCESSIBILITY.md](ACCESSIBILITY.md) |
 | Performance pass ([SPEC §10](SPEC.md#10-performance-budgets)) | 🟡 | 100k items: cold start 0.8 s, scrolling without dropped frames (Mac, devel); memory 0.83–1.05 GB Mac footprint (was 1.0–1.17; CPU side ~400 MB, our textures < 70 MB, Metal itself ~170 MB); reference PCs not measured — [PERFORMANCE.md](PERFORMANCE.md) |
 | README as a product page with screenshots | 🟡 | Linux screenshots (GNOME, KDE); Windows screenshots ⬜ |
-| `docs/RELEASE-CHECKLIST.md` | ⬜ | |
+| `docs/RELEASE-CHECKLIST.md` | ✅ | [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md); the release workflow writes `SHA256SUMS`, attests provenance and drafts the GitHub release (2026-12-06: written, first run on GitHub ⬜) |
 
 ## Implemented ahead of the milestones
 
@@ -181,20 +181,20 @@ stay (owner, 2026-12-03).
 
 ## Open v1 items
 
-- **D0:** the `Brand` type; `vcpkg.json`; `docs/ARCHITECTURE.md` and `docs/TESTING.md`; QML tests; the `NCP_IT_*`
-  integration tests.
+- **D0:** the `Brand` type; `docs/ARCHITECTURE.md`; QML tests; the `NCP_IT_*` integration tests.
 - **D2:** `album-covers.json` and `settings.json` (SPEC §5.7).
 - **D3:** start with the session inside Flatpak through the Background portal (🔧 in progress); GNOME without a tray:
   the detection and the explanation in Settings.
 - **D4:** Extract text (the panel with the server's OCR, and Windows OCR).
 - **D5:** HEIC encoding for Save as Copy.
 - **D6:** the Mica backdrop; code signing, the winget and Flathub submissions, the Transifex resource (SPEC §15);
-  `docs/RELEASE-CHECKLIST.md`; Windows screenshots; Narrator/NVDA; the reference-PC measurements.
+  Windows screenshots; Narrator/NVDA; the reference-PC measurements.
 
 ## Known small issues
 
-- Windows look on the Mac: the selected Map segment's text looks dimmed. (The elided "Curves" tab is probably fixed by
-  the shared editor tab widths; not seen.)
+- (The selected Map segment's text in the Windows look is fixed: it was white on the white pill. The elided "Curves"
+  tab is probably fixed by the shared editor tab widths; not seen.)
+- Right-to-left: the sidebar mirrors; the memories strip's edge fade and the photo grid's order do not yet.
 - Server limits: Photos drops dates before 1970 (shows the upload date); no server EXIF for RAW/HEIC (Insights misses RAW cameras); `.cr3` has no MIME type. Written up as issues to file in [UPSTREAM.md](UPSTREAM.md).
 - Fixed in round 4: PhotoGrid width binding loop, Travel dialog loop, KDE Undo/Redo dimming, batch-preset button order, GNOME Then and Now icon, Live badge on bright photos, RAW panel wording.
 - Fixed in round 2: Highlights slider position, `selectionAllFavorite`, the delete dialog's binding loop, pages left

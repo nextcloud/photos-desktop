@@ -16,7 +16,7 @@ HeaderButton {
     iconId: Uploads.running || Uploads.failedCount > 0 || !recentlyFinished ? "transfers" : "check"
     primary: Uploads.running
     visible: Uploads.running || Uploads.failedCount > 0 || recentlyFinished
-    onClicked: window.uploadController.showTransfers(button)
+    onClicked: AppWindow.uploadController.showTransfers(button)
 
     Connections {
         target: Uploads
@@ -37,7 +37,7 @@ HeaderButton {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
         height: 3
         radius: 1.5
         color: Theme.placeholder
@@ -46,7 +46,7 @@ HeaderButton {
             height: parent.height
             radius: parent.radius
             color: Theme.accent
-            Behavior on width { NumberAnimation { duration: 150 } }
+            Behavior on width { NumberAnimation { duration: Motion.fast } }
         }
     }
     // Something failed: a red dot.
@@ -54,10 +54,10 @@ HeaderButton {
         visible: Uploads.failedCount > 0 && !Uploads.running
         width: 8
         height: 8
-        radius: 4
-        color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+        radius: height / 2
+        color: Theme.danger
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
     }
 }

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -62,7 +64,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: Theme.spacingL
 
         Label {
             Layout.fillWidth: true
@@ -74,7 +76,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Theme.smallFont
-            color: GuestMode.protectedExit ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+            color: GuestMode.protectedExit ? Theme.secondaryText : Theme.danger
             text: GuestMode.protectedExit
                   ? (AppLock.systemAuthAvailable ? qsTr("Ending Guest Mode asks for %1.").arg(AppLock.systemAuthName)
                                                  : qsTr("Ending Guest Mode asks for your app PIN."))

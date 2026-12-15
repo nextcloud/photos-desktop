@@ -14,7 +14,7 @@ Dialog {
     contentWidth: 380 // linux-polish: not the one-line width of the wrapped text (the column sat off-centre)
 
     ColumnLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         width: 380
         Image {
             Layout.alignment: Qt.AlignHCenter

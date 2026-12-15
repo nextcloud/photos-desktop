@@ -97,93 +97,116 @@ QJsonArray collaboratorsToJson(const QList<Collaborator> &collaborators)
 
 namespace OutboxQueue {
 
+void applyOptimistic(AccountStore &store, const PendingOperation &op)
+{
+    auto &db = store.db();
+    const auto inAlbum = [&] {
+        return db
+            .scalar(u"SELECT 1 FROM albumItem WHERE albumId = ? AND fileId = ?"_s,
+                    {op.payload.value(u"albumId").toString(), op.fileId})
+            .has_value();
+    };
+    // Optimistic change (SPEC §5.4.4).
+    using K = PendingOperation::Kind;
+    const QString albumId = op.payload.value(u"albumId").toString();
+    switch (op.kind) {
+    case K::Favorite:
+        store.setFavorite({op.fileId}, op.payload.value(u"favorite").toBool());
+        break;
+    case K::Delete:
+        store.removeItems({op.fileId});
+        break;
+    case K::Move: {
+        const auto destination = op.payload.value(u"destination").toString();
+        store.updatePath(op.fileId, destination);
+        break;
+    }
+    case K::AlbumAdd: {
+        // The count follows the membership: applied a second time (Retry before the album was read again) it must
+        // not count the photo twice.
+        if (auto item = store.anyItem(op.fileId)) {
+            const bool member = inAlbum();
+            store.addAlbumItems(albumId,
+                                {{*item, QString::number(op.fileId) + u'-' + item->name, u"user"_s, item->path}});
+            if (!member)
+                db.run(u"UPDATE album SET itemCount = itemCount + 1 WHERE id = ?"_s, {albumId});
+        }
+        break;
+    }
+    case K::AlbumRemove:
+        if (inAlbum()) {
+            store.removeAlbumItems(albumId, {op.fileId});
+            db.run(u"UPDATE album SET itemCount = max(0, itemCount - 1) WHERE id = ?"_s, {albumId});
+        }
+        break;
+    case K::AlbumCreate: {
+        Album album;
+        album.name = op.payload.value(u"name").toString();
+        album.title = album.name;
+        album.location = op.payload.value(u"location").toString();
+        db.run(u"INSERT OR IGNORE INTO album(id, kind, name, title, location, itemCount, lastModified) "
+               u"VALUES (?, 'own', ?, ?, ?, 0, ?)"_s,
+               {album.id(), album.name, album.title, album.location, now()});
+        break;
+    }
+    case K::AlbumDelete:
+        store.removeAlbum(albumId);
+        break;
+    case K::AlbumRename: {
+        const auto newName = op.payload.value(u"newName").toString();
+        db.run(u"UPDATE album SET id = ?, name = ?, title = ? WHERE id = ?"_s,
+               {u"own:"_s + newName, newName, newName, albumId});
+        db.run(u"UPDATE albumItem SET albumId = ? WHERE albumId = ?"_s, {u"own:"_s + newName, albumId});
+        break;
+    }
+    case K::AlbumUpdate:
+        if (op.payload.contains(u"location"))
+            db.run(u"UPDATE album SET location = ? WHERE id = ?"_s,
+                   {op.payload.value(u"location").toString(), albumId});
+        if (op.payload.contains(u"description"))
+            db.run(u"UPDATE album SET albumDescription = ? WHERE id = ?"_s,
+                   {op.payload.value(u"description").toString(), albumId});
+        if (op.payload.contains(u"cover"))
+            db.run(u"UPDATE album SET coverFileId = ? WHERE id = ?"_s,
+                   {qint64(op.payload.value(u"cover").toInteger()), albumId});
+        break;
+    // Tags (discover): the membership changes at once, so tag pages and search follow.
+    case K::TagAssign:
+        DiscoverStore(store).addTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
+        break;
+    case K::TagUnassign:
+        DiscoverStore(store).removeTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
+        break;
+    case K::AlbumCollaborators:
+        // share-offline: the list the user wants, until the server's list (with the link token) is read back.
+        db.run(u"UPDATE album SET collaborators = ? WHERE id = ?"_s,
+               {QString::fromUtf8(QJsonDocument(op.payload.value(u"desired").toArray()).toJson(QJsonDocument::Compact)),
+                albumId});
+        break;
+    case K::Metadata:
+        // The place is the server's to compute again; it is cleared until the item is read back.
+        if (op.payload.contains(u"capturedAt"))
+            db.run(u"UPDATE media SET capturedAt = ? WHERE fileId = ?"_s,
+                   {op.payload.value(u"capturedAt").toDouble(), op.fileId});
+        if (op.payload.value(u"removeLocation").toBool())
+            db.run(
+                u"UPDATE media SET latitude = NULL, longitude = NULL, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                {op.fileId});
+        else if (op.payload.contains(u"latitude"))
+            db.run(
+                u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
+                {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
+        break;
+    case K::UserConfig:
+        break; // kept by the session (features.json), not in the database
+    }
+}
+
 void enqueue(AccountStore &store, const PendingOperation &op)
 {
     auto &db = store.db();
     db.transaction([&] {
-        // Optimistic change (SPEC §5.4.4).
-        using K = PendingOperation::Kind;
-        const QString albumId = op.payload.value(u"albumId").toString();
-        switch (op.kind) {
-        case K::Favorite:
-            store.setFavorite({op.fileId}, op.payload.value(u"favorite").toBool());
-            break;
-        case K::Delete:
-            store.removeItems({op.fileId});
-            break;
-        case K::Move: {
-            const auto destination = op.payload.value(u"destination").toString();
-            store.updatePath(op.fileId, destination);
-            break;
-        }
-        case K::AlbumAdd: {
-            if (auto item = store.anyItem(op.fileId)) {
-                store.addAlbumItems(albumId, {{*item, QString::number(op.fileId) + u'-' + item->name, u"user"_s, item->path}});
-                db.run(u"UPDATE album SET itemCount = itemCount + 1 WHERE id = ?"_s, {albumId});
-            }
-            break;
-        }
-        case K::AlbumRemove:
-            store.removeAlbumItems(albumId, {op.fileId});
-            db.run(u"UPDATE album SET itemCount = max(0, itemCount - 1) WHERE id = ?"_s, {albumId});
-            break;
-        case K::AlbumCreate: {
-            Album album;
-            album.name = op.payload.value(u"name").toString();
-            album.title = album.name;
-            album.location = op.payload.value(u"location").toString();
-            db.run(u"INSERT OR IGNORE INTO album(id, kind, name, title, location, itemCount, lastModified) "
-                   u"VALUES (?, 'own', ?, ?, ?, 0, ?)"_s,
-                   {album.id(), album.name, album.title, album.location, now()});
-            break;
-        }
-        case K::AlbumDelete:
-            store.removeAlbum(albumId);
-            break;
-        case K::AlbumRename: {
-            const auto newName = op.payload.value(u"newName").toString();
-            db.run(u"UPDATE album SET id = ?, name = ?, title = ? WHERE id = ?"_s,
-                   {u"own:"_s + newName, newName, newName, albumId});
-            db.run(u"UPDATE albumItem SET albumId = ? WHERE albumId = ?"_s, {u"own:"_s + newName, albumId});
-            break;
-        }
-        case K::AlbumUpdate:
-            if (op.payload.contains(u"location"))
-                db.run(u"UPDATE album SET location = ? WHERE id = ?"_s, {op.payload.value(u"location").toString(), albumId});
-            if (op.payload.contains(u"description"))
-                db.run(u"UPDATE album SET albumDescription = ? WHERE id = ?"_s,
-                       {op.payload.value(u"description").toString(), albumId});
-            if (op.payload.contains(u"cover"))
-                db.run(u"UPDATE album SET coverFileId = ? WHERE id = ?"_s,
-                       {qint64(op.payload.value(u"cover").toInteger()), albumId});
-            break;
-        // Tags (discover): the membership changes at once, so tag pages and search follow.
-        case K::TagAssign:
-            DiscoverStore(store).addTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
-            break;
-        case K::TagUnassign:
-            DiscoverStore(store).removeTagMember(op.payload.value(u"tagId").toInteger(), op.fileId);
-            break;
-        case K::AlbumCollaborators:
-            // share-offline: the list the user wants, until the server's list (with the link token) is read back.
-            db.run(u"UPDATE album SET collaborators = ? WHERE id = ?"_s,
-                   {QString::fromUtf8(QJsonDocument(op.payload.value(u"desired").toArray()).toJson(QJsonDocument::Compact)),
-                    albumId});
-            break;
-        case K::Metadata:
-            // The place is the server's to compute again; it is cleared until the item is read back.
-            if (op.payload.contains(u"capturedAt"))
-                db.run(u"UPDATE media SET capturedAt = ? WHERE fileId = ?"_s, {op.payload.value(u"capturedAt").toDouble(), op.fileId});
-            if (op.payload.value(u"removeLocation").toBool())
-                db.run(u"UPDATE media SET latitude = NULL, longitude = NULL, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
-                       {op.fileId});
-            else if (op.payload.contains(u"latitude"))
-                db.run(u"UPDATE media SET latitude = ?, longitude = ?, place = NULL, placeCountry = NULL WHERE fileId = ?"_s,
-                       {op.payload.value(u"latitude").toDouble(), op.payload.value(u"longitude").toDouble(), op.fileId});
-            break;
-        case K::UserConfig:
-            break; // kept by the session (features.json), not in the database
-        }
+        applyOptimistic(store, op);
         QJsonObject payload = op.payload;
         payload[u"path"_s] = op.path;
         db.run(u"INSERT INTO operation(kind, payload, fileId, etag, state, createdAt) VALUES (?, ?, ?, ?, 'pending', ?)"_s,
@@ -746,13 +769,43 @@ void Outbox::undo(const PendingOperation &op)
 
 void Outbox::retryFailed()
 {
+    bool userConfig = false;
     try {
-        store().db().run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0, "
-                         u"serverErrors = 0, serverErrorSince = NULL WHERE state = 'failed'"_s);
+        // A failed operation's optimistic change was undone when it failed (the photo is back, the album has its old
+        // name): going back to pending applies it again, in the same transaction, as when it was queued.
+        auto &db = store().db();
+        db.transaction([&] {
+            std::vector<PendingOperation> failed;
+            {
+                auto statement = db.prepare(
+                    u"SELECT kind, payload, fileId, etag FROM operation WHERE state = 'failed' ORDER BY id"_s);
+                while (statement.step()) {
+                    const auto kind = PendingOperation::kindFromName(statement.text(0));
+                    if (!kind)
+                        continue; // `run` takes it out of the queue
+                    PendingOperation op;
+                    op.kind = *kind;
+                    op.payload = QJsonDocument::fromJson(statement.text(1).toUtf8()).object();
+                    op.fileId = statement.isNull(2) ? 0 : statement.int64(2);
+                    op.etag = statement.text(3);
+                    op.path = op.payload.value(u"path").toString();
+                    failed.push_back(std::move(op));
+                }
+            }
+            for (const auto &op : failed) {
+                OutboxQueue::applyOptimistic(store(), op);
+                userConfig = userConfig || op.kind == PendingOperation::Kind::UserConfig;
+            }
+            db.run(u"UPDATE operation SET state = 'pending', nextAttemptAt = NULL, lockedAttempts = 0, "
+                   u"serverErrors = 0, serverErrorSince = NULL WHERE state = 'failed'"_s);
+        });
     } catch (const SqlError &error) {
         reportDatabaseError(error);
         return;
     }
+    // The session keeps its copy of the Photos user config: it reads it again with what is pending on top.
+    if (userConfig)
+        Q_EMIT userConfigRetried();
     m_backoffUntil = 0;
     m_cancel->reset();
     run();

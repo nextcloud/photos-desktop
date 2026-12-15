@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -39,7 +41,7 @@ Dialog {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: Theme.spacingM
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -64,8 +66,8 @@ Dialog {
                 text: section
                 font: Theme.captionFont
                 color: Theme.secondaryText
-                topPadding: 10
-                bottomPadding: 4
+                topPadding: Theme.spacingL
+                bottomPadding: Theme.spacingXs
                 Accessible.role: Accessible.Heading
             }
             ScrollBar.vertical: ScrollBar {}
@@ -91,7 +93,7 @@ Dialog {
                 }
                 onClicked: ListView.view.currentIndex = index
                 contentItem: RowLayout {
-                    spacing: 6
+                    spacing: Theme.spacingS
                     CheckBox {
                         id: show
                         checked: rowDelegate.shown
@@ -113,27 +115,25 @@ Dialog {
                         elide: Text.ElideRight
                         color: rowDelegate.shown ? Theme.text : Theme.secondaryText
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: !rowDelegate.inAlbums
                         enabled: dialog.layout.revision >= 0 && dialog.layout.canMove(rowDelegate.rowId, -1)
-                        icon.name: Theme.iconName("back")
-                        icon.source: Theme.iconSource("back")
+                        iconId: "back"
                         rotation: 90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 up").arg(rowDelegate.text)
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Move Up")
                         onClicked: dialog.layout.move(rowDelegate.rowId, -1)
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: !rowDelegate.inAlbums
                         enabled: dialog.layout.revision >= 0 && dialog.layout.canMove(rowDelegate.rowId, 1)
-                        icon.name: Theme.iconName("back")
-                        icon.source: Theme.iconSource("back")
+                        iconId: "back"
                         rotation: -90
                         focusPolicy: Qt.NoFocus
                         Accessible.name: qsTr("Move %1 down").arg(rowDelegate.text)
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.text: qsTr("Move Down")
                         onClicked: dialog.layout.move(rowDelegate.rowId, 1)
                     }

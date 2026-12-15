@@ -10,6 +10,30 @@ function(ncp_add_test name)
     set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
 endfunction()
 
+# Properties of every test registered in this file, applied when the file has been read (deferred, so new tests are
+# simply added below and get them too).
+# - A time limit for each test, so a hang ends the run with the test's name instead of the CI job's limit
+#   (NCP_TEST_TIMEOUT, seconds; the asan preset raises it).
+# - NCP_DEV_SECRETS=1: no test reads or writes the real keychain of the machine (builds with QtKeychain).
+# - The tests with time budgets or timing windows never run next to another test (`ctest -j`): test_bandwidth measures
+#   transfer rates on the wall clock, the others have budgets (CPU time of the thread, tests/ThreadCpuTimer.h) or wait
+#   for short timers. Their label lets a run choose them (`ctest -L timing`) or leave them out (`-LE timing`).
+set(NCP_TEST_TIMEOUT 600 CACHE STRING "Time limit of each unit test in seconds")
+function(ncp_apply_test_properties)
+    get_property(tests DIRECTORY PROPERTY TESTS)
+    foreach(test IN LISTS tests)
+        set_tests_properties(${test} PROPERTIES TIMEOUT ${NCP_TEST_TIMEOUT})
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "NCP_DEV_SECRETS=1")
+    endforeach()
+    foreach(test test_bandwidth test_perf test_store test_timeline test_cache test_cache_store test_discover
+                 test_capture test_winshell)
+        if(TEST ${test})
+            set_tests_properties(${test} PROPERTIES RUN_SERIAL TRUE LABELS timing)
+        endif()
+    endforeach()
+endfunction()
+cmake_language(DEFER CALL ncp_apply_test_properties)
+
 ncp_add_test(test_model ncp_net)
 ncp_add_test(test_dav ncp_net)
 ncp_add_test(test_timeline ncp_domain)
@@ -99,8 +123,8 @@ set_tests_properties(test_editlive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 # testdata: on the Mac the motion is read with AVFoundation (FilmClipReader).
 if(APPLE)
     enable_language(OBJCXX)
-    target_sources(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm)
-    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/ui/macos/FilmClipReaderMac.mm TARGET_DIRECTORY test_editlive
+    target_sources(test_editlive PRIVATE ${PROJECT_SOURCE_DIR}/src/media/macos/FilmClipReaderMac.mm)
+    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/media/macos/FilmClipReaderMac.mm TARGET_DIRECTORY test_editlive
         PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(test_editlive PRIVATE Qt6::Concurrent "-framework Foundation" "-framework AVFoundation"
         "-framework CoreMedia" "-framework CoreVideo")
@@ -151,3 +175,41 @@ ncp_add_test(test_film_export ncp_ui)
 # (app/GuardedApplication.h).
 ncp_add_test(test_session_errors ncp_core)
 ncp_add_test(test_app_guard ncp_store)
+# ui-cpp: services and queries moved out of the view models (Rename…, folder rules).
+ncp_add_test(test_organize_services ncp_core)
+ncp_add_test(test_phone_upload ncp_core) # ui-cpp: Add from Phone's arrivals (the service was in the dialog's view model)
+ncp_add_test(test_index_queries ncp_core) # ui-cpp: the queries the view models ask the store for (were SQL in src/ui)
+ncp_add_test(test_edit_history ncp_edit) # ui-cpp: the editor's undo history (was inside ui/EditorModel)
+ncp_add_test(test_ui_models ncp_ui) # ui-cpp: the grid models, the search model, the grid's badges
+# leftovers: the blocking HTTP client against a scripted server: quitting ends waiting requests; Retry-After.
+ncp_add_test(test_http ncp_net Qt6::Concurrent)
+# leftovers: QML component tests (Qt Quick Test, SPEC §11.1): tests/qml/tst_*.qml run by tests/qml/main.cpp, which
+# registers the app's QML singletons over objects of its own. Fusion on every platform, so sizes do not depend on the
+# desktop's style.
+qt_add_executable(test_qml_components qml/main.cpp)
+target_link_libraries(test_qml_components PRIVATE ncp_ui ncp_uiplugin ncp_coreqml ncp_coreqmlplugin ncp_platform Qt6::QuickTest ncp_settings)
+target_compile_definitions(test_qml_components PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+set_target_properties(test_qml_components PROPERTIES WIN32_EXECUTABLE FALSE)
+add_test(NAME test_qml_components COMMAND test_qml_components)
+set_tests_properties(test_qml_components PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Fusion")
+# theme-tokens: the same components in the KDE look (labelled header buttons, the look's colours and spacing).
+add_test(NAME test_qml_components_kde COMMAND test_qml_components)
+set_tests_properties(test_qml_components_kde PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_STYLE=Fusion;NCP_LOOK=kde")
+# leftovers: the built app as a child process against the in-process server: every route of the route table, the
+# accessibility audit on the core pages, QML errors in its output, a prompt quit (SPEC §11.1). Never next to other
+# tests (it starts a process per automation command and waits for a real app).
+if(TARGET nextcloud-photos)
+    ncp_add_test(test_app_routes ncp_net)
+    add_dependencies(test_app_routes nextcloud-photos)
+    target_compile_definitions(test_app_routes PRIVATE NCP_APP_PATH="$<TARGET_FILE:nextcloud-photos>"
+        NCP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    set_tests_properties(test_app_routes PROPERTIES RUN_SERIAL TRUE LABELS ui)
+endif()
+# leftovers: the notifications list and the notify_push socket (core, were in the UI layer) against local servers.
+ncp_add_test(test_notification_watcher ncp_core)
+if(TARGET Qt6::WebSockets)
+    target_link_libraries(test_notification_watcher PRIVATE Qt6::WebSockets)
+    target_compile_definitions(test_notification_watcher PRIVATE NCP_TEST_WEBSOCKETS)
+endif()
+# leftovers: the travel globe's map tiles and country lookup (core, were in ui/GlobeModel) against a local server.
+ncp_add_test(test_map_services ncp_core)

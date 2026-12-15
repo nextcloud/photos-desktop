@@ -35,7 +35,7 @@ AbstractButton {
         RowLayout {
             id: row
             anchors.centerIn: parent
-            spacing: 6
+            spacing: Theme.spacingS
             Icon {
                 iconId: chip.iconId
                 size: 14

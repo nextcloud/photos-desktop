@@ -69,6 +69,42 @@ class TestSyncEngine : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void aPlaceTheStoreDoesNotKnow()
+    {
+        // A place page opened by name (nextcloudphotos://…/places/Lisbon) before the places were listed: its photos
+        // were written for a place without a row, and the page showed "FOREIGN KEY constraint failed".
+        Fixture f;
+        QStringList errors;
+        QObject::connect(f.engine.get(), &SyncEngine::collectionError, f.engine.get(),
+                         [&errors](const QString &message) { errors.append(message); });
+        MediaItem photo;
+        photo.fileId = 7;
+        photo.path = u"/Photos/lisbon.jpg"_s;
+        photo.name = u"lisbon.jpg"_s;
+        photo.mimeType = u"image/jpeg"_s;
+        photo.etag = u"e7"_s;
+        photo.capturedAt = 1000;
+        f.store->replacePlaceContent(u"Lisbon"_s, {photo});
+        const auto count = [&f](const QString &sql, const QString &place) {
+            return f.store->db().scalar(sql, {place}).value_or(0).toInt();
+        };
+        QCOMPARE(count(u"SELECT count(*) FROM placeItem WHERE place = ?"_s, u"Lisbon"_s), 1);
+        QCOMPARE(count(u"SELECT itemCount FROM place WHERE name = ?"_s, u"Lisbon"_s), 1);
+        // Read again: one row, not two.
+        f.store->replacePlaceContent(u"Lisbon"_s, {photo});
+        QCOMPARE(count(u"SELECT count(*) FROM place WHERE name = ?"_s, u"Lisbon"_s), 1);
+        // A name the server does not know either (404): an empty page, nothing written, no error shown.
+        f.engine->refreshPlaceContent(u"Nowhereville"_s);
+        QCOMPARE(f.server.count("PROPFIND", u"/places/Nowhereville"_s), 1);
+        QCOMPARE(errors, QStringList());
+        QCOMPARE(count(u"SELECT count(*) FROM place WHERE name = ?"_s, u"Nowhereville"_s), 0);
+        QCOMPARE(count(u"SELECT count(*) FROM placeItem WHERE place = ?"_s, u"Nowhereville"_s), 0);
+        // A place that is gone from the server loses the photos kept for it.
+        f.engine->refreshPlaceContent(u"Lisbon"_s);
+        QCOMPARE(errors, QStringList());
+        QCOMPARE(count(u"SELECT count(*) FROM placeItem WHERE place = ?"_s, u"Lisbon"_s), 0);
+    }
+
     void initialSyncIndexesEverythingAndWalksOnce()
     {
         Fixture f;

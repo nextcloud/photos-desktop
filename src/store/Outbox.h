@@ -60,6 +60,9 @@ QJsonArray collaboratorsToJson(const QList<Collaborator> &collaborators);
 namespace OutboxQueue {
 /// Applies the optimistic change and queues the operation in one transaction.
 void enqueue(AccountStore &store, const PendingOperation &operation);
+/// The optimistic change alone (inside the caller's transaction): what `enqueue` applies, and what Retry applies again
+/// to an operation that failed and was undone. Applying it twice changes nothing more.
+void applyOptimistic(AccountStore &store, const PendingOperation &operation);
 int failedCount(AccountStore &store);
 } // namespace OutboxQueue
 
@@ -87,6 +90,8 @@ Q_SIGNALS:
     void filesChanged();
     /// The server refused a change of the Photos user config: read the config again.
     void userConfigRefused();
+    /// A refused change of the Photos user config is pending again (Retry): apply it to the session's copy again.
+    void userConfigRetried();
 
 private:
     struct Row

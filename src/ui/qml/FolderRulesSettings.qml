@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,7 +13,7 @@ import Nextcloud.Photos.Core
 /// folders or add them to an album, after each sync, one device at a time; with "Run Rules Now" and the log.
 ColumnLayout {
     id: page
-    spacing: 10
+    spacing: Theme.spacingL
 
     readonly property alias rules: rules
 
@@ -32,30 +34,31 @@ ColumnLayout {
     Repeater {
         model: rules.rules
         delegate: Frame {
+            id: frameDelegate
             required property var modelData
             Layout.fillWidth: true
             RowLayout {
                 anchors.fill: parent
-                spacing: 8
+                spacing: Theme.spacingM
                 Switch {
-                    checked: modelData.enabled
-                    onToggled: rules.setEnabled(modelData.id, checked)
+                    checked: frameDelegate.modelData.enabled
+                    onToggled: rules.setEnabled(frameDelegate.modelData.id, checked)
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.name || modelData.summary; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; text: frameDelegate.modelData.name || frameDelegate.modelData.summary; font: Theme.sectionFont }
                     Label {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Theme.secondaryText
                         font: Theme.smallFont
-                        text: modelData.summary + (modelData.includesExisting ? " · " + qsTr("also photos already there") : "")
+                        text: frameDelegate.modelData.summary + (frameDelegate.modelData.includesExisting ? " · " + qsTr("also photos already there") : "")
                     }
                 }
-                Button { text: qsTr("Edit…"); onClicked: editor.openRule(modelData) }
-                Button { text: qsTr("Delete"); onClicked: rules.removeRule(modelData.id) }
+                Button { text: qsTr("Edit…"); onClicked: editor.openRule(frameDelegate.modelData) }
+                Button { text: qsTr("Delete"); onClicked: rules.removeRule(frameDelegate.modelData.id) }
             }
         }
     }
@@ -65,11 +68,10 @@ ColumnLayout {
         text: qsTr("No folder rules yet.")
     }
     RowLayout {
-        spacing: 8
-        Button {
+        spacing: Theme.spacingM
+        IconButton {
             text: qsTr("Add Rule…")
-            icon.name: Theme.iconName("add")
-            icon.source: Theme.iconSource("add")
+            iconId: "add"
             onClicked: editor.openRule({})
         }
         Button {
@@ -81,7 +83,8 @@ ColumnLayout {
         Label { id: status; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.secondaryText }
     }
 
-    Label { Layout.topMargin: 8; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
+    //: Section heading, noun: the list of what the folder rules did
+    Label { Layout.topMargin: Theme.spacingM; text: qsTr("Log"); font: Theme.sectionFont; visible: rules.log.length > 0 }
     Repeater {
         model: rules.log
         delegate: Label {
@@ -90,7 +93,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font: Theme.smallFont
-            color: modelData.error ? "#c9302c" : Theme.secondaryText
+            color: modelData.error ? Theme.danger : Theme.secondaryText
             text: new Date(modelData.ranAt * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) + " · "
                   + (modelData.error ? modelData.error
                                      : qsTr("%1: %n item(s)", "", modelData.count).arg(modelData.ruleName))
@@ -100,9 +103,9 @@ ColumnLayout {
 
     Dialog {
         id: editor
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent ? parent.width - 32 : 520, 520)
+        parent: Overlay.overlay // not in the layout
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
+        width: Math.min(parent ? parent.width - 32 : 520, 520) // qmllint disable Quick.layout-positioning
         modal: true
         title: rule.id ? qsTr("Edit Folder Rule") : qsTr("New Folder Rule")
         standardButtons: Dialog.Cancel | Dialog.Save
@@ -135,9 +138,10 @@ ColumnLayout {
         GridLayout {
             anchors.fill: parent
             columns: 2
-            columnSpacing: 10
-            rowSpacing: 8
+            columnSpacing: Theme.spacingL
+            rowSpacing: Theme.spacingM
             Label { text: qsTr("Name:") }
+            //: Placeholder of a field that may stay empty
             TextField { id: nameField; Layout.fillWidth: true; placeholderText: qsTr("Optional") }
             Label { text: qsTr("When photos arrive in:") }
             ComboBox { id: folderBox; Layout.fillWidth: true; editable: true }
@@ -161,6 +165,7 @@ ColumnLayout {
                 visible: actionBox.currentIndex === 1
                 Layout.fillWidth: true
                 placeholderText: qsTr("Created when missing")
+                Accessible.name: placeholderText
             }
             Item { implicitWidth: 1; visible: actionBox.currentIndex === 1 }
             CheckBox { id: subfolders; visible: actionBox.currentIndex === 1; text: qsTr("Also from folders below it") }

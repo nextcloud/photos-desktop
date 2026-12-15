@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "SmartAlbumBuilder.h"
+#include "store/Readers.h"
 
 #include "core/InsightsService.h"
 #include "store/OrganizeStore.h"
 #include "store/SearchStore.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QLoggingCategory>
-#include <QThreadStorage>
 #include <QtConcurrent/QtConcurrentRun>
 
 Q_LOGGING_CATEGORY(lcSmartBuilder, "ncp.ui.smartbuilder")
@@ -21,18 +22,6 @@ using ncp::domain::SmartRule;
 namespace ncp::ui {
 
 namespace {
-
-store::AccountStore &reader(const QString &path)
-{
-    static QThreadStorage<QHash<QString, store::AccountStore *>> storage;
-    auto &map = storage.localData();
-    auto *found = map.value(path);
-    if (!found) {
-        found = new store::AccountStore(path, store::Database::Mode::ReadOnly);
-        map.insert(path, found);
-    }
-    return *found;
-}
 
 QString isoDate(double seconds)
 {
@@ -57,12 +46,8 @@ SmartAlbumBuilder::SmartAlbumBuilder(QObject *parent)
     connect(&m_debounce, &QTimer::timeout, this, &SmartAlbumBuilder::recount);
 }
 
-void SmartAlbumBuilder::setSession(core::Session *session)
+void SmartAlbumBuilder::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     loadVocabulary();
     changed();
 }
@@ -81,7 +66,7 @@ void SmartAlbumBuilder::loadVocabulary()
     QtConcurrent::run([path] {
         Loaded loaded;
         try {
-            auto &db = reader(path).db();
+            auto &db = store::threadReader(path).db();
             loaded.vocabulary = store::Discover::vocabulary(db);
             loaded.camera = store::Organize::hasCameraDetails(db);
             loaded.cameras = store::Organize::cameraNames(db, false);
@@ -321,7 +306,7 @@ void SmartAlbumBuilder::recount()
     QtConcurrent::run([path, rule] {
         std::pair<int, QList<FileId>> result{0, {}};
         try {
-            result.first = store::Organize::ruleCount(reader(path).db(), rule, &result.second, 12);
+            result.first = store::Organize::ruleCount(store::threadReader(path).db(), rule, &result.second, 12);
         } catch (const store::SqlError &error) {
             qCWarning(lcSmartBuilder) << error.message();
         }
@@ -365,7 +350,8 @@ QString SmartAlbumBuilder::cameraNote() const
     auto *insights = core::InsightsService::of(m_session);
     if (!insights || insights->total() <= 0 || insights->read() >= insights->total())
         return {};
-    return tr("Camera details are read from your server: %1 of %2 photos so far.").arg(insights->read()).arg(insights->total());
+    return tr("Camera details are read from your server: %1 of %2 photos so far.")
+        .arg(QLocale().toString(insights->read()), QLocale().toString(insights->total()));
 }
 
 } // namespace ncp::ui

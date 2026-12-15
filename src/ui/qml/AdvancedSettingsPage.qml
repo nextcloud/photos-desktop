@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +16,7 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.leftMargin: Theme.margin
     Layout.rightMargin: Theme.margin
-    spacing: 10
+    spacing: Theme.spacingL
 
     property string lastExport: ""
 
@@ -24,7 +26,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 4
+        Layout.topMargin: Theme.spacingXs
         text: qsTr("Diagnostics")
         font: Theme.sectionFont
     }
@@ -43,7 +45,7 @@ ColumnLayout {
         onToggled: Diagnostics.keepLog = checked
     }
     RowLayout {
-        spacing: 8
+        spacing: Theme.spacingM
         Button {
             text: qsTr("Export Diagnostics…")
             enabled: Diagnostics.available
@@ -61,7 +63,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 12
+        Layout.topMargin: Theme.spacingXl
         visible: !!App.policy.managed
         text: qsTr("Managed by your organisation")
         font: Theme.sectionFont
@@ -78,11 +80,12 @@ ColumnLayout {
             [qsTr("Updates"), App.policy.disableUpdateCheck ? qsTr("Off") : App.policy.updateUrl] // packaging
         ].filter(row => row[1] && row[1].length > 0) : []
         delegate: RowLayout {
+            id: rowDelegate
             required property var modelData
             Layout.fillWidth: true
-            spacing: 12
-            Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
-            Label { textFormat: Text.PlainText; text: modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            spacing: Theme.spacingXl
+            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 150 }
+            Label { textFormat: Text.PlainText; text: rowDelegate.modelData[1]; Layout.fillWidth: true; elide: Text.ElideMiddle }
         }
     }
 

@@ -9,6 +9,8 @@ import QtQuick.Layouts
 Rectangle {
     id: banner
     property var actionHandler: null
+    /// The window this banner is in (Notifier sends a window's messages to its banner).
+    readonly property var hostWindow: Window.window
 
     function show(text, actionText, handler) {
         label.text = text
@@ -23,19 +25,19 @@ Rectangle {
     width: Math.min(row.implicitWidth + 32, maxWidth)
     height: Math.max(44, row.implicitHeight + 20)
     radius: Theme.isGnome ? 22 : Theme.radius + 4
-    color: Theme.dark ? "#3a3a3c" : "#2c2c2e"
+    color: Theme.toastBackground
     opacity: 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
 
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             id: label
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.overlayText
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -54,7 +56,7 @@ Rectangle {
                 id: actionLabel
                 textFormat: Text.PlainText
                 text: actionButton.text
-                color: "#8fd0ff"
+                color: Theme.toastAction
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter

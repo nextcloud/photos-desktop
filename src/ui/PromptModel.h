@@ -13,6 +13,7 @@
 
 #include "core/Session.h"
 #include "domain/PromptWeeks.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -26,7 +27,7 @@ class DesktopNotifier;
 
 namespace ncp::ui {
 
-class PromptModel : public QObject
+class PromptModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -48,8 +49,6 @@ public:
     explicit PromptModel(QObject *parent = nullptr);
     ~PromptModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool enabled() const;
     void setEnabled(bool value);
     bool remindersEnabled() const;
@@ -79,7 +78,10 @@ private:
     QString albumIdNamed(const QString &name) const;
     int albumCount(const QString &albumId) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAboutToChange() override;
+    void sessionAssigned() override;
+    void sessionBound() override;
     QVariantMap m_current;
     QVariantList m_history;
     QString m_weekItems;

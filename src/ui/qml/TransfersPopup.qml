@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -15,13 +17,13 @@ Popup {
     width: 400
     height: Math.min(520, column.implicitHeight + topPadding + bottomPadding)
     padding: 0
-    topPadding: 12
-    bottomPadding: 8
+    topPadding: Theme.spacingXl
+    bottomPadding: Theme.spacingM
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    readonly property color errorColor: Theme.isWindows ? "#c42b1c" : "#e01b24"
-    readonly property color successColor: Theme.dark ? "#57e389" : "#26a269"
+    readonly property color errorColor: Theme.danger
+    readonly property color successColor: Theme.success
 
     background: Rectangle {
         color: Theme.palette.window
@@ -31,13 +33,13 @@ Popup {
 
     contentItem: ColumnLayout {
         id: column
-        spacing: 8
+        spacing: Theme.spacingM
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 10
-            spacing: 6
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingL
+            spacing: Theme.spacingS
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
@@ -69,6 +71,7 @@ Popup {
             }
             Button {
                 visible: !Uploads.running && Uploads.count > 0
+                //: Button: removes finished uploads from the list
                 text: qsTr("Clear")
                 flat: true
                 onClicked: Uploads.clearFinished()
@@ -77,8 +80,8 @@ Popup {
 
         ProgressBar {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 16
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXxl
             visible: Uploads.running
             value: Uploads.fraction
         }
@@ -113,9 +116,9 @@ Popup {
                     color: row.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05) : "transparent"
                 }
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Item {
-                        Layout.leftMargin: 4
+                        Layout.leftMargin: Theme.spacingXs
                         implicitWidth: 40
                         implicitHeight: 40
                         Rectangle {
@@ -183,26 +186,24 @@ Popup {
                         iconId: "check"
                         size: 16
                         color: popup.successColor
-                        Layout.rightMargin: 10
+                        Layout.rightMargin: Theme.spacingL
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: row.status === Uploads.Waiting || row.status === Uploads.Uploading
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                        iconId: "close"
                         display: AbstractButton.IconOnly
                         text: qsTr("Cancel Upload")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.delay: 600
                         ToolTip.text: text
                         onClicked: Uploads.cancel(row.index)
                     }
-                    ToolButton {
+                    IconToolButton {
                         visible: row.status === Uploads.Failed || row.status === Uploads.Cancelled
-                        icon.name: Theme.iconName("refresh")
-                        icon.source: Theme.iconSource("refresh")
+                        iconId: "refresh"
                         display: AbstractButton.IconOnly
                         text: qsTr("Try Again")
-                        ToolTip.visible: hovered
+                        ToolTip.visible: hovered || visualFocus
                         ToolTip.delay: 600
                         ToolTip.text: text
                         onClicked: Uploads.retry(row.index)
@@ -214,7 +215,7 @@ Popup {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.margins: 16
+            Layout.margins: Theme.spacingXxl
             visible: Uploads.count === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap

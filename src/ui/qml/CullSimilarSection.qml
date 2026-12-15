@@ -41,9 +41,9 @@ ColumnLayout {
         })
         return { ids: ids, bytes: bytes }
     }
-    readonly property var plan: (keepChoice, shots.groups, deletions())
+    readonly property var plan: { void keepChoice; void shots.groups; return deletions() }
 
-    spacing: 12
+    spacing: Theme.spacingXl
     Layout.fillWidth: true
 
     SimilarShotsModel {
@@ -67,9 +67,9 @@ ColumnLayout {
         delegate: ColumnLayout {
             id: groupView
             required property var modelData
-            readonly property int kept: (section.keepChoice, section.keptShot(modelData))
+            readonly property int kept: { void section.keepChoice; return section.keptShot(modelData) }
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spacingS
             Label {
                 textFormat: Text.PlainText
                 text: qsTr("%n shot(s)", "", groupView.modelData.shots.length) + " · " + App.formatBytes(groupView.modelData.bytes)
@@ -79,7 +79,7 @@ ColumnLayout {
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: Theme.spacingXl
                 Repeater {
                     model: groupView.modelData.items
                     delegate: SelectableTile {
@@ -90,6 +90,7 @@ ColumnLayout {
                         title: modelData.name
                         subtitle: App.formatBytes(modelData.size)
                         selected: modelData.shot === groupView.kept
+                        //: Badge on the photo of a series that is kept (the others can be deleted)
                         badge: modelData.shot === groupView.kept ? qsTr("Keep") : modelData.canDelete ? qsTr("Delete") : qsTr("Can't delete")
                         onClicked: {
                             const next = Object.assign({}, section.keepChoice)
@@ -103,7 +104,7 @@ ColumnLayout {
     }
     RowLayout {
         visible: shots.groups.length > 0
-        spacing: 8
+        spacing: Theme.spacingM
         Button {
             text: qsTr("Delete %n Other Shot(s)…", "", section.plan.ids.length) + " (" + App.formatBytes(section.plan.bytes) + ")"
             enabled: section.plan.ids.length > 0

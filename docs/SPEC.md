@@ -131,15 +131,16 @@ written reason.
   MSVC, `-Wall -Wextra -Werror` on GCC/Clang). Third-party code is exempt.
 - **Compilers:** MSVC 2022 (17.10+) on Windows; GCC 12+ (the AppImage is built with GCC 12 on the oldest supported
   glibc) or Clang 17+ on Linux; Apple Clang on macOS for development. `NCP_WARNINGS_AS_ERRORS` is on by default.
-- **Build:** CMake ≥ 3.25 with Ninja. One top-level `CMakePresets.json`: `dev-debug`, `release`, `release-all-deps`
-  (every optional library of §3.2 required, `NCP_REQUIRE_ALL_DEPS`) and `windows-release-all-deps` (vcpkg toolchain).
+- **Build:** CMake ≥ 3.25 with Ninja. One top-level `CMakePresets.json`: `dev-debug`, `release`, `ci`, `asan`
+  (sanitizers), `release-all-deps` (every optional library of §3.2 required, `NCP_REQUIRE_ALL_DEPS`) and
+  `windows-release-all-deps` (vcpkg toolchain).
 - **Qt:** 6.10 is the minimum and must keep building (CI uses 6.10.1, the Flatpak the KDE runtime 6.10). Developers may
   use newer Qt, but don't use any API newer than 6.10 without a version check. Modules: Core, Gui, Widgets, Quick,
   QuickControls2, Qml, Network, Concurrent, Svg, Multimedia, Location, Positioning, ShaderTools, LinguistTools, Test,
   QuickTest; DBus on Linux. Optional, each switching a part on: Quick3D (the travel globe), WebSockets (notify_push),
   PrintSupport (printing).
-- **Dependencies on Windows:** vcpkg (CI and the release workflow install the packages in classic mode; a checked-in
-  `vcpkg.json` with a pinned baseline is **open**).
+- **Dependencies on Windows:** vcpkg in manifest mode: the checked-in `vcpkg.json` names the libraries and pins their
+  versions with its baseline.
 - **Dependencies on Linux:** distribution packages for development; Flatpak modules for releases.
 - **Dependencies on macOS:** Homebrew for development.
 
@@ -216,10 +217,11 @@ photos-desktop/
   LICENSES/  REUSE.toml  .clang-format  .clang-tidy  .tx/
 ```
 
-`docs/ARCHITECTURE.md` and `docs/TESTING.md` (D0) are **open**.
+`docs/ARCHITECTURE.md` (D0) is **open**.
 
-Modules depend downwards only: `model ← domain ← net/store/media ← backup ← core ← ui ← app`. `platform` is used by
-`core`, `backup` and `ui` through interfaces. `domain` is pure and can be unit-tested without a server or a GUI.
+Modules depend downwards only: `model ← domain ← net ← store ← media ← edit/backup ← core ← platform ← ui ← app`
+(the libraries in `src/CMakeLists.txt` link in this order). `platform` sits on `core` and is used by `ui` and `app`;
+`core` and `backup` do not use it. `domain` is pure and can be unit-tested without a server or a GUI.
 
 ### 4.2 Layers
 
@@ -597,9 +599,10 @@ left alone.
   - the sync state.
 - **Sidebar sections:**
   - **Library** (the timeline), **Favorites**, **Memories**, **People**, **Places**;
-  - **Albums** (the five most recently changed, then "All albums"), **Shared** (shared albums and Shared with you),
-    **Smart albums**;
-  - **Utilities**, collapsed: Folders, Tags, Archive, Recently deleted, Duplicates and Clean up, Backup and import;
+  - **Albums**: "All albums" and **Shared** (shared albums and Shared with you) first, then pinned albums and the five
+    most recently changed, **Smart albums**;
+  - **More** (the utilities), collapsed: Folders, Tags, Archive, Recently deleted, Clean up, Backup first, then the pages
+    to create and explore (Insights, Travel, Then and now, Weekly prompt, Stickers, Family library);
   - **the account**, at the bottom: avatar, name, the backup state; a click opens the account menu.
 - **The viewer** opens in the same window over the content, with Escape to go back. "Open in new window" is available
   for a photo, an album, a person or a place.
@@ -607,8 +610,8 @@ left alone.
   - a Settings page with a navigation list on Windows;
   - `KCM`-like pages on KDE;
   - a preferences dialog on GNOME.
-- **Narrow windows** (below 900 px wide) collapse the sidebar into a hamburger button. The minimum window size is
-  640 × 480.
+- **Narrow windows** (below 900 px wide) collapse the sidebar: a button in the page header opens it over the page; on
+  Windows a rail of icons stays (NavigationView's compact pane). The minimum window size is 720 × 480.
 - **Window and app state are restored** at the next start: size, position, maximised state, sidebar width, the last
   screen.
 
@@ -1291,16 +1294,22 @@ Benchmarks for the store queries and the domain algorithms run on a synthetic 10
   - a **stock** server (upstream Photos of the release), to verify every fallback;
   - a **Nextcloud 33** server, the oldest supported version;
   - an **extended** server (all extended Photos features, the test library).
-- **QML tests** (`qmltestrunner`) for components with logic (**open**; the screens are checked through the automation
-  interface, §11.3, today).
+- **QML tests:** `test_qml_components` (Qt Quick Test, `tests/qml/tst_*.qml`) instantiates the shared components
+  that stand alone and checks their properties and accessible names; `test_app_routes` runs the built app offscreen
+  against the in-process server, opens every route through the automation interface (§11.3), runs the accessibility
+  audit on the core pages and fails on QML errors in the app's output. Tests of the screens' logic are **open**.
 - **One script runs everything:** `scripts/check.sh` runs clang-format on the changed lines (`git clang-format`; most
   of the code predates the checked-in `.clang-format`) and clang-tidy on the changed files, when they are installed;
-  the build with warnings as errors (`cmake --preset dev-debug`); the unit tests; REUSE (when `reuse` is installed);
-  and a well-formedness check of the translation files. It runs on macOS and Linux; `scripts/check.ps1` does the same
-  steps on Windows (MSVC, vcpkg). Both exit non-zero when a step fails.
-- **CI** (kept, owner 2026-12-03): `.github/workflows/build.yml` runs the same build and tests on Linux, Windows and
-  macOS on every push and pull request, plus the Windows-only tests on a real desktop session, an installed-app job
-  (MSI install, tray, screen saver, self-update to a newer MSI) and REUSE. Every PR states where its checks passed (CI,
+  the build with warnings as errors (`cmake --preset dev-debug`); the qmllint ratchet (§12); the unit tests; REUSE
+  (when `reuse` is installed); a well-formedness check of the translation files; and the version check. It runs on
+  macOS and Linux; `scripts/check.ps1` does the format, build, clang-tidy, test, REUSE and translation steps on Windows
+  (MSVC, vcpkg). Both exit non-zero when a step fails, and both end by listing the steps that ran and the steps that
+  were skipped for a missing tool (in CI a missing tool is a failure). Details: `docs/TESTING.md`.
+- **CI** (kept, owner 2026-12-03): `.github/workflows/build.yml` runs `check.sh`'s build and tests on Linux and macOS
+  and the same preset's build and tests on Windows on every push and pull request, starts the built app once
+  (`--self-test`), and adds a lint job (format, clang-tidy), a Linux job under AddressSanitizer and
+  UndefinedBehaviorSanitizer, the Windows-only tests on a real desktop session, an installed-app job (MSI install,
+  tray, screen saver, self-update to a newer MSI) and REUSE. Every PR states where its checks passed (CI,
   or `check.sh` on the Mac / Windows VM / Linux VM or devel when Actions is unavailable).
 
 ### 11.2 Environments
@@ -1312,15 +1321,16 @@ Benchmarks for the store queries and the domain algorithms run on a synthetic 10
 | **Linux VM** on the Mac | KDE Plasma and GNOME sessions on Wayland, the Flatpak build and install, tray/StatusNotifier, Secret Service, gphoto2 import (USB passthrough), Orca. |
 | **devel server** (`ssh root@devel`, Ubuntu) | headless Linux builds and tests under Xvfb, long-running sync and backup tests against the devel Nextcloud. Use a dedicated working folder there. Never touch the devel Nextcloud's own data except through a dedicated test user. |
 
-Setting up the VMs (which hypervisor, USB passthrough, shared folders) is a documented step of D0
-(`docs/TESTING.md`). The owner provides the VMs or approves their creation.
+Setting up the VMs (which hypervisor, USB passthrough, shared folders) is to be documented in `docs/TESTING.md`
+(**open**; the file covers the automatic checks so far). The owner provides the VMs or approves their creation.
 
 ### 11.3 Seeing the UI without taking over the owner's screen
 
 The owner uses the Mac while agents work. **Never send synthetic mouse or keyboard input to the owner's desktop.**
 Instead, the app has an **automation interface**: a second launch with `--automation "<command> [argument]"` hands the
 command to the running instance through the single-instance socket (§4.4) and prints its answer (`ok …` or
-`error: …`). The commands live in `src/ui/qml/Automation.qml` (and `screenshot` in `main.cpp`). Among them:
+`error: …`). The commands live in `src/ui/qml/Automation.qml` and `OverlaysAutomation.qml` (and `screenshot` in
+`main.cpp`). Among them:
 
 - `navigate <route>`;
 - `select <index>`, `select-all`;
@@ -1338,7 +1348,7 @@ the running app's environment has `NCP_AUTOMATION=1`** (owner, 2026-12-03); othe
 
 ### 11.4 Manual test plan
 
-`docs/test-plan.md` is a checklist per platform:
+A checklist per platform (to be written as `docs/test-plan.md`; **open**, until then this list is the plan):
 
 - light, dark and high contrast; 100 %, 150 % and 200 % scaling;
 - screen readers; keyboard only;
@@ -1358,7 +1368,8 @@ the running app's environment has `NCP_AUTOMATION=1`** (owner, 2026-12-03); othe
   `SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors`,
   `SPDX-License-Identifier: GPL-2.0-or-later`. The project is REUSE-compliant.
 - Formatting: `clang-format` (checked-in config), `qmlformat` for QML. Linting: `clang-tidy` (checked-in config),
-  `qmllint` with no warnings.
+  `qmllint` with no warnings. Until the existing warnings are fixed, `scripts/qmllint-ratchet.sh` holds the line: no
+  category may have more warnings than its checked-in baseline (`docs/TESTING.md`).
 - **Reusing desktop-client code** (GPL-2.0-or-later): allowed. Keep its copyright lines and note the source file and
   commit in a comment.
 - **Never copy code from the Apple app's repo as such** (it is Swift, and MIT). Port the algorithms, constants and
@@ -1385,13 +1396,13 @@ The owner decides on merging each milestone.
 
 | Milestone | State | Open v1 items |
 |---|---|---|
-| D0 Foundation | built | `Brand` type (§4.9); `vcpkg.json`; `docs/ARCHITECTURE.md`, `docs/TESTING.md`; QML tests and `NCP_IT_*` integration tests (§11.1) |
+| D0 Foundation | built | `Brand` type (§4.9); `docs/ARCHITECTURE.md`; QML tests and `NCP_IT_*` integration tests (§11.1) |
 | D1 Browse and view | built | — |
 | D2 Albums, sharing, upload, offline | built | `album-covers.json`, `settings.json` (§5.7) |
 | D3 Backup and import | built | Background-portal autostart in the Flatpak (**in progress**); GNOME without a tray: detection and explanation (§4.4) |
 | D4 Discover | built | Extract text: the panel, server OCR and Windows OCR (VW-4) |
 | D5 Edit and tidy | built | HEIC encoding for "Save as copy" (ED-7) |
-| D6 Release | partly | Mica backdrop (§6.3); signing, winget submission, Flathub submission (§15); `docs/RELEASE-CHECKLIST.md`; translations (Transifex, §15) |
+| D6 Release | partly | Mica backdrop (§6.3); signing, winget submission, Flathub submission (§15); translations (Transifex, §15) |
 
 Roadmap items that are already built are listed in §14.
 

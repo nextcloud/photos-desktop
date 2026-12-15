@@ -106,6 +106,7 @@ PostcardModel::PostcardModel(QObject *parent)
     m_previewTimer.setSingleShot(true);
     m_previewTimer.setInterval(60);
     connect(&m_previewTimer, &QTimer::timeout, this, &PostcardModel::renderPreview);
+    PostcardMail::whenKnown(this, [this] { Q_EMIT canAttachChanged(); });
 }
 
 PostcardModel::~PostcardModel()
@@ -114,13 +115,13 @@ PostcardModel::~PostcardModel()
     CollageImageStore::remove(m_backSource);
 }
 
-void PostcardModel::setSession(core::Session *session)
+void PostcardModel::sessionAssigned()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
     CollageImageStore::installFor(this);
-    Q_EMIT sessionChanged();
+}
+
+void PostcardModel::sessionBound()
+{
     loadPhoto();
 }
 

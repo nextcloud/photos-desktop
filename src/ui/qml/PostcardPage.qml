@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -23,9 +25,9 @@ Page {
         id: card
         session: App.session
         fileId: page.fileId
-        onInfo: text => window.showMessage(text)
-        onFailed: message => window.showMessage(message)
-        onSavedTo: folder => window.showMessage(qsTr("Saved the postcard in “%1”.").arg(folder.split("/").pop()), qsTr("Show in Folder"),
+        onInfo: text => Notifier.showMessage(text)
+        onFailed: message => Notifier.showMessage(message)
+        onSavedTo: folder => Notifier.showMessage(qsTr("Saved the postcard in “%1”.").arg(folder.split("/").pop()), qsTr("Show in Folder"),
                                                () => Qt.openUrlExternally(App.fileUrl(folder)))
         onStateChanged: if (sent) flipper.flipped = true
     }
@@ -123,7 +125,7 @@ Page {
                         font.pixelSize: parent.height * 0.13
                         font.weight: Font.Black
                         font.letterSpacing: 4
-                        padding: 8
+                        padding: Theme.spacingM
                         background: Rectangle { color: "transparent"; border.color: "#c8302c"; border.width: 5; radius: 6 }
                     }
                 }
@@ -134,7 +136,7 @@ Page {
                     origin.y: flipper.height / 2
                     axis { x: 0; y: 1; z: 0 }
                     angle: flipper.flipped ? 180 : 0
-                    Behavior on angle { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+                    Behavior on angle { NumberAnimation { duration: Motion.moving(450); easing.type: Easing.InOutCubic } }
                 }
 
                 MouseArea {
@@ -144,6 +146,21 @@ Page {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Turns the card over")
+                Accessible.onPressAction: flipper.flipped = !flipper.flipped
+                // The keyboard turns it too: a Tab stop, Space or Return.
+                activeFocusOnTab: true
+                Keys.onSpacePressed: flipper.flipped = !flipper.flipped
+                Keys.onReturnPressed: flipper.flipped = !flipper.flipped
+                Keys.onEnterPressed: flipper.flipped = !flipper.flipped
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    z: -1
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.width: flipper.activeFocus ? 2 : 0
+                    border.color: Theme.accent
+                }
             }
 
             BusyIndicator {
@@ -155,7 +172,7 @@ Page {
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
+                anchors.bottomMargin: Theme.spacingM
                 text: qsTr("Click the card to turn it over.")
                 color: Theme.secondaryText
                 font: Theme.smallFont
@@ -179,126 +196,131 @@ Page {
                 spacing: Theme.spacing
 
                 Item { implicitHeight: 4 }
+                //: Caption, noun: the picture side of a postcard
                 Caption { text: qsTr("Front") }
                 GridLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     columns: 2
-                    columnSpacing: 6
-                    rowSpacing: 6
+                    columnSpacing: Theme.spacingS
+                    rowSpacing: Theme.spacingS
                     Repeater {
                         model: ["classic", "edgeToEdge", "airmail", "vintage"]
                         delegate: Button {
                             required property string modelData
                             Layout.fillWidth: true
-                            text: postcard.styleTitle(modelData)
+                            text: page.postcard.styleTitle(modelData)
                             checkable: true
-                            checked: postcard.style === modelData
+                            checked: page.postcard.style === modelData
                             highlighted: checked
-                            onClicked: { postcard.style = modelData; flipper.flipped = false }
+                            onClicked: { page.postcard.style = modelData; flipper.flipped = false }
                         }
                     }
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("Lettering, e.g. Greetings from Lisbon")
-                    text: postcard.greeting
-                    onTextEdited: { postcard.greeting = text; flipper.flipped = false }
+                    Accessible.name: placeholderText
+                    text: page.postcard.greeting
+                    onTextEdited: { page.postcard.greeting = text; flipper.flipped = false }
                 }
 
+                //: Caption: the text written on the postcard's back
                 Caption { text: qsTr("Message") }
                 ScrollView {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     Layout.preferredHeight: 150
                     TextArea {
                         id: messageArea
                         placeholderText: qsTr("Write something nice…")
+                        Accessible.name: placeholderText
                         wrapMode: TextEdit.Wrap
-                        text: postcard.message
-                        onTextChanged: if (text !== postcard.message) { postcard.message = text; flipper.flipped = true }
+                        text: page.postcard.message
+                        onTextChanged: if (text !== page.postcard.message) { page.postcard.message = text; flipper.flipped = true }
                     }
                 }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
                     font: Theme.smallFont
-                    color: postcard.message.length > postcard.maximumMessageLength ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.secondaryText
-                    text: qsTr("%1 of %2").arg(postcard.message.length).arg(postcard.maximumMessageLength)
+                    color: page.postcard.message.length > page.postcard.maximumMessageLength ? Theme.danger : Theme.secondaryText
+                    text: qsTr("%1 of %2").arg(page.postcard.message.length).arg(page.postcard.maximumMessageLength)
                 }
                 TextField {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     placeholderText: qsTr("To (a name)")
-                    text: postcard.recipient
-                    onTextEdited: { postcard.recipient = text; flipper.flipped = true }
+                    Accessible.name: placeholderText
+                    text: page.postcard.recipient
+                    onTextEdited: { page.postcard.recipient = text; flipper.flipped = true }
                 }
 
+                //: Caption, noun: the postage stamp drawn on the postcard
                 Caption { text: qsTr("Stamp") }
                 Flow {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Theme.spacingS
                     Repeater {
-                        model: postcard.stampDesigns
+                        model: page.postcard.stampDesigns
                         delegate: Button {
                             required property string modelData
                             text: ({ photo: qsTr("Photo"), heart: qsTr("Heart"), mountain: qsTr("Mountain"),
                                      wave: qsTr("Wave"), star: qsTr("Star") })[modelData]
                             checkable: true
-                            checked: postcard.stamp === modelData
+                            checked: page.postcard.stamp === modelData
                             highlighted: checked
-                            onClicked: { postcard.stamp = modelData; flipper.flipped = true }
+                            onClicked: { page.postcard.stamp = modelData; flipper.flipped = true }
                         }
                     }
                 }
 
-                Caption { text: qsTr("Sharing"); visible: postcard.sent }
+                Caption { text: qsTr("Sharing"); visible: page.postcard.sent }
                 Label {
                     textFormat: Text.PlainText
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
-                    visible: postcard.sent
+                    visible: page.postcard.sent
                     wrapMode: Text.Wrap
                     color: Theme.secondaryText
-                    text: postcard.link.length > 0 ? postcard.link : qsTr("The card is in your files, without a public link.")
+                    text: page.postcard.link.length > 0 ? page.postcard.link : qsTr("The card is in your files, without a public link.")
                 }
                 RowLayout {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    visible: postcard.sent && postcard.link.length > 0
-                    Button {
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
+                    visible: page.postcard.sent && page.postcard.link.length > 0
+                    IconButton {
                         text: qsTr("Copy Link")
-                        icon.name: Theme.iconName("copy")
-                        icon.source: Theme.iconSource("copy")
-                        onClicked: { App.copyText(postcard.link); window.showMessage(qsTr("Copied the postcard's link.")) }
+                        iconId: "copy"
+                        onClicked: { App.copyText(page.postcard.link); Notifier.showMessage(qsTr("Copied the postcard's link.")) }
                     }
                     Button {
                         text: qsTr("Open Link")
                         // Only a web link of the account's server (the link comes from the server).
                         enabled: !!App.session
-                        onClicked: if (!Links.openServerLink(postcard.link, App.session.serverUrl))
-                                       window.showMessage(qsTr("The link can't be opened."))
+                        onClicked: if (!Links.openServerLink(page.postcard.link, App.session.serverUrl))
+                                       Notifier.showMessage(qsTr("The link can't be opened."))
                     }
                 }
                 Label {
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
+                    Layout.leftMargin: Theme.spacingXxl
+                    Layout.rightMargin: Theme.spacingXxl
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font: Theme.smallFont
                     color: Theme.secondaryText
-                    text: postcard.canAttach ? qsTr("E-mail attaches both sides of the card.")
+                    text: page.postcard.canAttach ? qsTr("E-mail attaches both sides of the card.")
                                              : qsTr("E-mail opens your mail app with the text and the link; the pictures are saved for you to attach.")
                 }
                 Item { implicitHeight: 12 }
@@ -326,8 +348,8 @@ Page {
 
     component Caption: Label {
         textFormat: Text.PlainText
-        Layout.leftMargin: 16
-        Layout.topMargin: 6
+        Layout.leftMargin: Theme.spacingXxl
+        Layout.topMargin: Theme.spacingS
         font: Theme.captionFont
         color: Theme.secondaryText
     }

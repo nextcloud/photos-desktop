@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtLocation
 import QtPositioning
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// The travel map without Qt Quick 3D (Apple §15.6): the Places map's tiles with the trips' legs as great circles and the
 /// places as dots (home ringed). Same interface as GlobeView3D (`flyTo`).
@@ -40,7 +41,7 @@ Item {
         minimumZoomLevel: 1.2
         zoomLevel: 2
         center: QtPositioning.coordinate(30, 10)
-        color: Theme.dark ? "#1f2326" : "#e9eef2"
+        color: Theme.mapBackground
         function useCustomMapType() {
             for (let i = 0; i < supportedMapTypes.length; ++i) {
                 if (supportedMapTypes[i].style === MapType.CustomMap) {
@@ -65,23 +66,24 @@ Item {
         MapItemView {
             model: flat.places
             delegate: MapQuickItem {
+                id: mapQuickItemDelegate
                 required property var modelData
                 coordinate: QtPositioning.coordinate(modelData.latitude, modelData.longitude)
                 anchorPoint.x: sourceItem.width / 2
                 anchorPoint.y: sourceItem.height / 2
                 autoFadeIn: false
                 sourceItem: Rectangle {
-                    width: 10 + Math.min(10, Math.sqrt(modelData.count))
+                    width: 10 + Math.min(10, Math.sqrt(mapQuickItemDelegate.modelData.count))
                     height: width
                     radius: width / 2
-                    color: modelData.isHome ? "#0082c9" : "#ff7a1a"
+                    color: mapQuickItemDelegate.modelData.isHome ? "#0082c9" : "#ff7a1a"
                     border.color: "white"
-                    border.width: modelData.isHome ? 3 : 2
+                    border.width: mapQuickItemDelegate.modelData.isHome ? 3 : 2
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -6
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: flat.placeClicked(modelData.id, modelData.name)
+                        onClicked: flat.placeClicked(mapQuickItemDelegate.modelData.id, mapQuickItemDelegate.modelData.name)
                     }
                 }
             }
@@ -102,9 +104,9 @@ Item {
     Text {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 4
+        anchors.margins: Theme.spacingXs
         text: "© OpenStreetMap contributors"
-        font.pixelSize: 10
+        font.pixelSize: Theme.fontSize(10)
         color: "#555"
     }
 }

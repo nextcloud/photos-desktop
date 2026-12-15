@@ -9,6 +9,7 @@
 
 #include "core/Session.h"
 #include "net/Trashbin.h"
+#include "SessionBound.h"
 
 #include <QAbstractListModel>
 #include <QPointer>
@@ -21,7 +22,7 @@ class AppModel;
 
 namespace ncp::ui {
 
-class TrashModel : public QAbstractListModel
+class TrashModel : public QAbstractListModel, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -36,8 +37,6 @@ public:
     enum Roles { FileIdRole = Qt::UserRole + 1, NameRole, LocationRole, DeletedAtRole, SizeRole, IsVideoRole, PreviewRole };
 
     explicit TrashModel(QObject *parent = nullptr);
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     bool loading() const { return m_loading; }
     bool busy() const { return m_busy > 0; }
     QString error() const { return m_error; }
@@ -65,7 +64,8 @@ private:
     void run(Action action, const QVariantList &rows);
     std::vector<net::TrashItem> itemsAt(const QVariantList &rows) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     std::vector<net::TrashItem> m_items;
     bool m_loading = false;
     int m_busy = 0;

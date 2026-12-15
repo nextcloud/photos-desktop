@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -14,7 +16,7 @@ import Nextcloud.Photos.Core
 Window {
     id: frame
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     property string frameSource: "favorites"
@@ -80,7 +82,7 @@ Window {
     }
 
     component Layer: Image {
-        id: layer
+        id: slideLayer
         property int slide: -1
         property int bucket: 4096
         property bool front: false
@@ -107,16 +109,16 @@ Window {
                     source = fallback
                 }
             } else if (status === Image.Ready && !front) {
-                frame.frontIsA = layer === layerA
+                frame.frontIsA = slideLayer === layerA
             }
         }
         Behavior on opacity {
             enabled: !AmbientLook.reduceMotion
-            NumberAnimation { duration: 1200; easing.type: Easing.InOutQuad }
+            NumberAnimation { duration: Motion.fading(1200); easing.type: Easing.InOutQuad }
         }
         // A slow drift while the photo is in front (not with Reduce Motion).
         NumberAnimation on scale {
-            running: layer.front && !AmbientLook.reduceMotion && frame.visible
+            running: slideLayer.front && !AmbientLook.reduceMotion && frame.visible
             from: 1.0; to: 1.04
             duration: advance.interval + 1500
         }
@@ -135,7 +137,7 @@ Window {
     Label {
         anchors.centerIn: parent
         visible: session.ready && session.count === 0
-        color: "white"
+        color: Theme.overlayText
         text: qsTr("There are no photos to show.")
         font: Theme.titleFont
     }
@@ -150,19 +152,19 @@ Window {
         Label {
             id: clockLabel
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.round(frame.height / 10)
             font.weight: Font.Light
             style: Text.Raised
-            styleColor: Qt.rgba(0, 0, 0, 0.35)
+            styleColor: Theme.overlayTextShadow
         }
         Label {
             id: dateLabel
             textFormat: Text.PlainText
-            color: "white"
+            color: Theme.overlayText
             font.pixelSize: Math.round(frame.height / 40)
             style: Text.Raised
-            styleColor: Qt.rgba(0, 0, 0, 0.35)
+            styleColor: Theme.overlayTextShadow
         }
         Timer {
             interval: 1000
@@ -182,10 +184,11 @@ Window {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 32
-        color: "white"
+        color: Theme.overlayText
+        //: Shown while the photo frame (slideshow) is paused
         text: qsTr("Paused")
         style: Text.Raised
-        styleColor: Qt.rgba(0, 0, 0, 0.35)
+        styleColor: Theme.overlayTextShadow
     }
 
     // The pointer hides while nothing moves; a click ends the frame.

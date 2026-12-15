@@ -21,14 +21,14 @@ Item {
     }
     CsdWindowControls {
         anchors.left: parent.left
-        anchors.leftMargin: 6
+        anchors.leftMargin: Theme.spacingS
         anchors.verticalCenter: parent.verticalCenter
         buttons: Csd.startButtons
         color: bar.color
     }
     CsdWindowControls {
         anchors.right: parent.right
-        anchors.rightMargin: 6
+        anchors.rightMargin: Theme.spacingS
         anchors.verticalCenter: parent.verticalCenter
         buttons: Csd.endButtons
         color: bar.color

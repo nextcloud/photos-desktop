@@ -8,6 +8,7 @@
 #pragma once
 
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -22,7 +23,7 @@ class FrameAwake;
 
 namespace ncp::ui {
 
-class FrameSession : public QObject
+class FrameSession : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -41,8 +42,6 @@ public:
     explicit FrameSession(QObject *parent = nullptr);
     ~FrameSession() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString source() const { return m_source; }
     void setSource(const QString &source);
     QString key() const { return m_key; }
@@ -79,7 +78,8 @@ private:
     };
     QString sourceFor(const Slide &slide, int bucket) const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionBound() override;
     QString m_source = QStringLiteral("favorites");
     QString m_key;
     bool m_shuffle = true;

@@ -7,3 +7,6 @@ tests/fixtures/update-feed.json.sig -text
 
 # Test fixtures are compared byte for byte (QR matrices, parser input, golden renders): never convert line endings.
 tests/fixtures/** -text
+
+# Shell scripts run under Git Bash on Windows too (CI's Windows job runs scripts/list-skipped-tests.sh): always LF.
+*.sh text eol=lf

@@ -2,115 +2,130 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
+import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
+import "ViewerStages.js" as ViewerStages
 
-/// Automation for screenshots and UI smoke tests (see main.cpp; debug builds or NCP_AUTOMATION=1): the commands behind
-/// `automation(name, argument)` of the main window (Main.qml), which hands them to run(). Main.qml's ids are not visible
-/// here: the window's properties and functions are reached through `app`, its other parts through `ui`.
+/// Automation for screenshots and UI smoke tests (see main.cpp; debug builds or NCP_AUTOMATION=1): the commands of
+/// `nextcloud-photos --automation "<command> [argument]"`, as a table command → handler. The main window loads this
+/// file only when automation is on (Main.qml); the table is added to AutomationRegistry, which runs the commands.
+/// More commands are added by the parts that own what they drive: OverlaysAutomation.qml (viewer, editor, films,
+/// Settings, links, the window's dialogs), CullServices (`cull …`), OrganizeServices, MetadataDialogs (`metadata …`),
+/// UploadController (`capture …`, `local …`) and MainView (`page …`: the page in front answers).
 QtObject {
     id: automation
 
-    /// The main window (Main.qml): activeGrid, mainView, navigate(), openViewer(), commands, organize, cull, …
-    required property var app
-    /// The parts of the window Main.qml exports for the commands: viewer, editorLoader, filmLoader, tagsDialog, …
-    required property var ui
+    /// The main window.
+    required property ApplicationWindow mainWindow
 
-    /// One command: its answer, "unknown command" when nobody knows it.
-    function run(name, argument) {
-        switch (name) {
-        case "navigate": {
+    Component.onCompleted: AutomationRegistry.register(commands)
+
+    /// The page in front (MainView's stack), or null.
+    function currentPage() {
+        return AppWindow.mainView ? AppWindow.mainView.stack.currentItem : null
+    }
+
+    /// A handler gets the command's argument (the text after the name) and the name, and returns the answer.
+    readonly property var commands: ({
+        "navigate": argument => {
+            // "<route> [text]": the text fills the route's first argument (MainView.routes).
             const parts = argument.split(" ")
+            const route = AppWindow.mainView ? AppWindow.mainView.routes[parts[0]] : undefined
             const args = {}
-            if (parts.length > 1)
-                args[parts[0] === "album" ? "albumId" : parts[0] === "place" ? "name" : parts[0] === "smartAlbum" ? "smartAlbumId"
-                     : parts[0] === "search" ? "text" : "kind"] = parts.slice(1).join(" ")
-            app.navigate(parts[0], args)
-            return "navigated"
-        }
-        case "viewer":
-            if (app.activeGrid && app.activeGrid.model) {
-                app.openViewer(app.activeGrid.model, parseInt(argument) || 0)
+            if (parts.length > 1 && route && route.args && route.args.length > 0)
+                args[route.args[0]] = parts.slice(1).join(" ")
+            return AppWindow.mainView && AppWindow.mainView.navigate(parts[0], args) ? "navigated" : "no such page"
+        },
+        "viewer": argument => {
+            if (AppWindow.activeGrid && AppWindow.activeGrid.model) {
+                Navigator.openViewer(AppWindow.activeGrid.model, parseInt(argument) || 0)
                 return "opened"
             }
             return "no grid"
-        case "close-viewer": app.closeViewer(); return "closed"
-        case "info": app.infoVisible = !app.infoVisible; return String(app.infoVisible)
-        case "select": if (app.activeGrid) app.activeGrid.selectIndex(parseInt(argument) || 0); return String(app.selectionCount)
-        case "select-all": if (app.activeGrid) app.activeGrid.selectAll(); return String(app.selectionCount)
-        case "zoom-in": if (app.activeGrid) app.activeGrid.zoomIn(); return app.activeGrid ? String(app.activeGrid.zoomLevel) : ""
-        case "zoom-out": if (app.activeGrid) app.activeGrid.zoomOut(); return app.activeGrid ? String(app.activeGrid.zoomLevel) : ""
-        case "scroll": if (app.activeGrid) app.activeGrid.scrollToFraction(parseFloat(argument) || 0); return "scrolled"
-        case "settings": if (argument) app.openSettingsPage(argument); else app.openSettings(); return "opened"
-        case "resize": { const wh = argument.split("x"); app.width = parseInt(wh[0]); app.height = parseInt(wh[1]); return "resized" }
-        case "geometry": {
-            if (!app.activeGrid)
+        },
+        "close-viewer": argument => { Navigator.closeViewer(); return "closed" },
+        // viewer-stage: the photo stage of a viewer (`stage [library|local|public|guest] state|zoom-in|fit|…`, `stage mute`).
+        "stage": argument => ViewerStages.run(argument),
+        "info": argument => { AppWindow.infoVisible = !AppWindow.infoVisible; return String(AppWindow.infoVisible) },
+        "select": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.selectIndex(parseInt(argument) || 0); return String(AppWindow.selection.count) },
+        "select-all": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.selectAll(); return String(AppWindow.selection.count) },
+        "zoom-in": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.zoomIn(); return AppWindow.activeGrid ? String(AppWindow.activeGrid.zoomLevel) : "" },
+        "zoom-out": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.zoomOut(); return AppWindow.activeGrid ? String(AppWindow.activeGrid.zoomLevel) : "" },
+        "scroll": argument => { if (AppWindow.activeGrid) AppWindow.activeGrid.scrollToFraction(parseFloat(argument) || 0); return "scrolled" },
+        "settings": argument => { if (argument) Navigator.openSettingsPage(argument); else Navigator.openSettings(); return "opened" },
+        "resize": argument => { const wh = argument.split("x"); mainWindow.width = parseInt(wh[0]); mainWindow.height = parseInt(wh[1]); return "resized" },
+        "geometry": argument => {
+            if (!AppWindow.activeGrid)
                 return "no grid"
-            const p = app.activeGrid.mapToItem(null, 0, 0)
-            return JSON.stringify({ x: p.x, y: p.y, w: app.activeGrid.width, h: app.activeGrid.height, columns: app.activeGrid.columns,
-                                    window: [app.width, app.height] })
-        }
+            const p = AppWindow.activeGrid.mapToItem(null, 0, 0)
+            return JSON.stringify({ x: p.x, y: p.y, w: AppWindow.activeGrid.width, h: AppWindow.activeGrid.height, columns: AppWindow.activeGrid.columns,
+                                    window: [mainWindow.width, mainWindow.height] })
+        },
+        // Where the sidebar (or the Windows rail in its place) and the page are in the window: right-to-left puts the
+        // sidebar on the right.
+        "layout": argument => {
+            const view = AppWindow.mainView
+            if (!view)
+                return "no main view"
+            const slot = view.sidebarSlot.mapToItem(null, 0, 0)
+            const page = view.stack.mapToItem(null, 0, 0)
+            return JSON.stringify({ rightToLeft: Application.layoutDirection === Qt.RightToLeft, sidebarShown: view.sidebarSlot.visible,
+                                    sidebar: [Math.round(slot.x), Math.round(view.sidebarSlot.width)],
+                                    page: [Math.round(page.x), Math.round(view.stack.width)], window: mainWindow.width })
+        },
         // Manual upload and the local viewer (feat/qt-upload).
-        case "upload": return String(app.uploadController.uploadUrls(argument.split("|"), app.uploadController.currentAlbumId()))
-        case "upload-album": { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) }
-        case "transfers": app.uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary })
-        case "open-local": app.uploadController.openLocal([argument]); return "opened"
-        // win-shell: the local viewer's Live/rotate/Show in Library (`local state|live|rotate right|…`) and what a drag of
-        // the selection (or the viewer's photo) carries (`drag-data [virtual|files]`; SPEC-2026-11-27 §8.5, SPEC §6.4).
-        case "local": { const v = app.uploadController.localViewerItem(); return v ? v.automation(argument) : "no local viewer" }
-        case "upload-request": return JSON.stringify({ pending: UploadRouter.pendingCount, dialog: app.uploadController.uploadDialogRequest() })
-        case "drag-data": {
-            const ids = ui.viewer.active ? [ui.viewer.item.currentFileId] : (app.activeGrid ? app.activeGrid.selectedFileIds() : [])
-            return JSON.stringify(PhotoDrag.describe(App.session, ids, argument))
-        }
-        // capture: upload dialog, folder browser, backup in the Library, free up space (`capture <command> [argument]`).
-        case "capture": return app.uploadController.captureAutomation(argument)
-        case "close-local": app.uploadController.closeLocal(); return "closed"
-        case "cancel-uploads": Uploads.cancelAll(); return "cancelled"
-        case "retry-uploads": Uploads.retryFailed(); for (let i = 0; i < Uploads.count; ++i) Uploads.retry(i); return "retried"
-        case "local-info": app.uploadController.toggleLocalInfo(); return "toggled"
+        "upload": argument => String(AppWindow.uploadController.uploadUrls(argument.split("|"), AppWindow.uploadController.currentAlbumId())),
+        "upload-album": argument => { const parts = argument.split("|"); return String(Uploads.uploadToAlbumNamed(parts.slice(1), parts[0])) },
+        "transfers": argument => { AppWindow.uploadController.showTransfers(null); return JSON.stringify({ count: Uploads.count, running: Uploads.running, summary: Uploads.summary }) },
+        "open-local": argument => { AppWindow.uploadController.openLocal([argument]); return "opened" },
+        "upload-request": argument => JSON.stringify({ pending: UploadRouter.pendingCount, dialog: AppWindow.uploadController.uploadDialogRequest() }),
+        "close-local": argument => { AppWindow.uploadController.closeLocal(); return "closed" },
+        "cancel-uploads": argument => { Uploads.cancelAll(); return "cancelled" },
+        "retry-uploads": argument => { Uploads.retryFailed(); for (let i = 0; i < Uploads.count; ++i) Uploads.retry(i); return "retried" },
+        "local-info": argument => { AppWindow.uploadController.toggleLocalInfo(); return "toggled" },
         // Backup and device import (D3)
-        case "backup-settings": app.openSettingsPage("backup"); return "opened"
-        case "import": {
+        "backup-settings": argument => { Navigator.openSettingsPage("backup"); return "opened" },
+        "import": argument => {
             if (Backup.devices.length === 0)
                 return "no device"
             Backup.openImport(Backup.devices[0].id)
             return "opening " + Backup.devices[0].label
-        }
-        case "backup-state":
+        },
+        "backup-state": argument => {
             return JSON.stringify({ enabled: Backup.enabled, phase: Backup.phase, state: Backup.stateText,
                                     summary: Backup.summaryText, detail: Backup.detailText, counts: Backup.counts,
                                     alreadyOnServer: Backup.alreadyOnServer, willUpload: Backup.willUpload,
                                     devices: Backup.devices, importNew: Backup.importNewCount, importTotal: Backup.importTotalCount,
                                     importProgress: Backup.importProgressText, importRunning: Backup.importRunning })
-        case "backup-enable": Backup.setEnabled(argument !== "off"); return String(Backup.enabled)
-        case "backup-add-source": return Backup.addSource(App.fileUrl(argument)) || "added"
-        case "backup-remove-source": Backup.removeSource(argument); return "removed"
-        case "backup-option": {
+        },
+        "backup-enable": argument => { Backup.setEnabled(argument !== "off"); return String(Backup.enabled) },
+        "backup-add-source": argument => Backup.addSource(App.fileUrl(argument)) || "added",
+        "backup-remove-source": argument => { Backup.removeSource(argument); return "removed" },
+        "backup-option": argument => {
             const key = argument.split("=")[0]
             const value = argument.split("=").slice(1).join("=")
             Backup.setOption(key, value === "true" ? true : value === "false" ? false : value)
             return "set"
-        }
-        case "backup-pause": Backup.pauseFor(parseInt(argument) || 60); return Backup.pauseReason
-        case "backup-resume": Backup.resume(); return "resumed"
-        case "close-window": Qt.callLater(app.close); return "closing"
-        case "backup-confirm": Backup.confirmFirstRun(); return "confirmed"
-        case "backup-now": Backup.backUpNow(); return "started"
-        case "import-start": {
+        },
+        "backup-pause": argument => { Backup.pauseFor(parseInt(argument) || 60); return Backup.pauseReason },
+        "backup-resume": argument => { Backup.resume(); return "resumed" },
+        "close-window": argument => { Qt.callLater(mainWindow.close); return "closing" },
+        "backup-confirm": argument => { Backup.confirmFirstRun(); return "confirmed" },
+        "backup-now": argument => { Backup.backUpNow(); return "started" },
+        "import-start": argument => {
             const parts = argument.split("|")
             Backup.startImport(parts[0] || "", parts[1] || "", parts[2] === "delete", "")
             return "importing"
-        }
-        // share-offline: links, sharing, offline files.
-        case "open": return ui.linkHandler.open(argument) ? "handled" : "not a link"
-        case "share":
-            if (app.mainView && app.mainView.stack.currentItem && app.mainView.stack.currentItem.openShareDialog) {
-                app.mainView.stack.currentItem.openShareDialog()
+        },
+        "share": argument => {
+            if (AppWindow.mainView && AppWindow.mainView.stack.currentItem && AppWindow.mainView.stack.currentItem.openShareDialog) {
+                AppWindow.mainView.stack.currentItem.openShareDialog()
                 return "opened"
             }
             return "no album"
-        case "share-with": {
+        },
+        "share-with": argument => {
             // "<albumId>|<user>|link": the user and a public link as collaborators (through the outbox).
             const parts = argument.split("|")
             const list = [{ id: parts[1], label: parts[1], type: 0 }]
@@ -118,180 +133,79 @@ QtObject {
                 list.push({ id: "", label: "Public link", type: 3 })
             App.session.setAlbumCollaborators(parts[0], list)
             return "queued"
-        }
-        case "offline-album": {
+        },
+        "offline-album": argument => {
             const album = App.session.album(argument)
             App.session.offline.pinAlbum(argument, album.title || argument)
             return "pinned"
-        }
-        case "offline-selection": App.session.offline.pinSelection(app.activeGrid.selectedFileIds()); return "pinned"
-        case "offline-state":
+        },
+        "offline-selection": argument => { App.session.offline.pinSelection(AppWindow.activeGrid.selectedFileIds()); return "pinned" },
+        "offline-state": argument => {
             return JSON.stringify({ pinned: App.session.offline.pinned, files: App.session.offline.fileCount,
                                     bytes: App.session.offline.totalBytes, status: App.session.offline.statusText })
-        case "local-copy": return App.session.localCopy(parseInt(argument))
-        case "public-state": {
-            const w = ui.linkHandler.publicWindows[ui.linkHandler.publicWindows.length - 1]
-            return w ? w.automationState() : "no window"
-        }
-        case "public-viewer": {
-            const w = ui.linkHandler.publicWindows[ui.linkHandler.publicWindows.length - 1]
-            if (w) w.openViewer(parseInt(argument) || 0)
-            return w ? "opened" : "no window"
-        }
-        case "public-screenshot": {
-            const w = ui.linkHandler.publicWindows[ui.linkHandler.publicWindows.length - 1]
-            if (!w)
-                return "no window"
-            w.contentItem.grabToImage(result => result.saveToFile(argument))
-            return "grabbing"
-        }
-        case "accept-dialog": {
-            // The public link dialog's Open button.
-            const d = ui.linkHandler.publicLinkDialog
-            if (d.opened) { d.accept(); return "accepted" }
-            return "no dialog"
-        }
-        // Editing (D5)
-        case "edit": {
-            if (argument.startsWith("id:"))
-                app.openEditor(parseInt(argument.substring(3)))
-            else if (argument.length > 0 && app.activeGrid && app.activeGrid.model)
-                app.openEditor(app.activeGrid.model.fileIdAt(parseInt(argument)))
-            else if (app.editTargets.length > 0)
-                app.openEditor(app.editTargets[0])
-            return ui.editorLoader.active ? String(ui.editorLoader.fileId) : "no photo"
-        }
-        case "edit-tab": if (ui.editorLoader.item) ui.editorLoader.item.tab = parseInt(argument) || 0; return "ok"
-        case "edit-set": {
-            const parts = argument.split(" ")
-            if (!ui.editorLoader.item) return "no editor"
-            if (parts[0] === "filter") ui.editorLoader.item.model.filter = parts[1]
-            else if (parts[0] === "aspect") ui.editorLoader.item.model.setAspect(parts[1])
-            else if (parts[0] === "auto") ui.editorLoader.item.model.autoEnhance = parts[1] === "1"
-            else if (parts[0] === "curve") {
-                const m = ui.editorLoader.item.model
-                m.beginChange(); m.addCurvePoint(0, parseFloat(parts[1]), parseFloat(parts[2])); m.endChange("Curves")
-            }
-            else ui.editorLoader.item.model.setValue(parts[0], parseFloat(parts[1]))
-            return "ok"
-        }
-        case "edit-rotate": if (ui.editorLoader.item) ui.editorLoader.item.model.rotate(argument !== "left"); return "ok"
-        case "edit-original": if (ui.editorLoader.item) ui.editorLoader.item.model.showOriginal = argument === "1"; return "ok"
-        case "edit-undo": if (ui.editorLoader.item) ui.editorLoader.item.model.undo(); return "ok"
-        case "edit-done": if (ui.editorLoader.item) ui.editorLoader.item.done(); return "ok"
-        case "edit-cancel": if (ui.editorLoader.item) ui.editorLoader.active = false; return "ok"
-        case "edit-tool": { // edit2: by name (adjust, crop, remove, presets, filters, curves, color, masks, raw, live)
-            if (!ui.editorLoader.item) return "no editor"
-            const i = ui.editorLoader.item.tools.indexOf(argument)
-            if (i >= 0) ui.editorLoader.item.tab = i
-            return i >= 0 ? "ok" : "no tool"
-        }
-        case "edit-mask": if (ui.editorLoader.item) ui.editorLoader.item.model.addMask(argument); return "ok" // edit2
-        case "edit-preset": if (ui.editorLoader.item) ui.editorLoader.item.model.applyPreset(argument); return "ok" // edit2
-        case "edit-live": if (ui.editorLoader.item) ui.editorLoader.item.model.liveEffect = argument; return "ok" // edit2
-        case "edit-remove": { // edit2: "x1,y1 x2,y2 … radius" in fractions of the shown photo
-            if (!ui.editorLoader.item) return "no editor"
-            const parts = argument.split(" ")
-            const m = ui.editorLoader.item.model
-            const r = parseFloat(parts[parts.length - 1])
-            for (let i = 0; i < parts.length - 1; ++i) {
-                const xy = parts[i].split(",")
-                if (i === 0) m.beginRemoval(Qt.point(parseFloat(xy[0]), parseFloat(xy[1])), r)
-                else m.extendRemoval(Qt.point(parseFloat(xy[0]), parseFloat(xy[1])))
-            }
-            m.endRemoval()
-            return String(m.removalCount)
-        }
-        case "edit-save-preset": return ui.editorLoader.item ? ui.editorLoader.item.model.saveLookAsPreset(argument) : "no editor" // edit2
-        case "presets": return JSON.stringify(App.session.edits.presets.presets) // edit2
-        case "preset-delete": App.session.edits.presets.remove(argument); return "ok" // edit2
-        case "apply-preset": { // edit2: "<preset id>" on the selection
-            App.session.edits.presets.applyToPhotos(argument, app.editTargets)
-            return String(app.editTargets.length)
-        }
-        case "edit-gpu": return ui.editorLoader.item ? String(ui.editorLoader.item.model.gpuShowing) : "no editor" // edit2
-        case "edit-json": return ui.editorLoader.item ? ui.editorLoader.item.model.recipeJson() : App.session.edits.recipeJson(parseInt(argument))
-        case "edit-revert": App.session.edits.revert(parseInt(argument)); return "ok"
-        case "edit-refresh": App.session.edits.refresh(true); return "ok"
-        case "edit-command": if (app.commands[argument] && app.commands[argument].enabled) { app.commands[argument].trigger(); return "triggered" } return "disabled"
-        case "edit-apply": App.session.edits.applyToFile(parseInt(argument)); return "ok"
-        case "edit-copy-file": App.session.edits.saveAsCopy(parseInt(argument)); return "ok"
-        case "edit-restore": App.session.edits.restoreOriginal(parseInt(argument)); return "ok"
-        case "edit-state": return ui.editorLoader.item ? JSON.stringify({ ready: ui.editorLoader.item.model.ready, history: ui.editorLoader.item.model.history,
-                                                                       modified: ui.editorLoader.item.model.modified }) : "no editor"
+        },
+        "local-copy": argument => App.session.localCopy(parseInt(argument)),
+        "presets": argument => JSON.stringify(App.session.edits.presets.presets), // edit2
+        "preset-delete": argument => { App.session.edits.presets.remove(argument); return "ok" }, // edit2
+        "apply-preset": argument => { // edit2: "<preset id>" on the selection
+            App.session.edits.presets.applyToPhotos(argument, AppWindow.selection.editTargets)
+            return String(AppWindow.selection.editTargets.length)
+        },
+        "edit-revert": argument => { App.session.edits.revert(parseInt(argument)); return "ok" },
+        "edit-refresh": argument => { App.session.edits.refresh(true); return "ok" },
+        "edit-command": argument => { if (Commands.all[argument] && Commands.all[argument].enabled) { Commands.all[argument].trigger(); return "triggered" } return "disabled" },
+        "edit-apply": argument => { App.session.edits.applyToFile(parseInt(argument)); return "ok" },
+        "edit-copy-file": argument => { App.session.edits.saveAsCopy(parseInt(argument)); return "ok" },
+        "edit-restore": argument => { App.session.edits.restoreOriginal(parseInt(argument)); return "ok" },
         // core-finish: sync, viewer video state, diagnostics export
-        case "sync": if (App.session) App.session.syncNow(); return "syncing"
-        case "command": if (app.commands[argument]) { app.commands[argument].trigger(); return "triggered" } return "no such command"
-        case "video": return ui.viewer.active && ui.viewer.item ? ui.viewer.item.videoState() : "no viewer"
-        // testdata: Live Photo motion in the viewer.
-        case "viewer-gpu": return ui.viewer.active && ui.viewer.item ? ui.viewer.item.gpuState() : "no viewer" // media-finish
-        case "live-play": return ui.viewer.active && ui.viewer.item ? String(ui.viewer.item.playLive()) : "no viewer"
-        case "live-state": return ui.viewer.active && ui.viewer.item ? ui.viewer.item.liveState() : "no viewer"
-        case "export-diagnostics": return Diagnostics.exportTo(argument) ? "exporting" : "failed"
-        case "diagnostics": return JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy })
-        case "adjust-date": app.adjustDate(app.activeGrid ? app.activeGrid.selectedFileIds() : []); return "opened"
-        case "adjust-location": app.adjustLocation(app.activeGrid ? app.activeGrid.selectedFileIds() : []); return "opened"
-        case "metadata": return String(ui.metadataDialogs.automation(argument, app.activeGrid ? app.activeGrid.selectedFileIds() : []))
-        case "page": {
-            const current = app.mainView && app.mainView.stack.currentItem
-            return current && current.automation ? String(current.automation(argument)) : "no page automation"
-        }
-        // Discover (memories, search, palette, app lock, notifications).
-        case "palette": ui.discover.commandPalette.openWith(argument); return "opened"
-        case "open-memory": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        "sync": argument => { if (App.session) App.session.syncNow(); return "syncing" },
+        "command": argument => { if (Commands.all[argument]) { Commands.all[argument].trigger(); return "triggered" } return "no such command" },
+        "export-diagnostics": argument => Diagnostics.exportTo(argument) ? "exporting" : "failed",
+        "diagnostics": argument => JSON.stringify({ available: Diagnostics.available, keepLog: Diagnostics.keepLog, policy: App.policy }),
+        "adjust-date": argument => { Navigator.adjustDate(AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []); return "opened" },
+        "adjust-location": argument => { Navigator.adjustLocation(AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []); return "opened" },
+        "open-memory": argument => {
+            const page = currentPage()
             if (!page || !page.memoryModel)
                 return "no memories page"
             page.open(page.memoryModel.get(parseInt(argument) || 0))
             return "opened"
-        }
-        case "close-palette": ui.discover.commandPalette.close(); return "closed"
-        case "search": app.navigate("search", { text: argument }); return "searching"
-        case "search-submit": app.navigate("search", { text: argument, submit: true }); return "submitted"
-        case "search-suggest": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        },
+        "search": argument => { Navigator.navigate("search", { text: argument }); return "searching" },
+        "search-submit": argument => { Navigator.navigate("search", { text: argument, submit: true }); return "submitted" },
+        "search-suggest": argument => {
+            const page = currentPage()
             if (!page || !page.isSearchPage)
                 return "no search page"
             page.search.addSuggestion(parseInt(argument) || 0)
             return JSON.stringify(page.search.chips.map(c => c.label))
-        }
-        case "search-state": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        },
+        "search-state": argument => {
+            const page = currentPage()
             if (!page || !page.isSearchPage)
                 return "no search page"
             return JSON.stringify({ chips: page.search.chips.map(c => c.label), suggestions: page.search.suggestions.map(c => c.label),
                                     understood: page.search.understood.map(c => c.label), query: page.search.queryKey })
-        }
-        case "save-smart-album": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        },
+        "save-smart-album": argument => {
+            const page = currentPage()
             if (!page || !page.isSearchPage)
                 return "no search page"
             page.search.applyUnderstood()
             return page.search.saveSmartAlbum(argument)
-        }
-        case "applock": return String(AppLock.setEnabled(argument !== "off"))
-        case "applock-timeout": AppLock.timeout = parseInt(argument) || 0; return String(AppLock.timeout)
-        case "set-pin": AppLock.setPin(argument); return "saving"
-        case "lock": AppLock.lockNow(); return String(AppLock.locked)
-        case "unlock-pin": AppLock.unlockWithPin(argument); return "checking"
-        case "archive-pin": AppLock.unlockArchiveWithPin(argument); return "checking"
-        case "applock-state":
+        },
+        "applock": argument => String(AppLock.setEnabled(argument !== "off")),
+        "applock-timeout": argument => { AppLock.timeout = parseInt(argument) || 0; return String(AppLock.timeout) },
+        "set-pin": argument => { AppLock.setPin(argument); return "saving" },
+        "lock": argument => { AppLock.lockNow(); return String(AppLock.locked) },
+        "unlock-pin": argument => { AppLock.unlockWithPin(argument); return "checking" },
+        "archive-pin": argument => { AppLock.unlockArchiveWithPin(argument); return "checking" },
+        "applock-state": argument => {
             return JSON.stringify({ enabled: AppLock.enabled, locked: AppLock.locked, hasPin: AppLock.hasPin,
                                     system: AppLock.systemAuthAvailable, lockout: AppLock.lockoutRemaining,
                                     archive: AppLock.archiveUnlocked, message: AppLock.message })
-        case "notifications-fetch": ui.discover.notifications.fetchNow(); return ui.discover.notifications.mode
-        case "desktop-search": return ui.discover.desktopSearch.searchTitles(argument).join(" | ")
-        // delight-a: photo of the day, wallpaper, photo frame, add from phone, look, guest mode.
-        case "frame": ui.ambient.openFrame(argument.split(" ")[0] || "favorites", argument.split(" ").slice(1).join(" "), ""); return "opened"
-        case "frame-page": app.commands.photoFrame.trigger(); return ui.ambient.frameOpen ? "opened" : "closed"
-        case "frame-state": return ui.ambient.frameWindow ? ui.ambient.frameWindow.automationState() : "no frame"
-        case "frame-close": ui.ambient.closeFrame(); return "closed"
-        case "frame-screenshot":
-            if (!ui.ambient.frameWindow)
-                return "no frame"
-            ui.ambient.frameWindow.contentItem.grabToImage(result => result.saveToFile(argument))
-            return "grabbing"
-        case "wallpaper": {
+        },
+        "wallpaper": argument => {
             const parts = argument.split(" ")
             if (parts[0] === "on") AmbientWallpaper.enabled = true
             else if (parts[0] === "off") AmbientWallpaper.enabled = false
@@ -304,113 +218,76 @@ QtObject {
                                     interval: AmbientWallpaper.interval, targets: AmbientWallpaper.targets, busy: AmbientWallpaper.busy,
                                     status: AmbientWallpaper.statusText, file: AmbientWallpaper.currentFile,
                                     fileId: AmbientWallpaper.currentFileId, note: AmbientWallpaper.systemNote })
-        }
-        case "phone": app.commands.addFromPhone.trigger(); return "opened"
-        case "phone-state": {
-            const c = ui.ambient.phoneDialog.controller
-            return JSON.stringify({ state: c.state, error: c.error, url: c.url, token: c.token, folder: c.folder, shareId: c.shareId(),
-                                    arrivals: c.arrivals, last: c.lastArrival, album: c.albumId })
-        }
-        case "phone-close": ui.ambient.phoneDialog.close(); return "closed"
-        case "look": {
+        },
+        "phone": argument => { Commands.all.addFromPhone.trigger(); return "opened" },
+        "look": argument => {
             const parts = argument.split(" ")
             if (parts[0] === "viewer") AmbientLook.viewerBackground = parts[1]
             else if (parts[0] === "headers") AmbientLook.tintHeaders = parts[1] === "on"
             else if (parts[0] === "covers") AmbientLook.livingCovers = parts[1] === "on"
             return JSON.stringify({ viewer: AmbientLook.viewerBackground, headers: AmbientLook.tintHeaders, covers: AmbientLook.livingCovers,
                                     reduceMotion: AmbientLook.reduceMotion, increaseContrast: AmbientLook.increaseContrast,
+                                    desktop: Theme.desktop, rightToLeft: Application.layoutDirection === Qt.RightToLeft,
+                                    // What the platform says; "unknown" (the offscreen platform) is light for Theme.
+                                    colorScheme: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark ? "dark"
+                                                 : Qt.styleHints.colorScheme === Qt.ColorScheme.Light ? "light" : "unknown",
                                     revision: AmbientLook.coverRevision })
-        }
-        case "guest": {
+        },
+        "guest": argument => {
             const parts = argument.split("|")
             GuestMode.start(parts, parts.map(p => App.session.album(p).title || p), App.session.accountId)
             return String(GuestMode.active)
-        }
-        case "guest-dialog":
-            if (argument === "close") { ui.ambient.guestStartDialog.close(); return "closed" }
-            app.commands.guestMode.trigger()
-            return "opened"
-        case "guest-end": GuestMode.requestEnd(); return String(GuestMode.active)
-        case "guest-pin": GuestMode.endWithPin(argument); return "checking"
-        case "guest-state": return ui.ambient.guestWindow ? ui.ambient.guestWindow.automationState() : JSON.stringify({ active: GuestMode.active })
-        case "guest-viewer": if (ui.ambient.guestWindow) ui.ambient.guestWindow.openViewer(parseInt(argument) || 0); return "opened"
-        case "guest-screenshot":
-            if (!ui.ambient.guestWindow)
-                return "no guest window"
-            ui.ambient.guestWindow.contentItem.grabToImage(result => result.saveToFile(argument))
-            return "grabbing"
-        case "state":
+        },
+        "guest-end": argument => { GuestMode.requestEnd(); return String(GuestMode.active) },
+        "guest-pin": argument => { GuestMode.endWithPin(argument); return "checking" },
+        "state": argument => {
             return JSON.stringify({ session: !!App.session, login: App.loginState, loginError: App.loginError, sync: App.session ? App.session.syncText : "",
-                                    count: app.activeGrid && app.activeGrid.model ? app.activeGrid.model.count : -1,
+                                    count: AppWindow.activeGrid && AppWindow.activeGrid.model ? AppWindow.activeGrid.model.count : -1,
                                     summary: App.session ? App.session.summary : {} })
+        },
         // Discover: open a tag, person or folder; what the map shows.
-        case "open-tag":
-        case "open-person":
-        case "open-folder": {
-            const target = name === "open-tag" ? "tags" : name === "open-person" ? "people" : "folders"
-            app.navigate(target)
-            const page = app.mainView ? app.mainView.stack.currentItem : null
-            if (!page)
-                return "no page"
-            if (name === "open-tag")
-                page.openTag(parseInt(argument.split(" ")[0]), argument.split(" ").slice(1).join(" "))
-            else if (name === "open-person")
-                page.openPerson(argument, true)
-            else
-                page.open(argument)
-            return "opened"
-        }
-        case "tags-dialog":
-            if (!app.activeGrid || app.activeGrid.selectionCount === 0)
+        "open-tag": argument => {
+            // "<tag id> <name>"
+            return AppWindow.mainView.navigate("tag", { tagId: parseInt(argument.split(" ")[0]), name: argument.split(" ").slice(1).join(" ") }) ? "opened" : "no page"
+        },
+        "open-person": argument => AppWindow.mainView.navigate("person", { name: argument }) ? "opened" : "no page",
+        "open-folder": argument => AppWindow.mainView.navigate("folder", { path: argument }) ? "opened" : "no page",
+        "tags-dialog": argument => {
+            if (!AppWindow.activeGrid || AppWindow.activeGrid.selectionCount === 0)
                 return "no selection"
-            app.openTags(app.activeGrid.selectedFileIds())
+            Navigator.openTags(AppWindow.activeGrid.selectedFileIds())
             return "opened"
-        case "close-dialog": ui.tagsDialog.close(); return "closed"
-        // linux-polish: closes the window's own dialogs between screenshots.
-        case "close-popups":
-            [ui.tagsDialog, ui.newAlbumDialog, ui.deleteDialog, ui.aboutDialog].forEach(d => d.close())
-            ui.discover.commandPalette.close()
-            return "closed"
+        },
         // linux-polish: the Linux integrations (file-manager hooks, header bar) without a mouse.
-        case "shell-install":
-            return String(argument === "dolphin" ? ShellIntegration.installDolphinServiceMenu() : ShellIntegration.installNautilusScript())
-        case "shell-remove":
-            return String(argument === "dolphin" ? ShellIntegration.removeDolphinServiceMenu() : ShellIntegration.removeNautilusScript())
-        case "csd-state":
+        "shell-install": argument => String(argument === "dolphin" ? ShellIntegration.installDolphinServiceMenu() : ShellIntegration.installNautilusScript()),
+        "shell-remove": argument => String(argument === "dolphin" ? ShellIntegration.removeDolphinServiceMenu() : ShellIntegration.removeNautilusScript()),
+        "csd-state": argument => {
             return JSON.stringify({ enabled: Csd.enabled, rounded: Csd.roundedCorners, start: Csd.startButtons, end: Csd.endButtons,
-                                    source: Csd.layoutSource, flags: app.flags, visibility: app.visibility })
-        case "tags-toggle": {
-            const id = parseInt(argument)
-            ui.tagsDialog.setState(id, ui.tagsDialog.stateOf(id) === Qt.Checked ? Qt.Unchecked : Qt.Checked)
-            return String(ui.tagsDialog.stateOf(id))
-        }
-        case "tags-create": ui.tagsDialog.create(argument); return "creating"
-        case "tags-ok": ui.tagsDialog.accept(); return "applied"
-        case "map-open": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+                                    source: Csd.layoutSource, flags: mainWindow.flags, visibility: mainWindow.visibility })
+        },
+        "map-open": argument => {
+            const page = currentPage()
             if (!page || !page.clusterModel)
                 return "no map"
             const c = page.clusterModel.get(parseInt(argument) || 0)
             page.openCluster(c.regionKey, c.cover, c.count)
             return "opened " + c.count
-        }
-        // photographer: culling, compare, similar photos, Insights, "Edit in…" (CullServices.automation).
-        case "cull": return app.cull.automation(argument)
+        },
         // Films: play, drive and export memory films.
-        case "film": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        "film": argument => {
+            const page = currentPage()
             if (page && page.memoryModel)
-                app.playFilm(page.memoryModel.get(parseInt(argument) || 0))
+                Navigator.playFilm(page.memoryModel.get(parseInt(argument) || 0))
             else if (page && page.memoryId !== undefined && page.fileIds)
-                app.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle, fileIds: page.fileIds })
+                Navigator.playFilm({ memoryId: page.memoryId, title: page.memoryTitle, subtitle: page.memorySubtitle, fileIds: page.fileIds })
             else
                 return "no memory"
             return "playing"
-        }
-        case "film-years": app.playThroughTheYears(argument); return "playing"
+        },
+        "film-years": argument => { Navigator.playThroughTheYears(argument); return "playing" },
         // testdata: the memories of the Memories page in front, "index: title · subtitle (n items)".
-        case "memories-list": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+        "memories-list": argument => {
+            const page = currentPage()
             if (!page || !page.memoryModel)
                 return "no memories page"
             const rows = []
@@ -419,52 +296,8 @@ QtObject {
                 rows.push(i + ": " + m.title + " · " + m.subtitle + " (" + m.fileIds.length + ")")
             }
             return rows.join("\n")
-        }
-        // testdata: silent variants (never play sound on a Mac in use): no music and muted before anything loads.
-        case "film-quiet":
-        case "film-years-quiet": {
-            const result = run(name === "film-quiet" ? "film" : "film-years", argument)
-            if (ui.filmLoader.item) {
-                ui.filmLoader.item.film.soundtrack = "none"
-                ui.filmLoader.item.film.muted = true
-            }
-            return result
-        }
-        case "film-state": return ui.filmLoader.item ? ui.filmLoader.item.automationState() : "no film"
-        case "film-segments": {
-            if (!ui.filmLoader.item)
-                return "no film"
-            const f = ui.filmLoader.item.film
-            const list = []
-            for (let i = 0; i < f.segmentCount; ++i) {
-                const s = f.segment(i)
-                list.push(s.kind + (s.shotKind && s.shotKind !== "photo" ? ":" + s.shotKind : "") + "@" + s.start.toFixed(1)) // testdata: video/live
-            }
-            return list.join(" ")
-        }
-        case "film-seek": if (ui.filmLoader.item) ui.filmLoader.item.film.seek(parseFloat(argument) || 0); return "sought"
-        case "film-pause": if (ui.filmLoader.item) ui.filmLoader.item.film.pause(); return "paused"
-        case "film-play": if (ui.filmLoader.item) ui.filmLoader.item.film.play(); return "playing"
-        case "film-next": if (ui.filmLoader.item) ui.filmLoader.item.film.next(); return "next"
-        case "film-style": if (ui.filmLoader.item) ui.filmLoader.item.film.style = argument; return "styled"
-        case "film-music": if (ui.filmLoader.item) ui.filmLoader.item.film.soundtrack = argument; return "music"
-        case "film-choose-music": if (ui.filmLoader.item) { ui.filmLoader.item.film.muted = true; ui.filmLoader.item.film.chooseMusic(App.fileUrl(argument)) } return "choosing" // media-finish (stays muted)
-        case "film-music-menu": if (ui.filmLoader.item) ui.filmLoader.item.openMusicMenu(); return "opened" // media-finish
-        case "film-motion": if (ui.filmLoader.item) ui.filmLoader.item.film.reduceMotion = argument === "reduce"; return "motion"
-        case "film-chrome": if (ui.filmLoader.item) ui.filmLoader.item.chromeVisible = argument !== "off"; return "chrome"
-        case "film-export": {
-            // "<path>|<720|1080>|<h264|hevc>": exports the film playing to a file.
-            if (!ui.filmLoader.item)
-                return "no film"
-            const parts = argument.split("|")
-            if (parts[1])
-                ui.filmLoader.item.exporter.resolution = parseInt(parts[1])
-            if (parts[2])
-                ui.filmLoader.item.exporter.codec = parts[2]
-            ui.filmLoader.item.exporter.start(parts[0] || "")
-            return "exporting"
-        }
-        case "bandwidth": { // media-finish: "up|down none|automatic|limit [KB/s]", "metered 1|0|-1", or nothing: the summary
+        },
+        "bandwidth": argument => { // media-finish: "up|down none|automatic|limit [KB/s]", "metered 1|0|-1", or nothing: the summary
             const parts = argument.split(" ")
             if (parts[0] === "metered")
                 TransferLimits.simulateMetered(parseInt(parts[1]))
@@ -473,135 +306,108 @@ QtObject {
                 parts[0] === "up" ? TransferLimits.uploadMode = parts[1] : TransferLimits.downloadMode = parts[1]
             }
             return TransferLimits.summary
-        }
-        case "film-close": ui.filmLoader.active = false; return "closed"
-        case "year-review": app.navigate("yearReview", { year: parseInt(argument) }); return "opened"
+        },
+        "year-review": argument => { Navigator.navigate("yearReview", { year: parseInt(argument) }); return "opened" },
         // delight-b: open its pages; the page in front answers "page <command>".
-        case "delight": {
+        "delight": argument => {
             const parts = argument.split(" ")
             const ids = (parts[1] || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
             if (parts[0] === "collage")
-                return app.openDelightPage("CollagePage.qml", { fileIds: ids }) ? "opened" : "failed"
+                return Navigator.openDelightPage("CollagePage.qml", { fileIds: ids }) ? "opened" : "failed"
             if (parts[0] === "postcard")
-                return app.openDelightPage("PostcardPage.qml", { fileId: ids[0] }) ? "opened" : "failed"
+                return Navigator.openDelightPage("PostcardPage.qml", { fileId: ids[0] }) ? "opened" : "failed"
             if (parts[0] === "sticker")
-                return app.openDelightPage("StickerBookPage.qml", { cutFileId: ids[0] }) ? "opened" : "failed"
-            app.navigate(parts[0], {})
-            return "navigated"
-        }
-        case "map-tiles": MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl
-        case "places-mode": MapSettings.placesMode = argument; app.navigate("places"); return MapSettings.placesMode
-        case "settings-page": app.openSettings(); if (ui.settingsWindow.item) ui.settingsWindow.item.page = argument; return "shown"
-        case "map-state": {
-            const page = app.mainView ? app.mainView.stack.currentItem : null
+                return Navigator.openDelightPage("StickerBookPage.qml", { cutFileId: ids[0] }) ? "opened" : "failed"
+            return AppWindow.mainView.navigate(parts[0], {}) ? "navigated" : "no such page"
+        },
+        "map-tiles": argument => { MapSettings.tileUrl = argument.length > 0 ? argument : MapSettings.defaultTileUrl; return MapSettings.tileUrl },
+        "places-mode": argument => { MapSettings.placesMode = argument; Navigator.navigate("places"); return MapSettings.placesMode },
+        "map-state": argument => {
+            const page = currentPage()
             if (!page || !page.clusterModel)
                 return "no map"
             const m = page.clusterModel
             return JSON.stringify({ points: m.pointCount, markers: m.count, clusterMs: m.lastClusterMs, bounds: m.bounds,
                                     tileError: MapSettings.tileError, features: App.session ? App.session.features : {} })
-        }
+        },
         // server-verify: login (Login Flow v2, certificates), accounts and notifications without a mouse.
-        case "sv-login": App.startLogin(argument); return "started"
-        case "sv-login-cancel": App.cancelLogin(); return "cancelled"
-        case "sv-login-state":
+        "sv-login": argument => { App.startLogin(argument); return "started" },
+        "sv-login-cancel": argument => { App.cancelLogin(); return "cancelled" },
+        "sv-login-state": argument => {
             return JSON.stringify({ state: App.loginState, error: App.loginError, url: App.loginUrl, certificate: App.pendingCertificate,
                                     insecureServer: App.insecureServer, link: App.pendingLink,
                                     accounts: App.accounts, session: App.session ? App.session.accountId : "",
                                     signedOut: App.session ? App.session.signedOut : false })
-        case "sv-trust": App.trustPendingCertificate(); return "trusting"
-        case "sv-accept-insecure": App.acceptInsecureServer(); return "accepted"
-        case "sv-login-link": return String(App.loginWithLink(argument))
-        case "sv-login-link-confirm": App.confirmLinkLogin(); return "confirmed"
-        case "sv-switch-account": App.switchAccount(argument); return "switched"
-        case "sv-remove-account": App.removeAccount(argument); return "removed"
-        case "sv-notifications": return JSON.stringify({ mode: ui.discover.notifications.mode, features: App.session ? App.session.features : {} })
-        case "sv-desktop-client": return JSON.stringify({ accounts: App.desktopClientAccounts,
+        },
+        "sv-trust": argument => { App.trustPendingCertificate(); return "trusting" },
+        "sv-accept-insecure": argument => { App.acceptInsecureServer(); return "accepted" },
+        "sv-login-link": argument => String(App.loginWithLink(argument)),
+        "sv-login-link-confirm": argument => { App.confirmLinkLogin(); return "confirmed" },
+        "sv-switch-account": argument => { App.switchAccount(argument); return "switched" },
+        "sv-remove-account": argument => { App.removeAccount(argument); return "removed" },
+        "sv-desktop-client": argument => {
+            return JSON.stringify({ accounts: App.desktopClientAccounts,
                                                           folders: App.session ? App.session.desktopClientFolders : [] })
-        }
+        },
+
         // memory-perf: drags a sidebar row by some rows ("sidebar-drag memories -2"), as the mouse would.
-        if (name === "sidebar-drag") {
+        "sidebar-drag": argument => {
             const parts = argument.split(" ")
-            const column = app.mainView && app.mainView.sidebar ? app.mainView.sidebar.rowsColumn : null
+            const column = AppWindow.mainView && AppWindow.mainView.sidebar ? AppWindow.mainView.sidebar.rowsColumn : null
             if (!column) return "no sidebar"
             for (let i = 0; i < column.children.length; ++i) {
                 const child = column.children[i]
-                if (child.rowId === parts[0] && child.dragger)
-                    return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(app.mainView.sidebar.layout.toJson()) })
+                if (child.rowId !== parts[0] || !child.dragger)
+                    continue
+                if (!child.visible)
+                    return "error: the row \"" + parts[0] + "\" is not shown (open More first: d8-sidebar utilities on)"
+                if (isNaN(parseInt(parts[1])))
+                    return "error: sidebar-drag <row> <places>"
+                return JSON.stringify({ moved: child.dragger.simulate(parseInt(parts[1])), layout: JSON.parse(AppWindow.mainView.sidebar.layout.toJson()) })
             }
             return "no such row"
-        }
+        },
         // memory-perf: what pictures take: the active grid's textures, the decoded previews, the footprint.
-        if (name === "memory-release") { app.releaseResources(); return "released" }
-        // memory-perf: smart offline ("smart-offline-state", "smart-offline-budget off|small|…", "smart-offline-update").
-        if (name.startsWith("smart-offline-")) {
-            const smart = Qt.createQmlObject("import Nextcloud.Photos; SmartOfflineModel {}", app)
-            smart.session = App.session
-            if (name === "smart-offline-budget") smart.budget = argument
-            else if (name === "smart-offline-originals") smart.keepOriginals = argument === "on"
-            else if (name === "smart-offline-update") smart.updateNow()
-            else if (name === "smart-offline-remove") smart.removeAll()
-            const result = JSON.stringify({ state: JSON.parse(smart.stateJson()), usage: smart.usageText, coverage: smart.coverageText,
-                                            status: smart.statusText })
-            smart.destroy()
-            return result
-        }
-        if (name === "sync-refresh") { if (App.session) App.session.refresh(); return "refreshing" } // a refresh, not "Sync now"
-        if (name === "memory-stats") {
-            const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", app)
+        "memory-release": argument => { mainWindow.releaseResources(); return "released" },
+        "memory-stats": argument => {
+            const cache = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", mainWindow)
             cache.session = App.session
-            const stats = { grid: app.activeGrid ? app.activeGrid.memoryStats() : ({}), decodedBytes: cache.memoryBytes,
+            const stats = { grid: AppWindow.activeGrid ? AppWindow.activeGrid.memoryStats() : ({}), decodedBytes: cache.memoryBytes,
                             residentMB: Math.round(PerfProbe.residentBytes() / 1048576) }
             cache.destroy()
             return JSON.stringify(stats)
-        }
-        // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
-        if (name.startsWith("d8-") || name === "a11y-audit") {
-            const handled = d8Automation(name, argument)
-            if (handled !== "unknown")
-                return handled
-        }
+        },
+        // memory-perf: smart offline ("smart-offline-state", "smart-offline-budget off|small|…", "smart-offline-update").
+        "smart-offline-state": smartOffline,
+        "smart-offline-budget": smartOffline,
+        "smart-offline-originals": smartOffline,
+        "smart-offline-update": smartOffline,
+        "smart-offline-remove": smartOffline,
+        "sync-refresh": argument => { if (App.session) App.session.refresh(); return "refreshing" }, // a refresh, not "Sync now"
         // win-verify: the updater (CI installs an older MSI and lets the app upgrade itself from a local feed):
         // `updates` (state), `updates check`, `updates install`.
-        if (name === "updates") {
+        "updates": argument => {
             if (argument === "check") Updates.checkNow()
             else if (argument === "install") Updates.downloadAndInstall()
             return JSON.stringify({ kind: Updates.packageKind, supported: Updates.supported, state: Updates.state,
                                     current: Updates.currentVersion, available: Updates.availableVersion,
                                     canInstall: Updates.canInstall, status: Updates.statusText })
-        }
-        // organize: Import Library…, smart album builder, Rename…, place from photo, GPX, folder rules.
-        if (app.organize) {
-            const handled = app.organize.automation(name, argument, app.activeGrid ? app.activeGrid.selectedFileIds() : [])
-            if (handled !== "unknown")
-                return handled
-        }
-        return "unknown command"
-    }
+        },
 
-    // d8-quality: the performance probe's scroll (constant speed, as a steady wheel or touchpad scroll) and its result.
-    property var d8Frames: ({})
-    readonly property NumberAnimation d8ScrollAnimation: NumberAnimation {
-        property: "contentY"
-        easing.type: Easing.Linear
-        onFinished: automation.d8Frames = JSON.parse(PerfProbe.stopRecording())
-    }
-
-    // d8-quality: automation of the quality milestone (D8).
-    function d8Automation(name, argument) {
-        const sidebar = app.mainView ? app.mainView.sidebar : null
-        switch (name) {
-        case "a11y-audit": return AccessibilityAudit.run(app, argument, true)
-        case "d8-a11y-on": AccessibilityAudit.activate(); return "active"
-        case "d8-focus-next": { // Tab without a keyboard: moves the focus along the chain and says where it is
+        // d8-quality: accessibility audit, the editable sidebar, motion and performance probes.
+        "a11y-audit": argument => AccessibilityAudit.run(mainWindow, argument, true),
+        "d8-a11y-on": argument => { AccessibilityAudit.activate(); return "active" },
+        "d8-focus-next": argument => { // Tab without a keyboard: moves the focus along the chain and says where it is
             const steps = parseInt(argument) || 1
-            let item = app.activeFocusItem || app.contentItem
+            let item = mainWindow.activeFocusItem || mainWindow.contentItem
             for (let i = 0; i < steps; ++i)
                 item = item.nextItemInFocusChain(true)
             if (item) item.forceActiveFocus(Qt.TabFocusReason)
             return item ? String(item) + " " + (item.text || item.Accessible.name || "") : "none"
-        }
-        case "d8-focus": { const f = app.activeFocusItem; return f ? String(f) + " " + (f.text || f.Accessible.name || "") : "none" }
-        case "d8-sidebar": {
+        },
+        "d8-focus": argument => { const f = mainWindow.activeFocusItem; return f ? String(f) + " " + (f.text || f.Accessible.name || "") : "none" },
+        "d8-sidebar": argument => {
+            const sidebar = AppWindow.mainView ? AppWindow.mainView.sidebar : null
             if (!sidebar) return "no sidebar"
             const parts = argument.split(" ")
             const l = sidebar.layout
@@ -617,20 +423,20 @@ QtObject {
             else if (parts[0] === "edit") sidebar.editSidebar()
             else if (parts[0] === "utilities") sidebar.utilitiesOpen = parts[1] !== "off"
             return l.toJson()
-        }
+        },
         // Performance (SPEC §10): the cold start, frame times while scrolling, memory.
-        case "d8-perf":
-            return JSON.stringify({ firstGridMs: Math.round(PerfProbe.firstGridMs), uptimeMs: Math.round(PerfProbe.uptimeMs()),
-                                    residentMB: Math.round(PerfProbe.residentBytes() / 1048576), frames: d8Frames,
-                                    count: app.activeGrid && app.activeGrid.model ? app.activeGrid.model.count : -1,
-                                    zoom: app.activeGrid ? app.activeGrid.zoomLevel : -1, columns: app.activeGrid ? app.activeGrid.columns : -1 })
-        case "d8-scroll": { // "<pixels per second> <seconds>": scrolls the grid down (and up again at the end), recording frames
-            if (!app.activeGrid)
+        "d8-perf": argument => JSON.stringify({
+            firstGridMs: Math.round(PerfProbe.firstGridMs), uptimeMs: Math.round(PerfProbe.uptimeMs()),
+            residentMB: Math.round(PerfProbe.residentBytes() / 1048576), frames: d8Frames,
+            count: AppWindow.activeGrid && AppWindow.activeGrid.model ? AppWindow.activeGrid.model.count : -1,
+            zoom: AppWindow.activeGrid ? AppWindow.activeGrid.zoomLevel : -1, columns: AppWindow.activeGrid ? AppWindow.activeGrid.columns : -1 }),
+        "d8-scroll": argument => { // "<pixels per second> <seconds>": scrolls the grid down (and up again at the end), recording frames
+            if (!AppWindow.activeGrid)
                 return "no grid"
             const parts = argument.split(" ")
             const speed = parseFloat(parts[0]) || 2000
             const seconds = parseFloat(parts[1]) || 5
-            const flick = app.activeGrid.parent.parent
+            const flick = AppWindow.activeGrid.parent.parent
             const room = Math.max(0, flick.contentHeight - flick.height)
             const from = Math.min(flick.contentY, room)
             const distance = Math.min(speed * seconds, room - from)
@@ -642,18 +448,35 @@ QtObject {
             PerfProbe.startRecording()
             d8ScrollAnimation.start()
             return JSON.stringify({ from: from, to: from + distance, ms: d8ScrollAnimation.duration })
-        }
-        case "d8-cache-limit": { // bytes (0: automatic); the perf profile keeps its linked previews with a large limit
-            const model = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", app)
+        },
+        "d8-cache-limit": argument => { // bytes (0: automatic); the perf profile keeps its linked previews with a large limit
+            const model = Qt.createQmlObject("import Nextcloud.Photos; CacheSettingsModel {}", mainWindow)
             model.session = App.session
             model.setLimit(parseFloat(argument) || 0)
             const limit = model.limitBytes
             model.destroy()
             return String(limit)
         }
-        case "d8-motion": return JSON.stringify({ reduced: Motion.reduced, fast: Motion.fast, normal: Motion.normal, slow: Motion.slow,
-                                                  zoomRunning: ui.viewerZoom.running })
-        }
-        return "unknown"
+    })
+
+    function smartOffline(argument, name) {
+        const smart = Qt.createQmlObject("import Nextcloud.Photos; SmartOfflineModel {}", mainWindow)
+        smart.session = App.session
+        if (name === "smart-offline-budget") smart.budget = argument
+        else if (name === "smart-offline-originals") smart.keepOriginals = argument === "on"
+        else if (name === "smart-offline-update") smart.updateNow()
+        else if (name === "smart-offline-remove") smart.removeAll()
+        const result = JSON.stringify({ state: JSON.parse(smart.stateJson()), usage: smart.usageText, coverage: smart.coverageText,
+                                        status: smart.statusText })
+        smart.destroy()
+        return result
+    }
+
+    // d8-quality: the performance probe's scroll (constant speed, as a steady wheel or touchpad scroll) and its result.
+    property var d8Frames: ({})
+    readonly property NumberAnimation d8ScrollAnimation: NumberAnimation {
+        property: "contentY"
+        easing.type: Easing.Linear
+        onFinished: automation.d8Frames = JSON.parse(PerfProbe.stopRecording())
     }
 }

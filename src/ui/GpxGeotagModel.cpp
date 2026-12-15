@@ -4,6 +4,7 @@
 #include "GpxGeotagModel.h"
 
 #include "domain/MetadataEdit.h"
+#include "store/IndexQueries.h"
 #include "store/Outbox.h"
 
 #include <QFile>
@@ -30,17 +31,21 @@ GpxGeotagModel::GpxGeotagModel(QObject *parent)
 {
 }
 
-void GpxGeotagModel::setSession(core::Session *session)
+void GpxGeotagModel::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
-    m_session = session;
+}
+
+void GpxGeotagModel::sessionAssigned()
+{
     if (m_session)
         connect(m_session, &core::Session::featuresChanged, this, &GpxGeotagModel::sessionChanged);
     m_undo.clear();
-    Q_EMIT sessionChanged();
+}
+
+void GpxGeotagModel::sessionBound()
+{
     Q_EMIT undoChanged();
     reloadPhotos();
 }
@@ -183,11 +188,8 @@ void GpxGeotagModel::reloadPhotos()
                 for (const auto &id : m_fileIds)
                     ids.append(id.toLongLong());
             } else {
-                auto s = store.db().prepare(u"SELECT fileId FROM media WHERE mountType = '' AND isArchived = 0 AND isLivePhotoVideo = 0 "
-                                            u"AND coalesce(capturedAt, modifiedAt) BETWEEN ? AND ?"_s);
-                s.bindAll({m_track.start() - libraryMargin, m_track.end() + libraryMargin});
-                while (s.step())
-                    ids.append(s.int64(0));
+                ids = store::IndexQueries::ownVisibleIdsBetween(store.db(), m_track.start() - libraryMargin,
+                                                                m_track.end() + libraryMargin);
             }
             for (auto &item : store.items(ids)) {
                 if (item.isOwnStorage() && item.permissions.canWrite() && !item.isLivePhotoVideo)

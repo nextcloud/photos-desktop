@@ -51,8 +51,8 @@ Dialog {
                             ? albums.get(albumBox.currentIndex - 1).id : ""
         const count = UploadRouter.send(request.paths, folder, albumId, newAlbum)
         if (count > 0)
-            window.showMessage(qsTr("Uploading %n item(s)…", "", count), qsTr("Show"),
-                               () => window.uploadController.showTransfers(null))
+            Notifier.showMessage(qsTr("Uploading %n item(s)…", "", count), qsTr("Show"),
+                                 () => AppWindow.uploadController.showTransfers(null))
     }
     onClosed: {
         folderPicker.close() // linux-pass: the picker stayed on screen when the dialog was closed under it
@@ -72,7 +72,7 @@ Dialog {
         // What goes up
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.spacingXl
             Rectangle {
                 implicitWidth: 44
                 implicitHeight: 44
@@ -114,8 +114,8 @@ Dialog {
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 12
-            rowSpacing: 10
+            columnSpacing: Theme.spacingXl
+            rowSpacing: Theme.spacingL
 
             // Account (only when there is a choice)
             Label {
@@ -168,7 +168,7 @@ Dialog {
             Label { text: qsTr("Folder"); color: Theme.secondaryText }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Theme.spacingM
                 Icon { iconId: "folder"; size: 18; color: Theme.accent }
                 Label {
                     textFormat: Text.PlainText
@@ -192,6 +192,7 @@ Dialog {
                 property string wantedId: ""
                 property string wantedName: ""
                 model: {
+                    //: First entry of the album list: do not add the uploads to an album
                     const list = [qsTr("None")]
                     for (let i = 0; i < albums.count; ++i)
                         list.push(albums.get(i).title)
@@ -232,6 +233,7 @@ Dialog {
                 visible: albumBox.currentIndex === albumBox.newIndex
                 Layout.fillWidth: true
                 placeholderText: qsTr("Album name")
+                Accessible.name: placeholderText
             }
         }
 

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -18,7 +20,7 @@ ColumnLayout {
     readonly property var presets: App.session && App.session.edits ? App.session.edits.presets : null
 
     onActiveChanged: if (active) { panel.model.renderPresetThumbnails(); if (presets) presets.sync() }
-    spacing: 6
+    spacing: Theme.spacingS
 
     Connections {
         target: panel.presets
@@ -32,7 +34,7 @@ ColumnLayout {
         clip: true
         leftMargin: Theme.margin - 4
         rightMargin: Theme.margin - 4
-        topMargin: 6
+        topMargin: Theme.spacingS
         cellWidth: Math.floor((width - leftMargin - rightMargin) / 3)
         cellHeight: cellWidth + 34
         model: panel.presets ? panel.presets.presets : []
@@ -94,7 +96,7 @@ ColumnLayout {
     }
     Button {
         Layout.leftMargin: Theme.margin
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: Theme.spacingM
         text: qsTr("Save Look as Preset…")
         enabled: !panel.model.isOriginal
         onClicked: { nameDialog.renaming = ""; nameDialog.text = ""; nameDialog.open() }
@@ -102,7 +104,7 @@ ColumnLayout {
     Label {
         Layout.leftMargin: Theme.margin
         Layout.rightMargin: Theme.margin
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: Theme.spacingM
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         font: Theme.smallFont
@@ -114,8 +116,8 @@ ColumnLayout {
         id: nameDialog
         property string renaming: ""
         property alias text: nameField.text
-        parent: Overlay.overlay
-        anchors.centerIn: parent
+        parent: Overlay.overlay // not in the layout
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
         modal: true
         title: renaming.length > 0 ? qsTr("Rename Preset") : qsTr("Save Look as Preset")
         standardButtons: Dialog.Cancel | Dialog.Save
@@ -124,6 +126,7 @@ ColumnLayout {
             id: nameField
             implicitWidth: 300
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: nameDialog.accept()
         }
         onAccepted: {

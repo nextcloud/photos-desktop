@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -16,6 +18,7 @@ ScrollView {
     property int selected: 0
 
     readonly property var targets: ["subject", "background", "sky", "people"]
+    //: A mask in the photo editor: the main subject of the picture
     readonly property var titles: ({ subject: qsTr("Subject"), background: qsTr("Background"), sky: qsTr("Sky"), people: qsTr("People") })
 
     function title(mask) {
@@ -36,14 +39,14 @@ ScrollView {
     ColumnLayout {
         width: panel.availableWidth - 2 * Theme.margin
         x: Theme.margin
-        spacing: 8
+        spacing: Theme.spacingM
 
-        Label { text: qsTr("Add a Mask"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 4 }
+        Label { text: qsTr("Add a Mask"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingXs }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 6
-            rowSpacing: 6
+            columnSpacing: Theme.spacingS
+            rowSpacing: Theme.spacingS
             Repeater {
                 model: panel.targets
                 Button {
@@ -87,29 +90,29 @@ ScrollView {
                     x: 8
                     y: 8
                     width: parent.width - 16
-                    spacing: 4
+                    spacing: Theme.spacingXs
                     RowLayout {
                         Layout.fillWidth: true
-                        Label {
-                            textFormat: Text.PlainText
+                        TextLineButton {
                             Layout.fillWidth: true
                             text: panel.title(card.modelData)
+                            color: Theme.text
+                            font.pixelSize: Application.font.pixelSize
                             font.bold: true
-                            elide: Text.ElideRight
-                            TapHandler { onTapped: panel.selected = card.index }
+                            Accessible.description: panel.selected === card.index ? qsTr("Selected") : qsTr("Selects this mask")
+                            onClicked: panel.selected = card.index
                         }
                         CheckBox {
                             text: qsTr("Invert")
                             checked: card.modelData.inverted
                             onToggled: panel.model.setMaskInverted(card.index, checked)
                         }
-                        ToolButton {
-                            icon.name: Theme.iconName("trash")
-                            icon.source: Theme.iconSource("trash")
+                        IconToolButton {
+                            iconId: "trash"
                             text: qsTr("Remove Mask")
                             display: AbstractButton.IconOnly
                             onClicked: panel.model.removeMask(card.index)
-                            ToolTip.visible: hovered
+                            ToolTip.visible: hovered || visualFocus
                             ToolTip.text: text
                         }
                     }
@@ -125,7 +128,7 @@ ScrollView {
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: card.open
-                        spacing: 4
+                        spacing: Theme.spacingXs
                         readonly property string prefix: "mask." + card.index + "."
                         EditorSlider { model: panel.model; name: parent.prefix + "exposure"; label: qsTr("Exposure"); from: -2; to: 2 }
                         EditorSlider { model: panel.model; name: parent.prefix + "brightness"; label: qsTr("Brightness"); from: -0.5; to: 0.5 }

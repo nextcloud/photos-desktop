@@ -10,6 +10,7 @@
 #include "domain/Insights.h"
 #include "domain/Similar.h"
 
+#include <QLocale>
 #include <QTest>
 
 #include <cmath>
@@ -131,6 +132,10 @@ class TestCull : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    // The numbers in exposure lines and chart labels follow the user's locale: pinned, so "ƒ/2.8" is what is expected
+    // on a German machine too.
+    void init() { QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates)); }
+
     // MARK: Culling
 
     void tagNamesHaveTheirMeaning()
@@ -649,6 +654,24 @@ private Q_SLOTS:
         QCOMPARE(PhotoInsights::apertureText(2.8), u"ƒ/2.8"_s);
         QCOMPARE(PhotoInsights::focalText(35), u"35 mm"_s);
         QCOMPARE(PhotoInsights::isoText(400), u"ISO 400"_s);
+    }
+
+    void exposureNumbersUseTheLocalesDecimalSeparator()
+    {
+        QLocale::setDefault(QLocale(QLocale::German, QLocale::Germany));
+        QCOMPARE(PhotoInsights::apertureText(2.8), u"ƒ/2,8"_s);
+        QCOMPARE(PhotoInsights::apertureText(0.95), u"ƒ/0,95"_s);
+        QCOMPARE(PhotoInsights::apertureText(8), u"ƒ/8"_s);
+        QCOMPARE(PhotoInsights::apertureText(10), u"ƒ/10"_s); // the zero of "10" stays
+        QCOMPARE(PhotoInsights::shutterText(2.5), u"2,5 s"_s);
+        QCOMPARE(PhotoInsights::shutterText(1.0 / 250), u"1/250 s"_s);
+        QCOMPARE(PhotoInsights::focalText(1200), u"1200 mm"_s); // no grouping separator
+        ExifFacts facts;
+        facts.aperture = 1.8;
+        facts.exposure = 0.5;
+        QCOMPARE(PhotoInsights::exposureLine(facts), u"ƒ/1,8 0,5 s"_s);
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        QCOMPARE(PhotoInsights::apertureText(2.8), u"ƒ/2.8"_s);
     }
 };
 

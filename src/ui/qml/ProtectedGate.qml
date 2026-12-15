@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// The authentication in front of the Archive and Recently Deleted (SPEC §7.13, §8; Apple §7.13): asked every time the
 /// page is opened, independent of the app lock; locks again when the app goes to the background or the page is left.
@@ -24,7 +23,7 @@ ColumnLayout {
     property string pinTextInDialog
 
     visible: !AppLock.archiveUnlocked
-    spacing: 10
+    spacing: Theme.spacingL
 
     Icon {
         Layout.alignment: Qt.AlignHCenter

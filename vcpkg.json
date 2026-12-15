@@ -1,0 +1,15 @@
+{
+  "$comment": "Windows dependencies (SPEC §3.1), vcpkg manifest mode. The baseline pins every port's version: it is vcpkg's release 2026.10.16; move it deliberately (docs/RELEASE-CHECKLIST.md). SQLite is always needed; the feature release-libs adds what the release packages and CI build with (NCP_REQUIRE_ALL_DEPS). QtKeychain is built from source in the workflows, because vcpkg's port would bring its own Qt.",
+  "name": "nextcloud-photos",
+  "version-string": "0",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
+  "dependencies": [
+    { "name": "sqlite3", "features": ["fts5"] }
+  ],
+  "features": {
+    "release-libs": {
+      "description": "libheif (HEVC decoding), LibRaw, Exiv2, minizip, and pkgconf to find them",
+      "dependencies": ["libheif", "libraw", "exiv2", "minizip", "pkgconf"]
+    }
+  }
+}

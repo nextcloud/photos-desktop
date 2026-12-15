@@ -14,7 +14,7 @@ ColumnLayout {
     property alias model: smart
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: Theme.spacingL
 
     SmartOfflineModel {
         id: smart
@@ -22,7 +22,7 @@ ColumnLayout {
     }
 
     Label {
-        Layout.topMargin: 8
+        Layout.topMargin: Theme.spacingM
         text: qsTr("Smart offline")
         font: Theme.sectionFont
         Accessible.role: Accessible.Heading
@@ -33,7 +33,7 @@ ColumnLayout {
         text: qsTr("Keeps the photos you most likely want without a connection on this computer: recent ones, favorites, the coming days' memories and albums you opened lately. Downloads only on connections that are not metered.")
     }
     RowLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         Label {
             id: spaceLabel
             text: qsTr("Space to use:")

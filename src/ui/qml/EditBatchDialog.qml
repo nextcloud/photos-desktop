@@ -29,7 +29,7 @@ Dialog {
     onOpened: if (presets) presets.sync()
 
     ColumnLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         width: 360
         Label {
             Layout.fillWidth: true
@@ -74,6 +74,7 @@ Dialog {
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
             Button {
+                //: Button: applies the chosen edits to the selected photos
                 text: qsTr("Apply")
                 enabled: !dialog.running && presetBox.currentIndex >= 0 && dialog.fileIds.length > 0
                 highlighted: enabled
@@ -94,7 +95,7 @@ Dialog {
             if (!dialog.opened)
                 return
             dialog.close()
-            window.showMessage(qsTr("Preset applied to %n photo(s).", "", count))
+            Notifier.showMessage(qsTr("Preset applied to %n photo(s).", "", count))
         }
     }
 }

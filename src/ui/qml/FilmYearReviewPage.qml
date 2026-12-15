@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -39,10 +41,11 @@ Page {
             iconId: "film"
             primary: true
             enabled: !!review.recap.fileIds
-            onClicked: window.playFilm(review.recap)
+            onClicked: Navigator.playFilm(review.recap)
         }
         HeaderButton {
             id: shareButton
+            //: Button, verb: share the year in review
             text: qsTr("Share")
             iconId: "share"
             enabled: review.cards.length > 0 && !cardExporter.running && !capture.running
@@ -82,6 +85,7 @@ Page {
         keyNavigationEnabled: true
         model: review.cards
         delegate: Item {
+            id: cellDelegate
             required property var modelData
             required property int index
             width: pages.width
@@ -90,8 +94,8 @@ Page {
                 anchors.centerIn: parent
                 // Scaled to fit, at the 360 × 640 design.
                 scale: Math.min((parent.width - 32) / 360, (parent.height - 24) / 640)
-                cardData: modelData
-                current: pages.currentIndex === index
+                cardData: cellDelegate.modelData
+                current: pages.currentIndex === cellDelegate.index
                 reduceMotion: page.reduceMotion
                 serifFamily: filmFont.serifFamily
             }
@@ -106,7 +110,7 @@ Page {
     PageIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
+        anchors.bottomMargin: Theme.spacingM
         count: pages.count
         currentIndex: pages.currentIndex
         interactive: true
@@ -168,7 +172,7 @@ Page {
                 cardExporter.startCards(qsTr("Year in Review %1").arg(page.year))
                 exportPanel.open()
             } else {
-                window.showMessage(qsTr("Saved %n card(s).", "", review.cards.length))
+                Notifier.showMessage(qsTr("Saved %n card(s).", "", review.cards.length))
             }
         }
     }
@@ -182,7 +186,7 @@ Page {
         padding: 20
         closePolicy: cardExporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape
         contentItem: ColumnLayout {
-            spacing: 10
+            spacing: Theme.spacingL
             Label { text: qsTr("Export Video"); font: Theme.headingFont }
             ProgressBar { Layout.fillWidth: true; value: cardExporter.progress }
             Label {
@@ -207,7 +211,7 @@ Page {
                     onClicked: {
                         const copy = cardExporter.uploadCopy()
                         if (copy.length > 0 && Uploads.upload([copy]) > 0)
-                            window.showMessage(qsTr("Uploading the video to your Nextcloud."))
+                            Notifier.showMessage(qsTr("Uploading the video to your Nextcloud."))
                         exportPanel.close()
                     }
                 }

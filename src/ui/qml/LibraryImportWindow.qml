@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +16,7 @@ import Nextcloud.Photos.Core
 ApplicationWindow {
     id: win
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     width: 860
     height: 680
@@ -35,11 +37,6 @@ ApplicationWindow {
         session: App.session
     }
 
-    function formatBytes(bytes) {
-        if (bytes >= 1e9) return qsTr("%1 GB").arg((bytes / 1e9).toFixed(1))
-        if (bytes >= 1e6) return qsTr("%1 MB").arg((bytes / 1e6).toFixed(1))
-        return qsTr("%1 KB").arg(Math.max(1, Math.round(bytes / 1e3)))
-    }
     function yearsText(map) {
         if (!map.firstYear)
             return ""
@@ -111,7 +108,7 @@ ApplicationWindow {
                 Layout.rightMargin: Theme.margin
                 RowLayout {
                     anchors.fill: parent
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Label {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
@@ -129,17 +126,18 @@ ApplicationWindow {
                     { title: qsTr("Any other folder"), text: qsTr("Photos and videos in any folder are imported as they are, with the dates they carry."), link: "" }
                 ]
                 delegate: ColumnLayout {
+                    id: columnDelegate
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     spacing: 2
-                    Label { textFormat: Text.PlainText; text: modelData.title; font: Theme.sectionFont }
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: modelData.text }
+                    Label { textFormat: Text.PlainText; text: columnDelegate.modelData.title; font: Theme.sectionFont }
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondaryText; text: columnDelegate.modelData.text }
                     Label {
-                        visible: modelData.link.length > 0
+                        visible: columnDelegate.modelData.link.length > 0
                         textFormat: Text.RichText // the fixed links of the list above
-                        text: "<a href=\"" + modelData.link + "\">" + modelData.link + "</a>"
+                        text: "<a href=\"" + columnDelegate.modelData.link + "\">" + columnDelegate.modelData.link + "</a>"
                         linkColor: Theme.accent
                         onLinkActivated: link => Qt.openUrlExternally(link)
                     }
@@ -156,7 +154,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.leftMargin: Theme.margin
-                spacing: 8
+                spacing: Theme.spacingM
                 Button { text: qsTr("Choose Folder…"); highlighted: true; onClicked: folderDialog.open() }
                 Button { text: qsTr("Choose ZIP Files…"); visible: importer.zipAvailable; onClicked: zipDialog.open() }
             }
@@ -167,7 +165,7 @@ ApplicationWindow {
     ColumnLayout {
         anchors.centerIn: parent
         visible: importer.phase === "scanning"
-        spacing: 12
+        spacing: Theme.spacingXl
         BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
         Label { Layout.alignment: Qt.AlignHCenter; text: qsTr("Reading the exports…"); color: Theme.secondaryText }
     }
@@ -180,13 +178,13 @@ ApplicationWindow {
         contentWidth: availableWidth
         ColumnLayout {
             width: parent.width
-            spacing: 12
+            spacing: Theme.spacingXl
             Item { implicitHeight: 6 }
             Label {
                 textFormat: Text.PlainText
                 Layout.leftMargin: Theme.margin
                 text: qsTr("%n photo(s)", "", win.plan.photos || 0) + " · " + qsTr("%n video(s)", "", win.plan.videos || 0)
-                      + " · " + win.formatBytes(win.plan.bytes || 0)
+                      + " · " + App.formatBytes(win.plan.bytes || 0)
                 font: Theme.titleFont
             }
             Label {
@@ -201,16 +199,17 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 6
+                spacing: Theme.spacingS
                 Repeater {
                     model: win.plan.sources || []
                     delegate: Rectangle {
+                        id: cellDelegate
                         required property var modelData
                         radius: height / 2
                         color: Theme.placeholder
                         implicitHeight: chip.implicitHeight + 8
                         implicitWidth: chip.implicitWidth + 20
-                        Label { id: chip; textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData.name + "  " + modelData.count }
+                        Label { id: chip; textFormat: Text.PlainText; anchors.centerIn: parent; text: cellDelegate.modelData.name + "  " + cellDelegate.modelData.count }
                     }
                 }
             }
@@ -240,12 +239,13 @@ ApplicationWindow {
                 visible: (win.plan.albums || []).length > 0
                 text: (win.plan.albums || []).join(", ")
             }
+            //: Section heading: where the imported photos go on the server
             Label { Layout.leftMargin: Theme.margin; text: qsTr("Where"); font: Theme.sectionFont }
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
-                spacing: 8
+                spacing: Theme.spacingM
                 Label { text: qsTr("Folder:") }
                 TextField {
                     id: destinationField
@@ -266,7 +266,7 @@ ApplicationWindow {
                 Layout.rightMargin: Theme.margin
                 visible: importer.outsideTimeline
                 wrapMode: Text.Wrap
-                color: "#c9302c"
+                color: Theme.danger
                 text: qsTr("This folder is not one of your timeline folders: the photos will not show in the library.")
             }
             Label {
@@ -289,22 +289,24 @@ ApplicationWindow {
                           + (modelData.examples.length > 0 ? " (" + modelData.examples.join(", ") + ")" : "")
                 }
             }
+            //: Section heading: the folders and archives chosen for import
             Label { Layout.leftMargin: Theme.margin; text: qsTr("Chosen"); font: Theme.sectionFont }
             Repeater {
                 model: importer.sources
                 delegate: RowLayout {
+                    id: rowDelegate
                     required property string modelData
                     required property int index
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
-                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData }
-                    ToolButton {
-                        icon.name: Theme.iconName("close")
-                        icon.source: Theme.iconSource("close")
+                    Label { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideMiddle; text: rowDelegate.modelData }
+                    IconToolButton {
+                        iconId: "close"
                         ToolTip.text: qsTr("Remove")
-                        ToolTip.visible: hovered
-                        onClicked: importer.removeSource(index)
+                        ToolTip.visible: hovered || visualFocus
+                        Accessible.name: ToolTip.text
+                        onClicked: importer.removeSource(rowDelegate.index)
                     }
                 }
             }
@@ -317,7 +319,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.margin, 520)
         visible: importer.phase === "running" || importer.phase === "paused"
-        spacing: 12
+        spacing: Theme.spacingXl
         Label {
             textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
@@ -358,7 +360,7 @@ ApplicationWindow {
             visible: importer.error.length > 0
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: "#c9302c"
+            color: Theme.danger
             text: importer.error
         }
     }
@@ -371,7 +373,7 @@ ApplicationWindow {
         contentWidth: availableWidth
         ColumnLayout {
             width: parent.width
-            spacing: 10
+            spacing: Theme.spacingL
             Item { implicitHeight: 20 }
             // The imported photos fan out like prints.
             Item {
@@ -381,6 +383,7 @@ ApplicationWindow {
                 Repeater {
                     model: 3
                     delegate: Rectangle {
+                        id: cellDelegate2
                         required property int index
                         width: 110
                         height: 90
@@ -393,11 +396,11 @@ ApplicationWindow {
                         readonly property var sample: (win.result.samples || [])[index]
                         Image {
                             anchors.fill: parent
-                            anchors.margins: 6
+                            anchors.margins: Theme.spacingS
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             source: parent.sample ? "image://photos/" + parent.sample + "/256"
-                                                  : "qrc:/qt/qml/Nextcloud/Photos/icons/" + ["photo", "place", "album"][index] + ".svg"
+                                                  : "qrc:/qt/qml/Nextcloud/Photos/icons/" + ["photo", "place", "album"][cellDelegate2.index] + ".svg"
                             sourceSize: parent.sample ? Qt.size(256, 256) : Qt.size(64, 64)
                             opacity: parent.sample ? 1 : 0.35
                         }
@@ -426,18 +429,19 @@ ApplicationWindow {
             Label {
                 Layout.alignment: Qt.AlignHCenter
                 font: Theme.sectionFont
-                color: (win.result.notImported || 0) > 0 ? "#c9302c" : Theme.accent
+                color: (win.result.notImported || 0) > 0 ? Theme.danger : Theme.accent
                 text: (win.result.notImported || 0) > 0 ? qsTr("%n not imported — see below", "", win.result.notImported)
                                                         : qsTr("Nothing lost")
             }
             GridLayout {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 columns: 2
                 columnSpacing: 24
-                rowSpacing: 4
+                rowSpacing: Theme.spacingXs
                 Repeater {
                     model: [
+                        //: Row of the import's result: number of files uploaded
                         [qsTr("Uploaded"), win.result.uploaded || 0],
                         [qsTr("Already on your Nextcloud"), win.result.matched || 0],
                         [qsTr("Copies imported once"), (win.result.duplicatesInExport || 0) + (win.result.duplicatesAcrossSources || 0)],
@@ -445,20 +449,22 @@ ApplicationWindow {
                         [qsTr("Captions"), win.result.captions || 0],
                         [qsTr("Places given back"), win.result.locations || 0],
                         [qsTr("Archived"), win.result.archived || 0],
+                        //: Row of the import's result: number of files that failed
                         [qsTr("Failed"), win.result.failed || 0]
                     ]
                     delegate: RowLayout {
+                        id: rowDelegate2
                         required property var modelData
                         Layout.columnSpan: 1
-                        spacing: 8
-                        Label { textFormat: Text.PlainText; text: modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
-                        Label { textFormat: Text.PlainText; text: String(modelData[1]); font.weight: Font.DemiBold }
+                        spacing: Theme.spacingM
+                        Label { textFormat: Text.PlainText; text: rowDelegate2.modelData[0]; color: Theme.secondaryText; Layout.preferredWidth: 200 }
+                        Label { textFormat: Text.PlainText; text: String(rowDelegate2.modelData[1]); font.weight: Font.DemiBold }
                     }
                 }
             }
             Label {
                 Layout.leftMargin: Theme.margin
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 text: qsTr("Left out")
                 font: Theme.sectionFont
                 visible: (win.result.skipped || []).length > 0 || (win.result.failures || []).length > 0
@@ -486,7 +492,7 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.margin
                     Layout.rightMargin: Theme.margin
                     wrapMode: Text.Wrap
-                    color: "#c9302c"
+                    color: Theme.danger
                     text: modelData
                 }
             }
@@ -507,10 +513,10 @@ ApplicationWindow {
         RowLayout {
             id: buttons
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.spacingXl
             anchors.leftMargin: Theme.margin
             anchors.rightMargin: Theme.margin
-            spacing: 8
+            spacing: Theme.spacingM
             Button {
                 text: qsTr("Show Report")
                 visible: importer.phase === "done"

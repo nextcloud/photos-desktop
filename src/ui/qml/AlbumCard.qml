@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -35,7 +37,7 @@ ItemDelegate {
     background: Item {}
 
     contentItem: ColumnLayout {
-        spacing: 6
+        spacing: Theme.spacingS
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: width
@@ -83,25 +85,25 @@ ItemDelegate {
                 visible: card.offline
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 6
+                anchors.margins: Theme.spacingS
                 width: 24
                 height: 24
-                radius: 12
-                color: Qt.rgba(0, 0, 0, 0.45)
+                radius: height / 2
+                color: Theme.scrimSoft
                 Icon {
                     anchors.centerIn: parent
                     iconId: "available-offline"
                     size: 16
-                    color: "white"
+                    color: Theme.overlayText
                 }
                 Accessible.name: qsTr("Available offline")
             }
         }
         Rectangle {
             id: coverMask
-            visible: false
-            width: card.width
-            height: card.width
+            visible: false // so not laid out: its size is its own
+            width: card.width // qmllint disable Quick.layout-positioning
+            height: card.width // qmllint disable Quick.layout-positioning
             radius: Theme.cardRadius
             layer.enabled: true
         }

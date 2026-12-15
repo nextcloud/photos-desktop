@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,6 +30,9 @@ Item {
     }
 
     /// Automation (smoke tests): "shift <seconds>", "location <lat> <lon>", "remove-location", "undo" on these files.
+    Component.onCompleted: AutomationRegistry.register({
+        "metadata": argument => String(root.automation(argument, AppWindow.activeGrid ? AppWindow.activeGrid.selectedFileIds() : []))
+    })
     function automation(command, fileIds) {
         dateDialog.close()
         locationDialog.close()
@@ -44,7 +49,7 @@ Item {
     MetadataEditor {
         id: editor
         session: App.session
-        onChanged: message => banner.show(message, editor.canUndo ? qsTr("Undo") : "", editor.canUndo ? () => editor.undo() : null)
+        onChanged: message => Notifier.showMessage(message, editor.canUndo ? qsTr("Undo") : "", editor.canUndo ? () => editor.undo() : null)
     }
 
     Dialog {
@@ -72,7 +77,7 @@ Item {
 
         ColumnLayout {
             width: 420
-            spacing: 10
+            spacing: Theme.spacingL
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -86,7 +91,7 @@ Item {
             RowLayout {
                 Layout.leftMargin: 28
                 enabled: shiftRadio.checked
-                spacing: 6
+                spacing: Theme.spacingS
                 ComboBox { id: sign; model: [qsTr("Later"), qsTr("Earlier")]; implicitWidth: 100 }
                 SpinBox { id: days; from: 0; to: 36500; editable: true; implicitWidth: 90 }
                 Label { text: qsTr("days") }
@@ -102,16 +107,18 @@ Item {
             RowLayout {
                 Layout.leftMargin: 28
                 enabled: setRadio.checked
-                spacing: 6
+                spacing: Theme.spacingS
                 TextField {
                     id: dateField
                     placeholderText: qsTr("YYYY-MM-DD")
+                    Accessible.name: qsTr("Date (year-month-day)")
                     inputMask: "9999-99-99;_"
                     implicitWidth: 120
                 }
                 TextField {
                     id: timeField
                     placeholderText: qsTr("HH:MM")
+                    Accessible.name: qsTr("Time (hours:minutes)")
                     inputMask: "99:99;_"
                     implicitWidth: 70
                 }
@@ -160,14 +167,15 @@ Item {
 
         ColumnLayout {
             width: 480
-            spacing: 10
+            spacing: Theme.spacingL
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.secondaryText
-                text: qsTr("%n photo(s) selected", "", locationDialog.info.count || 0) + " · "
-                      + qsTr("%n with a location", "", locationDialog.info.located || 0)
+                //: %1 is "3 photos selected", %2 is "2 with a location": two facts about the selection in one line
+                text: qsTr("%1 · %2").arg(qsTr("%n photo(s) selected", "", locationDialog.info.count || 0))
+                                     .arg(qsTr("%n with a location", "", locationDialog.info.located || 0))
             }
             RadioButton { id: setPlace; text: qsTr("Set the location"); checked: true }
             TextField {
@@ -176,6 +184,7 @@ Item {
                 Layout.leftMargin: 28
                 enabled: setPlace.checked
                 placeholderText: qsTr("Latitude, longitude – for example 48.8584, 2.2945")
+                Accessible.name: placeholderText
                 onAccepted: if (locationDialog.position) locationDialog.accept()
                 // A typed or pasted position moves the map there.
                 onTextEdited: if (locationDialog.position) pickerLoader.centerOnPosition()
@@ -232,12 +241,12 @@ Item {
                 textFormat: Text.PlainText
                 Layout.leftMargin: 28
                 visible: setPlace.checked && positionField.text.length > 0
-                text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toFixed(5))
+                text: locationDialog.position ? qsTr("%1° %2, %3° %4").arg(Math.abs(locationDialog.position[0]).toLocaleString(Qt.locale(), "f", 5))
                                                     .arg(locationDialog.position[0] >= 0 ? qsTr("N") : qsTr("S"))
-                                                    .arg(Math.abs(locationDialog.position[1]).toFixed(5))
+                                                    .arg(Math.abs(locationDialog.position[1]).toLocaleString(Qt.locale(), "f", 5))
                                                     .arg(locationDialog.position[1] >= 0 ? qsTr("E") : qsTr("W"))
                                               : qsTr("Not a position. Paste coordinates from a map, for example from OpenStreetMap.")
-                color: locationDialog.position ? Theme.secondaryText : (Theme.isWindows ? "#c42b1c" : "#e01b24")
+                color: locationDialog.position ? Theme.secondaryText : Theme.danger
                 font: Theme.smallFont
             }
             CheckBox {

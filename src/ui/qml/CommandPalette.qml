@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,7 +13,7 @@ import Nextcloud.Photos.Core
 /// commands, destinations, albums, smart albums, places, people, tags, years, and searches typed in words.
 /// A floating panel over the window; a click outside or Escape closes it.
 Popup {
-    id: palette
+    id: commandPalette
 
     parent: Overlay.overlay
     x: Math.round((parent.width - width) / 2)
@@ -24,7 +26,7 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    /// Commands of the app (window.commands) and the places it goes to, by id.
+    /// Commands of the app (Commands.all) and the places it goes to, by id.
     readonly property var commandIds: ["newAlbum", "exportSelection", "selectAll", "deselectAll", "favorite", "remove", "info",
                                        "zoomIn", "zoomOut", "squareTiles", "toggleSidebar", "syncNow", "search", "fullScreen",
                                        "about", "quit", "lockNow"]
@@ -33,7 +35,7 @@ Popup {
     function buildCommands() {
         const list = []
         for (const id of commandIds) {
-            const action = window.commands[id]
+            const action = Commands.all[id]
             if (!action || action.text.length === 0)
                 continue
             list.push({ id: id, title: action.text.replace("&", ""), kind: "command", icon: "",
@@ -48,6 +50,7 @@ Popup {
             { id: "places", title: qsTr("Places"), icon: "place", keywords: [qsTr("map"), qsTr("locations")] },
             { id: "albums", title: qsTr("Albums"), icon: "album", keywords: [] },
             { id: "shared", title: qsTr("Shared Albums"), icon: "shared", keywords: [] },
+            //: Noun: the Archive page (a destination to go to)
             { id: "archive", title: qsTr("Archive"), icon: "archive", keywords: [qsTr("hidden")] },
             { id: "search", title: qsTr("Search"), icon: "search", keywords: [qsTr("find")] }
         ]
@@ -69,26 +72,26 @@ Popup {
         close()
         switch (action.type) {
         case "command": {
-            const command = window.commands[action.id]
+            const command = Commands.all[action.id]
             if (command && command.enabled)
                 command.trigger()
             break
         }
         case "destination":
             if (action.id === "search")
-                window.commands.search.trigger()
+                Commands.all.search.trigger()
             else
-                window.navigate(action.id)
+                Navigator.navigate(action.id)
             break
-        case "settings": window.openSettingsPage(action.id); break
-        case "album": window.navigate("album", { albumId: action.albumId, title: action.title }); break
-        case "smartAlbum": window.navigate("smartAlbum", { smartAlbumId: action.id }); break
-        case "place": window.navigate("place", { name: action.name }); break
-        case "search": window.navigate("search", { filtersJson: action.filtersJson }); break
+        case "settings": Navigator.openSettingsPage(action.id); break
+        case "album": Navigator.navigate("album", { albumId: action.albumId, title: action.title }); break
+        case "smartAlbum": Navigator.navigate("smartAlbum", { smartAlbumId: action.id }); break
+        case "place": Navigator.navigate("place", { name: action.name }); break
+        case "search": Navigator.navigate("search", { filtersJson: action.filtersJson }); break
         case "addToAlbum":
-            if (window.activeGrid && window.selectionCount > 0) {
-                App.session.addToAlbum(action.albumId, window.activeGrid.selectedFileIds())
-                window.showMessage(qsTr("Added %n item(s) to “%1”.", "", window.selectionCount).arg(action.title))
+            if (AppWindow.activeGrid && AppWindow.selection.count > 0) {
+                App.session.addToAlbum(action.albumId, AppWindow.activeGrid.selectedFileIds())
+                Notifier.showMessage(qsTr("Added %n item(s) to “%1”.", "", AppWindow.selection.count).arg(action.title))
             }
             break
         }
@@ -103,7 +106,7 @@ Popup {
         id: entries
         session: App.session
         query: field.text
-        hasSelection: window.selectionCount > 0
+        hasSelection: AppWindow.selection.count > 0
     }
 
     onAboutToShow: {
@@ -128,8 +131,8 @@ Popup {
         RowLayout {
             id: fieldRow
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingM
             Icon {
                 iconId: "search"
                 size: 18
@@ -139,13 +142,13 @@ Popup {
                 id: field
                 Layout.fillWidth: true
                 placeholderText: qsTr("Search or jump to…")
-                font.pixelSize: Math.round(Qt.application.font.pixelSize * 1.2)
+                font.pixelSize: Math.round(Application.font.pixelSize * 1.2)
                 Accessible.name: qsTr("Command palette")
                 onTextChanged: list.currentIndex = 0
                 Keys.onDownPressed: list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1)
                 Keys.onUpPressed: list.currentIndex = Math.max(0, list.currentIndex - 1)
-                Keys.onReturnPressed: if (list.count > 0) palette.run(list.currentIndex)
-                Keys.onEnterPressed: if (list.count > 0) palette.run(list.currentIndex)
+                Keys.onReturnPressed: if (list.count > 0) commandPalette.run(list.currentIndex)
+                Keys.onEnterPressed: if (list.count > 0) commandPalette.run(list.currentIndex)
             }
         }
         Rectangle {
@@ -160,8 +163,8 @@ Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(contentHeight, 420)
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
+            Layout.topMargin: Theme.spacingXs
+            Layout.bottomMargin: Theme.spacingXs
             clip: true
             model: entries
             highlightMoveDuration: 0
@@ -178,20 +181,20 @@ Popup {
                 highlighted: ListView.isCurrentItem
                 hoverEnabled: true
                 onHoveredChanged: if (hovered && Theme.isMac) list.currentIndex = index
-                onClicked: palette.run(index)
+                onClicked: commandPalette.run(index)
                 Accessible.name: [title, subtitle, kindLabel].filter(s => s.length > 0).join(", ")
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Icon {
                         iconId: entry.iconId
                         size: 16
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.title
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.text
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.text
                         Layout.fillWidth: entry.subtitle.length === 0
                     }
                     Label {
@@ -199,21 +202,21 @@ Popup {
                         visible: entry.subtitle.length > 0
                         text: entry.subtitle
                         elide: Text.ElideRight
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.secondaryText // d8-quality: contrast on the selection
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.secondaryText // d8-quality: contrast on the selection
                         font: Theme.smallFont
                         Layout.fillWidth: true
                     }
                     Label {
                         textFormat: Text.PlainText
                         text: entry.kindLabel
-                        color: entry.highlighted && Theme.isMac ? "white" : Theme.tertiaryText
+                        color: entry.highlighted && Theme.isMac ? Theme.textOnAccent : Theme.tertiaryText
                         font: Theme.smallFont
                     }
                 }
                 background: Rectangle {
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.rightMargin: Theme.spacingS
                     radius: Theme.radius
                     color: entry.highlighted ? (Theme.isMac ? Theme.accentFill : Theme.selectionFill)
                                              : (entry.hovered ? Theme.placeholder : "transparent")

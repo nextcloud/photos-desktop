@@ -1,5 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Builds with warnings as errors and tests on Linux, Windows and macOS; lint; sanitizers; REUSE. The Linux, macOS and
+# lint jobs run scripts/check.sh, the same script developers run (docs/TESTING.md says what only CI does).
+#
+# Supply chain: actions are pinned to commit SHAs (the tag in the comment; Dependabot moves both), downloaded sources
+# are pinned to a version and their SHA-256 is checked, the Windows libraries come from vcpkg.json's baseline.
 
 name: Build and test
 
@@ -8,9 +14,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # release.yml runs these jobs before it publishes the packages of a tag.
+  workflow_call:
 
 concurrency:
-  group: build-${{ github.head_ref || github.ref }}
+  # github.workflow is the caller's name when release.yml calls this file: its run does not cancel a push's run.
+  group: build-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -18,35 +27,170 @@ permissions:
 
 env:
   QT_VERSION: "6.10.1"
-  QT_MODULES: "qtmultimedia qtpositioning qtlocation qtimageformats qtshadertools qtquick3d"
+  QT_MODULES: "qtmultimedia qtpositioning qtlocation qtimageformats qtshadertools qtquick3d qtwebsockets"
+  # The same QtKeychain as the release packages (release.yml): GitHub's source archive of the tag.
+  QTKEYCHAIN_VERSION: "0.15.0"
+  QTKEYCHAIN_SHA256: "f4254dc8f0933b06d90672d683eab08ef770acd8336e44dfa030ce041dc2ca22"
+  # The Linux jobs' packages. Every optional library is there, so its code is compiled and tested
+  # (NCP_REQUIRE_ALL_DEPS in the linux job): libheif, LibRaw, Exiv2, libgphoto2, minizip, libsecret for QtKeychain.
+  LINUX_PACKAGES: >-
+    ninja-build libsqlite3-dev libheif-dev libheif-plugin-libde265 libraw-dev libexiv2-dev libgphoto2-dev
+    libminizip-dev libsecret-1-dev libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libegl1
 
 jobs:
   linux:
     name: Linux (Ubuntu 24.04)
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install build dependencies
         run: |
           sudo apt-get update
           # libheif-plugin-libde265: since libheif 1.14 Ubuntu ships the HEVC decoder as a plugin of its own.
-          sudo apt-get install -y ninja-build libsqlite3-dev libheif-dev libheif-plugin-libde265 libraw-dev \
-            libexiv2-dev libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libegl1
+          sudo apt-get install -y $LINUX_PACKAGES
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
+      # Compiler cache: restored from the default branch's last run; only runs on the default branch save it.
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: linux-release
+          save: ${{ github.ref == 'refs/heads/main' }}
+      # QtKeychain for the Qt of this job (Ubuntu's package is built for Ubuntu's own, older Qt).
+      - name: QtKeychain cache
+        id: keychain-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/deps
+          key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-ubuntu-24.04
+      - name: QtKeychain
+        if: steps.keychain-cache.outputs.cache-hit != 'true'
+        env:
+          CMAKE_CXX_COMPILER_LAUNCHER: ""
+        run: |
+          curl -fsSLo qtkeychain.tar.gz "https://github.com/frankosterfeld/qtkeychain/archive/refs/tags/$QTKEYCHAIN_VERSION.tar.gz"
+          echo "$QTKEYCHAIN_SHA256  qtkeychain.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/qtkeychain" && tar xzf qtkeychain.tar.gz -C "$RUNNER_TEMP/qtkeychain" && rm qtkeychain.tar.gz
+          cmake -S "$RUNNER_TEMP/qtkeychain/qtkeychain-$QTKEYCHAIN_VERSION" -B "$RUNNER_TEMP/qtkeychain/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_QT6=ON -DBUILD_TRANSLATIONS=OFF -DBUILD_TEST_APPLICATION=OFF \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/deps"
+          cmake --build "$RUNNER_TEMP/qtkeychain/build"
+          cmake --install "$RUNNER_TEMP/qtkeychain/build"
+      - if: steps.keychain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/deps
+          key: qtkeychain-${{ env.QTKEYCHAIN_VERSION }}-qt${{ env.QT_VERSION }}-ubuntu-24.04
+      # The `ci` preset (Release, warnings as errors) with every optional library required; the qmllint ratchet; the
+      # unit tests. The tests that skipped themselves (no GPU, no video backend) are listed in the job summary.
+      - name: Build, qmllint, unit tests (scripts/check.sh)
+        run: |
+          scripts/check.sh --preset ci --jobs "$(nproc)" --steps build,qmllint,tests -- \
+            -DNCP_REQUIRE_ALL_DEPS=ON -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/deps"
+      # qmllint counts per category for this Qt version: the file to check in as scripts/qmllint-baseline/qt-<x.y>.txt
+      # while the ratchet has no baseline for it (it only reports until then).
+      - name: qmllint counts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qmllint-counts
+          path: build/ci/qmllint-counts-qt-*.txt
+          if-no-files-found: ignore
+          retention-days: 14
+      # The built app starts, loads its main window and Settings, and quits: exit code 1 when the window's QML does
+      # not load (an API newer than this Qt, for example), 3 when a QML module or plugin is missing.
+      - name: Start the app (--self-test)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          NCP_PROFILE: ci-self-test
+        run: |
+          app="$(find build/ci -type f -name nextcloud-photos -perm -u+x | head -n 1)"
+          test -n "$app"
+          timeout 90 "$app" --self-test
+
+  # The format of the changed lines, clang-tidy on the changed files and the translation files, as scripts/check.sh
+  # checks them. On a pull request the changes are those against its base branch.
+  lint:
+    name: Lint (clang-format, clang-tidy, translations)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The clang-format of the developers' machines (Homebrew's LLVM 23): other major versions format differently.
+      CLANG_FORMAT_VERSION: "23.1.5"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Install build dependencies and the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_PACKAGES clang-tidy libxml2-utils
+          pipx install "clang-format==$CLANG_FORMAT_VERSION"
+          clang-format --version && git clang-format -h > /dev/null && clang-tidy --version
+      # clang-tidy needs the configured tree (compile_commands.json) and the moc files, so Qt.
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - name: Format, clang-tidy, translation files, version, layering (scripts/check.sh)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"; else base="$(git rev-parse HEAD^ 2>/dev/null || echo HEAD)"; fi
+          scripts/check.sh --preset ci --jobs "$(nproc)" --base "$base" --steps format,tidy,translations,version,layering
+
+  # AddressSanitizer and UndefinedBehaviorSanitizer over the whole suite (the `asan` preset): several tests only
+  # exercise a path (closing while a worker still runs) and rely on the sanitizers to see a use after free.
+  sanitizers:
+    name: Linux (ASan, UBSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_PACKAGES
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: linux-asan
+          save: ${{ github.ref == 'refs/heads/main' }}
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset asan
       - name: Build
-        run: cmake --build build
-      - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: cmake --build build/asan
+      # The test preset sets ASAN_OPTIONS and UBSAN_OPTIONS (a report fails the test) and a longer time limit.
+      - name: Unit tests with the sanitizers
+        run: ctest --preset asan --parallel "$(nproc)"
+      - name: Skipped tests
+        if: always()
+        run: scripts/list-skipped-tests.sh build/asan
 
   windows:
     name: Windows (MSVC, x64)
     runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+      VCPKG_INSTALLED: ${{ github.workspace }}\vcpkg_installed
+      # vcpkg.json's features to install. Empty: SQLite only, as before. "release-libs" adds libheif, LibRaw, Exiv2 and
+      # minizip, which compiles and tests their code here too (with /W4 /WX; so far only release.yml builds it, with
+      # warnings allowed). The cache below keeps the built libraries, and the deploy step copies whatever is installed.
+      VCPKG_FEATURES: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
@@ -56,14 +200,65 @@ jobs:
           arch: win64_msvc2022_64
           modules: ${{ env.QT_MODULES }}
           cache: true
-      - name: Install SQLite (vcpkg)
-        run: vcpkg install "sqlite3[fts5]:x64-windows"
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          variant: sccache
+          key: windows-release
+          save: ${{ github.ref == 'refs/heads/main' }}
+      # vcpkg in manifest mode: vcpkg.json names the libraries and pins their versions (builtin-baseline). The built
+      # packages are kept between runs; the key changes with the manifest, the features and the runner's vcpkg.
+      - name: vcpkg cache key
+        id: vcpkg-key
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $commit = git -C $env:VCPKG_INSTALLATION_ROOT rev-parse HEAD
+          "key=vcpkg-x64-windows-$commit-${{ hashFiles('vcpkg.json') }}-$env:VCPKG_FEATURES" >> $env:GITHUB_OUTPUT
+      - name: vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+      - name: Libraries (vcpkg.json)
+        shell: pwsh
+        run: |
+          $features = @($env:VCPKG_FEATURES -split ' ' | Where-Object { $_ } | ForEach-Object { "--x-feature=$_" })
+          vcpkg install --triplet x64-windows --x-install-root="$env:VCPKG_INSTALLED" --clean-after-build @features
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+      # The `ci` preset (Release, warnings as errors; build/ci) with the libraries installed above.
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNCP_WARNINGS_AS_ERRORS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        shell: pwsh
+        run: |
+          $vcpkg = "$env:VCPKG_INSTALLED/x64-windows" -replace '\\', '/'
+          $pkgconf = "$vcpkg/tools/pkgconf/pkgconf.exe"
+          $arguments = @()
+          if (Test-Path $pkgconf) { $env:PKG_CONFIG_PATH = "$vcpkg/lib/pkgconfig"; $arguments += "-DPKG_CONFIG_EXECUTABLE=$pkgconf" }
+          cmake --preset ci -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR="$($env:VCPKG_INSTALLED -replace '\\', '/')" -DVCPKG_MANIFEST_INSTALL=OFF @arguments `
+            "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO" `
+            "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO"
       - name: Build
-        run: cmake --build build
+        run: cmake --build build/ci
+      # A program that crashes leaves a minidump (Windows Error Reporting); "Failed tests" prints its stack. The build
+      # carries symbols (/Z7, /DEBUG above) for that.
+      - name: Crash dumps on
+        shell: pwsh
+        run: |
+          $dumps = Join-Path $env:RUNNER_TEMP "dumps"
+          New-Item -ItemType Directory -Force $dumps | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Force $key | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpFolder -PropertyType ExpandString -Value $dumps | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpType -PropertyType DWord -Value 1 | Out-Null
+          New-ItemProperty -Force -Path $key -Name DumpCount -PropertyType DWord -Value 10 | Out-Null
       - name: Unit tests
-        run: ctest --test-dir build --output-on-failure -E "^test_(win_|film_export|editgpu|poster|editlive|film_audio)"
+        run: ctest --test-dir build/ci --output-on-failure -E "^test_(win_|film_export|editgpu|poster|editlive|film_audio)"
       # win-verify: the Windows-only code on the runner's desktop (folder and device watching, registry policies, screen
       # reader, memory, tray, Hello, wallpaper, lock screen, the screen saver), the GPU editor on Direct3D 11 (WARP) and
       # the FFmpeg backend (poster frames, Long Exposure, film and then-and-now exports). Skips count as failures here.
@@ -82,10 +277,10 @@ jobs:
           $windowed = @("test_win_platform", "test_win_screensaver", "test_editgpu")
           foreach ($name in "test_editgpu", "test_editlive", "test_poster", "test_film_audio", "test_film_export", "test_win_watch",
                             "test_win_policy", "test_win_platform", "test_win_screensaver") {
-            $exe = Get-ChildItem build -Recurse -Filter "$name.exe" | Select-Object -First 1
+            $exe = Get-ChildItem build/ci -Recurse -Filter "$name.exe" | Select-Object -First 1
             $log = Join-Path $env:RUNNER_TEMP "$name.log"
             $env:QT_QPA_PLATFORM = if ($windowed -contains $name) { "windows" } else { "offscreen" }
-            $p = Start-Process $exe.FullName -ArgumentList "-o", "`"$log,txt`"" -WorkingDirectory build/tests -NoNewWindow -PassThru
+            $p = Start-Process $exe.FullName -ArgumentList "-o", "`"$log,txt`"" -WorkingDirectory build/ci/tests -NoNewWindow -PassThru
             $null = $p.Handle
             if (-not $p.WaitForExit(300000)) { $p.Kill(); $failed += "$name (timeout)" }
             elseif ($p.ExitCode -ne 0) { $failed += "$name ($($p.ExitCode))" }
@@ -114,12 +309,17 @@ jobs:
             Write-Host "  decoded video frames: $decode"
             if ([int]$decode -lt 30) { Write-Host "::error::$($video.Name): only $decode frames decode"; exit 1 }
           }
+      # Test functions that skipped themselves, from ctest's log and the logs of the verification tests above.
+      - name: Skipped tests
+        if: always()
+        shell: bash
+        run: scripts/list-skipped-tests.sh build/ci "$(cygpath -u "$RUNNER_TEMP")"/test_*.log
       - name: Failed tests (exit codes)
         if: failure()
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = "offscreen"
-          foreach ($exe in Get-ChildItem -Recurse -Path build -Filter "test_*.exe") {
+          foreach ($exe in Get-ChildItem -Recurse -Path build/ci -Filter "test_*.exe") {
             $out = Join-Path $env:RUNNER_TEMP "$($exe.BaseName).txt"
             try { $p = Start-Process -FilePath $exe.FullName -ArgumentList "-o", "$out,txt" -NoNewWindow -Wait -PassThru }
             catch { Write-Host "$($exe.Name): cannot start: $_"; continue }
@@ -135,18 +335,29 @@ jobs:
               }
             }
           }
+          # The stack of each crash (Windows Error Reporting's minidumps, read with the SDK's cdb).
+          $cdb = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\Debuggers\x64\cdb.exe"
+          $symbols = (@("srv*$env:RUNNER_TEMP\symbols*https://msdl.microsoft.com/download/symbols", "$env:QT_ROOT_DIR\bin") +
+                      @(Get-ChildItem -Recurse -Path build/ci -Filter "*.pdb" | ForEach-Object { $_.DirectoryName } | Sort-Object -Unique)) -join ";"
+          foreach ($dump in Get-ChildItem (Join-Path $env:RUNNER_TEMP "dumps") -Filter *.dmp -ErrorAction SilentlyContinue) {
+            Write-Host "::group::crash: $($dump.Name)"
+            if (Test-Path $cdb) { & $cdb -z $dump.FullName -y $symbols -lines -c ".ecxr; kn 60; q" 2>&1 | Write-Host }
+            else { Write-Host "no cdb at $cdb" }
+            Write-Host "::endgroup::"
+          }
       - name: Deploy (windeployqt)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build/deploy | Out-Null
-          Copy-Item (Get-ChildItem build -Recurse -Filter nextcloud-photos.exe | Select-Object -First 1).FullName build/deploy/
+          Copy-Item (Get-ChildItem build/ci -Recurse -Filter nextcloud-photos.exe | Select-Object -First 1).FullName build/deploy/
           # win-verify: the screen saver ships next to the app (SPEC-2026-11-27 §8.8).
-          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotos.scr | Where-Object { $_.FullName -notmatch '\\deploy\\' } | Select-Object -First 1).FullName build/deploy/
+          Copy-Item (Get-ChildItem build/ci -Recurse -Filter NextcloudPhotos.scr | Select-Object -First 1).FullName build/deploy/
           Copy-Item resources/icons/app-icon.ico build/deploy/nextcloud-photos.ico
-          Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/sqlite3.dll" build/deploy/
+          # SQLite and, with more of vcpkg.json's features, the other libraries and their dependencies.
+          Copy-Item "$env:VCPKG_INSTALLED/x64-windows/bin/*.dll" build/deploy/
           windeployqt --release --qmldir src/ui/qml --no-translations build/deploy/nextcloud-photos.exe
           # win-shell: the Explorer command handler (IExplorerCommand of the MSIX's context menu).
-          Copy-Item (Get-ChildItem build -Recurse -Filter NextcloudPhotosShell.dll | Select-Object -First 1).FullName build/deploy/
+          Copy-Item (Get-ChildItem build/ci -Recurse -Filter NextcloudPhotosShell.dll | Select-Object -First 1).FullName build/deploy/
       # win-shell: five uploads at once, as Explorer's verb starts them (one launch per file): one instance, one dialog.
       - name: Explorer integration (launches at once)
         shell: pwsh
@@ -166,7 +377,7 @@ jobs:
     name: Windows (installed app, updater)
     needs: windows
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -176,11 +387,12 @@ jobs:
       - name: WiX
         shell: pwsh
         run: dotnet tool install --global wix --version 5.0.2
-      - name: Two MSIs (0.0.1 and 0.0.2)
+      # 0.0.2.1 stands for a pre-release: the release workflow gives 0.0.2-alpha.1 the MSI version 0.0.2.1.
+      - name: Three MSIs (0.0.1, 0.0.2 and 0.0.2.1)
         shell: pwsh
         run: |
           $deploy = (Resolve-Path deploy).Path
-          foreach ($version in "0.0.1", "0.0.2") {
+          foreach ($version in "0.0.1", "0.0.2", "0.0.2.1") {
             wix build packaging/windows/NextcloudPhotos.wxs -arch x64 -d DeployDir=$deploy -d Version=$version -o "msi/NextcloudPhotos-$version-x64.msi"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -277,6 +489,24 @@ jobs:
           $check = Start-Process $exe -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
           Get-Content $out
           if ($check.ExitCode -ne 0) { Write-Host "::error::the upgraded app does not start"; exit 1 }
+      # Windows Installer compares only the first three fields of a version: 0.0.2.1 is "the same version" as the
+      # installed 0.0.2. With AllowSameVersionUpgrades (NextcloudPhotos.wxs) it replaces it; without, both would be
+      # installed side by side (two entries), which is what two pre-releases of one version did.
+      - name: A package with the same three-field version replaces the installed one (0.0.2 to 0.0.2.1)
+        shell: pwsh
+        run: |
+          Get-Process nextcloud-photos -ErrorAction SilentlyContinue | Stop-Process -Force
+          $log = Join-Path $env:RUNNER_TEMP "install-0.0.2.1.log"
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$((Resolve-Path msi/NextcloudPhotos-0.0.2.1-x64.msi).Path)`"", "/qn", "/l*v", "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; Write-Host "::error::msiexec /i failed: $($p.ExitCode)"; exit 1 }
+          $versions = @(Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
+            Get-ItemProperty | Where-Object DisplayName -eq "Nextcloud Photos" | ForEach-Object { $_.DisplayVersion })
+          Write-Host "installed: $($versions -join ', ')"
+          if ($versions.Count -ne 1 -or $versions[0] -ne "0.0.2.1") { Write-Host "::error::expected only 0.0.2.1 installed"; exit 1 }
+          $out = Join-Path $env:RUNNER_TEMP "same-version.out"
+          $check = Start-Process (Join-Path $env:INSTALL_DIR "nextcloud-photos.exe") -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          Get-Content $out
+          if ($check.ExitCode -ne 0) { Write-Host "::error::the app does not start after the same-version upgrade"; exit 1 }
       - name: Uninstall
         if: always()
         shell: pwsh
@@ -286,20 +516,36 @@ jobs:
   macos:
     name: macOS (development build)
     runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install dependencies
-        run: brew install ninja sqlite qtbase qtdeclarative qtmultimedia qtlocation qtpositioning qtimageformats qtshadertools qtsvg qttools qtquick3d libheif libraw exiv2 qtkeychain pkgconf
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNCP_WARNINGS_AS_ERRORS=ON -DCMAKE_PREFIX_PATH="$(brew --prefix sqlite);$(brew --prefix)"
-      - name: Build
-        run: cmake --build build
-      - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: brew install ninja sqlite qtbase qtdeclarative qtmultimedia qtlocation qtpositioning qtimageformats qtshadertools qtsvg qttools qtquick3d qtwebsockets libheif libraw exiv2 libgphoto2 minizip qtkeychain pkgconf
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: macos-debug
+          save: ${{ github.ref == 'refs/heads/main' }}
+      # The `dev-debug` preset, as on a developer's Mac (check.sh adds Homebrew to CMAKE_PREFIX_PATH); the unit tests.
+      # qmllint is left to the Linux job: Homebrew's Qt moves on, and the ratchet's baseline is per Qt version.
+      - name: Build, unit tests (scripts/check.sh)
+        run: scripts/check.sh --preset dev-debug --jobs "$(sysctl -n hw.ncpu)" --steps build,tests
+      - name: Start the app (--self-test)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          NCP_PROFILE: ci-self-test
+        run: |
+          build/dev-debug/src/app/nextcloud-photos.app/Contents/MacOS/nextcloud-photos --self-test &
+          pid=$!
+          ( sleep 90; kill "$pid" 2>/dev/null ) &
+          wait "$pid"
 
   reuse:
     name: REUSE
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: fsfe/reuse-action@bb774aa972c2a89ff34781233d275075cbddf542 # v5.0.0

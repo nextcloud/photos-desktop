@@ -49,6 +49,11 @@ AppModel::AppModel(QObject *parent)
         Diagnostics::setSecrets(secrets);
     });
     net::TrustStore::instance().setStoragePath(dataRoot() + u"/trusted-certificates.json"_s);
+    // Quitting ends every request a worker thread still waits for (notifications, label sync, Insights, the update
+    // check, …): the application object waits for the global thread pool when it is destroyed, and a server that does
+    // not answer kept the process alive for minutes.
+    if (auto *application = QCoreApplication::instance())
+        connect(application, &QCoreApplication::aboutToQuit, this, [] { net::HttpClient::beginShutdown(); });
     loadAccounts();
     Q_EMIT accountsChanged();
 }
@@ -168,8 +173,9 @@ bool AppModel::takeWelcome(const QString &accountId)
 
 void AppModel::restore()
 {
-#ifndef NDEBUG
-    // Debug builds sign in without a browser (screenshots, UI tests; SPEC §8).
+#if !defined(NDEBUG) || defined(NCP_DEV_OVERRIDES)
+    // Debug builds, and release builds with the development overrides (CI's test builds; never a release package,
+    // those are built with NCP_DEV_OVERRIDES=OFF), sign in without a browser (screenshots, UI tests; SPEC §8).
     const auto debugLogin = qEnvironmentVariable("PHOTOS_DEBUG_LOGIN");
     if (!debugLogin.isEmpty()) {
         qCInfo(lcApp) << "debug login";

@@ -23,17 +23,21 @@ MetadataEditor::MetadataEditor(QObject *parent)
 {
 }
 
-void MetadataEditor::setSession(core::Session *session)
+void MetadataEditor::sessionAboutToChange()
 {
-    if (m_session == session)
-        return;
     if (m_session)
         disconnect(m_session, nullptr, this, nullptr);
-    m_session = session;
+}
+
+void MetadataEditor::sessionAssigned()
+{
     if (m_session)
         connect(m_session, &core::Session::featuresChanged, this, &MetadataEditor::sessionChanged);
     m_undo.clear();
-    Q_EMIT sessionChanged();
+}
+
+void MetadataEditor::sessionBound()
+{
     Q_EMIT undoChanged();
 }
 

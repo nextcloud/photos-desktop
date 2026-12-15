@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
-import QtQuick.Controls
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -101,7 +100,7 @@ Item {
         Image {
             id: small
             anchors.fill: parent
-            source: pane.fileId ? (pane.editsRevision, pane.model.previewSource(pane.index, 256)) : ""
+            source: { void pane.editsRevision; return pane.fileId ? pane.model.previewSource(pane.index, 256) : "" }
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             visible: medium.status !== Image.Ready
@@ -109,7 +108,7 @@ Item {
         Image {
             id: medium
             anchors.fill: parent
-            source: pane.fileId ? (pane.editsRevision, pane.model.previewSource(pane.index, 1024)) : ""
+            source: { void pane.editsRevision; return pane.fileId ? pane.model.previewSource(pane.index, 1024) : "" }
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true
@@ -120,7 +119,7 @@ Item {
             id: large
             anchors.fill: parent
             readonly property bool wanted: pane.zoom > 1.01 || photo.width * Screen.devicePixelRatio > 1100
-            source: pane.fileId && wanted ? (pane.editsRevision, pane.model.previewSource(pane.index, 4096)) : ""
+            source: { void pane.editsRevision; return pane.fileId && wanted ? pane.model.previewSource(pane.index, 4096) : "" }
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             smooth: true

@@ -3,7 +3,6 @@
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
@@ -53,7 +52,7 @@ Page {
             text: qsTr("Through the Years")
             iconId: "film"
             visible: page.isNamed
-            onClicked: window.playThroughTheYears(page.personName)
+            onClicked: Navigator.playThroughTheYears(page.personName)
         }
         // create-finish: the person's sticker pack (Apple §15.8.2).
         HeaderButton {
@@ -61,7 +60,7 @@ Page {
             iconId: "sticker"
             visible: page.isNamed
             enabled: media.count > 0
-            onClicked: window.openDelightPage("StickerBookPage.qml", { packPerson: page.personName })
+            onClicked: Navigator.openDelightPage("StickerBookPage.qml", { packPerson: page.personName })
         }
         HeaderButton {
             text: qsTr("Zoom Out")
@@ -101,6 +100,7 @@ Page {
             id: nameField
             width: 320
             placeholderText: qsTr("Name")
+            Accessible.name: placeholderText
             onAccepted: renameDialog.accept()
         }
         onAccepted: actions.renamePerson(page.personName, nameField.text)

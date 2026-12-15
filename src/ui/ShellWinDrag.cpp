@@ -12,6 +12,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QtGui/qwindowsmimeconverter.h>
 
@@ -163,7 +164,13 @@ private:
 
 void ensureRegistered()
 {
-    // QWindowsMimeConverter registers itself with Qt's MIME registry in its constructor; kept for the app's lifetime.
+    // QWindowsMimeConverter registers itself with the Windows platform plugin's MIME registry in its constructor, and
+    // dereferences that plugin's native interface: under any other platform plugin (offscreen in the tests, minimal,
+    // VNC) there is none and the constructor crashes. There are no Explorer drags there anyway.
+    const QString platform = QGuiApplication::platformName();
+    if (platform != QStringLiteral("windows") && platform != QStringLiteral("direct2d"))
+        return;
+    // Kept for the app's lifetime.
     static Converter *converter = new Converter;
     Q_UNUSED(converter);
 }

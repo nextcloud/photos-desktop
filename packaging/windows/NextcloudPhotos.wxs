@@ -9,7 +9,15 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Nextcloud Photos" Manufacturer="Nextcloud GmbH" Version="$(Version)"
            UpgradeCode="5E0C3F44-6B1F-4C8E-9C5B-3D0E4A6C2F71" Scope="perUserOrMachine" Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Nextcloud Photos is already installed." />
+    <!-- Upgrades. Windows Installer compares only the first three fields of the version (major.minor.build) and ignores
+         the fourth, so 0.1.0-alpha.1 and 0.1.0-alpha.2 are the same version to it, whatever the fourth field says.
+         Without AllowSameVersionUpgrades the second one would neither upgrade nor be refused: it would install next to
+         the first (two entries in "Installed apps", one folder). With it, a package with the same three fields
+         replaces the installed one. The price: among packages with the same three fields the older can also replace
+         the newer (Windows Installer cannot tell them apart); a lower major.minor.build is still refused. The release
+         workflow passes pre-releases as four fields (0.1.0.2 for 0.1.0-alpha.2) only so that "Installed apps" shows
+         which one is installed. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Nextcloud Photos is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppIcon" SourceFile="$(DeployDir)\nextcloud-photos.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />

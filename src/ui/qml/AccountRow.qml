@@ -24,7 +24,7 @@ ItemDelegate {
     }
 
     contentItem: RowLayout {
-        spacing: 10
+        spacing: Theme.spacingL
         Item { implicitWidth: 4 }
         Rectangle {
             implicitWidth: 32
@@ -35,14 +35,14 @@ ItemDelegate {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: App.session ? App.session.initials : "?"
-                color: "white"
+                color: Theme.textOnAccent
                 font.weight: Font.DemiBold
                 font.pixelSize: 13
             }
             Rectangle {
                 visible: !!App.session && App.session.signedOut
-                width: 10; height: 10; radius: 5
-                color: "#e01b24"
+                width: 10; height: 10; radius: height / 2
+                color: Theme.danger
                 border.color: Theme.sidebarBackground
                 border.width: 2
                 anchors.right: parent.right
@@ -64,7 +64,7 @@ ItemDelegate {
                 Layout.fillWidth: true
                 text: App.session ? (App.session.signedOut ? qsTr("Signed out – sign in again") : App.session.host) : ""
                 elide: Text.ElideMiddle
-                color: App.session && App.session.signedOut ? "#e01b24" : Theme.secondaryText
+                color: App.session && App.session.signedOut ? Theme.danger : Theme.secondaryText
                 font: Theme.smallFont
             }
         }
@@ -101,7 +101,7 @@ ItemDelegate {
             height: visible ? implicitHeight : 0
             onTriggered: addAccountDialog.open()
         }
-        MenuItem { action: window.commands.settings }
+        MenuItem { action: Commands.all.settings }
         MenuSeparator {}
         MenuItem {
             text: qsTr("Remove Account…")
@@ -134,8 +134,8 @@ ItemDelegate {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        width: Math.min(560, window.width - 80)
-        height: Math.min(640, window.height - 80)
+        width: Math.min(560, parent.width - 80)
+        height: Math.min(640, parent.height - 80)
         padding: 0
         LoginPage {
             anchors.fill: parent

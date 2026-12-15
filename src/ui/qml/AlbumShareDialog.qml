@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -30,7 +32,7 @@ Dialog {
 
     ColumnLayout {
         width: 440
-        spacing: 10
+        spacing: Theme.spacingL
 
         // MARK: People
         Label {
@@ -41,6 +43,7 @@ Dialog {
             id: searchField
             Layout.fillWidth: true
             placeholderText: qsTr("Add people or groups…")
+            Accessible.name: placeholderText
             onTextChanged: share.search(text)
             Keys.onDownPressed: if (results.count > 0) { results.currentIndex = 0; results.forceActiveFocus() }
             onAccepted: if (share.results.length > 0 && !share.results[0].added) dialog.addSharee(share.results[0])
@@ -57,22 +60,24 @@ Dialog {
                 model: share.results
                 keyNavigationEnabled: true
                 delegate: ItemDelegate {
+                    id: rowDelegate
                     required property var modelData
                     required property int index
                     width: ListView.view.width
                     enabled: !modelData.added
                     highlighted: ListView.isCurrentItem && results.activeFocus
                     contentItem: RowLayout {
-                        spacing: 10
-                        Icon { iconId: modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
+                        spacing: Theme.spacingL
+                        Icon { iconId: rowDelegate.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { textFormat: Text.PlainText; text: modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { textFormat: Text.PlainText; text: rowDelegate.modelData.label; elide: Text.ElideRight; Layout.fillWidth: true }
                             Label {
                                 textFormat: Text.PlainText
                                 visible: text.length > 0
-                                text: modelData.isGroup ? qsTr("Group") : modelData.detail
+                                //: Noun: a group of users an album is shared with (not "to group")
+                                text: rowDelegate.modelData.isGroup ? qsTr("Group") : rowDelegate.modelData.detail
                                 color: Theme.secondaryText
                                 font: Theme.smallFont
                                 elide: Text.ElideRight
@@ -80,7 +85,8 @@ Dialog {
                             }
                         }
                         Label {
-                            visible: modelData.added
+                            visible: rowDelegate.modelData.added
+                            //: Beside a person or group: already one of the people the album is shared with
                             text: qsTr("Added")
                             color: Theme.tertiaryText
                             font: Theme.smallFont
@@ -94,7 +100,7 @@ Dialog {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: results.count === 0
-                padding: 8
+                padding: Theme.spacingM
                 text: share.searching ? qsTr("Searching…")
                                       : share.searchError.length > 0 ? share.searchError : qsTr("No one found")
                 color: Theme.secondaryText
@@ -104,33 +110,34 @@ Dialog {
         Repeater {
             model: share.people
             delegate: RowLayout {
+                id: rowDelegate2
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: 10
-                Icon { iconId: modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
+                spacing: Theme.spacingL
+                Icon { iconId: rowDelegate2.modelData.isGroup ? "shared" : "account"; color: Theme.secondaryText }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: modelData.label
+                    text: rowDelegate2.modelData.label
                     elide: Text.ElideRight
                 }
                 Label {
-                    text: modelData.isGroup ? qsTr("Group") : ""
+                    //: Noun: a group of users an album is shared with (not "to group")
+                    text: rowDelegate2.modelData.isGroup ? qsTr("Group") : ""
                     color: Theme.secondaryText
                     font: Theme.smallFont
                 }
-                ToolButton {
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                IconToolButton {
+                    iconId: "close"
                     icon.width: 16
                     icon.height: 16
                     display: AbstractButton.IconOnly
-                    text: qsTr("Remove %1").arg(modelData.label)
-                    ToolTip.visible: hovered
+                    text: qsTr("Remove %1").arg(rowDelegate2.modelData.label)
+                    ToolTip.visible: hovered || visualFocus
                     ToolTip.delay: 600
                     ToolTip.text: text
                     onClicked: {
-                        removeDialog.person = modelData
+                        removeDialog.person = rowDelegate2.modelData
                         removeDialog.open()
                     }
                 }
@@ -144,7 +151,7 @@ Dialog {
             color: Theme.secondaryText
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Theme.separator }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.spacingXs; implicitHeight: 1; color: Theme.separator }
 
         // MARK: Public link
         RowLayout {
@@ -187,21 +194,20 @@ Dialog {
                 selectByMouse: true
                 onTextChanged: cursorPosition = 0
             }
-            Button {
+            IconButton {
                 text: qsTr("Copy Link")
-                icon.name: Theme.iconName("copy")
-                icon.source: Theme.iconSource("copy")
+                iconId: "copy"
                 enabled: share.linkUrl.length > 0
                 onClicked: {
                     App.copyText(share.linkUrl)
-                    window.showMessage(qsTr("The link was copied."))
+                    Notifier.showMessage(qsTr("The link was copied."))
                 }
             }
         }
 
         Label {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: Theme.spacingXs
             wrapMode: Text.Wrap
             font: Theme.smallFont
             color: Theme.tertiaryText

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Effects
 import Nextcloud.Photos
 
@@ -55,7 +56,7 @@ Item {
             x: hasBox ? root.width / 2 - (root.faceBox.x + root.faceBox.width / 2) * width : (root.width - width) / 2
             y: hasBox ? root.height / 2 - (root.faceBox.y + root.faceBox.height / 2) * height : (root.height - height) / 2
             opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Behavior on opacity { NumberAnimation { duration: Motion.fade } }
         }
         Icon {
             anchors.centerIn: parent

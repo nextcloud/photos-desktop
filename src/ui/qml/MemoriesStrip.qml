@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -40,8 +42,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: 8
-        spacing: 6
+        anchors.topMargin: Theme.spacingM
+        spacing: Theme.spacingS
 
         RowLayout {
             Layout.fillWidth: true
@@ -55,7 +57,7 @@ Item {
             Button {
                 flat: true
                 text: qsTr("Show All")
-                onClicked: window.navigate("memories")
+                onClicked: Navigator.navigate("memories")
             }
         }
 
@@ -67,14 +69,22 @@ Item {
                 id: list
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                spacing: 10
+                spacing: Theme.spacingL
                 leftMargin: Theme.margin
                 rightMargin: Theme.margin
                 clip: true
                 model: memories
                 boundsBehavior: Flickable.StopAtBounds
                 keyNavigationEnabled: true
-                ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+                // The arrows page through the strip; the scroll bar only shows while the pointer is over the strip or
+                // the strip moves (the styles of Windows, KDE and the Mac's "always" setting kept it there for good).
+                ScrollBar.horizontal: ScrollBar {
+                    id: stripBar
+                    policy: ScrollBar.AsNeeded
+                    opacity: stripHover.hovered || list.moving || pressed || pageScroll.running ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.fade } }
+                }
                 delegate: MemoryCard {
                     required property string memoryId
                     required property string title
@@ -89,34 +99,37 @@ Item {
                     coverFileId: cover
                     coverEtagValue: coverEtag
                     required property string kind
-                    onOpened: window.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
+                    onOpened: Navigator.navigate("memory", { memoryId: memoryId, title: title, subtitle: subtitle, fileIds: fileIds,
                                                           albumName: memories.albumName(memoryId), kind: kind })
-                    onPlayFilmRequested: window.playFilm(memories.memory(memoryId)) // Films
+                    onPlayFilmRequested: Navigator.playFilm(memories.memory(memoryId)) // Films
                 }
             }
+
+            HoverHandler { id: stripHover }
 
             // More memories to the side: the cut edge fades, and a button scrolls a page (mouse users have no
             // horizontal wheel; the thin scroll bar only shows on hover).
             NumberAnimation { id: pageScroll; target: list; property: "contentX"; duration: Motion.normal; easing.type: Motion.enterEasing }
             EdgeFade { anchors.left: parent.left; shown: !list.atXBeginning; mirrored: true }
             EdgeFade { anchors.right: parent.right; shown: !list.atXEnd }
-            StripArrow { anchors.left: parent.left; anchors.leftMargin: 6; shown: !list.atXBeginning; iconId: "back"; direction: -1; text: qsTr("Earlier Memories") }
-            StripArrow { anchors.right: parent.right; anchors.rightMargin: 6; shown: !list.atXEnd; iconId: "forward"; direction: 1; text: qsTr("More Memories") }
+            StripArrow { anchors.left: parent.left; anchors.leftMargin: Theme.spacingS; shown: !list.atXBeginning; iconId: "back"; direction: -1; text: qsTr("Earlier Memories") }
+            StripArrow { anchors.right: parent.right; anchors.rightMargin: Theme.spacingS; shown: !list.atXEnd; iconId: "forward"; direction: 1; text: qsTr("More Memories") }
         }
     }
 
     component EdgeFade: Rectangle {
+        id: edgeFade
         property bool shown
         property bool mirrored: false
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: Theme.spacingL
         width: 56
         visible: shown
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 1 : 0) }
-            GradientStop { position: 1; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, mirrored ? 0 : 1) }
+            GradientStop { position: 0; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, edgeFade.mirrored ? 1 : 0) }
+            GradientStop { position: 1; color: Qt.rgba(Theme.contentBackground.r, Theme.contentBackground.g, Theme.contentBackground.b, edgeFade.mirrored ? 0 : 1) }
         }
     }
 
@@ -132,6 +145,7 @@ Item {
         visible: shown
         hoverEnabled: true
         focusPolicy: Qt.NoFocus // the list itself takes the arrow keys
+        property string a11yKeyboardAlternative: qsTr("Left and Right arrow keys in the list of memories")
         Accessible.name: text
         ToolTip.visible: hovered
         ToolTip.text: text

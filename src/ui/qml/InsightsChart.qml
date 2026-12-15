@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -27,7 +29,7 @@ ColumnLayout {
     }
     readonly property var shown: kind === "columns" || showAll ? bars : bars.slice(0, limit)
 
-    spacing: 6
+    spacing: Theme.spacingS
     Layout.fillWidth: true
 
     // Ranked bars: the label, the bar, the count.
@@ -45,7 +47,7 @@ ColumnLayout {
                                                     : qsTr("%1: %n photo(s)", "", modelData.count).arg(modelData.label)
             onClicked: chart.barClicked(modelData.filter, chart.kind === "rates" ? qsTr("Keepers: %1").arg(modelData.label) : modelData.label)
             contentItem: RowLayout {
-                spacing: 10
+                spacing: Theme.spacingL
                 Label {
                     textFormat: Text.PlainText
                     Layout.preferredWidth: Math.min(220, chart.width * 0.38)
@@ -112,7 +114,7 @@ ColumnLayout {
                     ToolTip.delay: 200
                     ToolTip.text: qsTr("%1: %n photo(s)", "", modelData.count).arg(modelData.label)
                     contentItem: ColumnLayout {
-                        spacing: 4
+                        spacing: Theme.spacingXs
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true

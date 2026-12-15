@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -30,6 +32,32 @@ Page {
                                        emptyText: qsTr("No photos with this tag are in your library yet.") })
     }
 
+    /// A tag by its name (a link from outside names it): now, or once the tags are here.
+    property string pendingTagName: ""
+    function openTagNamed(name) {
+        const row = tags.indexOfName(name)
+        if (row >= 0) {
+            pendingTagName = ""
+            openTag(tags.get(row).tagId, tags.get(row).name)
+        } else {
+            pendingTagName = name
+            pendingTimer.restart()
+        }
+    }
+    Connections {
+        target: tags
+        function onCountChanged() { if (page.pendingTagName.length > 0) page.openTagNamed(page.pendingTagName) }
+    }
+    Timer {
+        id: pendingTimer
+        interval: 4000
+        onTriggered: {
+            if (page.pendingTagName.length > 0)
+                Notifier.showMessage(qsTr("There is no tag named “%1” in your library.").arg(page.pendingTagName))
+            page.pendingTagName = ""
+        }
+    }
+
     Component { id: tagPage; CollectionPage {} }
 
     header: PageHeader {
@@ -57,6 +85,7 @@ Page {
         keyNavigationEnabled: true
         ScrollBar.vertical: ScrollBar {}
         delegate: AlbumCard {
+            id: tagCard
             required property var tagId
             required property string name
             required property int itemCount
@@ -73,13 +102,13 @@ Page {
             onOpened: page.openTag(tagId, name)
             Rectangle {
                 // The tag's colour, when the server has one.
-                visible: tagColor.length > 0
+                visible: tagCard.tagColor.length > 0
                 x: 8
                 y: 8
                 width: 14
                 height: 14
-                radius: 7
-                color: tagColor.length > 0 ? tagColor : "transparent"
+                radius: height / 2
+                color: tagCard.tagColor.length > 0 ? tagCard.tagColor : "transparent"
                 border.color: "white"
                 border.width: 2
             }
@@ -90,7 +119,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 420)
         visible: tags.count === 0 && !busy.running
-        spacing: 10
+        spacing: Theme.spacingL
         Icon {
             Layout.alignment: Qt.AlignHCenter
             iconId: "tag"

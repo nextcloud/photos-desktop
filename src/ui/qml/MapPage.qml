@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -45,7 +47,7 @@ Page {
     function openPending() {
         if (!pendingFileId || singleModel.count === 0)
             return
-        window.openViewer(singleModel, Math.max(0, singleModel.indexOf(pendingFileId)))
+        Navigator.openViewer(singleModel, Math.max(0, singleModel.indexOf(pendingFileId)))
         pendingFileId = 0
     }
 
@@ -53,7 +55,7 @@ Page {
         if (!regionKey)
             return
         if (singleModel.key === regionKey && singleModel.loaded) {
-            window.openViewer(singleModel, Math.max(0, singleModel.indexOf(fileId)))
+            Navigator.openViewer(singleModel, Math.max(0, singleModel.indexOf(fileId)))
             return
         }
         pendingFileId = fileId
@@ -202,7 +204,7 @@ Page {
                 maximumZoomLevel: 19
                 zoomLevel: 2
                 center: QtPositioning.coordinate(30, 10)
-                color: Theme.dark ? "#1f2326" : "#e9eef2"
+                color: Theme.mapBackground
 
                 function useCustomMapType() {
                     for (let i = 0; i < supportedMapTypes.length; ++i) {
@@ -256,7 +258,7 @@ Page {
                                 radius: 8
                                 color: "white"
                                 scale: hover.hovered ? 1.06 : 1
-                                Behavior on scale { NumberAnimation { duration: 120 } }
+                                Behavior on scale { NumberAnimation { duration: Motion.fast } }
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.margins: 3
@@ -278,7 +280,7 @@ Page {
                                         sourceSize: Qt.size(256, 256)
                                         asynchronous: true
                                         opacity: status === Image.Ready ? 1 : 0
-                                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                                        Behavior on opacity { NumberAnimation { duration: Motion.fade } }
                                     }
                                 }
                             }
@@ -301,7 +303,7 @@ Page {
                                     text: marker.itemCount > 9999 ? Math.round(marker.itemCount / 1000) + "k"
                                                                    : marker.itemCount.toLocaleString(Qt.locale(), "f", 0)
                                     color: "white"
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.fontSize(11)
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -381,8 +383,8 @@ Page {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 padding: 3
-                leftPadding: 6
-                rightPadding: 6
+                leftPadding: Theme.spacingS
+                rightPadding: Theme.spacingS
                 textFormat: Text.RichText
                 text: qsTr("© <a href=\"%1\">OpenStreetMap contributors</a>").arg("https://www.openstreetmap.org/copyright")
                 font: Theme.smallFont
@@ -405,7 +407,7 @@ Page {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 440)
         visible: clusters.loaded && clusters.pointCount === 0
-        spacing: 10
+        spacing: Theme.spacingL
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: emptyColumn.implicitHeight + 32
@@ -415,7 +417,7 @@ Page {
                 id: emptyColumn
                 anchors.centerIn: parent
                 width: parent.width - 32
-                spacing: 6
+                spacing: Theme.spacingS
                 Icon {
                     Layout.alignment: Qt.AlignHCenter
                     iconId: "place"
@@ -444,13 +446,13 @@ Page {
         textFormat: Text.PlainText
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 12
+        anchors.topMargin: Theme.spacingXl
         visible: MapSettings.tileError.length > 0
         width: Math.min(implicitWidth, parent.width - 48)
         wrapMode: Text.Wrap
-        padding: 8
-        leftPadding: 12
-        rightPadding: 12
+        padding: Theme.spacingM
+        leftPadding: Theme.spacingXl
+        rightPadding: Theme.spacingXl
         text: qsTr("Map tiles aren't loading (%1). Your photos are still on the map, and Places can show them as a grid.")
               .arg(MapSettings.tileError)
         background: Rectangle {

@@ -19,6 +19,7 @@ set_target_properties(nextcloud-photos PROPERTIES
 # entry of feat/qt-upload (shell/linux/com.nextcloud.photos.desktop).
 set_target_properties(nextcloud-photos PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 target_link_libraries(nextcloud-photos PRIVATE ncp_ui ncp_uiplugin Qt6::Widgets ncp_settings)
+target_link_libraries(nextcloud-photos PRIVATE ncp_coreqml ncp_coreqmlplugin) # Nextcloud.Photos.Core: App, Uploads, Backup, …
 target_link_libraries(nextcloud-photos PRIVATE ncp_platform) # tray and start at login (D3)
 target_link_libraries(nextcloud-photos PRIVATE ncp_adwaita ncp_adwaitaplugin) # linux-polish: GNOME look's controls
 install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -28,7 +29,9 @@ install(TARGETS nextcloud-photos BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAK
 file(GLOB NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_*.ts)
 list(REMOVE_ITEM NCP_TS_FILES ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts)
 qt_add_translations(nextcloud-photos
-    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos ncp_backup ncp_platform
+    SOURCE_TARGETS ncp_ui ncp_core ncp_net ncp_domain nextcloud-photos ncp_backup ncp_platform ncp_edit ncp_media
+    # The screen saver's target exists on Windows only; its strings are read from the source on every platform.
+    SOURCES ${PROJECT_SOURCE_DIR}/src/screensaver/main.cpp
     TS_FILES ${NCP_TS_FILES}
     PLURALS_TS_FILE ${PROJECT_SOURCE_DIR}/i18n/photos_en.ts
     RESOURCE_PREFIX /i18n

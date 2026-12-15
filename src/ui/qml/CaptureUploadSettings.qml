@@ -11,7 +11,7 @@ import Nextcloud.Photos.Core
 /// where they go (the Upload dialog) or go straight to the folder used last.
 ColumnLayout {
     id: pane
-    spacing: 10
+    spacing: Theme.spacingL
 
     Label {
         text: qsTr("Uploads")

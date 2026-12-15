@@ -5,11 +5,12 @@
 
 #include "FamilyModel.h"
 
-#include "Models.h"
 #include "domain/DateText.h"
 #include "net/PhotosApi.h"
+#include "PreviewUrl.h"
 #include "store/FamilyStore.h"
 #include "store/Outbox.h"
+#include "store/Readers.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -183,12 +184,8 @@ FamilyModel::FamilyModel(QObject *parent)
 {
 }
 
-void FamilyModel::setSession(core::Session *session)
+void FamilyModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     Q_EMIT settingsChanged();
     refresh();
 }
@@ -321,7 +318,7 @@ void FamilyModel::refresh()
         Computed computed;
         try {
             const auto moments = folderMoments(connection, familyFolder);
-            store::AccountStore store(path, store::Database::Mode::ReadOnly);
+            store::AccountStore &store = store::threadReader(path);
             store::FamilyStore family(store);
             auto local = family.folderMoments(familyFolder);
             QList<store::FamilyStore::Day> days;

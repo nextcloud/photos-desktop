@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -61,14 +63,14 @@ Dialog {
         // Breadcrumb and New Folder
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 4
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingXs
             ToolButton {
                 icon.source: Theme.iconSource("back")
                 icon.name: Theme.iconName("back")
                 enabled: folders.path !== "/"
                 onClicked: folders.up()
-                ToolTip.visible: hovered
+                ToolTip.visible: hovered || visualFocus
                 ToolTip.text: qsTr("Enclosing Folder")
                 Accessible.name: qsTr("Enclosing Folder")
             }
@@ -86,19 +88,20 @@ Dialog {
                     Repeater {
                         model: folders.crumbs
                         delegate: Row {
+                            id: rowDelegate
                             required property var modelData
                             required property int index
                             spacing: 2
                             Label {
-                                visible: index > 0
+                                visible: rowDelegate.index > 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "›"
                                 color: Theme.secondaryText
                             }
                             ToolButton {
-                                text: modelData.name
-                                font.weight: index === folders.crumbs.length - 1 ? Font.DemiBold : Font.Normal
-                                onClicked: folders.open(modelData.path)
+                                text: rowDelegate.modelData.name
+                                font.weight: rowDelegate.index === folders.crumbs.length - 1 ? Font.DemiBold : Font.Normal
+                                onClicked: folders.open(rowDelegate.modelData.path)
                             }
                         }
                     }
@@ -123,10 +126,10 @@ Dialog {
             id: newFolderRow
             visible: false
             Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 8
-            spacing: 8
+            Layout.leftMargin: Theme.spacingXl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingM
+            spacing: Theme.spacingM
             Icon { iconId: "folder"; size: 18; color: Theme.secondaryText }
             TextField {
                 id: newName
@@ -169,7 +172,7 @@ Dialog {
                 onDoubleClicked: folders.open(modelData.path)
                 Keys.onReturnPressed: folders.open(modelData.path)
                 contentItem: RowLayout {
-                    spacing: 10
+                    spacing: Theme.spacingL
                     Icon { iconId: "folder"; size: 20; color: Theme.accent }
                     Label {
                         textFormat: Text.PlainText
@@ -207,8 +210,8 @@ Dialog {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.margins: 12
-            spacing: 8
+            Layout.margins: Theme.spacingXl
+            spacing: Theme.spacingM
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

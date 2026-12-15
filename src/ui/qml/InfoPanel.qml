@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,8 +30,13 @@ Pane {
     readonly property var fileId: details.fileId || 0
     readonly property bool hasLocation: details.latitude !== undefined && details.longitude !== undefined
     readonly property bool canEdit: !!details.isOwn
-    readonly property var cullActions: window.cull ? window.cull.actions : null
-    readonly property var mark: cullActions && fileId ? (cullActions.revision, cullActions.mark(fileId)) : ({})
+    readonly property var cullActions: AppWindow.cull ? AppWindow.cull.actions : null
+    readonly property var mark: {
+        if (!(cullActions && fileId))
+            return {}
+        void cullActions.revision
+        return cullActions.mark(fileId)
+    }
 
     /// "UTC+2", "UTC−3:30", "UTC" for a UTC offset in seconds.
     function utcText(seconds) {
@@ -74,21 +81,20 @@ Pane {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.margin
                 anchors.rightMargin: panel.windowControls ? 12 : Theme.margin - 6
-                spacing: 6
+                spacing: Theme.spacingS
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("Info")
                     font: Theme.titleFont
                     elide: Text.ElideRight
                 }
-                ToolButton {
+                IconToolButton {
                     visible: !panel.windowControls
-                    icon.name: Theme.iconName("close")
-                    icon.source: Theme.iconSource("close")
+                    iconId: "close"
                     display: AbstractButton.IconOnly
                     text: qsTr("Close Info") // d8-quality: the name screen readers say
                     onClicked: panel.closeRequested()
-                    ToolTip.visible: hovered
+                    ToolTip.visible: hovered || visualFocus
                     ToolTip.text: text
                 }
                 CsdWindowControls {
@@ -140,7 +146,7 @@ Pane {
                             Accessible.name: text
                             contentItem: Label {
                                 text: star.filled ? "★" : "☆"
-                                color: star.filled ? (Theme.dark ? "#f6d32d" : "#e5a50a")
+                                color: star.filled ? Theme.star
                                                    : (star.hovered ? Theme.text : Theme.tertiaryText)
                                 font.pixelSize: 20
                                 horizontalAlignment: Text.AlignHCenter
@@ -156,6 +162,7 @@ Pane {
                     Item { Layout.fillWidth: true }
                     FlagButton {
                         iconId: "pick"
+                        //: Button, verb, culling photos: mark this photo as one to keep
                         text: qsTr("Pick")
                         checked: panel.mark.flag === "pick"
                         tint: "#2ec27e"
@@ -163,9 +170,10 @@ Pane {
                     }
                     FlagButton {
                         iconId: "reject"
+                        //: Button, verb, culling photos: mark this photo as one to throw out
                         text: qsTr("Reject")
                         checked: panel.mark.flag === "reject"
-                        tint: "#e01b24"
+                        tint: Theme.dangerFill
                         onClicked: panel.cullActions.flag([panel.fileId], checked ? "none" : "reject")
                     }
                 }
@@ -185,7 +193,7 @@ Pane {
                     titleLink: (panel.details.place || "").length > 0
                     titleTip: qsTr("Show the photos of this place")
                     onTitleClicked: panel.navigateRequested("place", { name: panel.details.place })
-                    subtitle: panel.hasLocation ? panel.details.latitude.toFixed(5) + ", " + panel.details.longitude.toFixed(5) : ""
+                    subtitle: panel.hasLocation ? qsTr("%1, %2").arg(panel.details.latitude.toLocaleString(Qt.locale(), "f", 5)).arg(panel.details.longitude.toLocaleString(Qt.locale(), "f", 5)) : ""
                 }
                 Loader {
                     Layout.fillWidth: true
@@ -301,7 +309,7 @@ Pane {
         property var actions: []
         signal titleClicked()
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: title.length > 0
         Icon {
             Layout.alignment: Qt.AlignTop
@@ -404,7 +412,7 @@ Pane {
                 anchors.centerIn: parent
                 iconId: flag.iconId
                 size: 16
-                color: flag.checked ? "white" : Theme.secondaryText
+                color: flag.checked ? Theme.textOnAccent : Theme.secondaryText
             }
         }
         background: Rectangle {
@@ -427,11 +435,11 @@ Pane {
         property var dot: entry => ""
         signal activated(var entry)
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.spacingXl
         visible: model.length > 0
         Icon {
             Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 4
+            Layout.topMargin: Theme.spacingXs
             iconId: chips.iconId
             size: 18
             color: Theme.secondaryText
@@ -439,7 +447,7 @@ Pane {
         Flow {
             id: chipFlow
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Theme.spacingS
             Accessible.role: Accessible.List
             Accessible.name: chips.heading
             Repeater {
@@ -477,8 +485,8 @@ Pane {
                             }
                         }
                     }
-                    leftPadding: 10
-                    rightPadding: 10
+                    leftPadding: Theme.spacingL
+                    rightPadding: Theme.spacingL
                     background: Rectangle {
                         radius: height / 2
                         color: chip.down ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22)

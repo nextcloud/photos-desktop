@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +16,7 @@ import Nextcloud.Photos.Core
 Window {
     id: guest
     // Right-to-left languages: the whole window mirrors (SPEC §9.2); Icon mirrors the arrows that say a direction.
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     property int albumIndex: 0
@@ -38,6 +40,11 @@ Window {
                                 protectedExit: GuestMode.protectedExit, ending: GuestMode.ending, message: GuestMode.message })
     }
     function openViewer(index) { viewerIndex = index }
+    function closeViewer() {
+        slideshow = false
+        viewerIndex = -1
+        grid.forceActiveFocus()
+    }
 
     MediaModel {
         id: media
@@ -97,22 +104,20 @@ Window {
                     textFormat: Text.PlainText
                     visible: GuestMode.message.length > 0
                     text: GuestMode.message
-                    color: Theme.isWindows ? "#c42b1c" : "#e01b24"
+                    color: Theme.danger
                 }
-                Button {
+                IconButton {
                     text: qsTr("Slideshow")
-                    icon.name: Theme.iconName("slideshow")
-                    icon.source: Theme.iconSource("slideshow")
+                    iconId: "slideshow"
                     enabled: media.count > 0
                     onClicked: {
                         guest.viewerIndex = Math.max(0, guest.viewerIndex)
                         guest.slideshow = true
                     }
                 }
-                Button {
+                IconButton {
                     text: qsTr("End Guest Mode")
-                    icon.name: Theme.iconName("lock")
-                    icon.source: Theme.iconSource("lock")
+                    iconId: "lock"
                     highlighted: enabled
                     enabled: !GuestMode.ending
                     onClicked: GuestMode.requestEnd()
@@ -124,7 +129,7 @@ Window {
             id: grid
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 2
+            Layout.margins: Theme.gridSpacing
             clip: true
             model: media
             focus: guest.viewerIndex < 0
@@ -134,23 +139,24 @@ Window {
             cellHeight: cellWidth
             ScrollBar.vertical: ScrollBar {}
             delegate: Item {
+                id: tile
                 required property int index
                 required property bool isVideo
                 width: grid.cellWidth
                 height: grid.cellHeight
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: Theme.gridSpacing / 2
                     color: Theme.placeholder
                     Image {
                         anchors.fill: parent
-                        source: media.previewSource(index, 256)
+                        source: media.previewSource(tile.index, 256)
                         sourceSize: Qt.size(256, 256)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                     }
                     Icon {
-                        visible: isVideo
+                        visible: tile.isVideo
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 6
@@ -158,75 +164,79 @@ Window {
                         size: 18
                         color: "white"
                     }
-                    border.width: grid.currentIndex === index && grid.activeFocus ? 2 : 0
+                    border.width: grid.currentIndex === tile.index && grid.activeFocus ? 2 : 0
                     border.color: Theme.accent
                 }
-                TapHandler { onTapped: guest.openViewer(index) }
+                TapHandler { onTapped: guest.openViewer(tile.index) }
             }
             Keys.onReturnPressed: guest.openViewer(currentIndex)
         }
     }
 
-    // The viewer: the photo on its own colour (Apple §16.8), ←/→ to page, Esc back to the grid.
+    // The viewer: the photo on its own colour (Apple §16.8), ←/→ to page, Esc back to the grid; on the stage every
+    // viewer shares (zoom, pan, controls that step aside). Nothing here exports, shares, edits or drags a photo out.
     Rectangle {
         id: viewer
         anchors.fill: parent
         visible: guest.viewerIndex >= 0
         color: AmbientLook.backdrop(AmbientLook.blurhash(guest.current.fileId || 0))
-        Behavior on color { ColorAnimation { duration: 400 } }
+        Behavior on color { ColorAnimation { duration: Motion.fading(400) } }
         focus: visible
+        // Every key ends here: nothing behind the viewer reacts.
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Right) guest.viewerIndex = Math.min(media.count - 1, guest.viewerIndex + 1)
-            else if (event.key === Qt.Key_Left) guest.viewerIndex = Math.max(0, guest.viewerIndex - 1)
-            else if (event.key === Qt.Key_Escape) { guest.slideshow = false; guest.viewerIndex = -1; grid.forceActiveFocus() }
-            else if (event.key === Qt.Key_Space) guest.slideshow = !guest.slideshow
+            if (!stage.handleKey(event)) {
+                if (event.key === Qt.Key_Escape) guest.closeViewer()
+                else if (event.key === Qt.Key_Space) guest.slideshow = !guest.slideshow
+            }
             event.accepted = true
         }
-        Image {
-            id: small
+
+        ViewerStage {
+            id: stage
             anchors.fill: parent
+            automationName: "guest"
+
+            itemKey: guest.viewerIndex
             source: guest.viewerIndex >= 0 ? media.previewSource(guest.viewerIndex, 1024) : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            visible: large.status !== Image.Ready
-        }
-        Image {
-            id: large
-            anchors.fill: parent
-            source: guest.viewerIndex >= 0 ? media.previewSource(guest.viewerIndex, 4096) : ""
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-        }
-        RowLayout {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 16
-            ViewerButton {
-                iconId: "back"
-                text: qsTr("Back to the Album")
-                onClicked: { guest.slideshow = false; guest.viewerIndex = -1; grid.forceActiveFocus() }
+            detailSource: guest.viewerIndex >= 0 ? media.previewSource(guest.viewerIndex, 4096) : ""
+
+            canGoPrevious: guest.viewerIndex > 0
+            canGoNext: guest.viewerIndex >= 0 && guest.viewerIndex < media.count - 1
+            onPrevious: guest.viewerIndex = Math.max(0, guest.viewerIndex - 1)
+            onNext: guest.viewerIndex = Math.min(media.count - 1, guest.viewerIndex + 1)
+            onBackRequested: guest.closeViewer()
+
+            // A click at the sides pages (a guest may not know the keys); zoomed in, the photo is dragged there.
+            MouseArea {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                width: parent.width / 5
+                height: parent.height - 80
+                enabled: stage.zoom <= stage.minimumZoom
+                onClicked: stage.goPrevious()
             }
-            Item { Layout.fillWidth: true }
-            ViewerButton {
-                iconId: guest.slideshow ? "pause" : "play"
-                text: guest.slideshow ? qsTr("Pause Slideshow") : qsTr("Play Slideshow")
-                onClicked: guest.slideshow = !guest.slideshow
+            MouseArea {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                width: parent.width / 5
+                height: parent.height - 80
+                enabled: stage.zoom <= stage.minimumZoom
+                onClicked: stage.goNext()
             }
-        }
-        MouseArea {
-            anchors.left: parent.left
-            width: parent.width / 5
-            height: parent.height - 80
-            anchors.bottom: parent.bottom
-            onClicked: guest.viewerIndex = Math.max(0, guest.viewerIndex - 1)
-        }
-        MouseArea {
-            anchors.right: parent.right
-            width: parent.width / 5
-            height: parent.height - 80
-            anchors.bottom: parent.bottom
-            onClicked: guest.viewerIndex = Math.min(media.count - 1, guest.viewerIndex + 1)
+
+            topBar: [
+                StageButton {
+                    iconId: "back"
+                    text: qsTr("Back to the Album")
+                    onClicked: guest.closeViewer()
+                },
+                Item { Layout.fillWidth: true },
+                StageButton {
+                    iconId: guest.slideshow ? "pause" : "play"
+                    text: guest.slideshow ? qsTr("Pause Slideshow") : qsTr("Play Slideshow")
+                    onClicked: guest.slideshow = !guest.slideshow
+                }
+            ]
         }
         Timer {
             interval: 5000

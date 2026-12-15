@@ -61,14 +61,14 @@ Item {
             visible: tile.showsVideo || tile.badge.length > 0
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 6
+            anchors.margins: Theme.spacingS
             text: tile.badge.length > 0 ? tile.badge : "▶"
-            color: "white"
+            color: Theme.overlayText
             font: Theme.smallFont
             padding: 3
-            leftPadding: 6
-            rightPadding: 6
-            background: Rectangle { radius: height / 2; color: Qt.rgba(0, 0, 0, 0.55) }
+            leftPadding: Theme.spacingS
+            rightPadding: Theme.spacingS
+            background: Rectangle { radius: height / 2; color: Theme.badgeBackground }
         }
         Rectangle {
             anchors.fill: parent
@@ -90,17 +90,17 @@ Item {
             visible: tile.selected
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.margins: 6
+            anchors.margins: Theme.spacingS
             width: 22
             height: 22
-            radius: 11
+            radius: height / 2
             color: Theme.accentFill // d8-quality: contrast of the tick
-            Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: "white" }
+            Icon { anchors.centerIn: parent; iconId: "check"; size: 14; color: Theme.textOnAccent }
         }
     }
     ColumnLayout {
         anchors.top: frame.bottom
-        anchors.topMargin: 6
+        anchors.topMargin: Theme.spacingS
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 1

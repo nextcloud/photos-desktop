@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,8 +10,8 @@ import Nextcloud.Photos
 import Nextcloud.Photos.Core
 
 /// The slim sidebar of the Apple Mac app (SPEC §6.2, Apple §19.1): Library, Recently Added, Favorites, Memories, People,
-/// Places; Albums (top albums, All Albums, Shared); More (collapsed: the other pages and the utilities); the account at
-/// the bottom.
+/// Places; Albums (All Albums, Shared, then pinned albums and the few changed last); More (collapsed: the library's tools,
+/// then the pages to create and explore); the account at the bottom.
 Rectangle {
     id: sidebar
 
@@ -37,8 +39,8 @@ Rectangle {
         settingText = false
     }
 
+    /// The page of a row; the row shown as current follows from the route (MainView.routes).
     function go(target, args) {
-        highlight = target === "album" ? args.albumId : target
         navigateRequested(target, args || {})
     }
 
@@ -46,7 +48,7 @@ Rectangle {
         id: topAlbums
         session: App.session
         kind: "own"
-        limit: 8
+        limit: 5 // SPEC §6.2: the albums changed last; the others are a click away in All Albums
     }
     SmartAlbumModel { id: smartAlbums; session: App.session }
 
@@ -81,6 +83,22 @@ Rectangle {
         albums: { text: qsTr("All Albums"), icon: "grid" },
         shared: { text: qsTr("Shared"), icon: "shared" }
     })
+    /// The rows of More that are the library's tools; the others are pages to create and explore.
+    readonly property var toolRows: ["folders", "tags", "archive", "trash", "cleanup", "backup"]
+    /// How many rows of More are tools, when the tools come first and the other pages follow; -1 when they are mixed.
+    readonly property int toolRowCount: {
+        const rows = sidebarLayout.utilityRows
+        let count = 0
+        while (count < rows.length && toolRows.indexOf(rows[count]) >= 0)
+            ++count
+        for (let i = count; i < rows.length; ++i) {
+            if (toolRows.indexOf(rows[i]) >= 0)
+                return -1
+        }
+        return count
+    }
+    readonly property bool exploreRowsShown: sidebarLayout.utilityRows.slice(Math.max(0, toolRowCount)).some(id => rowAvailable(id))
+
     /// Whether the server and the session offer the row's page.
     function rowAvailable(id) {
         const features = App.session ? App.session.features : {}
@@ -128,7 +146,7 @@ Rectangle {
             CsdWindowControls {
                 id: sidebarStartControls
                 anchors.left: parent.left
-                anchors.leftMargin: 6
+                anchors.leftMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Csd.enabled && !!Window.window && (Window.window.flags & Qt.FramelessWindowHint) !== 0
                 buttons: Csd.startButtons
@@ -136,7 +154,7 @@ Rectangle {
             HeaderButton {
                 id: sidebarMenuButton
                 anchors.right: parent.right
-                anchors.rightMargin: 6
+                anchors.rightMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Main Menu")
                 iconId: "menu"
@@ -152,10 +170,11 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: Theme.isWindows ? 12 : 10
             Layout.topMargin: Theme.isGnome ? 0 : (Theme.isWindows ? 12 : 10) // linux-polish: below the GNOME header bar
-            Layout.bottomMargin: 6
+            Layout.bottomMargin: Theme.spacingS
             readonly property bool showsSummary: sidebar.searchSummary.length > 0 && sidebar.highlight === "search"
             placeholderText: showsSummary ? sidebar.searchSummary : qsTr("Search")
-            placeholderTextColor: showsSummary ? Theme.text : palette.placeholderText
+            // Not the palette's placeholder colour: Fusion's (Qt 6.10) is half-transparent text, 3.9:1 on the sidebar.
+            placeholderTextColor: showsSummary ? Theme.text : Theme.secondaryText
             selectByMouse: true
             leftPadding: 30
             Icon {
@@ -203,7 +222,10 @@ Rectangle {
                 }
 
                 SectionCaption { text: qsTr("Albums"); visible: !!App.session && !!App.session.features.photosDAV }
-                // d8-quality: pinned albums first, then the top albums that are not pinned.
+                // All Albums and Shared lead the group: they stay where they are however many albums follow.
+                LayoutRow { rowId: "albums"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("albums") }
+                LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
+                // d8-quality: pinned albums first, then the albums changed last that are not pinned.
                 Repeater {
                     model: !App.session ? [] : sidebarLayout.pinnedAlbums
                     delegate: AlbumRow {
@@ -232,31 +254,33 @@ Rectangle {
                         text: name
                         iconId: "search"
                         selected: sidebar.highlight === "smart:" + smartAlbumId
-                        onClicked: {
-                            sidebar.highlight = "smart:" + smartAlbumId
-                            sidebar.navigateRequested("smartAlbum", { smartAlbumId: smartAlbumId })
-                        }
+                        onClicked: sidebar.go("smartAlbum", { smartAlbumId: smartAlbumId })
                         onContextMenuRequested: rowMenu.openFor("smartAlbums", this)
                     }
                 }
-                LayoutRow { rowId: "albums"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("albums") }
-                LayoutRow { rowId: "shared"; visible: available && sidebarLayout.revision >= 0 && !sidebarLayout.isHidden("shared") }
 
                 SectionCaption {
+                    //: Collapsible section of the sidebar with the less used pages
                     text: qsTr("More")
                     collapsible: true
                     open: sidebar.utilitiesOpen
                     visible: sidebarLayout.utilityRows.length > 0
                     onToggled: sidebar.utilitiesOpen = !sidebar.utilitiesOpen
                 }
+                // The library's tools first, then the pages to create and explore under a caption of their own — while
+                // the rows are in these two groups (the default); an order the user made is shown as it is.
                 Repeater {
-                    model: sidebarLayout.utilityRows
-                    delegate: LayoutRow {
-                        required property string modelData
-                        rowId: modelData
-                        // Backup shows while it is on, also with More collapsed.
-                        visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
-                    }
+                    model: sidebar.toolRowCount >= 0 ? sidebarLayout.utilityRows.slice(0, sidebar.toolRowCount) : sidebarLayout.utilityRows
+                    delegate: UtilityRow { required property string modelData; rowId: modelData }
+                }
+                SectionCaption {
+                    text: qsTr("Create and Explore")
+                    minor: true
+                    visible: sidebar.utilitiesOpen && sidebar.toolRowCount > 0 && sidebar.exploreRowsShown
+                }
+                Repeater {
+                    model: sidebar.toolRowCount >= 0 ? sidebarLayout.utilityRows.slice(sidebar.toolRowCount) : []
+                    delegate: UtilityRow { required property string modelData; rowId: modelData }
                 }
                 Repeater {
                     model: Backup.devices
@@ -287,50 +311,43 @@ Rectangle {
         spacing: 0
 
         // Backup summary (D3, Apple §21.1.2): only while backup is on.
-        Label {
-            textFormat: Text.PlainText
+        TextLineButton {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: Backup.enabled && text.length > 0
             text: Backup.summaryText
-            color: Theme.secondaryText
-            font: Theme.smallFont
-            elide: Text.ElideRight
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: sidebar.go("backup", {})
-            }
+            Accessible.description: qsTr("Opens Backup")
+            onClicked: sidebar.go("backup", {})
         }
 
         // Uploads while they run or when some failed (SPEC §7.16; feat/qt-upload).
         AbstractButton {
             id: uploadSummary
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingM
+            Layout.rightMargin: Theme.spacingM
+            Layout.bottomMargin: Theme.spacingXs
             visible: Uploads.running || Uploads.failedCount > 0
             hoverEnabled: true
-            onClicked: window.uploadController.showTransfers(uploadSummary)
+            onClicked: AppWindow.uploadController.showTransfers(uploadSummary)
             Accessible.name: Uploads.summary
             background: Rectangle {
                 radius: Theme.radius
                 color: uploadSummary.hovered ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06) : "transparent"
             }
             contentItem: ColumnLayout {
-                spacing: 4
+                spacing: Theme.spacingXs
                 RowLayout {
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 4
-                    Layout.topMargin: 4
-                    spacing: 8
+                    Layout.leftMargin: Theme.spacingM
+                    Layout.rightMargin: Theme.spacingXs
+                    Layout.topMargin: Theme.spacingXs
+                    spacing: Theme.spacingM
                     Icon {
                         iconId: "upload"
                         size: 15
-                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.accent
+                        color: Uploads.failedCount > 0 && !Uploads.running ? Theme.danger : Theme.accent
                     }
                     Label {
                         textFormat: Text.PlainText
@@ -338,14 +355,14 @@ Rectangle {
                         text: Uploads.summary
                         font: Theme.smallFont
                         elide: Text.ElideRight
-                        color: Uploads.failedCount > 0 && !Uploads.running ? (Theme.isWindows ? "#c42b1c" : "#e01b24") : Theme.text
+                        color: Uploads.failedCount > 0 && !Uploads.running ? Theme.danger : Theme.text
                     }
                 }
                 ProgressBar {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.bottomMargin: 4
+                    Layout.leftMargin: Theme.spacingM
+                    Layout.rightMargin: Theme.spacingM
+                    Layout.bottomMargin: Theme.spacingXs
                     visible: Uploads.running
                     value: Uploads.fraction
                 }
@@ -356,30 +373,25 @@ Rectangle {
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: !!App.session && text.length > 0
             text: App.session ? App.session.syncText : ""
             color: Theme.secondaryText
             font: Theme.smallFont
             elide: Text.ElideRight
         }
-        Label {
+        TextLineButton {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 4
+            Layout.leftMargin: Theme.spacingXxl
+            Layout.rightMargin: Theme.spacingXl
+            Layout.bottomMargin: Theme.spacingXs
             visible: !!App.session && App.session.failedOperations > 0
             text: App.session ? qsTr("%n change(s) couldn't be saved", "", App.session.failedOperations) : ""
-            color: Theme.isWindows ? "#c42b1c" : "#e01b24"
-            font: Theme.smallFont
-            elide: Text.ElideRight
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: failedMenu.popup()
-            }
+            color: Theme.danger
+            Accessible.description: qsTr("Opens a menu: try again or discard the changes")
+            onClicked: failedMenu.popup(this, 0, height)
             Menu {
                 id: failedMenu
                 MenuItem { text: qsTr("Try Again"); onTriggered: App.session.retryFailedOperations() }
@@ -415,6 +427,11 @@ Rectangle {
         readonly property alias dragger: rowDrag
         opacity: rowDrag.active ? 0.5 : 1
         SidebarRowDrag { id: rowDrag; row: parent; column: rows; layout: sidebarLayout }
+    }
+
+    component UtilityRow: LayoutRow {
+        // Backup shows while it is on, also with More collapsed.
+        visible: available && (sidebar.utilitiesOpen || (rowId === "backup" && Backup.enabled))
     }
 
     component AlbumRow: SidebarRow {
@@ -513,9 +530,11 @@ Rectangle {
         property alias text: label.text
         property bool collapsible: false
         property bool open: true
+        /// A caption within a group: lower, under a line.
+        property bool minor: false
         signal toggled()
         Layout.fillWidth: true
-        implicitHeight: Theme.isWindows ? 40 : 34
+        implicitHeight: (Theme.isWindows ? 40 : 34) - (minor ? 6 : 0)
         // d8-quality: a heading; a collapsible one is a button reachable by Tab, Space/Enter toggles it.
         activeFocusOnTab: collapsible
         Accessible.role: collapsible ? Accessible.Button : Accessible.Heading
@@ -527,12 +546,22 @@ Rectangle {
         Keys.onEnterPressed: if (collapsible) toggled()
         Rectangle {
             anchors.fill: parent
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
+            anchors.leftMargin: Theme.spacingS
+            anchors.rightMargin: Theme.spacingS
             radius: Theme.radius
             color: "transparent"
             border.width: caption.activeFocus && caption.collapsible ? 2 : 0
             border.color: Theme.accent
+        }
+        Rectangle {
+            visible: caption.minor
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.isWindows ? 16 : 18
+            anchors.rightMargin: Theme.spacingXxl
+            y: 5
+            height: 1
+            color: Theme.separator
         }
         Label {
             id: label
@@ -540,7 +569,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.leftMargin: Theme.isWindows ? 16 : 18
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
+            anchors.bottomMargin: Theme.spacingS
             font: Theme.captionFont
             color: Theme.secondaryText
         }
@@ -552,7 +581,7 @@ Rectangle {
             size: 12
             color: Theme.secondaryText
             anchors.right: parent.right
-            anchors.rightMargin: 16
+            anchors.rightMargin: Theme.spacingXxl
             anchors.verticalCenter: label.verticalCenter
         }
         MouseArea {

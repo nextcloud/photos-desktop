@@ -19,6 +19,16 @@
     </message>
 </context>
 <context>
+    <name>AppCommands</name>
+    <message numerus="yes">
+        <source>Delete %n Items…</source>
+        <translation>
+            <numerusform>Delete %n Item…</numerusform>
+            <numerusform>Delete %n Items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BatchPlaceDialog</name>
     <message numerus="yes">
         <source>Choose the photo whose place the %n selected item(s) should get.</source>
@@ -633,37 +643,6 @@
     </message>
 </context>
 <context>
-    <name>Main</name>
-    <message numerus="yes">
-        <source>Delete %n Items…</source>
-        <translation>
-            <numerusform>Delete %n Item…</numerusform>
-            <numerusform>Delete %n Items…</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Exported %n item(s).</source>
-        <translation>
-            <numerusform>Exported %n item.</numerusform>
-            <numerusform>Exported %n items.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n items?</source>
-        <translation>
-            <numerusform>Delete %n item?</numerusform>
-            <numerusform>Delete %n items?</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Exporting %n item(s)…</source>
-        <translation>
-            <numerusform>Exporting %n item…</numerusform>
-            <numerusform>Exporting %n items…</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>MapPage</name>
     <message numerus="yes">
         <source>%n photo(s) with a location</source>
@@ -773,6 +752,40 @@
         <translation>
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message numerus="yes">
+        <source>Exported %n item(s).</source>
+        <translation>
+            <numerusform>Exported %n item.</numerusform>
+            <numerusform>Exported %n items.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n items?</source>
+        <translation>
+            <numerusform>Delete %n item?</numerusform>
+            <numerusform>Delete %n items?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exporting %n item(s)…</source>
+        <translation>
+            <numerusform>Exporting %n item…</numerusform>
+            <numerusform>Exporting %n items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PageHeader</name>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
         </translation>
     </message>
 </context>
@@ -1209,6 +1222,20 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n kept on the device because the server copy could not be verified</source>
+        <translation>
+            <numerusform>%n kept on the device because the server copy could not be verified</numerusform>
+            <numerusform>%n kept on the device because the server copy could not be verified</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n kept on the device because it could not be moved to the trash</source>
+        <translation>
+            <numerusform>%n kept on the device because it could not be moved to the trash</numerusform>
+            <numerusform>%n kept on the device because it could not be moved to the trash</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n photo(s) moved to the trash</source>
         <translation>
             <numerusform>%n photo moved to the trash</numerusform>
@@ -1347,6 +1374,20 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n upload(s) for a removed account were dropped.</source>
+        <translation>
+            <numerusform>%n upload for a removed account was dropped.</numerusform>
+            <numerusform>%n uploads for a removed account were dropped.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) that waited for an upload are no longer on this computer and were left out.</source>
+        <translation>
+            <numerusform>%n file that waited for an upload is no longer on this computer and was left out.</numerusform>
+            <numerusform>%n files that waited for an upload are no longer on this computer and were left out.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n photo(s) or video(s) in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</source>
         <translation>
             <numerusform>%n photo or video in folders that the Nextcloud desktop client syncs were left out: the desktop client uploads them.</numerusform>
@@ -1358,6 +1399,16 @@
         <translation>
             <numerusform>Uploading %n item…</numerusform>
             <numerusform>Uploading %n items…</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ncp::edit::EditLibrary</name>
+    <message numerus="yes">
+        <source>Edits pasted to %n photo(s).</source>
+        <translation>
+            <numerusform>Edits pasted to %n photo.</numerusform>
+            <numerusform>Edits pasted to %n photos.</numerusform>
         </translation>
     </message>
 </context>

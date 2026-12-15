@@ -4,7 +4,7 @@
 #include "PhotoOfDayModel.h"
 
 #include "AmbientQueries.h"
-#include "Models.h"
+#include "PreviewUrl.h"
 #include "store/Sqlite.h"
 
 #include <QDateTime>
@@ -37,12 +37,8 @@ PhotoOfDayModel::PhotoOfDayModel(QObject *parent)
     });
 }
 
-void PhotoOfDayModel::setSession(core::Session *session)
+void PhotoOfDayModel::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

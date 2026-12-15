@@ -18,6 +18,42 @@
   <url type="homepage">https://nextcloud.com/</url>
   <url type="bugtracker">https://github.com/nextcloud/photos-desktop/issues</url>
   <url type="vcs-browser">https://github.com/nextcloud/photos-desktop</url>
+  <!-- The README's screenshots (docs/screenshots). They are read from `main`; for a Flathub submission point them at
+       the release's tag instead, so that they match the released version (docs/RELEASE-CHECKLIST.md). -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>The Library with memories and the photos grouped by month</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-library.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>A photo in the viewer</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-viewer.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>The editor with its adjustments</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-editor.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>Photos on the map in Places</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-places.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>Backup of folders, cameras and phones</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-backup.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>Search with suggestions</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-search.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Library on KDE Plasma</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-kde-library.jpg</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Library in dark mode, zoomed out to years</caption>
+      <image type="source">https://raw.githubusercontent.com/nextcloud/photos-desktop/main/docs/screenshots/linux-gnome-dark-years.jpg</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <supports>
     <control>pointing</control>

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,6 +16,8 @@ Page {
     id: page
 
     readonly property bool isSearchPage: true
+    // The page's name for screen readers (MainView names a page by its `title`; this one has none of its own).
+    Accessible.name: qsTr("Search")
     property string text
     property alias grid: gridView.grid
     property alias search: searchModel
@@ -22,8 +26,8 @@ Page {
 
     // The applied chips, for the sidebar's search field while it is empty.
     readonly property string chipSummary: searchModel.chips.map(c => c.label).join(" · ")
-    onChipSummaryChanged: if (window.mainView) window.mainView.setSearchSummary(chipSummary)
-    Component.onDestruction: if (window.mainView) window.mainView.setSearchSummary("")
+    onChipSummaryChanged: if (AppWindow.mainView) AppWindow.mainView.setSearchSummary(chipSummary)
+    Component.onDestruction: if (AppWindow.mainView) AppWindow.mainView.setSearchSummary("")
 
     function submit() {
         if (!searchModel.applyUnderstood() && searchModel.suggestions.length > 0 && searchModel.chips.length === 0
@@ -37,8 +41,8 @@ Page {
         text: page.text
         onTextConsumed: {
             page.text = ""
-            if (window.mainView)
-                window.mainView.setSearchText("")
+            if (AppWindow.mainView)
+                AppWindow.mainView.setSearchText("")
         }
     }
 
@@ -83,7 +87,7 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.chips.length > 0
-            spacing: 6
+            spacing: Theme.spacingS
             Repeater {
                 model: searchModel.chips
                 delegate: SearchChip {
@@ -99,11 +103,12 @@ Page {
             Button {
                 flat: true
                 height: 28
+                //: Button: removes all search filters
                 text: qsTr("Clear")
                 onClicked: {
                     searchModel.clear()
-                    if (window.mainView)
-                        window.mainView.setSearchText("")
+                    if (AppWindow.mainView)
+                        AppWindow.mainView.setSearchText("")
                 }
             }
         }
@@ -115,14 +120,14 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.understood.length > 0
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 text: qsTr("Search for")
                 color: Theme.secondaryText
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.spacingS
                 Accessible.name: qsTr("Search for %1").arg(searchModel.understood.map(c => c.label).join(", "))
                 Repeater {
                     model: searchModel.understood
@@ -137,6 +142,7 @@ Page {
                 }
             }
             Button {
+                //: Button: applies the chosen date range to the search
                 text: qsTr("Apply")
                 highlighted: true
                 onClicked: searchModel.applyUnderstood()
@@ -150,7 +156,7 @@ Page {
             Layout.rightMargin: Theme.margin
             Layout.topMargin: visible ? 10 : 0
             visible: searchModel.suggestions.length > 0
-            spacing: 6
+            spacing: Theme.spacingS
             Repeater {
                 model: searchModel.suggestions.slice(0, 18)
                 delegate: SearchChip {
@@ -166,7 +172,7 @@ Page {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.topMargin: 10
+            Layout.topMargin: Theme.spacingL
             implicitHeight: 1
             color: Theme.separator
             visible: searchModel.chips.length > 0 || searchModel.suggestions.length > 0 || searchModel.understood.length > 0
@@ -177,6 +183,8 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: media
+            // One grid of the results, newest first: day sections made a section of every hit (smart albums keep them).
+            sectionHeaders: false
             emptyTitle: searchModel.hasQuery ? qsTr("No results for “%1”").arg(searchModel.summary) : qsTr("Search your photos")
             emptyText: qsTr("Type places, people, months or years (“March 2024”), “favourites”, “videos” or file types, and pick a suggestion to narrow the search.")
         }
@@ -192,7 +200,7 @@ Page {
         onOpened: { nameField.text = searchModel.suggestedName(); nameField.selectAll(); nameField.forceActiveFocus() }
         ColumnLayout {
             width: 360
-            spacing: 8
+            spacing: Theme.spacingM
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -207,13 +215,13 @@ Page {
         onAccepted: {
             const id = searchModel.saveSmartAlbum(nameField.text)
             if (id.length > 0)
-                window.showMessage(qsTr("Saved the smart album “%1”.").arg(nameField.text.trim()))
+                Notifier.showMessage(qsTr("Saved the smart album “%1”.").arg(nameField.text.trim()))
         }
     }
 
     Component.onCompleted: {
         gridView.grid.forceActiveFocus()
-        if (window.mainView)
-            window.mainView.setSearchSummary(chipSummary)
+        if (AppWindow.mainView)
+            AppWindow.mainView.setSearchSummary(chipSummary)
     }
 }

@@ -4,10 +4,10 @@
 #include "FrameSession.h"
 
 #include "AmbientQueries.h"
-#include "Models.h"
 #include "domain/AmbientRotation.h"
 #include "media/ImagePipeline.h"
 #include "platform/AmbientDesktop.h"
+#include "PreviewUrl.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -29,12 +29,8 @@ FrameSession::FrameSession(QObject *parent)
 
 FrameSession::~FrameSession() = default;
 
-void FrameSession::setSession(core::Session *session)
+void FrameSession::sessionBound()
 {
-    if (m_session == session)
-        return;
-    m_session = session;
-    Q_EMIT sessionChanged();
     reload();
 }
 

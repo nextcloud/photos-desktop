@@ -3,9 +3,7 @@
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Nextcloud.Photos
-import Nextcloud.Photos.Core
 
 /// The Archive behind authentication (SPEC §7.13, §8; Apple §7.13): every time it is opened, independent of the app
 /// lock; it locks again when the app goes to the background or the page is left. The content is the archive grid.
@@ -18,6 +16,7 @@ Page {
 
     header: PageHeader {
         visible: !AppLock.archiveUnlocked
+        //: Noun, page title: the place for photos hidden from the library
         title: qsTr("Archive")
     }
 
@@ -26,11 +25,12 @@ Page {
         anchors.fill: parent
         active: AppLock.archiveUnlocked
         sourceComponent: CollectionPage {
+            //: Noun, page title: the place for photos hidden from the library
             title: qsTr("Archive")
             source: "archive"
             emptyText: qsTr("Archived photos are hidden from the library. Archive photos from their menu.")
         }
-        onLoaded: window.activeGrid = item.grid
+        onLoaded: AppWindow.activeGrid = item.grid
     }
 
     ProtectedGate {

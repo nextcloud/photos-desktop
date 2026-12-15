@@ -10,6 +10,7 @@
 
 #include "backup/LibraryImportJob.h"
 #include "core/Session.h"
+#include "SessionBound.h"
 
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,7 @@
 
 namespace ncp::ui {
 
-class LibraryImportModel : public QObject
+class LibraryImportModel : public QObject, public SessionBound
 {
     Q_OBJECT
     QML_ELEMENT
@@ -43,8 +44,6 @@ public:
     explicit LibraryImportModel(QObject *parent = nullptr);
     ~LibraryImportModel() override;
 
-    core::Session *session() const { return m_session; }
-    void setSession(core::Session *session);
     QString phase() const { return m_phase; }
     QStringList sources() const { return m_sources; }
     QVariantMap plan() const { return m_plan; }
@@ -94,7 +93,8 @@ private:
     void loadUnfinished();
     backup::LibraryImportOptions options() const;
 
-    QPointer<core::Session> m_session;
+    void emitSessionChanged() override { Q_EMIT sessionChanged(); }
+    void sessionAssigned() override;
     QThread m_thread;
     backup::LibraryImportJob *m_job = nullptr;
     QString m_phase = QStringLiteral("start");

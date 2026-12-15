@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -38,10 +40,10 @@ Page {
         onAdded: stickerId => {
             if (book.packActive)
                 return
-            window.showMessage(qsTr("Added the sticker to the sticker book."))
+            Notifier.showMessage(qsTr("Added the sticker to the sticker book."))
             page.closeCut()
         }
-        onFailed: message => window.showMessage(message)
+        onFailed: message => Notifier.showMessage(message)
         // create-finish: each photo of a pack starts from the outline around the face.
         onPackChanged: {
             if (!book.packActive || book.packFileId <= 0 || page.cutFileId === book.packFileId)
@@ -51,7 +53,7 @@ Page {
             page.updatePreview()
         }
         onPackFinished: (person, count) => {
-            window.showMessage(count > 0 ? qsTr("Added %n sticker(s) of %1 to the sticker book.", "", count).arg(person)
+            Notifier.showMessage(count > 0 ? qsTr("Added %n sticker(s) of %1 to the sticker book.", "", count).arg(person)
                                          : qsTr("No stickers of %1 were added.").arg(person))
             page.packPerson = ""
             page.closeCut()
@@ -139,10 +141,11 @@ Page {
         }
         HeaderButton {
             visible: page.cutting
+            //: Button, verb: copies the sticker to the clipboard
             text: qsTr("Copy")
             iconId: "copy"
             enabled: book.cutPreview.length > 0
-            onClicked: if (book.copyCut()) window.showMessage(qsTr("Copied the sticker."))
+            onClicked: if (book.copyCut()) Notifier.showMessage(qsTr("Copied the sticker."))
         }
         HeaderButton {
             visible: page.cutting
@@ -162,7 +165,7 @@ Page {
         nameFilters: [qsTr("Stickers (*.png)")]
         onAccepted: {
             const count = book.importUrls(selectedFiles)
-            window.showMessage(qsTr("Imported %n sticker(s).", "", count))
+            Notifier.showMessage(qsTr("Imported %n sticker(s).", "", count))
         }
     }
     FolderDialog {
@@ -170,21 +173,21 @@ Page {
         title: qsTr("Import Sticker Book Folder")
         onAccepted: {
             const count = book.importUrls([selectedFolder])
-            window.showMessage(qsTr("Imported %n sticker(s).", "", count))
+            Notifier.showMessage(qsTr("Imported %n sticker(s).", "", count))
         }
     }
     FolderDialog {
         id: saveFolder
         property string stickerId
         title: qsTr("Save Sticker")
-        onAccepted: if (!book.saveTo(stickerId, selectedFolder)) window.showMessage(qsTr("The sticker couldn't be saved."))
+        onAccepted: if (!book.saveTo(stickerId, selectedFolder)) Notifier.showMessage(qsTr("The sticker couldn't be saved."))
     }
 
     // create-finish: while the pack's photos are chosen.
     ColumnLayout {
         anchors.centerIn: parent
         visible: page.packing && !page.cutting
-        spacing: 10
+        spacing: Theme.spacingL
         BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: parent.visible }
         Label {
             textFormat: Text.PlainText
@@ -215,12 +218,12 @@ Page {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.margins: Theme.spacingS
                 radius: Theme.cardRadius
                 color: hover.hovered ? Theme.selectionFill : Theme.placeholder
                 Image {
                     anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.margins: Theme.spacingXl
                     source: tile.modelData.source
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
@@ -232,7 +235,7 @@ Page {
                     visible: tile.modelData.pack.length > 0
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 4
+                    anchors.bottomMargin: Theme.spacingXs
                     text: tile.modelData.pack
                     font: Theme.smallFont
                     color: Theme.secondaryText
@@ -244,13 +247,14 @@ Page {
                 onTapped: tileMenu.popup()
             }
             TapHandler {
-                onDoubleTapped: if (book.copy(tile.modelData.id)) window.showMessage(qsTr("Copied the sticker."))
+                onDoubleTapped: if (book.copy(tile.modelData.id)) Notifier.showMessage(qsTr("Copied the sticker."))
             }
             Menu {
                 id: tileMenu
                 MenuItem {
+                    //: Button, verb: copies the sticker to the clipboard
                     text: qsTr("Copy")
-                    onTriggered: if (book.copy(tile.modelData.id)) window.showMessage(qsTr("Copied the sticker."))
+                    onTriggered: if (book.copy(tile.modelData.id)) Notifier.showMessage(qsTr("Copied the sticker."))
                 }
                 MenuItem {
                     text: qsTr("Save As…")
@@ -267,7 +271,7 @@ Page {
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, 420)
             visible: book.count === 0
-            spacing: 10
+            spacing: Theme.spacingL
             Icon { iconId: "sticker"; size: 48; color: Theme.tertiaryText; Layout.alignment: Qt.AlignHCenter }
             Label {
                 Layout.fillWidth: true
@@ -377,8 +381,8 @@ Page {
             RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 10
-                spacing: 6
+                anchors.bottomMargin: Theme.spacingL
+                spacing: Theme.spacingS
                 Repeater {
                     model: [{ id: "lasso", text: qsTr("Lasso") }, { id: "brush", text: qsTr("Brush") }, { id: "erase", text: qsTr("Erase") }]
                     delegate: Button {
@@ -390,7 +394,7 @@ Page {
                         onClicked: page.tool = modelData.id
                     }
                 }
-                Label { text: qsTr("Size"); visible: page.tool !== "lasso"; leftPadding: 8 }
+                Label { text: qsTr("Size"); visible: page.tool !== "lasso"; leftPadding: Theme.spacingM }
                 Slider {
                     visible: page.tool !== "lasso"
                     implicitWidth: 120
@@ -404,6 +408,7 @@ Page {
                     onClicked: { page.strokes = page.strokes.slice(0, -1); page.updatePreview() }
                 }
                 Button {
+                    //: Button: removes what was drawn to cut out a sticker
                     text: qsTr("Clear")
                     enabled: page.strokes.length > 0
                     onClicked: { page.strokes = []; page.updatePreview() }
@@ -418,15 +423,16 @@ Page {
             Layout.fillWidth: false
             Layout.preferredWidth: Theme.isWindows ? 320 : 290
             Layout.maximumWidth: Layout.preferredWidth
-            Layout.margins: 16
+            Layout.margins: Theme.spacingXxl
             spacing: Theme.spacing
 
+            //: Caption, noun: how the sticker's edge is drawn
             Label { text: qsTr("Style"); font: Theme.captionFont; color: Theme.secondaryText }
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2
-                columnSpacing: 6
-                rowSpacing: 6
+                columnSpacing: Theme.spacingS
+                rowSpacing: Theme.spacingS
                 Repeater {
                     model: [{ id: "cutout", text: qsTr("Cut-out") }, { id: "outline", text: qsTr("Outline") },
                             { id: "shadow", text: qsTr("Shadow") }, { id: "comic", text: qsTr("Comic") }]
@@ -441,7 +447,7 @@ Page {
                     }
                 }
             }
-            Label { text: qsTr("Sticker"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: 8 }
+            Label { text: qsTr("Sticker"); font: Theme.captionFont; color: Theme.secondaryText; Layout.topMargin: Theme.spacingM }
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
@@ -449,7 +455,7 @@ Page {
                 color: Theme.placeholder
                 Image {
                     anchors.fill: parent
-                    anchors.margins: 10
+                    anchors.margins: Theme.spacingL
                     source: book.cutPreview
                     cache: false
                     fillMode: Image.PreserveAspectFit
@@ -483,7 +489,7 @@ Page {
             Label {
                 textFormat: Text.PlainText
                 visible: page.packing && book.packMade.length > 0
-                Layout.topMargin: 8
+                Layout.topMargin: Theme.spacingM
                 text: qsTr("%n sticker(s) of %1 so far", "", book.packMade.length).arg(book.packPerson)
                 font: Theme.captionFont
                 color: Theme.secondaryText
@@ -491,7 +497,7 @@ Page {
             Flow {
                 Layout.fillWidth: true
                 visible: page.packing && book.packMade.length > 0
-                spacing: 6
+                spacing: Theme.spacingS
                 Repeater {
                     model: book.packMade
                     delegate: Image {

@@ -5,6 +5,7 @@
 
 #include "Insights.h"
 
+#include <QLocale>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -61,10 +62,17 @@ const QHash<QString, QString> &brands()
 
 QString formatNumber(double value)
 {
-    // 2.8 → "2.8", 8 → "8", 1.0 → "1", 0.95 → "0.95".
-    QString text = QString::number(value, 'f', 2);
-    while (text.contains(u'.') && (text.endsWith(u'0') || text.endsWith(u'.')))
-        text.chop(1);
+    // 2.8 → "2.8", 8 → "8", 1.0 → "1", 0.95 → "0.95"; with the user's decimal separator ("2,8" in German), no grouping.
+    QLocale locale;
+    locale.setNumberOptions(locale.numberOptions() | QLocale::OmitGroupSeparator);
+    const QString point = locale.decimalPoint();
+    QString text = locale.toString(value, 'f', 2);
+    if (text.contains(point)) {
+        while (text.endsWith(locale.zeroDigit()))
+            text.chop(locale.zeroDigit().size());
+        if (text.endsWith(point))
+            text.chop(point.size());
+    }
     return text;
 }
 

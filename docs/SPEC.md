@@ -1364,9 +1364,8 @@ A checklist per platform (to be written as `docs/test-plan.md`; **open**, until 
 - Small PRs, one feature or fix each, against `main`, stacked when they depend on each other. Never push to `main`
   directly.
 - Conventional commit subjects (`feat(timeline): …`, `fix(backup): …`). DCO sign-off (`Signed-off-by:`).
-- An SPDX header in every source file:
-  `SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors`,
-  `SPDX-License-Identifier: GPL-2.0-or-later`. The project is REUSE-compliant.
+- An SPDX header in every source file: the copyright text "2026 Nextcloud GmbH and Nextcloud contributors" and the
+  licence identifier GPL-2.0-or-later. The project is REUSE-compliant.
 - Formatting: `clang-format` (checked-in config), `qmlformat` for QML. Linting: `clang-tidy` (checked-in config),
   `qmllint` with no warnings. Until the existing warnings are fixed, `scripts/qmllint-ratchet.sh` holds the line: no
   category may have more warnings than its checked-in baseline (`docs/TESTING.md`).

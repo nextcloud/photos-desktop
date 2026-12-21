@@ -57,7 +57,7 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
       # Compiler cache: restored from the default branch's last run; only runs on the default branch save it.
-      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+      - uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           key: linux-release
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -164,7 +164,7 @@ jobs:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
-      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+      - uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           key: linux-asan
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -200,7 +200,7 @@ jobs:
           arch: win64_msvc2022_64
           modules: ${{ env.QT_MODULES }}
           cache: true
-      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+      - uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           variant: sccache
           key: windows-release
@@ -524,7 +524,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install dependencies
         run: brew install ninja sqlite qtbase qtdeclarative qtmultimedia qtlocation qtpositioning qtimageformats qtshadertools qtsvg qttools qtquick3d qtwebsockets libheif libraw exiv2 libgphoto2 minizip qtkeychain pkgconf
-      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+      - uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           key: macos-debug
           save: ${{ github.ref == 'refs/heads/main' }}
